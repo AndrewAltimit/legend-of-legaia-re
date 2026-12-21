@@ -233,6 +233,11 @@ pub struct Scenario {
     /// film's start; the stills run it only when a filter names it exactly.
     #[serde(default)]
     pub superseded_by: Option<String>,
+    /// Why the state starts a film and is not scored as a still: what the
+    /// still harness cannot seat of the frame it shows. It runs as a still
+    /// only when a filter names it exactly.
+    #[serde(default)]
+    pub film_only: Option<String>,
 }
 
 /// [`Scenario::arrival`]: the door a capture came through.

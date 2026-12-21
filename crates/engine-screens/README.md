@@ -59,6 +59,8 @@ nothing. This crate is the projection between them for:
   bright, and the menu-glyph rows the no-title-art fallback draws;
 - the **run rules' screens** (`run_rules`): the New Game rules screen, the
   Boss Rush intermission and result, and the pause menu's run line;
+- the **loading window** (`load_window`): when it opens over a long load, how
+  long it stays, and its draws, for both play hosts;
 - the **battle text list** (`battle_screens::battle_text_layer`,
   `battle_tutorial_stage_draws`): the HUD text, the submenu stand-ins, the
   tutorial rows and the timed-fight strip;

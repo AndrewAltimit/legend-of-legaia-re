@@ -139,6 +139,7 @@
       if (window.legaiaPollGamepad && window.legaiaPollGamepad(this.held, this.pulse)) {
         this._repack();
       }
+      this._dropHeldOffPad();
       const stepping = this.stepOnce;
       /* `focusPaused`: the page's *Pause when not focused* (play.html). */
       const advance = (!this.paused && !this.focusPaused) || stepping;
@@ -1643,9 +1644,21 @@
      * photo grab, the screenshot key) already made - so nothing reads it.
      * The menu overlay is composited into the GL frame first, unless this
      * frame's screen-prim pass already put it there. Hidden while off, while
-     * VR presents, under a movie and in the workbench preview. */
+     * VR presents, under a movie and in the workbench preview.
+     *
+     * With the filter off it still runs for a PSX frame shown between two
+     * whole scales, where the runtime's block for `off` is the sharp-bilinear
+     * magnify: `image-rendering: pixelated` would draw some pixel columns one
+     * wider than their neighbours (the window's `present_plan`). */
+    _psxFrameBetweenSteps() {
+      const c = this.canvas;
+      if (!this.psxRender || !c || !c.height) return false;
+      const step = c.clientHeight * (window.devicePixelRatio || 1) / c.height;
+      return step > 1 && Math.abs(step - Math.round(step)) > 1e-3;
+    }
     _drawDisplayFilter(skipDraw) {
-      const on = !!this.displayFilter && this.displayFilter !== 'off' && !this._displayFilterBroken
+      const chosen = !!this.displayFilter && this.displayFilter !== 'off';
+      const on = (chosen || this._psxFrameBetweenSteps()) && !this._displayFilterBroken
         && !(this.vr && this.vr.isActive()) && !this._movieCovers()
         && this.canvas && this.canvas.style.visibility !== 'hidden'
         && !document.body.classList.contains('xw-preview');

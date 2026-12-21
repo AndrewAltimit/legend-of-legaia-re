@@ -48,6 +48,24 @@ fn overlay_quad(
     texel: [u8; 4],
     tint: [f32; 4],
 ) -> Option<[u8; 4]> {
+    let row = overlay_row(gpu, mode, quantize, clear, &[texel], tint, 4, false)?;
+    Some(row[2])
+}
+
+/// The middle pixel row of a `width`-pixel target one quad covers, sampling
+/// the one-row atlas `texels`; `boxed` hands the shader the quad's texel
+/// bounds, as a frame laid out between two whole steps does.
+#[allow(clippy::too_many_arguments)]
+fn overlay_row(
+    gpu: &(wgpu::Device, wgpu::Queue),
+    mode: Option<u8>,
+    quantize: bool,
+    clear: f64,
+    texels: &[[u8; 4]],
+    tint: [f32; 4],
+    width: u32,
+    boxed: bool,
+) -> Option<Vec<[u8; 4]>> {
     let (device, queue) = (&gpu.0, &gpu.1);
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -80,7 +98,7 @@ fn overlay_quad(
         &wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
-                width: 1,
+                width: texels.len() as u32,
                 height: 1,
                 depth_or_array_layers: 1,
             },
@@ -92,7 +110,7 @@ fn overlay_quad(
             view_formats: &[],
         },
         wgpu::util::TextureDataOrder::LayerMajor,
-        &texel,
+        bytemuck::cast_slice(texels),
     );
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor::default());
     let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -132,6 +150,11 @@ fn overlay_quad(
             shader_location: 2,
             format: wgpu::VertexFormat::Float32x4,
         },
+        wgpu::VertexAttribute {
+            offset: 32,
+            shader_location: 3,
+            format: wgpu::VertexFormat::Float32x4,
+        },
     ];
     let entry = match mode {
         None => "fs_main",
@@ -145,7 +168,7 @@ fn overlay_quad(
             module: &shader,
             entry_point: Some("vs_main"),
             buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: 32,
+                array_stride: crate::renderer::TEXT_VERTEX_STRIDE,
                 step_mode: wgpu::VertexStepMode::Vertex,
                 attributes: &attrs,
             })],
@@ -174,9 +197,15 @@ fn overlay_quad(
         cache: None,
     });
     let mut verts: Vec<f32> = Vec::new();
-    for (x, y) in [(-1.0, 1.0), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
-        verts.extend_from_slice(&[x, y, 0.5, 0.5]);
+    let bounds = if boxed {
+        [0.0, 0.0, texels.len() as f32, 1.0]
+    } else {
+        [0.0; 4]
+    };
+    for (x, y) in [(-1.0f32, 1.0f32), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+        verts.extend_from_slice(&[x, y, (x + 1.0) / 2.0, (1.0 - y) / 2.0]);
         verts.extend_from_slice(&tint);
+        verts.extend_from_slice(&bounds);
     }
     let vbuf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
@@ -191,7 +220,7 @@ fn overlay_quad(
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
-            width: 4,
+            width,
             height: 4,
             depth_or_array_layers: 1,
         },
@@ -261,7 +290,7 @@ fn overlay_quad(
             },
         },
         wgpu::Extent3d {
-            width: 4,
+            width,
             height: 4,
             depth_or_array_layers: 1,
         },
@@ -271,8 +300,54 @@ fn overlay_quad(
     slice.map_async(wgpu::MapMode::Read, |_| {});
     device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
     let data = slice.get_mapped_range().ok()?;
-    let off = 2 * 256 + 2 * 4;
-    Some([data[off], data[off + 1], data[off + 2], data[off + 3]])
+    let row = &data[2 * 256..2 * 256 + width as usize * 4];
+    Some(bytemuck::cast_slice(row).to_vec())
+}
+
+/// Two texels over nine pixels, the 4.5 pixels a stage pixel takes on a
+/// 1080-line window: sampled nearest one column is a pixel wider than the
+/// other; with the quad's texel bounds each takes four and the pixel between
+/// them is half of each, in every blend mode. A quad at a whole step, or one
+/// with no bounds, keeps its texels unmixed.
+#[test]
+fn an_odd_magnify_keeps_columns_even() {
+    let Some(gpu) = headless_device() else {
+        eprintln!("[skip] no GPU adapter");
+        return;
+    };
+    let (white, black) = ([255; 4], [0, 0, 0, 255]);
+    let one = [1.0; 4];
+    let row = |mode, texels: &[[u8; 4]], width, boxed| -> Vec<u8> {
+        overlay_row(&gpu, mode, false, 0.0, texels, one, width, boxed)
+            .unwrap()
+            .iter()
+            .map(|p| p[0])
+            .collect()
+    };
+    let near = |got: &[u8], want: &[i32]| {
+        assert!(
+            got.len() == want.len()
+                && got
+                    .iter()
+                    .zip(want)
+                    .all(|(g, w)| (i32::from(*g) - w).abs() <= 2),
+            "{got:?} for {want:?}"
+        );
+    };
+    let even = [255, 255, 255, 255, 128, 0, 0, 0, 0];
+    near(&row(None, &[white, black], 9, true), &even);
+    // `B + F` over black: the foreground alone.
+    near(&row(Some(1), &[white, black], 9, true), &even);
+    let nearest = row(None, &[white, black], 9, false);
+    assert!(nearest.iter().all(|v| [0, 255].contains(v)), "{nearest:?}");
+    near(
+        &row(None, &[white, black], 8, true),
+        &[255, 255, 255, 255, 0, 0, 0, 0],
+    );
+    // Beside a transparent texel the colour stays the glyph's own: half
+    // covered over black is half its light, not a dark fringe of the
+    // transparent texel's colour.
+    near(&row(None, &[white, [0; 4]], 9, true), &even);
 }
 
 #[test]

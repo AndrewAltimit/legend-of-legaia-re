@@ -1,0 +1,28 @@
+# The door sound film set: a walked door out of, into and between scenes, filmed as field-sound.txt's
+# films are, the player stood on the door's walk-on tile at vsync 20 on both sides (--poke).
+# `map03_flee` steps into a random fight, runs from it and returns to the overworld (--fight).
+# `map03_son` stands on a tile that is walled in: retail runs the boat ride there, the port its scene
+# change, so its cues are two different scenes'.
+# Report only, against its own cache:
+#
+#   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt \
+#       --cache captures/film-retail/door-sound --no-retail --out target/door-sound
+vozz_out vozz_field_card_boot 800 790-791:L2 --poke 20:8000:320
+map01_bylon map01_field_door_hop 800 790-791:L2 --poke 20:11968:8896
+map01_dolk2 map01_field_door_hop 800 790-791:L2 --poke 20:6976:9152
+map01_suimon map01_field_door_hop 800 790-791:L2 --poke 20:7232:7872
+map01_jiji map01_field_door_hop 800 790-791:L2 --poke 20:11712:14016
+ropeway_out ropeway_field_route_walk 800 790-791:L2 --poke 20:3904:1216
+ropeway_in ropeway_field_route_walk 800 790-791:L2 --poke 20:3776:4672
+map02_geremi map02_field_door_hop 800 790-791:L2 --poke 20:7616:3264
+map02_stone map02_field_door_hop 800 790-791:L2 --poke 20:11840:7872
+retockin_out retockin_field_route_walk 800 790-791:L2 --poke 20:3520:7360
+map03_son map03_field_door_hop 800 790-791:L2 --poke 20:5824:10816
+map03_nilboa map03_field_door_hop 800 790-791:L2 --poke 20:11968:8640
+map03_station3 map03_field_door_hop 800 790-791:L2 --poke 20:8768:2240
+map03_concnow map03_field_door_hop 800 790-791:L2 --poke 20:8512:12992
+rikuroa_in rikuroa_field_card_walk 800 790-791:L2 --poke 20:8384:4928
+tunnelb_out tunnelb_field_card_boot 800 790-791:L2 --poke 20:1600:13504
+chitei2_out chitei2_field_card_boot 800 790-791:L2 --poke 20:6592:2368
+deene_out deene_field_card_walk 800 790-791:L2 --poke 20:2368:3008
+map03_flee karisto_sol_pre_encounter 1400 5-200:UP,520-524:RIGHT,560-564:LEFT --fight

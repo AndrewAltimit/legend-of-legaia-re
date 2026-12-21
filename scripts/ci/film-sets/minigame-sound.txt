@@ -1,0 +1,28 @@
+# The minigame sound film set (scripts/ci/minigame-sound-films.py): minigame films recorded with
+# the overlay's direct voices and every CD-XA clip start (`minigame-film.py --voices`). The retail
+# side is cached under captures/film-retail/minigame-sound/<name>/minigame_film.csv. Each line: the
+# film's name, its state, the driver's set, its length in vsyncs, its pad, and any further
+# `minigame-film.py` arguments. A pad is `-` (hands off) or a comma list of `A-B:BTN` spans and
+# `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for three vsyncs, every EVERY from FROM.
+# See docs/tooling/minigame-film.md, "The sound set".
+#
+#   baka            the title, the select, a duel's announcer lines and hits
+#   slots           spins, stops, paid lines: the motor, the reel stops, the tally
+#   slots_picker    the cash-out picker and the rules pages
+#   dance           the count-in, a pressed song, the results
+#   dance_idle      the same with no press: every beat missed
+#   hub             the Muscle Dome's Welcome line through the ROUND card
+#   fishing_catch   a cast, a catch and its plate, the engine on its own clock
+#   fishing_reel    the same fight on retail's own frames: the reel's whirr and the rod's creaks
+#   fishing_break   a cast and a broken line, the same way
+#   fishing_menu    the pond's menu and the prize list
+baka minigame_baka_fighter_retail_attract baka 3000 30-33:START,CROSS@50+20 --shift 2
+slots minigame_slot_machine_retail_reels slots 1600 SQUARE/CIRCLE/CROSS@40+20 --shift 2
+slots_picker minigame_slot_machine_retail_reels slots 700 30-33:TRIANGLE,150-153:DOWN,180-183:DOWN,280-283:CROSS,480-483:CROSS --shift 2
+dance minigame_dance_retail_ready dance 3300 SQUARE/CIRCLE/TRIANGLE@130+16 --shift 3
+dance_idle minigame_dance_retail_ready dance 3300 -
+hub minigame_muscle_dome_retail_welcome hub 700 -
+fishing_catch minigame_fishing_retail_shore fishing 1800 - --policy
+fishing_reel minigame_fishing_retail_shore fishing 1240 - --policy --replay
+fishing_break minigame_fishing_retail_shore fishing 1080 - --policy fishing_snap --replay
+fishing_menu minigame_fishing_retail_shore fishing 500 30-33:TRIANGLE,60-63:DOWN,80-83:DOWN,100-103:DOWN,130-133:CROSS,200-203:DOWN,230-233:CIRCLE --shift 2

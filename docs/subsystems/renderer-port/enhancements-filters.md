@@ -12,7 +12,10 @@ magnifies the finished picture onto the window
 (`legaia_engine_camera::display_filter::DisplayFilter`). **Off by default,
 and off IS the present the renderer always had**: `display_filter::present_plan`
 sends an unfiltered frame straight to the surface or through the native
-target's nearest-neighbour blit, and no filter pipeline is built.
+target's nearest-neighbour blit, and no filter pipeline is built. The one
+exception is a native frame that fits the window between two whole scales,
+which presents through the sharp-bilinear pass
+([fitting the window](native-target.md#fitting-the-window)).
 
 - **Sharp bilinear** holds each stage pixel's centre inside the pixel and
   blends to the neighbour over the last half window pixel either side, so a
@@ -60,7 +63,7 @@ small window (`legaia_render_kernels::display_filter`).
 
 ### Position in the frame
 
-On the native target the filter replaces the nearest-neighbour blit and fills
+On the native target the filter replaces the blit and fills
 the window at the frame's aspect (`filtered_present_rect`); under *Pixel-exact
 scaling* it keeps whole steps. A full-resolution frame draws into a
 window-sized offscreen target, which the filter then copies onto the window.

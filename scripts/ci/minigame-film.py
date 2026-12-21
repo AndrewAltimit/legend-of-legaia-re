@@ -14,6 +14,7 @@ committed).
 """
 import argparse
 import csv
+import json
 import os
 import subprocess
 import sys
@@ -152,10 +153,20 @@ SETS = {
 }
 
 
+# The columns that hold a `;`-joined list (`-` none). `keyed` and `silent` are
+# the engine's own: the cue ids that started a voice, and how many ring cues
+# came due and started none.
+SOUND_COLUMNS = ("cues", "voices", "clips", "keyed", "silent")
+# The music's: the track word, whether its sequence plays, the volume, the score's voices.
+MUSIC_COLUMNS = ("word", "play", "vol", "mv")
+# Vsyncs of silence on the score's voices that part two tracks, not two notes.
+HUSH_VSYNCS = 20
+
+
 def read(path):
     with open(path) as f:
-        # `cues` is a `;`-joined list; every other column is a number.
-        return [{k: v if k in ("cues", "voices") else int(v) for k, v in r.items()} for r in csv.DictReader(f)]
+        # The sound columns are `;`-joined lists; every other column is a number.
+        return [{k: v if k in SOUND_COLUMNS else int(v) for k, v in r.items()} for r in csv.DictReader(f)]
 
 
 def cue_stores(rows, ring):
@@ -177,23 +188,48 @@ def cue_stores(rows, ring):
     return out
 
 
-def voice_calls(rows):
-    """`(vsync, call)` per direct voice call of the `voices` column."""
-    return [(r["vsync"], c) for r in rows for c in (r.get("voices") or "-").split(";") if c not in ("-", "")]
+def calls(rows, column):
+    """`(vsync, call)` per entry of a list column (`voices`, `clips`)."""
+    return [(r["vsync"], c) for r in rows for c in (r.get(column) or "-").split(";") if c not in ("-", "")]
 
 
-def report_cues(retail, engine, out, voices=False):
+def music_edges(rows):
+    """`(vsync, edge)`: `word:<id>` the track word changed, `play` / `stop` its
+    sequence starts and stops, `hush` / `score` the score's voices fall silent
+    for `HUSH_VSYNCS` and the first one after."""
+    out, prev, silent, last = [], rows[0], False, rows[0]["vsync"]
+    for r in rows:
+        if r["word"] != prev["word"]:
+            out.append((r["vsync"], f"word:{r['word']}"))
+        if r["play"] != prev["play"]:
+            out.append((r["vsync"], "play" if r["play"] else "stop"))
+        if r["mv"]:
+            if silent:
+                out.append((r["vsync"], "score"))
+            silent, last = False, r["vsync"]
+        elif not silent and r["vsync"] - last >= HUSH_VSYNCS:
+            silent = True
+            out.append((last + 1, "hush"))
+        prev = r
+    return sorted(out)
+
+
+def report_cues(retail, engine, out, name="cues"):
     """The two sides' cue stores aligned in order (a longest common
     subsequence of the ids): matched, retail-only and engine-only stores, and
-    each match's vsync offset. `voices`: the direct voice calls instead."""
+    each match's vsync offset. `name`: the direct voice calls (`voices`) or the
+    CD-XA clip starts (`clips`) instead."""
     import difflib
-    if voices:
-        r, e = voice_calls(retail), voice_calls(engine)
+    if name == "music":
+        # The engine's first row is the entry's, written without the director.
+        r, e = music_edges(retail), music_edges(engine[1:])
+        fmt = str
+    elif name != "cues":
+        r, e = calls(retail, name), calls(engine, name)
         fmt = str
     else:
         r, e = cue_stores(retail, True), cue_stores(engine, False)
         fmt = lambda cid: f"{cid:#05x}"
-    name = "voices" if voices else "cues"
     sm = difflib.SequenceMatcher(None, [i for _, i in r], [i for _, i in e], autojunk=False)
     lines, matched = [], 0
     for tag, a0, a1, b0, b1 in sm.get_opcodes():
@@ -216,6 +252,11 @@ def report_cues(retail, engine, out, voices=False):
         print(f"  matched {name} offsets engine - retail (vsyncs): first {offs[0]}, min {min(offs)}, max {max(offs)}")
     with open(out / f"film-{name}.tsv", "w") as f:
         f.write("retail_vsync\tid\tengine_vsync\toffset\n" + "\n".join(lines) + "\n")
+    # The film's constant offset is the state's own vsync phase, so a channel's
+    # timing is how far its pairs spread about it.
+    mid = sorted(offs)[len(offs) // 2] if offs else 0
+    return dict(retail=len(r), engine=len(e), paired=matched, offset=mid,
+                spread=max((abs(o - mid) for o in offs), default=0))
 
 
 def shift_spans(pad, shift):
@@ -271,8 +312,9 @@ def main():
                     help="retail vsyncs whose displayed frame is scored against the engine's (comma list, or "
                          "A-B/N for every Nth vsync); the slot machine's film")
     ap.add_argument("--voices", action="store_true",
-                    help="retail: log the overlay's direct voice keys and releases (breakpoints, so the "
-                         "slower core); the film then scores a `voices` channel beside the cues")
+                    help="retail: log the overlay's direct voice keys and releases and every CD-XA clip start "
+                         "(breakpoints, so the slower core); the film then scores a `voices` and a `clips` "
+                         "channel beside the cues, the engine's behind the hosts' audio director")
     ap.add_argument("--policy", nargs="?", const="", default=None,
                     help="drive a closed-loop pad policy on both sides, each on its own words, with the "
                          "engine on its own clock: the set's own (fishing: `fishing_catch`, a catch) or "
@@ -325,6 +367,10 @@ def main():
             LEGAIA_RC_MINIGAME_FILM_TICKS=str(a.frames),
             RUST_LOG="error",
         )
+        if a.voices:
+            # The hosts' director behind a detached output: the `clips`,
+            # `keyed` and `silent` columns.
+            env["LEGAIA_RC_MINIGAME_FILM_AUDIO"] = "1"
         if a.replay:
             env["LEGAIA_RC_MINIGAME_FILM_REPLAY"] = str(out / "minigame_film.csv")
         elif a.policy is not None:
@@ -360,7 +406,7 @@ def main():
     paired = [(r, by_key.get(k)) for k, r in rf]
     keys = {id(r): k for k, r in rf}
     both = [(r, e) for r, e in paired if e is not None]
-    cols = [c for c in engine[0] if c in retail[0] and c not in ("vsync", "cues", "voices")]
+    cols = [c for c in engine[0] if c in retail[0] and c != "vsync" and c not in SOUND_COLUMNS + MUSIC_COLUMNS]
     print(f"{a.label}: retail {len(rf)} game frames, engine {len(ef)}, paired {len(both)}")
     if both:
         lag = [e["vsync"] - r["vsync"] for r, e in both]
@@ -386,10 +432,20 @@ def main():
             fr = off[0] if off else None
             f.write(f"{c}\t{ok}\t{n}\t{fr[0]['vsync'] if fr else ''}\t{fr[0][c] if fr else ''}\t"
                     f"{fr[1][c] if fr else ''}\n")
+    sound = {}
     if "cues" in retail[0] and "cues" in engine[0]:
-        report_cues(retail, engine, out)
-    if "voices" in retail[0] and "voices" in engine[0] and voice_calls(retail):
-        report_cues(retail, engine, out, voices=True)
+        sound["cues"] = report_cues(retail, engine, out)
+    for name in ("voices", "clips"):
+        if name in retail[0] and name in engine[0] and (calls(retail, name) or a.voices):
+            sound[name] = report_cues(retail, engine, out, name)
+    if a.voices and "mv" in retail[0] and engine[-1].get("play", -1) != -1:
+        sound["music"] = report_cues(retail, engine, out, "music")
+    mute = calls(engine, "silent")
+    if mute:
+        print(f"ring cues that came due and started no voice: {sum(int(n) for _, n in mute)}, "
+              f"first at vsync {mute[0][0]}")
+    sound["silent"] = sum(int(n) for _, n in mute)
+    (out / "film-sound.json").write_text(json.dumps(sound, indent=1) + "\n")
     if (out / "film-images.tsv").exists():
         rows = [r for r in csv.DictReader(open(out / "film-images.tsv"), delimiter="\t") if r["within"] != "-"]
         if rows:

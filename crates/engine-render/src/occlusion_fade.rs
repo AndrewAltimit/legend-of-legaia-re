@@ -76,6 +76,19 @@ pub const OCCL_WORD_ENV_SOLID: f32 = 0.5;
 /// above it in steps of `2.0`).
 pub const OCCL_WORD_ENV_FADE: f32 = 1.0;
 
+/// [`OCCL_WORD_ENV_FADE`] for a draw with ground or a roof in it: the fade
+/// opens [`OCCL_BODY_FRAC`] of the circle in it. WGSL reader:
+/// `(flags.z % 2.0) > 1.25`.
+pub const OCCL_WORD_ENV_FADE_BODY: f32 = 1.5;
+
+/// The share of the fade circle that opens in a mesh with ground or a roof
+/// in it (`field_occlusion::FadeHole::Body`): about one character height, so
+/// the hole shows the character and a rim. The wide circle is for walls,
+/// where it shows what the character walks toward; in a cliff it dissolved
+/// the whole grass top around the lip that hid the character, and showed the
+/// untextured tiles nothing else covers. WGSL and GLSL twins: the same name.
+pub const OCCL_BODY_FRAC: f32 = 0.22;
+
 /// Fade-circle radius in **world units** around the focus point - the
 /// quantity the hole is really made of. [`radius_px`] projects it through
 /// the frame's own camera, so the opening covers the same amount of *world*

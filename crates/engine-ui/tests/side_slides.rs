@@ -147,16 +147,13 @@ fn cluster(name: &str, phase: bcu::ChipPhase, offs: [i32; 4], keep: [bool; 4]) -
                 origin,
                 scale,
             );
+            let mut runs = Default::default();
+            bcu::chip_plate_runs(&mut runs, &frame, [0; 4], 0);
+            let at = draws.len();
             draws.extend(bcu::battle_command_chip_text(
-                &font,
-                &frame,
-                [0; 4],
-                &mut Default::default(),
-                0,
-                origin,
-                scale,
+                &font, &frame, [0; 4], &mut runs, at, origin, scale,
             ));
-            let glides = bcu::chip_side_glides(&frame, offs, &draws, origin, scale);
+            let glides = bcu::chip_glides(&frame, offs, None, &draws, &runs, origin, scale);
             (draws, glides)
         }),
     }
@@ -292,7 +289,7 @@ fn slides() -> Vec<Slide> {
                 let rects = ai::ArtsInputAtlasRects::BAKED;
                 let frame = arts_frame(pass, costs);
                 let draws = ai::arts_input_chrome_draws(&rects, &frame, origin, scale);
-                let glides = frame.chip_glides(&rects, &draws, origin, scale);
+                let glides = frame.chip_glides(&rects, origin, scale);
                 // The bar stays; only the chips are on the slide.
                 let top = origin.1 + 130 * scale as i32;
                 let chips = draws.into_iter().filter(|d| d.dst.1 < top).collect();

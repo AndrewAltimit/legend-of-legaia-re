@@ -14,7 +14,7 @@ covers. *Retail* on this page means the original game as it was sold.
 | 2. Port provenance | Does a `// PORT:` address name the routine that the Rust code implements? | The bytes of the executable and overlays at that address | `check-port-provenance.py --check` |
 | 3. Retail kernel differential | Does the Rust code compute the same result as the original routine? | The routine itself, run from the disc in an R3000 interpreter | `differential-coverage.py --check` |
 | 4. Retail-compare stills | Does the engine match at one moment? | A save state's RAM and VRAM | `retail-compare-baseline.json` ratchet; `pixel-reasons.py` for the remaining differences |
-| 5. Films | Does it match over a stretch of time? | An emulator recording, one row per vsync | `film-cues.py`, `film-strict.py`, `walk-film-rand.py`, `battle-end-films.py`, `field-sound-films.py`, `cutscene-films.py`; block scores are reported against `film-image-table.tsv` |
+| 5. Films | Does it match over a stretch of time? | An emulator recording, one row per vsync | `film-cues.py`, `film-strict.py`, `walk-film-rand.py`, `battle-end-films.py`, `field-sound-films.py`, `minigame-sound-films.py`, `cutscene-films.py`; block scores are reported against `film-image-table.tsv` |
 | 6. Full-game ladder | Can the game be played from New Game to the credits on pad input? | Retail saves at each story milestone | `full_game_baseline.toml` ratchet |
 
 A *ratchet* is a check that compares a measurement with a baseline committed in
@@ -213,9 +213,10 @@ These values are exact, so each has a baseline:
 | Random draws | `walk-film-rand.py --check` ([rand ratchet](walk-film.md#the-rand-ratchet)) | How far each field state's idle film agrees with retail's `rand()` draws |
 | End of battle | `battle-end-films.py --gate` ([battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)) | Cues; and for each battle-end state whether it is reached, its length and its `rand()` value, with `scripts/ci/battle-end-baseline.json`. The image mean has a small tolerance |
 | Field sound | `field-sound-films.py --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | Paired cue and music edges, their widest offset, and edges only the engine makes, with `scripts/ci/field-sound-baseline.json` |
+| Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
 | Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
 
-In the last three sets, every film has to run. A film that does not record, or
+In the last four sets, every film has to run. A film that does not record, or
 that never reaches the scene or state in its baseline, fails.
 
 ### Finding the cause of a low score

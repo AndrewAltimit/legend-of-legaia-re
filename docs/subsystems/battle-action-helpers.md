@@ -1055,7 +1055,7 @@ All are 16-channel short-mono shout banks.
 
 The selector runs no busy gate: a call always takes the drive.
 
-**Channel pool.** The `channel` is chosen at random, avoiding an immediate repeat via `gp+0xa4a`, from a per-art candidate pool keyed by the art's action constant `ac`. The pools are SCUS tables:
+**Channel pool.** The `channel` is chosen at random, avoiding a repeat inside one action via `gp+0xa4a` ([the no-repeat rule](audio/voice-shouts.md#the-last-pick)), from a per-art candidate pool keyed by the art's action constant `ac`. The pools are SCUS tables:
 
 | Table | Address | Indexing |
 |---|---|---|

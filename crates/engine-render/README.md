@@ -29,9 +29,13 @@ same surface and depth attachment:
   blend in PSX mode.
 - **Native target** - `set_native_resolution(Some(PSX_DISPLAY_SIZE))`: every
   pass of a frame drawn into a `320 x 240` offscreen texture and presented
-  with a nearest-neighbour integer upscale; `surface_size` and captures are
+  fitted to the window (nearest at a whole scale, sharp-bilinear between
+  two); `surface_size` and captures are
   the native size while it is on. PSX mode runs on it (the GPU's fill rule
   and texel rounding hold only at stage scale 1).
+- **Window layout** - `set_layout_size(layout_size_for(w, h))`: a clean frame
+  drawn at the window's size, its 2D laid out at the stage's nearest whole
+  scale and spread over all of it with box-filtered texels.
 - **Screen-space 2D overlay** - `render(RenderTarget::ScreenOverlay)`. PSX
   `POLY_FT4` textured quads + flat quads in surface pixels, drawn in
   ordering-table order (back-to-front by OT index, LIFO within a bucket)

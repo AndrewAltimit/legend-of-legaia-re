@@ -31,8 +31,9 @@ impl LegaiaRuntime {
     }
 
     /// The filter's 16-float uniform block for a `src_w x src_h` frame shown
-    /// in an `out_w x out_h` picture, or an empty array while the filter is
-    /// off (the page then draws nothing). `scanout15`: read the frame as PSX
+    /// in an `out_w x out_h` picture. With the filter off it is the
+    /// sharp-bilinear one, which the page draws only for a PSX frame shown
+    /// between two whole scales. `scanout15`: read the frame as PSX
     /// mode's 15-bit scanout; the page's PSX target has already written the
     /// frame so, which the quantiser leaves unchanged.
     pub fn play_display_filter_uniforms(
@@ -43,10 +44,10 @@ impl LegaiaRuntime {
         out_h: u32,
         scanout15: bool,
     ) -> Vec<f32> {
-        let f = self.options_state.display_filter;
-        if f == DisplayFilter::Off {
-            return Vec::new();
-        }
+        let f = match self.options_state.display_filter {
+            DisplayFilter::Off => DisplayFilter::SharpBilinear,
+            f => f,
+        };
         FilterUniforms::for_frame(f, (src_w, src_h), (out_w as f32, out_h as f32), scanout15)
             .to_array()
             .to_vec()

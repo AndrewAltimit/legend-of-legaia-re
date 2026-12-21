@@ -22,6 +22,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use legaia_app_theme::portable;
 use legaia_engine_session::session_switches::PersistedSwitches;
 use serde::{Deserialize, Serialize};
 
@@ -38,32 +39,79 @@ pub const CONFIG_DIR_ENV: &str = "LEGAIA_ENGINE_CONFIG_DIR";
 pub const DATA_DIR_ENV: &str = "LEGAIA_ENGINE_DATA_DIR";
 
 /// Where [`SETTINGS_FILE`] lives: `$LEGAIA_ENGINE_CONFIG_DIR`, else the
-/// platform config dir (`~/.config/legaia-engine` on Linux,
+/// program folder's own when it is portable
+/// ([`legaia_app_theme::portable`]), else the platform config dir (`~/.config/legaia-engine` on Linux,
 /// `%APPDATA%\legaia-engine` on Windows,
 /// `~/Library/Application Support/legaia-engine` on macOS).
 pub fn config_dir() -> Option<PathBuf> {
-    env_dir(CONFIG_DIR_ENV).or_else(|| dirs::config_dir().map(|d| d.join(APP_DIR)))
+    env_dir(CONFIG_DIR_ENV)
+        .or_else(|| portable::dir(APP_DIR))
+        .or_else(|| dirs::config_dir().map(|d| d.join(APP_DIR)))
 }
 
 /// The working directory a launcher-started game runs in, so the
 /// cwd-relative `legaia-input.toml`, `legaia-options.toml` and `saves/`
 /// land in one per-user place no matter where the binary was started from:
-/// `$LEGAIA_ENGINE_DATA_DIR`, else the platform data dir
+/// `$LEGAIA_ENGINE_DATA_DIR`, else the program folder's own when it is
+/// portable ([`legaia_app_theme::portable`]), else the platform data dir
 /// (`~/.local/share/legaia-engine`, `%APPDATA%\legaia-engine`,
 /// `~/Library/Application Support/legaia-engine`).
 pub fn data_dir() -> Option<PathBuf> {
-    env_dir(DATA_DIR_ENV).or_else(|| dirs::data_dir().map(|d| d.join(APP_DIR)))
+    env_dir(DATA_DIR_ENV)
+        .or_else(|| portable::dir(APP_DIR))
+        .or_else(per_user_data_dir)
+}
+
+/// The data directory of a game that is not portable.
+fn per_user_data_dir() -> Option<PathBuf> {
+    dirs::data_dir().map(|d| d.join(APP_DIR))
+}
+
+/// The per-user folder holding saves made before the game was made
+/// portable, while the portable folder has none of its own: what the
+/// launcher points at, so a player who adds `portable.txt` does not think
+/// the saves are gone. They are never moved, copied or deleted.
+pub fn saves_left_behind() -> Option<PathBuf> {
+    portable::root()?;
+    saves_left_in(&per_user_data_dir()?, &data_dir()?)
+}
+
+/// `path` as a player can paste it into a file manager, with the long start
+/// of a per-user folder in its short form: `~/...`, or `%APPDATA%\\...` on
+/// Windows.
+pub fn short_user_path(path: &Path) -> String {
+    let (base, short) = if cfg!(windows) {
+        (std::env::var_os("APPDATA").map(PathBuf::from), "%APPDATA%")
+    } else {
+        (dirs::home_dir(), "~")
+    };
+    match base.and_then(|b| path.strip_prefix(b).ok().map(Path::to_path_buf)) {
+        Some(rest) => Path::new(short).join(rest).display().to_string(),
+        None => path.display().to_string(),
+    }
+}
+
+/// `old`'s saves folder when it holds files and `new`'s does not.
+fn saves_left_in(old: &Path, new: &Path) -> Option<PathBuf> {
+    let has_files = |d: &Path| {
+        std::fs::read_dir(d).is_ok_and(|entries| entries.flatten().any(|e| e.path().is_file()))
+    };
+    let kept = old.join(SAVES_DIR);
+    (has_files(&kept) && !has_files(&new.join(SAVES_DIR))).then_some(kept)
 }
 
 /// Where the game keeps its Vulkan pipeline cache
 /// (`legaia_engine_render::set_pipeline_cache_dir_unguarded`): the platform
 /// cache dir (`~/.cache/legaia-engine/pipeline-cache` on Linux,
 /// `%LOCALAPPDATA%\legaia-engine\pipeline-cache` on Windows,
-/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), made if
+/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), or
+/// `cache/pipeline-cache` in a portable program folder's data, made if
 /// missing. Its data is the driver's own, checked against the adapter and
 /// driver on load, so a stale file costs a cold start and nothing else.
 pub fn pipeline_cache_dir() -> Option<PathBuf> {
-    let dir = dirs::cache_dir()?.join(APP_DIR).join("pipeline-cache");
+    let dir = portable::dir("cache")
+        .or_else(|| dirs::cache_dir().map(|d| d.join(APP_DIR)))?
+        .join("pipeline-cache");
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
 }
@@ -259,6 +307,39 @@ impl LauncherSettings {
             .filter(move |p| self.disc.as_deref() != Some(*p))
     }
 
+    /// Every path in the settings, through `f`.
+    fn map_paths(&mut self, f: impl Fn(&Path) -> PathBuf) {
+        let one = [&mut self.disc, &mut self.expansion, &mut self.card];
+        let lists = [
+            &mut self.expansion_stack,
+            &mut self.recent_cards,
+            &mut self.recent_discs,
+        ];
+        for p in one.into_iter().flatten().chain(lists.into_iter().flatten()) {
+            *p = f(p);
+        }
+    }
+
+    /// The settings in `text`. A portable program folder's file names what
+    /// is in the folder relative to it ([`portable::stored_path`]).
+    fn parse(text: &str, root: Option<&Path>) -> std::result::Result<Self, toml::de::Error> {
+        let mut s: Self = toml::from_str(text)?;
+        if let Some(root) = root {
+            s.map_paths(|p| portable::loaded_path(root, p));
+        }
+        Ok(s)
+    }
+
+    /// The text [`Self::parse`] reads back.
+    fn to_text(&self, root: Option<&Path>) -> std::result::Result<String, toml::ser::Error> {
+        let Some(root) = root else {
+            return toml::to_string(self);
+        };
+        let mut s = self.clone();
+        s.map_paths(|p| portable::stored_path(root, p));
+        toml::to_string(&s)
+    }
+
     /// Read the settings file. A missing file is the first-run case and
     /// yields the empty default; a file that exists but does not parse is an
     /// error (the caller re-prompts rather than guessing).
@@ -268,7 +349,7 @@ impl LauncherSettings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
         };
-        toml::from_str(&text).with_context(|| format!("parse {}", path.display()))
+        Self::parse(&text, portable::root()).with_context(|| format!("parse {}", path.display()))
     }
 
     /// Write the settings file, creating its directory. The write lands
@@ -278,7 +359,9 @@ impl LauncherSettings {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
         }
-        let text = toml::to_string(self).context("serialise launcher settings")?;
+        let text = self
+            .to_text(portable::root())
+            .context("serialise launcher settings")?;
         legaia_app_theme::settings_file::write_atomic(path, text.as_bytes())
             .with_context(|| format!("write {}", path.display()))
     }
@@ -322,7 +405,7 @@ pub fn open_settings(path: &Path) -> OpenedSettings {
             };
         }
     };
-    let err = match toml::from_str::<LauncherSettings>(&text) {
+    let err = match LauncherSettings::parse(&text, portable::root()) {
         Ok(s) => {
             return OpenedSettings {
                 settings: Ok(s),
@@ -616,10 +699,13 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
                 e.root_cause()
             ))
         } else {
-            damaged(format!(
-                "its game program {program} is not the retail one (a patched or damaged copy \
-                 of this release cannot be mapped)"
-            ))
+            // A patch that keeps the program's size plays (the Portuguese
+            // translation of the Spanish disc is one); this one does not.
+            DiscProblem::Unreadable {
+                path: path.to_path_buf(),
+                reason: format!("its game program {program} was changed in size by a patch."),
+                fix: Some("Use the unpatched disc, or a patch made for the USA disc.".into()),
+            }
         }
     })?;
     if !exe.starts_with(b"PS-X EXE") {
@@ -659,14 +745,18 @@ fn image_cut_short(bin: &Path) -> Option<String> {
     disc_text::incomplete_image(std::fs::metadata(bin).ok()?.len(), needed)
 }
 
+/// The folder the game was unpacked into, where a player sees *Legend of
+/// Legaia* itself: not the `command-line-tools` folder the engine runs from.
+fn program_folder() -> Option<PathBuf> {
+    portable::program_folder(&std::env::current_exe().ok()?)
+}
+
 /// The folders [`find_disc`] looks in on a first run: the program's own
 /// folder (the release archive, a disc beside the game), then the places a
 /// downloaded dump lands. Nothing else on the machine is read, and nothing
 /// is written.
 pub fn disc_search_dirs() -> Vec<PathBuf> {
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(Path::to_path_buf));
+    let exe_dir = program_folder();
     // A desktop with no user-dirs configuration reports no Downloads.
     let home = dirs::home_dir();
     let mut dirs: Vec<PathBuf> = [
@@ -745,7 +835,7 @@ pub struct FolderEntry {
     pub kind: FolderEntryKind,
 }
 
-/// The folders and disc images (`.bin`, `.cue`) in `dir`, for the
+/// The folders and disc images (`folder_list::DISC_FILES`) in `dir`, for the
 /// launcher's own disc finder: the list a controller can work, where the
 /// desktop's file dialog takes a mouse or a keyboard. Folders come first,
 /// then the images, each by name ignoring case; hidden entries (a leading
@@ -753,7 +843,7 @@ pub struct FolderEntry {
 /// one row, the `.bin` (`folder_list::fold_cue_pairs`). Reads at most as many entries as
 /// [`find_disc`] does from one folder.
 pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
-    list_finder_folder(dir, &["bin", "cue"])
+    list_finder_folder(dir, legaia_app_theme::folder_list::DISC_FILES)
 }
 
 /// The folders and the files with one of `extensions` in `dir`, as
@@ -822,12 +912,7 @@ pub fn disc_finder_places() -> Vec<(String, PathBuf)> {
         "Documents",
         dirs::document_dir().or_else(|| home.as_ref().map(|h| h.join("Documents"))),
     );
-    add(
-        "This program's folder",
-        std::env::current_exe()
-            .ok()
-            .and_then(|e| e.parent().map(Path::to_path_buf)),
-    );
+    add("This program's folder", program_folder());
     for (label, dir) in legaia_app_theme::folder_list::drive_places() {
         add(&label, Some(dir));
     }
@@ -893,7 +978,7 @@ pub fn card_finder_places() -> Vec<(String, PathBuf)> {
 /// file's text (`settings.json`: `last_source`, then `recent`): what a first
 /// run of the game tries before it searches the usual folders, so a disc
 /// opened in Explorer is not hunted for a second time. Extracted folders
-/// and anything that is not a `.bin` or `.cue` are left out.
+/// and anything that is not a disc image are left out.
 pub fn explorer_discs_from_json(text: &str) -> Vec<PathBuf> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
         return Vec::new();
@@ -906,11 +991,16 @@ pub fn explorer_discs_from_json(text: &str) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .filter_map(|s| s.as_str());
-    for p in last.into_iter().chain(recent).map(PathBuf::from) {
-        let disc = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("bin") || e.eq_ignore_ascii_case("cue"));
+    let whole = |p: &str| {
+        let p = Path::new(p);
+        // A portable folder's file names what is in the folder relative to it.
+        portable::root().map_or(p.to_path_buf(), |r| portable::loaded_path(r, p))
+    };
+    for p in last.into_iter().chain(recent).map(whole) {
+        let disc = legaia_app_theme::folder_list::has_extension(
+            &p,
+            legaia_app_theme::folder_list::DISC_IMAGES,
+        );
         if disc && !out.contains(&p) {
             out.push(p);
         }
@@ -918,10 +1008,12 @@ pub fn explorer_discs_from_json(text: &str) -> Vec<PathBuf> {
     out
 }
 
-/// Legaia Explorer's settings file (`<platform config dir>/legaia-explorer/
-/// settings.json`), the file [`explorer_discs_from_json`] reads.
+/// Legaia Explorer's settings file (`legaia-explorer/settings.json` in the
+/// platform config dir, or in a portable program folder's data), the file [`explorer_discs_from_json`] reads.
 pub fn explorer_settings_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("legaia-explorer").join("settings.json"))
+    portable::dir("legaia-explorer")
+        .or_else(|| dirs::config_dir().map(|d| d.join("legaia-explorer")))
+        .map(|d| d.join("settings.json"))
 }
 
 /// The first disc Legaia Explorer opened that passes `validate`
@@ -2037,7 +2129,7 @@ pub enum OptionRow {
     Picture,
     Fullscreen,
     WindowSize,
-    /// Show the picture at a whole multiple of 320x240 only.
+    /// Show the picture at a whole multiple of 320x240 only, black around it.
     WholeStepScale,
     /// Widescreen: the 3D view's shape (`OptionsState::view_aspect`).
     Aspect,
@@ -2754,12 +2846,12 @@ impl OptionRow {
                  wide as Aspect's picture. Dragging its edge still resizes it."
             }
             Self::WholeStepScale => {
-                "Keep the picture at a whole multiple of 320x240, so every pixel is one \
-                 size. Off: a window just short of a step shows that step shrunk to fit."
+                "Hold the picture to a whole multiple of 320x240, black around it: 960 \
+                 lines on a 1080p screen. Off: the picture reaches the edges."
             }
             Self::Aspect => {
-                "Widescreen: more of the world at the sides; UI layout places the HUD \
-                 and menus. Match window fills the window."
+                "Widescreen: more of the world at the sides. Match window fills the \
+                 window; a fixed shape may leave side bars."
             }
             Self::RenderScale => {
                 "Pixels the picture is drawn with: the window's size, or the \
@@ -3684,6 +3776,173 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf as Pb;
+
+    /// Set on the copy of this test program [`portable_child`] runs as.
+    #[cfg(target_os = "linux")]
+    const PORTABLE_CHILD: &str = "LEGAIA_TEST_PORTABLE_CHILD";
+
+    /// Every file the game keeps on its own account, written the way it
+    /// writes it: only [`portable_mode_writes_nothing_outside_its_folder`]
+    /// runs it, from a program folder of its own.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn portable_child() {
+        use super::*;
+        if std::env::var_os(PORTABLE_CHILD).is_none() {
+            return;
+        }
+        let root = portable::root().expect("portable").to_path_buf();
+        let data = data_dir().unwrap();
+        let settings = settings_path().unwrap();
+        let mut s = LauncherSettings::default();
+        s.remember_disc(&root.join("discs/Legaia.bin"));
+        s.save(&settings).unwrap();
+        let text = std::fs::read_to_string(&settings).unwrap();
+        assert!(text.contains("disc = \"discs/Legaia.bin\""), "{text}");
+        assert_eq!(LauncherSettings::load(&settings).unwrap(), s);
+        let put = |p: PathBuf| {
+            assert!(p.is_absolute(), "{}", p.display());
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, b"x").unwrap();
+        };
+        std::env::set_current_dir(&data).unwrap();
+        for own in [OPTIONS_FILE, INPUT_FILE, GAME_LOG, INTERRUPTED_SAVE] {
+            put(data.join(own));
+        }
+        put(data.join(SAVES_DIR).join("memcard1.mcr"));
+        put(packs_dir().unwrap().join("a.lxpack"));
+        put(patched_dir().unwrap().join("a.bin"));
+        put(legaia_engine_session::party_override::cache_dir_in(&data).join("a"));
+        put(pipeline_cache_dir().unwrap().join("a"));
+        put(crate::window::player_screenshot::screenshot_dir().join("a.png"));
+        put(crate::window::netplay::NetRemembered::path().unwrap());
+        put(crate::window_placement::path().unwrap());
+        put(explorer_settings_path().unwrap());
+        assert_eq!(saves_left_behind(), None);
+    }
+
+    /// With `portable.txt` beside the programs, what the game writes stays
+    /// in the program folder: this test program, as the `legaia-engine` of an
+    /// unpacked archive, writes one of everything with an empty home folder,
+    /// which is empty still afterwards.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn portable_mode_writes_nothing_outside_its_folder() {
+        use legaia_app_theme::portable::{DATA_DIR, MARKER};
+        let top = tempfile::tempdir().unwrap();
+        let (root, home) = (top.path().join("Legaia"), top.path().join("home"));
+        let tools = root.join(legaia_app_theme::release_layout::TOOLS_DIR);
+        std::fs::create_dir_all(&tools).unwrap();
+        std::fs::create_dir(&home).unwrap();
+        std::fs::write(root.join(MARKER), b"").unwrap();
+        let exe = tools.join("legaia-engine");
+        std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        let mut cmd = std::process::Command::new(&exe);
+        cmd.args(["--exact", "launcher::tests::portable_child"])
+            .env(PORTABLE_CHILD, "1")
+            .env("HOME", &home)
+            .current_dir(&root);
+        for (var, _) in std::env::vars_os() {
+            let name = var.to_string_lossy();
+            if name.starts_with("XDG_") || name.starts_with("LEGAIA_ENGINE_") {
+                cmd.env_remove(&var);
+            }
+        }
+        let out = cmd.output().unwrap();
+        let log = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{log}");
+        assert!(log.contains("1 passed"), "the child ran nothing: {log}");
+        let names = |d: &std::path::Path| {
+            let mut v: Vec<_> = std::fs::read_dir(d)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&home), Vec::<String>::new());
+        assert_eq!(names(top.path()), ["Legaia", "home"]);
+        assert_eq!(
+            names(&root),
+            [
+                tools.file_name().unwrap().to_str().unwrap(),
+                DATA_DIR,
+                MARKER
+            ]
+        );
+        assert_eq!(names(&tools), ["legaia-engine"]);
+        assert_eq!(
+            names(&root.join(DATA_DIR)),
+            ["cache", "legaia-engine", "legaia-explorer", "screenshots"]
+        );
+    }
+
+    /// The desktop programs ask the platform for a per-user folder only in
+    /// the functions that ask [`legaia_app_theme::portable`] first (and in
+    /// the search for other emulators' cards, which reads). A new file kept
+    /// in the platform folder directly would leave a portable folder.
+    #[test]
+    fn per_user_folders_are_asked_for_in_one_place() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    let text = std::fs::read_to_string(&p).unwrap();
+                    let n = [
+                        "config",
+                        "data",
+                        "data_local",
+                        "cache",
+                        "state",
+                        "preference",
+                    ]
+                    .iter()
+                    .map(|k| text.matches(&format!("dirs::{k}_dir")).count())
+                    .sum::<usize>();
+                    if n > 0 {
+                        out.push(format!("{} {n}", p.file_name().unwrap().to_string_lossy()));
+                    }
+                }
+            }
+        }
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut found = Vec::new();
+        for c in [
+            "engine-shell",
+            "explorer",
+            "asset-viewer",
+            "updater",
+            "app-theme",
+        ] {
+            walk(&crates.join(c).join("src"), &mut found);
+        }
+        found.sort();
+        assert_eq!(
+            found,
+            // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
+            // card_finder_places and explorer_settings_path; Explorer's two
+            // engine folders and its settings file.
+            ["launch.rs 2", "launcher.rs 6", "settings.rs 1"],
+            "ask portable::dir first, then add the place here"
+        );
+    }
+
+    #[test]
+    fn saves_made_before_portable_mode_are_pointed_at() {
+        let top = tempfile::tempdir().unwrap();
+        let (old, new) = (top.path().join("old"), top.path().join("new"));
+        let left = || super::saves_left_in(&old, &new);
+        assert_eq!(left(), None);
+        std::fs::create_dir_all(old.join("saves")).unwrap();
+        assert_eq!(left(), None, "an empty folder is nothing left behind");
+        std::fs::write(old.join("saves/memcard1.mcr"), b"x").unwrap();
+        assert_eq!(left(), Some(old.join("saves")));
+        std::fs::create_dir_all(new.join("saves")).unwrap();
+        std::fs::write(new.join("saves/memcard1.mcr"), b"y").unwrap();
+        assert_eq!(left(), None, "the portable folder has saves of its own");
+    }
 
     /// The *Window size* step opens at the shape *Aspect* draws: 4:3 steps
     /// for the original picture or an unknown screen, the screen's own shape

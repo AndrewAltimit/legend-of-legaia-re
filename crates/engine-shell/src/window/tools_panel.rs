@@ -988,7 +988,7 @@ impl PlayWindowApp {
             world.mode,
             world.frame
         );
-        let (w, h) = self.win.surface_size();
+        let (w, h) = (self.win.renderer.as_ref()).map_or((0, 0), |r| r.presented_size());
         let log_text = self.session_log_text();
         let mut detail = vec![format!(
             "window {w}x{h}{}",

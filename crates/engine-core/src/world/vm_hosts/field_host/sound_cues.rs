@@ -66,6 +66,9 @@ impl FieldHostImpl<'_> {
         );
         if matches!(sub_op, 1 | 9) && hold == Some(BgmRequestHold::KeepAudio) {
             self.world.audio.bgm_script_paused = false;
+            if text_id == crate::world::BGM_PARK_SENTINEL {
+                self.world.audio.bgm_parked_over_track = self.world.field_bgm_source_open();
+            }
             self.world.audio.current_bgm = Some(text_id);
             self.world.audio.bgm_swap.cancel();
             self.world.pending_field_events.push(FieldEvent::Bgm {
@@ -103,6 +106,15 @@ impl FieldHostImpl<'_> {
             // onto loaded and leaves before the stage table (`0x80024558` ->
             // `0x8002458C`), so a later select's barrier has nothing to wait on.
             if hold == Some(BgmRequestHold::Park) {
+                // Inside the field init the slot is the one its close left
+                // empty: a start ahead of the park in the same slice never
+                // loaded. A walk's stage 2 empties it too (`0x80024648`),
+                // where no sub-op 9 holds the occupant for a commit.
+                let audio = &self.world.audio;
+                let emptied = audio.bgm_field_init_open
+                    || (audio.bgm_swap_in_flight() && !audio.start_pending_commit());
+                self.world.audio.bgm_parked_over_track =
+                    !emptied && self.world.field_bgm_source_open();
                 self.world.audio.bgm_swap.cancel();
             }
             self.world.audio.current_bgm = Some(text_id);
@@ -122,6 +134,7 @@ impl FieldHostImpl<'_> {
             if self.world.audio.start_pending_commit {
                 self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
                 self.world.audio.bgm_fade_vsyncs = 0;
+                self.world.audio.bgm_parked_over_track = false;
             }
             self.world.audio.start_pending_commit = false;
             // The release closes the slot's occupant (`FUN_80026520` at

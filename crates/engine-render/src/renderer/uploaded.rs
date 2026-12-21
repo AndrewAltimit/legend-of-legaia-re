@@ -679,6 +679,9 @@ pub enum RenderTarget<'a> {
     /// [`TextOverlay`]. Used by the dialog viewer / any UI mode that
     /// has no 3D scene to render.
     TextOnly(&'a TextOverlay<'a>),
+    /// [`Self::TextOnly`] with several overlays, drawn in order: a window
+    /// whose frame and text come off two atlases, with no scene behind it.
+    Overlays(&'a [&'a TextOverlay<'a>]),
     /// Screen-space 2D overlay frame (see [`crate::screen_overlay`]): clear
     /// to background, then draw a list of PSX `POLY_FT4` textured quads +
     /// flat quads in ordering-table order (back-to-front by OT index) with

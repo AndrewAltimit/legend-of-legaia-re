@@ -3540,3 +3540,73 @@ reason = "0265913c7 keys a vertical blank's notes in the blank itself, as the co
 changes = [
   ["states/evil_medallion_rage_battle/cast_core_corr", 0.9928, 0.9863],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The picture fills the window at every size (#706): the page draws a PSX-mode frame through the sharp-bilinear pass when the window is between two whole scales, two GL draws a frame, and a native text vertex carries its quad's texel bounds, 48 bytes for 32, which is most of the added kilobytes. The battle HUD names each of its pieces to the UI layout every frame so that a window moves whole (#705), which is the added battle allocations. The bundle grows by the loading window and the spar's refusal handling."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.92, 24.72],
+  ["counts/browser/cast/retail/gl_draws_per_frame", 19.77, 21.69],
+  ["counts/browser/town01/enhanced/wasm_bytes_per_frame", 54659, 54748],
+  ["counts/browser/town01/retail/gl_draws_per_frame", 33.24, 35.24],
+  ["counts/browser/town01/retail/wasm_bytes_per_frame", 63034, 63188],
+  ["counts/browser/world_map/retail/gl_draws_per_frame", 31.58, 33.58],
+  ["counts/browser/world_map/retail/wasm_bytes_per_frame", 34423, 34487],
+  ["counts/bundle/gzip_bytes", 8116133, 8131542],
+  ["counts/bundle/play_gzip_bytes", 5949920, 5963753],
+  ["counts/native/battle/enhanced/alloc_kb_per_frame", 458.9, 471.2],
+  ["counts/native/battle/enhanced/allocs_per_frame", 651.4, 677.3],
+  ["counts/native/battle/retail/alloc_kb_per_frame", 495.8, 498.4],
+  ["counts/native/summon_cast/enhanced/alloc_kb_per_frame", 522.9, 524.2],
+  ["counts/native/summon_cast/enhanced/allocs_per_frame", 657.3, 661.2],
+  ["counts/native/summon_cast/retail/alloc_kb_per_frame", 495.7, 498.4],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 876.6, 876.9],
+  ["counts/native/town01/enhanced/allocs_per_frame", 655.3, 655.5],
+  ["counts/native/world_map/enhanced/alloc_kb_per_frame", 703.0, 708.4],
+  ["counts/native/world_map/enhanced/allocs_per_frame", 967.2, 967.3],
+  ["counts/native/world_map/retail/alloc_kb_per_frame", 634.3, 639.2],
+]
+
+[[loosening]]
+file = "scripts/ci/pixel-reasons-baseline.json"
+reason = "New measurements, not a change to a picture: 155 stills and 225 films recorded in this change enter the register. No still that was already in it draws one pixel differently."
+changes = [
+  ["floors/stills/battle/unexplained", 15145, 15769],
+  ["floors/stills/unexplained", 27309, 27933],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "One offset is fitted to the whole recording, and the cast's keys no longer share one. Against the same cast on retail's own steps the nineteen key-ons stood 38 vsyncs off in all and now stand 24 off, the three of the impact 3 early and now exact; the cast without its score rose .9288 to .9907. The console clock's one-off work moved them."
+changes = [
+  ["states/party_battle_vahn_hyper_elbow_pre/cast_corr", 0.9445, 0.7031],
+]
+
+[[loosening]]
+file = "scripts/ci/cue-differential-baseline.json"
+reason = "The pass reads one state a formation, the first by label, and newly recorded states of the same formations sort before these. Run by name, all 23 still read alike, 3164 of 3164 rows."
+changes = [
+  ["battle/battle_cave01_blue_piura_strike/differing", 0, "absent"],
+  ["battle/battle_deene_lapis_lapis_wave_mid_cast/differing", 0, "absent"],
+  ["battle/battle_deroa_jette_clone_mid_cast/differing", 0, "absent"],
+  ["battle/battle_dohaty_dohati_chaos_breath_mid_cast/differing", 0, "absent"],
+  ["battle/battle_garmel_zeto_big_wave_mid_cast/differing", 0, "absent"],
+  ["battle/battle_jagaroom_van_saryu_earthquake_mid_cast/differing", 0, "absent"],
+  ["battle/battle_jou_puera_v3_death_game_mid_cast/differing", 0, "absent"],
+  ["battle/battle_jouind_gilium_lv3_strike/differing", 0, "absent"],
+  ["battle/battle_kor_gaza_165_astral_slash_mid_cast/differing", 0, "absent"],
+  ["battle/battle_kor_shade_fatal_decision_mid_cast/differing", 0, "absent"],
+  ["battle/battle_korb2_mage_strike/differing", 0, "absent"],
+  ["battle/battle_noaru_songi_chaos_flare_mid_cast/differing", 0, "absent"],
+  ["battle/battle_retona_songi_hyper_crush_mid_cast/differing", 0, "absent"],
+  ["battle/battle_rikuroa_caruban_fire_breath_mid_cast/differing", 0, "absent"],
+  ["battle/battle_ropeway_party_gala_flying_knee_late/differing", 0, "absent"],
+  ["battle/battle_rugi_rogue_element_change_mid_cast/differing", 0, "absent"],
+  ["battle/battle_taiku_zora_dark_typhoon_mid_cast/differing", 0, "absent"],
+  ["battle/battle_teien_berserker_spore_gas_mid_cast/differing", 0, "absent"],
+  ["battle/battle_tower_nighto_v2_strike/differing", 0, "absent"],
+  ["battle/battle_tunnelc_xain_bloody_horns_2_mid_cast/differing", 0, "absent"],
+  ["battle/battle_vozz_viguro_strike/differing", 0, "absent"],
+  ["battle/evolved_0x90_midcast/differing", 0, "absent"],
+  ["battle/player_steal_skeleton_banner/differing", 0, "absent"],
+]

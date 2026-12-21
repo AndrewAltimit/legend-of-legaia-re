@@ -106,7 +106,9 @@ impl PlayWindowApp {
                 self.panel_wheel(rows);
             }
             Ui::Drag { dx, dy, .. } => {
-                let k = DRAG_REFERENCE_WIDTH / self.win.surface_size().0.max(1) as f32;
+                // The drag is in window pixels, whatever the frame is laid out in.
+                let w = (self.win.renderer.as_ref()).map_or(1, |r| r.presented_size().0);
+                let k = DRAG_REFERENCE_WIDTH / w.max(1) as f32;
                 self.orbit_drag(dx * k, dy * k);
             }
             Ui::Settings | Ui::Back => {

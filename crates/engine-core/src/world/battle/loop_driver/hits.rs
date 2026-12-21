@@ -1804,9 +1804,9 @@ impl World {
 
     /// Keep the block roll's two approach terms in step with the action SM.
     /// State `0x14` seeds `ctx[+0x6D2]` from the facings it just set
-    /// (`0x801E3068..0x801E30C8`), and every pass state `0x19` spends
-    /// walking adds the frame step to `ctx[+0x6D4]` (`0x801E35DC..
-    /// 0x801E35EC`, the stall arm) - by the SM pass's step
+    /// (`0x801E3068..0x801E30C8`), and every pass of the walk-in, `0x19`'s or
+    /// the monster chain's `0x15..=0x18`, adds the frame step to
+    /// `ctx[+0x6D4]` (`0x801E35CC..0x801E35EC`) - by the SM pass's step
     /// ([`World::battle_sm_frame_dt`]), so the term counts the walk's vsyncs
     /// whatever the cadence. One a pass on retail's cadence, it counted a
     /// third of them at step `3`.
@@ -1834,9 +1834,26 @@ impl World {
             let diff = a.battle.facing_angle.wrapping_sub(t.battle.facing_angle) & 0xFFF;
             let folded = if diff < 0x800 { 0x1000 - diff } else { diff };
             self.battle.attack_ramp = (folded - 0x800) as i16;
-        } else if pre_state == ActionState::AttackShortStep.as_byte()
-            && !matches!(out, StepOutcome::Transition { .. })
-        {
+            return;
+        }
+        // The arm at `0x801E35CC` is where every pass of the monster walk-in
+        // ends as well: `0x15` and `0x16` leave through it whether they wait
+        // or move on (`j 0x801e35cc` at `0x801E3358`, `j 0x801e35d0` at
+        // `0x801E34B0`), `0x17` and `0x18` only while their clip has not
+        // committed (`bne a0,v1,0x801e35cc` at `0x801E34EC` / `0x801E3540`).
+        let moved_on = matches!(out, StepOutcome::Transition { .. });
+        let adds = [ActionState::AttackWindup, ActionState::AttackAdvance]
+            .iter()
+            .any(|s| s.as_byte() == pre_state)
+            || !moved_on
+                && [
+                    ActionState::AttackCloseRange,
+                    ActionState::AttackStrike,
+                    ActionState::AttackShortStep,
+                ]
+                .iter()
+                .any(|s| s.as_byte() == pre_state);
+        if adds {
             let step = self.battle_sm_frame_dt();
             self.battle.guard_ramp = self.battle.guard_ramp.wrapping_add(step);
         }

@@ -58,6 +58,8 @@ mod geometry;
 mod headless;
 #[path = "window/hud.rs"]
 mod hud;
+#[path = "window/load_screen.rs"]
+mod load_screen;
 #[path = "window/menu_draws.rs"]
 mod menu_draws;
 #[path = "window/minigames.rs"]
@@ -65,13 +67,13 @@ mod minigames;
 #[path = "window/mobile.rs"]
 mod mobile;
 #[path = "window/netplay.rs"]
-mod netplay;
+pub(crate) mod netplay;
 #[path = "window/pack_reload.rs"]
 mod pack_reload;
 #[path = "window/panel_mouse.rs"]
 mod panel_mouse;
 #[path = "window/player_screenshot.rs"]
-mod player_screenshot;
+pub(crate) mod player_screenshot;
 #[path = "window/record.rs"]
 mod record;
 #[path = "window/run.rs"]
@@ -133,7 +135,7 @@ pub(crate) use geometry::{
 // the browser play page) rather than forking the kernel per host.
 pub use entry_bench::cmd_entry_bench;
 pub use gamepad::{GamepadHost, GamepadPoll};
-pub use headless::HeadlessPlayWindow;
+pub use headless::{HeadlessPlayWindow, OcclusionView};
 pub(crate) use legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane as build_battle_ground_grid;
 pub use run::cmd_play_window;
 use run::{PlayWindowLaunch, assemble_play_window};

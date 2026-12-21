@@ -218,3 +218,38 @@ fn a_gates_keys_are_the_states_with_the_acting_seats_spent() {
         .collect();
     assert_eq!(keys, [310, 77, 0]);
 }
+
+/// A film's gate stands up a member the lead-in felled and the capture holds
+/// alive. A member alive on both sides, one the capture holds down and a
+/// monster are left on the replay's bars.
+#[test]
+fn a_felled_member_the_capture_holds_alive_stands_up() {
+    let seed = |slot, hp| BarSeed {
+        slot,
+        hp,
+        mp: 7,
+        hp_max: None,
+        mp_max: None,
+        ground: None,
+        facing: None,
+        defeat_lanes: None,
+        status: 0,
+        init_key: None,
+        heal_latch: false,
+        gauge: None,
+        split_name: Default::default(),
+    };
+    let mut world = legaia_engine_core::world::World::new();
+    world.enter_battle(3, 1);
+    for (slot, hp) in [(0, 0), (1, 50), (2, 0), (3, 0)] {
+        world.actors[slot].battle.hp = hp;
+    }
+    revive_felled_party(
+        &mut world,
+        &[seed(0, 213), seed(1, 900), seed(2, 0), seed(3, 400)],
+    );
+    let hp: Vec<u16> = world.actors[..4].iter().map(|a| a.battle.hp).collect();
+    assert_eq!(hp, [213, 50, 0, 0]);
+    assert_eq!(world.actors[0].battle.liveness, 213);
+    assert_eq!(world.actors[0].battle.mp, 7);
+}

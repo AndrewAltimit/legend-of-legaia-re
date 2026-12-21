@@ -186,7 +186,11 @@ fn scene_light_shadow(idx: u32, world_pos: vec3<f32>) -> f32 {
 // keep_probability` (kept in lockstep by that module's tests).
 // `frag_w` is `@builtin(position).w` = 1/clip_w, so `1/frag_w` is the
 // fragment's view-space depth (same recovery as `cue_ramp_ir0`).
-fn occl_keep(frag_px: vec2<f32>, frag_w: f32) -> f32 {
+//
+// `word` is the draw's `flags.z`: a mesh with ground or a roof in it opens
+// only `OCCL_BODY_FRAC` of the circle.
+const OCCL_BODY_FRAC: f32 = 0.22;
+fn occl_keep(frag_px: vec2<f32>, frag_w: f32, word: f32) -> f32 {
     // `.w` is the host's eased fade strength (0..1): 0 = off (identity),
     // fractional values blend the geometric keep toward 1.0 so the
     // screen-door dissolves in/out with the visibility gate.
@@ -199,7 +203,8 @@ fn occl_keep(frag_px: vec2<f32>, frag_w: f32) -> f32 {
         return 1.0;
     }
     let d = distance(frag_px, sl.occl_focus.xy);
-    let r = sl.occl_params.x;
+    let share = select(1.0, OCCL_BODY_FRAC, (word % 2.0) > 1.25);
+    let r = sl.occl_params.x * share;
     if (d >= r) {
         return 1.0;
     }
@@ -213,7 +218,7 @@ fn occl_keep(frag_px: vec2<f32>, frag_w: f32) -> f32 {
     if (lift <= 0.0) {
         return 1.0;
     }
-    let t = smoothstep(r - sl.occl_params.w, r, d);
+    let t = smoothstep(r - sl.occl_params.w * share, r, d);
     return mix(1.0, mix(sl.occl_params.y, 1.0, t), s * lift);
 }
 
@@ -284,7 +289,7 @@ fn mood_window() -> f32 {
 
 // Camera-occlusion fade stub: the single-mesh pipelines carry no scene
 // focus (group 2 is absent from their layouts), so every fragment keeps.
-fn occl_keep(frag_px: vec2<f32>, frag_w: f32) -> f32 {
+fn occl_keep(frag_px: vec2<f32>, frag_w: f32, word: f32) -> f32 {
     return 1.0;
 }
 

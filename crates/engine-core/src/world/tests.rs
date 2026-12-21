@@ -320,7 +320,7 @@ fn gimard_spell_def() -> legaia_engine_battle::spells::SpellDef {
 
 mod actor_alloc_init;
 mod ambient_heading_adopt;
-mod battle_anim;
+pub(in crate::world) mod battle_anim;
 mod battle_ap_carry;
 mod battle_arts_list;
 mod battle_arts_target_raise;

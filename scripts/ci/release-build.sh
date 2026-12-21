@@ -526,6 +526,11 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     # shellcheck disable=SC2088 # a literal ~ for the reader, not an expansion
     printf '~/.local/share/legaia-engine; on Windows %%APPDATA%%\\legaia-engine;\n'
     printf 'on macOS ~/Library/Application Support/legaia-engine).\n\n'
+    printf 'To keep them in this folder instead, put an empty file named portable.txt\n'
+    printf 'beside this one and start the game again. Everything then goes into a\n'
+    printf 'portable-data folder here, and an update leaves both alone. Saves you\n'
+    printf 'already have stay in the folders above; copy the saves folder over to go\n'
+    printf 'on with them. This folder must be one you can write to.\n\n'
     printf 'CONTROLS (keyboard; a gamepad works too, by button position)\n\n'
     printf '    Arrow keys     D-pad\n'
     printf '    Z / S / A / X  Cross / Circle / Triangle / Square\n'

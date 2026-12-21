@@ -152,7 +152,7 @@
   <ul class="bullets">
     <li id="where-the-save-rows-pad-route-is">The Save row of the pause menu is available only where a per-scene flag allows it, which across the disc is only on the three kingdom world maps. Elsewhere the player saves at a save point, whose script opens the card screen directly.</li>
     <li>Load and Save first close the pause menu's windows, which takes twelve frames, and then open the card screen. The pills are black on the first frame when the screen is opened this way, because their fade value has not been set yet. A second Save or Load in the same menu does not show this.</li>
-    <li>Continue is run by the title screen rather than by the pause menu, so nothing in a field scene can block it. Its pills fade in, and backing out returns to the title. In the port it is one shared screen, <code>ContinueScreen</code>.</li>
+    <li>Continue is run by the title screen rather than by the pause menu, so nothing in a field scene can block it. Its pills fade in, and backing out returns to the title. In the port it is one shared screen, <code>ContinueScreen</code>. When the save's scene will take long to enter, the port shows its <a href="boot-internals.html#loading-window">loading window</a> after "Load successful.", with the title theme still playing.</li>
     <li>The field darkens before the pause menu opens, with two soft-edged bands that close from the top and bottom of the screen, one step every game frame (<code>FUN_8003479C</code>, driven by the session <code>FUN_801ED308</code>).</li>
   </ul>
   <h3 id="rules-card">Reading the card</h3>

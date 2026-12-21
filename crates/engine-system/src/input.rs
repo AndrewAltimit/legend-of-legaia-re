@@ -334,6 +334,20 @@ impl InputState {
         self.pad_prev = self.pad;
     }
 
+    /// Make `mask` this frame's whole pad edge, whatever the player holds, and
+    /// drop the pump's 32-vsync held window with it.
+    ///
+    /// The sparring tutorial's synthetic Cancel: the hook's countdown clears
+    /// the three pad masks (`0x801F7240..0x801F726C`) and, on its expiry,
+    /// stores the cancel mask over the press word (`0x801F72A4`).
+    ///
+    /// REF: FUN_801F6B70
+    pub fn inject_press(&mut self, mask: u16) {
+        self.pad_prev = self.pad & !mask;
+        self.pad |= mask;
+        self.retail.held_32 = 0;
+    }
+
     /// Set the left analog stick position. Axes are signed bytes with the
     /// PSX range `[-127, 127]`.
     pub fn set_lstick(&mut self, axes: (i8, i8)) {

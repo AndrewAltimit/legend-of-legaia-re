@@ -22,7 +22,7 @@
   <p class="provenance"><code>OptionsState::lighting_time_of_day</code>, default <code>auto</code>. Key <code>F8</code> cycles it; the launcher's Time of day row and the page's time-of-day selector.</p>
 
   <h4 id="knob-see-through-walls">See-through walls</h4>
-  <p>This is the camera-occlusion fade. When a ray-cast test finds the character completely hidden, the meshes between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. Nothing fades while the character is partly visible. Retail relies on authored camera framing instead and can bury the player.</p>
+  <p>This is the camera-occlusion fade. When a ray-cast test finds the character completely hidden, the meshes between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. A wall opens wide; a cliff, ledge or roof opens only around the character, so its ground stays. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. Nothing fades while the character is partly visible. Retail relies on authored camera framing instead and can bury the player.</p>
   <p>The fade is off while a script record holds the player and its shot (<a href="renderer.html#camera-occlusion-fade-see-through-walls-enhancement">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
   <p class="provenance"><code>Renderer::set_occlusion_fade</code>, persisted as <code>OptionsState::occlusion_fade</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>F4</code> on both hosts; <code>--no-occlusion-fade</code> disables for the session; the "See-through walls" row and checkbox.</p>
 
@@ -226,7 +226,7 @@
     <li>while a door's, a battle's or a New Game's field init loads the scene;</li>
     <li>while the Baka Fighter cabinet loads its next opponent.</li>
   </ul>
-  <p>Off runs them as the captures measure them, a door's departure included. See <a href="save-screen.html#outer-dispatcher-fun_801dc6b4">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
+  <p>Off runs them as the captures measure them, a door's departure included, and leaves out the <a href="boot-internals.html#loading-window">loading window</a>. See <a href="save-screen.html#outer-dispatcher-fun_801dc6b4">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
   <p class="provenance"><code>World::toggles.skip_load_holds</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. The Skip loading pauses row; off = <code>--load-pauses</code>.</p>
 
   <h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4>

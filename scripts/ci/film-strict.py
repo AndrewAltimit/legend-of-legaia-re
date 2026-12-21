@@ -60,7 +60,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
-GATE_SETS = ("seru", "enemy", "arts", "strike", "item")
+GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction")
 # Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read
 # from (a double hit, a floor ring, a death, a spun backdrop); `--sets strike` films all 170.
 GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
@@ -77,7 +77,7 @@ GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
 # Where a film whose line names no recording (`--retail-from`) keeps its own.
 RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail")
 # The shell's settings a film may see; any other would reach the engine and void the score.
-KEPT_ENV = ("LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_EXTRACTED_DIR", "LEGAIA_SAVES_LIBRARY")
+KEPT_ENV = ("LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_EXTRACTED_DIR", "LEGAIA_SAVES_LIBRARY")
 MARGIN = 0.002
 # How far past a film's worst moment a new one may rank.
 NEW_MOMENT = 0.05

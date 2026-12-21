@@ -63,6 +63,25 @@ dance: the READY counter at the state's own value, with no display lag, since th
 film pairs RAM words). It runs the dance's venue step after every tick, as both
 play hosts do, so the camera track moves.
 
+## The clips column
+
+`--voices` also logs every CD-XA clip start, the announcers' lines: retail's side is a breakpoint
+on the clip starter `FUN_8003D53C`, written as `<slot>:<channel>:<dur>`, and the engine's the
+requests the hosts' audio director received. For that the engine side runs behind the director
+(`LEGAIA_RC_MINIGAME_FILM_AUDIO`), with the steps both play hosts take each frame, and writes two
+columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how many ring cues came
+due and started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
+`film-sound.json`.
+
+Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
+and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
+is a report only, because retail's `play` is the field source's while a minigame's own track sits on
+another. It shows how a minigame is left. On retail the venue's score plays on through the return's
+load and the field's track starts from its head at the end of it: `285` vsyncs after the pond's
+overlay goes, `215` before the hall's own script runs after a dance. The port keeps the departure
+scene loaded under the minigame, so its return has no load and the field's track starts from its
+head at once.
+
 ## Reading it
 
 Both sides are cut into game frames and paired on the minigame's own key: for the
@@ -227,6 +246,41 @@ Cross of the train (`20` vsyncs) at an exchange whose press lands in a frame
 paced at step `3`: the press-to-commit edge there is marginal on retail's side,
 so a residual of one press cycle at such an exchange is not by itself a port
 defect.
+
+<a id="the-sound-set"></a>
+
+## The sound set
+
+[`film-sets/minigame-sound.txt`](../../scripts/ci/film-sets/minigame-sound.txt) names one or more
+films a minigame, each recorded with `--voices`, and
+[`minigame-sound-films.py`](../../scripts/ci/minigame-sound-films.py) runs them:
+
+```bash
+scripts/ci/minigame-sound-films.py --iso <scratch disc> --out captures/films/minigame-sound
+scripts/ci/minigame-sound-films.py --check --out target/minigame-sound    # engine side, then the baseline
+scripts/ci/minigame-sound-films.py --propose /tmp/ms.json
+```
+
+The retail side is cached under `captures/film-retail/minigame-sound/`. The engine side takes about
+a second a film and opens no window. A row holds, for the cue ring, the direct voices and the
+clips, the calls retail made, how many the engine paired in order, how far the pairs' offsets
+spread about the film's own, and the calls only the engine makes; and the `silent` count. `--check`
+holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
+
+| Film | What it holds |
+|---|---|
+| `baka` | the title, two rounds and the ladder: 44 cues, and all 9 announcer lines, within `6` vsyncs |
+| `slots`, `slots_picker` | the motor's keys and releases, the reel stops, the tally, the menu: every call on one offset |
+| `dance`, `dance_idle` | the count-in, a pressed song with its stings, a song with no press: every call on one offset |
+| `hub` | the Muscle Dome's Welcome line |
+| `fishing_reel`, `fishing_break` | the pond on retail's own frames: each creak, key and release of the reel within a vsync |
+| `fishing_catch` | the hook, the lift and the plate, the engine on its own clock |
+| `fishing_menu` | the pond's menu and the prize list |
+
+The two fishing replays stop ahead of the frame the pond's `rand()` stream parts on: from vsync
+`1249` of the recorded catch retail draws a fourth word on seven frames in a row where the port
+draws three. In `fishing_catch` the fight runs on the port's own pace, so its reel calls pair only
+in part and it holds two more creaks than retail's.
 
 ## Adding a minigame
 

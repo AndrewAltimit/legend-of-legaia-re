@@ -1219,24 +1219,20 @@ impl PlayWindowApp {
         self.remember_switch(|s| s.psx_render = on);
     }
 
-    /// A clean window's frame target for its size: its own surface, or the
-    /// next whole step of the stage when the window is just short of it
-    /// (`legaia_engine_render::fill_target_for`), so a 960x720 window a
-    /// small screen clamps to 960x699 shows the 3x frame shrunk to fit
-    /// instead of the 2x one with black around it. PSX mode keeps its
-    /// 320x240 target. With *Pixel-exact scaling* on
-    /// (`OptionsState::integer_scale`) there is no shrink: the frame draws
-    /// at the window's size, where the stage rect
-    /// (`legaia_engine_ui::pause_menu::stage_transform`) is already the
-    /// largest whole step that fits, black around it.
+    /// Fit the frame to the window: PSX mode's 240-line target or a fixed
+    /// render scale's, presented over the largest rect of its shape; or, at
+    /// the window's own size, the layout that spreads the stage over it
+    /// ([`Self::wanted_layout`]).
     pub(super) fn fit_frame_target(&mut self) {
         let Some((w, h)) = self.win.renderer.as_ref().map(|r| r.presented_size()) else {
             return;
         };
         let want = self.wanted_frame_target((w, h));
+        let layout = self.wanted_layout((w, h));
         let Some(r) = self.win.renderer.as_mut() else {
             return;
         };
+        r.set_layout_size(layout);
         if r.native_resolution() != want {
             r.set_native_resolution(want);
             if let Some((tw, th)) = want {

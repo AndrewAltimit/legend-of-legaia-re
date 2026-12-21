@@ -158,7 +158,7 @@ sides, the breadcrumb trail and the acting member's plaque take the top left
 and the target plaque the top right; everything else - the middle panel, the
 active-member bar and its AP plate, the command ring and round prompt, the
 item and magic windows over the panels, the intro names - scales about the
-stage centre as one composition (layout rule names: `banner`, `top-left`,
+stage centre as one composition (layout rule names: `prompt`, `banner`, `top-left`,
 `top-right`, `panel-left`, `panel-right`, `centre`), so the item window's description box still
 sits on the panels (its gradient is 1-pixel rows in 32-pixel tiles, pieces
 that only one shared anchor keeps together). The message banner across
@@ -168,7 +168,16 @@ border runs and glyphs abut rather than overlap, so joined from the draws
 it fell apart into runs and the top row's two rules took its halves to the
 frame's two sides; the HUD builder names it as one piece instead
 (`battle_hud_chrome::message_banner_glide`, a glide whose two seats are the
-banner's own, so its slide from above the stage rides along). The outer panels grow from the
+banner's own, so its slide from above the stage rides along). Every other
+piece of the HUD is named to the layout the same way, by the draws its
+builder made for it: the trail's tabs, the plaques, the bar, the roster
+panels (`name_pieces`), the command chips (`battle_command_ui::chip_glides`)
+and the arts entry's direction chips. Named by where they stand, two pieces
+that crossed in a slide took each other's caps. The sparring tutorial's
+prompts and Koru's strip are sized to their text, so they go by the row they
+stand on rather than by their width (`Glide::spanning`): a prompt on the top
+row takes the `prompt` rule, against the frame's top left margin where the
+trail stands, and one at the foot scales with the centre. The outer panels grow from the
 middle row too, level with the middle one. The field readout's plates spread like the roster panels.
 Message windows (the dialogue reading box, choice windows, notices, the
 post-battle report) stay centred and grow from the nearer edge: down from the
@@ -186,6 +195,10 @@ are drawn an eighth larger and parted fully to the edges, so the larger
 columns clear each other - but only where the surface is tall enough for the
 whole screen at that scale inside the safe margin: such a group
 (`fit_height`) drops its scale whole, and takes its unscaled pull, otherwise.
+The battle HUD, the menu, the shops and the save screen drop it as well on a
+picture the whole stage does not fit the width of at that scale
+(`fit_width`): an upright window or phone, where the scaled columns stood
+over each other.
 The test counts a full page's height (`MENU_SCREEN_ROWS`) whatever is open, so
 the shorter root list never stands at a larger scale than the pages it opens:
 at 1080 lines every menu screen is an eighth larger, at 720 and 1440 none is.
@@ -208,6 +221,19 @@ menu's columns for those frames they jumped as the slide ended. The title's
 Continue screen is the same composition under the same rule; the title art
 behind it keeps the stage. The arts chain editor,
 one large window, keeps the centre and takes the menu's scale where it fits.
+
+**Checking a placement.** `ui_layout::audit` compares a frame's draws before
+and after the layout, index for index. Quads the builders drew edge to edge
+must still share the edge, the glyphs of a line must keep their spacing, a
+glyph must stand on the plate it stood on, windows that stood apart must not
+overlap, and what was on the stage must be in the picture. No rule in it names
+a window. `crates/engine-shell/tests/window_integrity_disc.rs` plays the
+sparring tutorial with every refused choice, full battles with sealed arms and
+no MP, the pause menu, the shops, the minigames and the field's windows on
+random presses, and runs the check on every new screen under both presets at
+thirteen surface sizes from 21:9 to upright, and on every sliding frame at
+one of them. It also looks for seams, a gap under a stage pixel between pieces
+drawn edge to edge.
 
 **Wider list windows.** Where the frame has room, the Items and Magic list
 windows (ids 15 and 18) grow a column: `MenuRects::with_list_columns`
@@ -371,7 +397,7 @@ mid-screen to the frame's top edge.
 **Layout files.** A `LayoutFile` (`ui_layout.toml`) gives a modder the
 rules: under `[wide]` and `[wide_large]`, any group it names
 (`battle`, `field_hud`, `dialogue`, `menu`, `shop`, `save`, each with `join`,
-`fit_height` and its `[[...rules]]`) replaces that group's shipped rules,
+`fit_height`, `fit_width` and its `[[...rules]]`) replaces that group's shipped rules,
 and a group it leaves out keeps them. An unknown preset or group is refused
 (`LayoutFile` and `SpecPatch` deny unknown fields); an unknown key inside a
 group or rule is read past, and `LayoutFile::ignored_keys` names it for the

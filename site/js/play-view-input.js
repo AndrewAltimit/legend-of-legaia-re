@@ -16,6 +16,33 @@
 
     /* ---------- input ---------- */
 
+    /* Drop every press while `on`. Turning it off leaves the keys in `down`,
+     * and any controller button held now, out of the pad until released. */
+    holdPad(on, down) {
+      this.padHeldOff = on;
+      if (down) for (const k of down) this.padStale.add(k);
+      this._dropHeldOffPad();
+    }
+
+    _dropHeldOffPad() {
+      if (!this.padHeldOff && !this.padStale.size) return;
+      if (this.padHeldOff) {
+        for (const k of this.held) this.padStale.add(k);
+        this.held.clear();
+        this.pulse.clear();
+      } else {
+        for (const k of this.padStale) {
+          /* A controller button is let go when the poll stops asserting it;
+           * a key when its keyup lands (`_attachInput`), because a held key's
+           * auto-repeat only puts it back now and then. */
+          if (k.startsWith('Gamepad:') && !this.held.has(k)) { this.padStale.delete(k); continue; }
+          this.held.delete(k);
+          this.pulse.delete(k);
+        }
+      }
+      this._repack();
+    }
+
     _attachInput() {
       /* `F11`: the stage full screen on or off, the native window's
        * `fullscreen_key`. The browser's own `F11` fills the screen with the
@@ -65,7 +92,7 @@
          * not in the native window, whose menu edges are `pad & !prev_pad`
          * and never repeat. */
         if (down) { this.held.add(e.code); if (!e.repeat) this.pulse.add(e.code); }
-        else this.held.delete(e.code);
+        else { this.held.delete(e.code); this.padStale.delete(e.code); }
         this._repack();
       };
       this._onDown = (e) => onKey(e, true);

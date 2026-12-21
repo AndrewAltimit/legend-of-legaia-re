@@ -1387,6 +1387,13 @@ it. Both hosts run it as one `engine-session::title_continue::ContinueScreen`
 over `SaveSelectSession::title_continue`; a backed-out Continue returns to
 the title card.
 
+Behind "Load successful." a play host may show the
+[loading window](boot.md#loading-window) until the scene is ready. It opens only when
+the entry is expected to be long, after the card screen has closed, so retail's "Now
+Loading" panel and result line play in full and appear once. The title theme then
+plays on under it (`ContinueScreen::carry_music`) instead of fading out with the
+result line.
+
 Continue is live on every title, as in retail: the row is picked whatever the
 rack holds, and the save screen it opens reports each port's blocks (an empty
 rack shows empty blocks, and Circle backs out). Both hosts open every title

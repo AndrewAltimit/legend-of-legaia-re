@@ -154,11 +154,11 @@ impl World {
     /// half the flow-edge dispatch (`BattleState::set_battle_flow`) cannot carry:
     /// the `ctx[+0x6B4]` countdown section, which runs on every hook frame.
     ///
-    /// Only the completion tail arms the countdown in the engine
-    /// ([`legaia_engine_battle::battle_tutorial::BattleTutorial::arm_countdown`]), so this
-    /// is idle until the fourth lesson is done; then it holds the fight until
-    /// the countdown runs out (or a press lands with the sign-off box gone),
-    /// and its expiry is the fight's exit arm.
+    /// Two things arm the countdown
+    /// ([`legaia_engine_battle::battle_tutorial::BattleTutorial::arm_countdown`]): a
+    /// choice the lesson refuses, whose expiry is a Cancel press on the
+    /// refused surface, and the completion tail after the fourth lesson, whose
+    /// expiry is the fight's exit arm. Either is cut short by a press.
     pub(in crate::world) fn run_sparring_hook_frame(&mut self) {
         use legaia_engine_battle::battle_tutorial::{COMPLETION_FADE, CountdownTick};
         // The completion tail runs on every hook frame, not only on a flow
@@ -199,7 +199,18 @@ impl World {
             self.input.clear_edges();
             return;
         }
-        let pad_edge = std::mem::take(&mut self.battle.sparring_countdown_press);
+        // The arts cursor drops a cancel while the last arrow's pennant still
+        // glides (`beq s4,zero` at `0x801D2304`), which outlasts the cursor's
+        // own landing by a few frames. Read to the letter, retail loses the
+        // injected cancel of a press made inside them, and the next confirm
+        // commits the refused string. The port keeps such a press for the
+        // first pass that can take the cancel: a refusal always refuses.
+        let cancel_lost = self
+            .battle
+            .arts_input
+            .as_ref()
+            .is_some_and(|s| s.cancel_held());
+        let pad_edge = !cancel_lost && std::mem::take(&mut self.battle.sparring_countdown_press);
         let Some(tut) = self.battle.tutorial.as_mut() else {
             return;
         };
@@ -212,15 +223,16 @@ impl World {
         self.input.clear_edges();
         match t {
             CountdownTick::Idle | CountdownTick::Holding => {}
-            // A wrong-lesson rewind's countdown ran out: retail re-injects
-            // the cancel mask here, which backs the player out of the
-            // rejected surface, and the cancel's sub-draw step drains the
-            // rewind's prompt. The engine reopened the command menu at the
-            // rewind itself, so the drain is what is left; the reopened
-            // surface's own prompt registers behind it.
+            // A wrong-lesson rewind's countdown ran out (or a press cut it):
+            // retail re-injects the cancel mask as this pass's press
+            // (`0x801F729C..0x801F72A4`), which backs the player out of the
+            // refused surface by the surface's own cancel arm, and that
+            // edge's hook raises the prompt of the surface it lands on.
             CountdownTick::Rewind => {
                 self.battle.tutorial_standing = None;
                 self.battle.tutorial_standing_wait = None;
+                self.input
+                    .inject_press(legaia_engine_system::input::PadButton::Circle.mask());
             }
             CountdownTick::Close => {
                 // `0x801F72B4..0x801F72C0`: phase 3, the teardown staging.

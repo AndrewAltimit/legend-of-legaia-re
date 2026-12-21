@@ -444,8 +444,9 @@ class TmdRenderer {
    * those links are done, when `new TmdRenderer(canvas)` waits on nothing
    * they cover; null with no WebGL2. A second call starts nothing new. The
    * constructor takes the same context and programs, so what it builds is
-   * the same. */
-  static startPrewarm(canvas) {
+   * the same. `passes` are pass classes whose programs the first frame needs
+   * as well (each a `static start(gl)`). */
+  static startPrewarm(canvas, passes) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
     if (!gl) return null;
     if (gl.__parallelCompile === undefined) {
@@ -455,8 +456,38 @@ class TmdRenderer {
       startProgram(gl, VS_SRC, FS_SRC),
       startProgram(gl, GLOW_VS_SRC, GLOW_FS_SRC),
       startProgram(gl, OCEAN_VS_SRC, OCEAN_FS_SRC),
+      ...(passes || []).flatMap((p) => p.start(gl)),
     ];
     return () => progs.every((p) => programLinked(gl, p));
+  }
+
+  /* Queue the scene program's first draw, a triangle of no size, and answer a
+   * function that says whether the GPU process is through it. Some drivers
+   * compile at a program's first draw, not at its link, and a frame that then
+   * asks the context anything waits for that on the main thread. */
+  startFirstDraw() {
+    const gl = this.gl, p = this.program;
+    const INT = [gl.INT, gl.INT_VEC2, gl.INT_VEC3, gl.INT_VEC4];
+    const UINT = [gl.UNSIGNED_INT, gl.UNSIGNED_INT_VEC2, gl.UNSIGNED_INT_VEC3, gl.UNSIGNED_INT_VEC4];
+    gl.useProgram(p);
+    gl.bindVertexArray(null);
+    /* An unbound integer attribute needs an integer value to draw at all;
+     * each is put back as it was. */
+    const were = [];
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) - 1; i >= 0; i--) {
+      const { name, type } = gl.getActiveAttrib(p, i);
+      const loc = gl.getAttribLocation(p, name);
+      if (loc < 0 || !(INT.includes(type) || UINT.includes(type))) continue;
+      const was = gl.getVertexAttrib(loc, gl.CURRENT_VERTEX_ATTRIB);
+      if (was instanceof Float32Array) were.push([loc, was]);
+      if (INT.includes(type)) gl.vertexAttribI4i(loc, 0, 0, 0, 0);
+      else gl.vertexAttribI4ui(loc, 0, 0, 0, 0);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    for (const [loc, was] of were) gl.vertexAttrib4fv(loc, was);
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
   }
 
   constructor(canvas) {

@@ -102,6 +102,32 @@ so the recording holds no call and its `voice` row reads `0` of `0` against the 
 The Acid Slime's film of the same spell pairs `0x141`. Scoring the Green Slime's own film needs a
 state of that fight saved a frame earlier, ahead of the `0x70` band's first pass.
 
+<a id="the-arts-voices"></a>
+
+### The arts' voices
+
+[`film-sets/arts-voice.txt`](../../../scripts/ci/film-sets/arts-voice.txt) films every party art of
+the arts set again from `--sfx-callers` recordings, so the report also pairs the art's shout, the
+Super and Miracle fanfares and the lines a clip's own cue track starts. The recordings are under
+`captures/film-retail/arts-voice/`.
+
+The clip is paired by its id, which holds the channel, so a shout matches only where the port picked
+retail's take. The pick is a draw from the shared `rand()` stream. Where a pair fails on the right
+vsync with another channel, compare the two sides' `rand` words (`meta.csv`) around it: with the same
+word ahead of the draw the selector is at fault, and with another word the film's frames before it
+ran on another step. The five films that still miss a take (Biron Rage, Guillotine, Rushing Crush,
+Swan Driver and Power Slash) are of the second kind: the words ahead of the shout are not retail's,
+because a battle frame draws a word and the port ran another number of frames up to there.
+
+<a id="voices-of-items-and-seru"></a>
+
+### Voices of items, Seru and battle ends
+
+Three more sets film the other battle voices the same way: `item-voice.txt` (every battle item and
+Spirit), `seru-voice.txt` (every player Seru, for the caster's call) and `battle-end-voice.txt` (the
+killing action's shout and the wipe's line). Every clip of the three pairs with retail's by id within
+the tolerance.
+
 ### Other sound logs
 
 Both are retail only.

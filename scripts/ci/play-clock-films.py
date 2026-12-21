@@ -5,6 +5,7 @@
     scripts/ci/play-clock-films.py --retail DIR --out WORK                 # every recording in DIR
     scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen --filter zora_glare_petrify_pre
     scripts/ci/play-clock-films.py --retail DIR --out WORK --score-only    # the table off the films WORK holds
+    scripts/ci/play-clock-films.py --retail DIR --arm-costs                # a summon arm's cost on a console
 
 A play session, native and page, prices a battle on a console's timing
 (`WorldToggles::battle_cd_timing`, `Console`). The cast-sequence films pair
@@ -24,7 +25,7 @@ leaves the one it opens on. A row:
     camera   median and ninetieth percentile of |yaw| (4096ths) and |TR z|, state-paired
 
 Mednafen is a model of a console and not one: it takes `.22` of a polled frame
-where a console takes a sixteenth, and waits on its GPU, which the play hosts
+where a console takes a ninth, and waits on its GPU, which the play hosts
 do not price. A gap under a voice line is therefore read beside `--timing
 mednafen`. Report only: nothing here is a gate. See
 docs/tooling/cast-sequence-oracle/play-clock.md.
@@ -262,6 +263,51 @@ def score(retail: list[dict], engine: list[dict]) -> dict | None:
                 yaw=yaw, trz=trz)
 
 
+# Hblanks, `crates/engine-battle-loop/src/console_cost.rs`: a quiet blank's handler, a frame's first
+# blank and the field behind it, what a frame's word reads under its work, and the stop watch's share
+# of Mednafen's CPU and of a console's.
+BLANK, FIRST_BLANK, FIELD, FRAME_IRQ = 17.7, 245.3, 263, -1.0
+MEDNAFEN_POLLS, CONSOLE_POLLS = .214, .108
+RUNGS = (241, 511, 721)
+SUMMON_BAND = (0x35, 0x36)
+
+
+def console_cost(cpu: int, tot: int, polled: bool) -> float:
+    """A Mednafen pass's words on a console's drive: the work between its blanks, the polls at the
+    console's share, or the GPU's wait where the recording's entry stands on it."""
+    met = sum(cpu >= FIRST_BLANK + FIELD * n for n in range(4))
+    work = cpu - BLANK * met - FRAME_IRQ
+    if polled:
+        work *= (1 - MEDNAFEN_POLLS) / (1 - CONSOLE_POLLS)
+    work += FRAME_IRQ
+    blank = FIRST_BLANK
+    while work >= blank:
+        work += BLANK
+        blank += FIELD
+    return max(work, tot if tot - cpu > 2 else 0)
+
+
+def arm_costs(path: Path) -> None:
+    """Each summon arm's cost on a console, off the recording's own passes: tenth, median and
+    ninetieth percentile and the frame steps those read."""
+    rows: list[dict] = []
+    for r in read(path):
+        if not rows or rows[-1]["frame"] != r["frame"]:
+            rows.append(r)
+    arms = collections.defaultdict(list)
+    for a, b in zip(rows, rows[1:]):
+        # The next frame's words are this pass's; a seek's wait is no cost of the arm.
+        if int(a["st7"]) in SUMMON_BAND and int(b["cpu"]) < 2000:
+            polled = int(a["xa"]) >= 6 and int(b["xa"]) >= 6
+            arms[int(a["phase"])].append(console_cost(int(b["cpu"]), int(b["tot"]), polled))
+    for arm, v in sorted(arms.items()):
+        if len(v) >= 8:
+            c = [pct(v, q) for q in (.1, .5, .9)]
+            steps = [1 + sum(x >= r for r in RUNGS) for x in c]
+            print(f"    arm {arm:2}: {len(v):3} passes, {c[0]:.0f} / {c[1]:.0f} / {c[2]:.0f} hblanks, "
+                  f"step {steps[0] if len(set(steps)) == 1 else '-'.join(map(str, sorted(set(steps))))}")
+
+
 def pct(v: list, q: float):
     return sorted(v)[int(q * (len(v) - 1))] if v else None
 
@@ -269,7 +315,7 @@ def pct(v: list, q: float):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--retail", type=Path, required=True, help="directory of `frame-cost-film.py` rows, <label>.csv")
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path, help="the engine's films (not with --arm-costs)")
     ap.add_argument("--timing", default="console", choices=["console", "mednafen", "pcsx-redux"])
     ap.add_argument("--filter", default="", help="comma-separated labels")
     ap.add_argument("--exe", type=Path, default=REPO / "target" / "release-test" / "legaia-engine")
@@ -279,9 +325,18 @@ def main() -> int:
                          "its price stands against the recording's entry")
     ap.add_argument("--score-only", action="store_true")
     ap.add_argument("--states", action="store_true", help="also print each state's row")
+    ap.add_argument("--arm-costs", action="store_true",
+                    help="only print what each summon arm of the recordings costs on a console")
     a = ap.parse_args()
+    if a.out is None and not a.arm_costs:
+        ap.error("--out is required")
     want = [f for f in a.filter.split(",") if f]
     labels = [p.stem for p in sorted(a.retail.glob("*.csv")) if not want or p.stem in want]
+    if a.arm_costs:
+        for label in labels:
+            print(label)
+            arm_costs(a.retail / f"{label}.csv")
+        return 0
     if not a.score_only and not os.environ.get("LEGAIA_DISC_BIN"):
         print("[skip] LEGAIA_DISC_BIN is unset")
         return 0

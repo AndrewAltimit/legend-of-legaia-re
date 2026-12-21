@@ -30,6 +30,10 @@
 //!    emitter's own rect;
 //! 4. the box's glyphs actually reach `play_overlay_draws_json`.
 //!
+//! The canvas here is 4:3, where every UI layout preset is the original one,
+//! and only the first box is read: where the boxes land on a wide page is
+//! `spar_windows_page`'s.
+//!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset. CI runs without disc data.
 
 #![cfg(not(target_arch = "wasm32"))]

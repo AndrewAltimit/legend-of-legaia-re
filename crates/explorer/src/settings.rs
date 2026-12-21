@@ -1,10 +1,12 @@
 //! Remembered choices, stored as JSON in the per-user config folder
 //! (`~/.config/legaia-explorer/settings.json` on Linux,
 //! `%APPDATA%\legaia-explorer\` on Windows,
-//! `~/Library/Application Support/legaia-explorer/` on macOS).
+//! `~/Library/Application Support/legaia-explorer/` on macOS), or in the
+//! program folder's data when it is portable (`legaia_app_theme::portable`).
 
 use std::path::{Path, PathBuf};
 
+use legaia_app_theme::portable;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -157,6 +159,29 @@ pub fn sane_zoom(z: Option<f32>) -> f32 {
 }
 
 impl Settings {
+    /// Every path in the settings, through `f`.
+    fn map_paths(&mut self, f: impl Fn(&Path) -> PathBuf) {
+        let one = [
+            &mut self.last_source,
+            &mut self.last_out_dir,
+            &mut self.last_export_dir,
+        ];
+        for p in one.into_iter().flatten().chain(&mut self.recent) {
+            *p = f(p);
+        }
+    }
+
+    /// The settings in `text`. A portable program folder's file names what
+    /// is in the folder relative to it
+    /// ([`legaia_app_theme::portable::stored_path`]).
+    fn parse(text: &str) -> serde_json::Result<Self> {
+        let mut s: Self = serde_json::from_str(text)?;
+        if let Some(root) = portable::root() {
+            s.map_paths(|p| portable::loaded_path(root, p));
+        }
+        Ok(s)
+    }
+
     /// Put `path` at the top of the recent list (moving it if already
     /// there), keeping at most [`RECENT_MAX`].
     pub fn remember_recent(&mut self, path: &Path) {
@@ -178,13 +203,17 @@ impl Settings {
         self.recent.retain(|p| p != path);
     }
 
-    /// The default settings file, or `None` when the platform has no config
-    /// folder. A settings file left by the app's earlier name
+    /// The default settings file: in the program folder's data when it is
+    /// portable (`legaia_app_theme::portable`), else in the platform's config
+    /// folder. `None` when the platform has none. A settings file left by the app's earlier name
     /// (`legaia-studio`) is copied across on first use, so a renamed
     /// install keeps its recent list and preferences.
     pub fn default_path() -> Option<PathBuf> {
         if let Some(p) = std::env::var_os("LEGAIA_EXPLORER_SETTINGS") {
             return Some(PathBuf::from(p));
+        }
+        if let Some(dir) = portable::dir("legaia-explorer") {
+            return Some(dir.join("settings.json"));
         }
         let config = dirs::config_dir()?;
         let path = config.join("legaia-explorer").join("settings.json");
@@ -201,7 +230,7 @@ impl Settings {
     pub fn load(path: &Path) -> Self {
         std::fs::read_to_string(path)
             .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
+            .and_then(|s| Self::parse(&s).ok())
             .unwrap_or_default()
     }
 
@@ -225,7 +254,7 @@ impl Settings {
                 };
             }
         };
-        let err = match serde_json::from_str(&text) {
+        let err = match Self::parse(&text) {
             Ok(settings) => {
                 return Opened {
                     settings,
@@ -255,7 +284,11 @@ impl Settings {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let mut stored = self.clone();
+        if let Some(root) = portable::root() {
+            stored.map_paths(|p| portable::stored_path(root, p));
+        }
+        let json = serde_json::to_string_pretty(&stored).map_err(std::io::Error::other)?;
         legaia_app_theme::settings_file::write_atomic(path, json.as_bytes())
     }
 }

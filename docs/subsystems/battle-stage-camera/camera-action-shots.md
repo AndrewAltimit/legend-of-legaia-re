@@ -11,6 +11,15 @@ pass, the framing chases the actor: `0x14` stages the approach walk and `0x19` r
 party member crosses most of the gap to its target before the swing. (At the close-up depth
 `prescale(0x500)` = 2048 a focus pinned to the vacated seat would frame bare ground.)
 
+The approach states arm the case first and turn the attacker afterwards (`jal 0x801D5854` at
+`0x801E3060` before the heading store at `0x801E3088` in `0x14`, `0x801E3560` before `0x801E3588`
+in `0x19`). The yaw therefore comes from the heading the pass before stored: on an attack's first
+pass, the one the attacker stood idle on. `garmel_approach_m049` turns from `2048` to `1930` there,
+and its first glide step aims at `2564` where the later ones aim near `2690`. The port keeps that
+heading in `BattleActor::strike_arm_facing`. The heading is the action SM's alone: the node tick
+steps along it and does not turn the body, so a walker nudged aside by a bystander turns for the
+nudge a pass later (`retona_approach_m136_0a070708`). Grade `disassembly` + `capture`.
+
 ### In-fight and battle-over arms
 
 Case 6 has two arms and picks one on `DAT_8007BD71 == 0xFE && slot < 3`

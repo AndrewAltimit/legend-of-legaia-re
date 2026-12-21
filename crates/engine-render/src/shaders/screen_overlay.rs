@@ -116,6 +116,12 @@ fn overlay_walked(in: VsOut) -> bool {
     return (in.flags & 0x2000u) != 0u;
 }
 
+// How far the texel coordinates move across a pixel ([`smooth_texel`]). Every
+// entry takes it first (`gpu_fragment`), ahead of any `discard`: a derivative
+// taken after one is undefined beside the dropped pixels on a driver that ends
+// their invocations.
+var<private> uv_step: vec2<f32>;
+
 // The fragment with its texel and colour as the GPU's own arithmetic gives
 // them from the packet (`PSX_INTERP_WGSL`): the triangle's interpolators, or
 // for a flat textured quad under the PCSX-Redux rule (`flags` bit 9) that
@@ -123,6 +129,7 @@ fn overlay_walked(in: VsOut) -> bool {
 // carries no packet.
 fn gpu_fragment(f: VsOut, opaque_run: bool) -> VsOut {
     var in = f;
+    uv_step = fwidth(f.uv);
     if in.pkt_n != 4u {
         return in;
     }
@@ -242,6 +249,40 @@ fn psx_texture_blend(texel: vec3<f32>, factor: vec3<f32>, flags: u32) -> vec3<f3
     return vec3<f32>(min((t5 * c8) >> vec3<u32>(7u), vec3<u32>(31u))) / 31.0;
 }
 
+// A textured quad on a stage magnified by an odd fraction (`pkt_n` 5,
+// `texel_bounds`): the pixel's box over the texels, the modulated colours of
+// the ones drawn as `word`'s is (same STP bit, not transparent) averaged by
+// their share, so columns keep even widths. `word`, the nearest texel, still
+// decides whether the pixel draws and in which pass. Only a magnified quad
+// (the axis-aligned step under a texel a pixel) has a box to average.
+fn smooth_texel(in: VsOut, word: u32) -> vec3<f32> {
+    let step = uv_step;
+    var c = psx_texture_blend(bgr555_to_rgba(word).rgb, in.color.rgb, in.flags);
+    if any(step >= vec2<f32>(1.0)) || any(step <= vec2<f32>(0.0)) {
+        return c;
+    }
+    let lo = vec2<f32>(in.pkt_u.x, in.pkt_v.x);
+    let hi = vec2<f32>(in.pkt_u.y, in.pkt_v.y);
+    let a = floor(in.uv - 0.5 * step);
+    let b = floor(in.uv + 0.5 * step);
+    let w = select(vec2<f32>(0.0), clamp((in.uv + 0.5 * step - b) / step, vec2<f32>(0.0), vec2<f32>(1.0)), b > a);
+    var sum = vec4<f32>(0.0);
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        let right = (i & 1u) != 0u;
+        let down = (i & 2u) != 0u;
+        let at = clamp(vec2<f32>(select(a.x, b.x, right), select(a.y, b.y, down)), lo, hi);
+        let t = fetch_vram_word(at, in.cba_tsb.x, in.cba_tsb.y);
+        let share = select(1.0 - w.x, w.x, right) * select(1.0 - w.y, w.y, down);
+        if t != 0u && (t & 0x8000u) == (word & 0x8000u) {
+            sum = sum + vec4<f32>(psx_texture_blend(bgr555_to_rgba(t).rgb, in.color.rgb, in.flags), 1.0) * share;
+        }
+    }
+    if sum.a > 0.0 {
+        c = sum.rgb / sum.a;
+    }
+    return c;
+}
+
 // Resolve the RGB foreground for one fragment. `discard`s texels that must
 // not draw (fully transparent VRAM word 0x0000). Textured quads modulate
 // the sampled texel by `color` (a /128 factor) through the GPU's 5-bit
@@ -251,6 +292,9 @@ fn overlay_color(in: VsOut) -> vec4<f32> {
         let word = fetch_vram_word(in.uv, in.cba_tsb.x, in.cba_tsb.y);
         if word == 0u {
             discard;
+        }
+        if in.pkt_n == 5u {
+            return vec4<f32>(smooth_texel(in, word), in.color.a);
         }
         let texel = bgr555_to_rgba(word);
         return vec4<f32>(psx_texture_blend(texel.rgb, in.color.rgb, in.flags), in.color.a * texel.a);

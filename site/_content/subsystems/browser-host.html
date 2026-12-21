@@ -161,7 +161,7 @@
       <tr><td>Movie sound before the engine&rsquo;s output is up</td><td>closed: follows the volume slider, the sound switch, the mute key and the Mono output row</td></tr>
       <tr><td>Debug tools</td><td>closed: every row of the window&rsquo;s <kbd>F12</kbd> Tools page (party, a battle here, a spell, story flags, GameShark codes, the minigame and mode entries, the cards, the pack, export, report, back to title) is a control on the page, and a test maps each row to its control</td></tr>
       <tr><td>Temporal upscale</td><td>closed: the page&rsquo;s <em>Upscale quality</em> row draws the 3D smaller under temporal AA and upsamples it, as the window does. DLSS is native-only</td></tr>
-      <tr><td>Pixel-exact presentation</td><td>closed for PSX rasterisation: the page draws the 320x240 picture at the largest whole multiple of device pixels its layout offers, letterboxed, as the window does; the clean mode does the same under the Pixel-exact scaling box (the window's option of that name), and stretches with it off</td></tr>
+      <tr><td>Pixel-exact presentation</td><td>closed: both hosts fit the picture to the window, a PSX frame between two whole scales through the sharp-bilinear pass; under the Pixel-exact scaling box (the window's option of that name) both hold it to the largest whole multiple of 320x240, letterboxed</td></tr>
     </tbody>
   </table>
   </div>
@@ -210,6 +210,13 @@
   <h2>The battle edge</h2>
   <p>The frame where the transition hands over to a fight reads a lot off the disc, and all of it is known when the transition starts: the party, its equipment and the fight&rsquo;s stage. So while the encounter sits in its transition, the page runs one step per frame of the scene host&rsquo;s prewarm: the entries the edge reads, each member&rsquo;s battle form, the stage&rsquo;s resources.</p>
   <p>The steps fill two memos and the disc index&rsquo;s cache and write nothing else, so no frame or tick can see whether they ran. A key the edge then reads differently is a miss, and builds as it would have. Both hosts and the headless drivers go through the memos; only this page prewarms.</p>
+</section>
+
+<section class="doc-section" id="loading-in-steps">
+  <h2>Loading in steps</h2>
+  <p>The engine, its audio mix and the page&rsquo;s picture share the main thread, so an entry made in one call stops the picture and runs the sound out. A load that gets the <a href="boot-internals.html#loading-window">loading window</a> runs as a list of steps with a painted frame between them (<code>play-loading.js</code>): the WebGL context and the first frame&rsquo;s programs, begun without waiting and polled for, then the scene program&rsquo;s first draw, polled for as well; the view; the scene entry; the render state, built by a second call; the upload; and one frame drawn under the window.</p>
+  <p>The page fills the audio queue to half a second before the first step, and to twice the longest step so far before each later one. After the last one it lets the queue play down before the music fades, so the fade is heard when the window goes.</p>
+  <p>The first entry of a visit also builds the renderer, which is most of its time. The page starts that work while a title screen reads no input: the first second of the New Game rules, the card check and the card load. A later entry that takes under half a second is made in one call, with no window. So is every entry in an automated browser, unless the page is opened with <code>?load-window=1</code>.</p>
 </section>
 
 <section class="doc-section" id="input">

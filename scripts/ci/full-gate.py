@@ -661,7 +661,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "pixel-reasons",
             "retail",
             f"python3 scripts/ci/pixel-reasons.py --check --run \"{drop('retail-compare')}\" "
-            + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts", "strike", "item")),
+            + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts", "strike", "item", "reaction")),
             # Reads the two runs' reports and pictures: nothing is drawn again.
             needs=("retail-compare", "film-strict"),
             read_log=tail_detail(r"^(?:\[reasons\]|\[skip\]|  \[(?:fall|resolved)\]).*$"),
@@ -703,6 +703,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             scope=True,
             needs=("engine-bin",),
             read_log=tail_detail(r"^\[(?:field-sound-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "minigame-sound-films",
+            "retail",
+            f"python3 scripts/ci/minigame-sound-films.py --check --no-build --out \"{drop('minigame-sound-films')}\"",
+            env=engine_env,
+            cpu=1,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:minigame-sound-films|skip)\].*$"),
         )
     )
     p.add(
@@ -758,6 +770,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             cpu=1,
         )
     )
+    p.add(Gate("play-loading", "wasm", "node scripts/ci/play-loading-check.mjs", cpu=1))
     p.add(
         Gate(
             "pages",

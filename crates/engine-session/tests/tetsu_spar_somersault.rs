@@ -113,6 +113,11 @@ fn hand(
         };
     }
     if let Some(arts) = w.battle.arts_input.as_ref() {
+        // The cursor's cancel, a refusal's included, returns to the entry.
+        if !matches!(arts.phase, ArtsInputPhase::Entering) {
+            *entry_open = false;
+            return PadButton::Cross.mask();
+        }
         let arrows: Vec<PadButton> = match lesson {
             Some(TutorialLesson::HyperArts) => {
                 if !*entry_open {

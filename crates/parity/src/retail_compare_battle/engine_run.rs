@@ -752,7 +752,10 @@ pub fn run_engine_battle(
                     defeat_lanes: (hp == 0)
                         .then(|| defeat_lanes.get(slot).copied().flatten())
                         .flatten(),
-                    status: (hp != 0)
+                    // A fallen member keeps her ailments: the tint pass tests
+                    // no HP (`0x8004AC1C..0x8004AC80`), so a Toxic body on the
+                    // ground is still drawn blue.
+                    status: (hp != 0 || slot < pc)
                         .then(|| status.get(slot).copied().flatten())
                         .flatten()
                         .map_or(0, seedable_status_bits),

@@ -5,9 +5,9 @@ use super::*;
 
 mod capture;
 mod overlay_staging;
-pub(crate) use overlay_staging::OVERLAY_VERTEX_STRIDE;
 #[cfg(test)]
 pub(crate) use overlay_staging::overlay_vertices;
+pub(crate) use overlay_staging::{OVERLAY_VERTEX_STRIDE, TEXT_VERTEX_STRIDE};
 mod scene_staging;
 
 pub use capture::*;
@@ -42,6 +42,20 @@ impl Renderer {
                 self.flush_mesh_rewrites();
                 return Ok(());
             }
+            // The window changed under the surface with no resize event taken
+            // for it (a hidden window resized): configure it again, so the
+            // next frame has one. The wait stands in for the vsync this frame
+            // did not get, or a surface that stays outdated spins the loop.
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.flush_mesh_rewrites();
+                {
+                    let _driver = super::pipes::driver_lock();
+                    surface.configure(&self.device, &self.config);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::sleep(std::time::Duration::from_millis(16));
+                return Ok(());
+            }
             other => {
                 self.flush_mesh_rewrites();
                 anyhow::bail!("get current swapchain texture: {other:?}")
@@ -58,7 +72,10 @@ impl Renderer {
         // queue with vsync off) this is where the CPU blocks, so keeping it as
         // its own profiler stage stops it from being misread as GPU-submit cost.
         crate::profile::mark("acquire");
-        let plan = display_filter::present_plan(self.display_filter.get(), self.native.is_some());
+        let plan = display_filter::present_plan(
+            self.display_filter.get(),
+            self.native.as_ref().map(|n| self.native_presents_whole(n)),
+        );
         match &self.native {
             // The native target: the frame draws at the display's own size,
             // then the window magnifies it (or the display filter does).
@@ -202,6 +219,11 @@ impl Renderer {
                     .borrow_mut()
                     .clone_from(&self.stage_quad_overlays(&[overlay]));
             }
+            RenderTarget::Overlays(overlays) => {
+                self.scene_quad_ranges
+                    .borrow_mut()
+                    .clone_from(&self.stage_quad_overlays(overlays));
+            }
             RenderTarget::ScreenOverlay { prims, .. } => {
                 self.stage_screen_overlay(prims);
             }
@@ -328,6 +350,7 @@ impl Renderer {
                     | RenderTarget::Lines { .. }
                     | RenderTarget::Scene(_)
                     | RenderTarget::TextOnly(_)
+                    | RenderTarget::Overlays(_)
                     | RenderTarget::ScreenOverlay { .. }
             )
             .then(|| wgpu::RenderPassDepthStencilAttachment {
@@ -378,8 +401,8 @@ impl Renderer {
             // A frame that builds on the last one ([`Self::set_frame_persist`]):
             // only the native target outlives its frame, and a scene alone
             // draws into it.
-            // PSX mode's native target alone: a clean window's fill target
-            // (`fill_target_for`) is a presentation size, not retail's
+            // PSX mode's native target alone: a clean window's fixed render
+            // scale (`frame_target`) is a presentation size, not retail's
             // never-cleared buffer.
             let persist = self.frame_persist.get()
                 && self.native.is_some()
@@ -1021,6 +1044,16 @@ impl Renderer {
                         rp.set_vertex_buffer(0, vbuf_borrow.slice(..));
                         rp.set_index_buffer(ibuf_borrow.slice(..), wgpu::IndexFormat::Uint32);
                         self.draw_quad_overlay(&mut rp, text, base_quad, count);
+                    }
+                }
+                RenderTarget::Overlays(overlays) => {
+                    let ranges = self.scene_quad_ranges.borrow();
+                    let vbuf_borrow = self.text_vbuf.borrow();
+                    let ibuf_borrow = self.text_ibuf.borrow();
+                    rp.set_vertex_buffer(0, vbuf_borrow.slice(..));
+                    rp.set_index_buffer(ibuf_borrow.slice(..), wgpu::IndexFormat::Uint32);
+                    for (overlay, &(base_quad, count)) in overlays.iter().zip(ranges.iter()) {
+                        self.draw_quad_overlay(&mut rp, overlay, base_quad, count);
                     }
                 }
                 RenderTarget::ScreenOverlay { vram, .. } => {

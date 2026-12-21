@@ -916,6 +916,9 @@ fn both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike() {
                     for x in 0..4u32 {
                         let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
                         let mut m = Machine::new(&native, fetch());
+                        // Read on every path, used on none of these: a texel a pixel.
+                        m.gradients
+                            .insert("uv".into(), (vec![1.0, 0.0], vec![0.0, 1.0]));
                         let f = m.function("fs_opaque");
                         let names = m.struct_member_names(f.arguments[0].ty);
                         let arg = Val::Struct(
@@ -1068,6 +1071,9 @@ fn both_hosts_interpolate_a_screen_packet_alike() {
             for &(x, y) in &pixels {
                 let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
                 let mut m = Machine::new(&native, fetch());
+                // Read on every path, used on none of these: a texel a pixel.
+                m.gradients
+                    .insert("uv".into(), (vec![1.0, 0.0], vec![0.0, 1.0]));
                 let f = m.function("gpu_fragment");
                 let names = m.struct_member_names(f.arguments[0].ty);
                 let fl = |v: [u8; 4]| Val::f(&v.map(f32::from));

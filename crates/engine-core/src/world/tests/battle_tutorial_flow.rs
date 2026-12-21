@@ -10,7 +10,7 @@ use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
 use legaia_engine_battle::battle_tutorial::{BattleTutorialScript, TutorialLesson, msg};
-use legaia_engine_battle_menus::battle_flow::BattleFlowState;
+use legaia_engine_battle_menus::battle_flow::{ActiveTutorialBox, BattleFlowState};
 use legaia_engine_battle_menus::battle_input::{BattleCommandSession, CommandPhase};
 
 /// A stand-in overlay blob: every message VA the machine can emit gets a short
@@ -275,11 +275,10 @@ fn picking_the_item_window_during_the_attack_lesson_rewinds() {
         phase: CommandPhase::OpenItemMenu,
     });
     world.tick_battle_command();
-    // The item submenu never opens; the rewind box names the taught lesson and
-    // the command menu is back up.
-    assert!(world.battle.item_menu.is_none(), "item window rejected");
+    // The window opens as in retail, and the refusal is due over it.
+    assert!(world.battle.item_menu.is_some(), "the refused window opens");
     assert_eq!(queued(&world), vec![marker(msg::WRONG_ATTACKS)]);
-    assert!(world.battle.command.is_some(), "command menu reopened");
+    assert!(world.battle.tutorial_rewind_due, "and is backed out of");
 }
 
 #[test]
@@ -514,7 +513,7 @@ fn an_empty_saved_arts_list_opens_the_entry() {
 }
 
 #[test]
-fn a_wrong_drill_string_is_refused_back_to_the_command_menu() {
+fn a_wrong_drill_string_is_refused_over_the_entrys_cursor() {
     use legaia_engine_system::input::PadButton;
     let mut world = drill_world();
     for b in [PadButton::Down, PadButton::Down, PadButton::Down] {
@@ -522,8 +521,8 @@ fn a_wrong_drill_string_is_refused_back_to_the_command_menu() {
     }
     arts_press(&mut world, PadButton::Cross);
     assert_eq!(queued(&world), vec![marker(msg::WRONG_COMMANDS)]);
-    assert!(world.battle.arts_input.is_none(), "the entry is discarded");
-    assert!(world.battle.command.is_some(), "command menu reopened");
+    assert!(world.battle.arts_input.is_some(), "the cursor stays up");
+    assert!(world.battle.tutorial_rewind_due, "and is backed out of");
     assert!(!world.battle.tutorial.as_ref().unwrap().pending_advance);
 }
 
@@ -570,14 +569,15 @@ fn an_auto_attack_in_the_drill_lesson_rewinds() {
     world.tick_battle_command();
     world.set_pad(0);
     assert_eq!(queued(&world), vec![marker(msg::WRONG_HYPER_ARTS)]);
+    assert!(matches!(
+        world.battle.command.as_ref().map(|c| &c.phase),
+        Some(CommandPhase::Targeting {
+            command: BattleCommand::Attack,
+            ..
+        })
+    ));
     assert!(
-        !matches!(
-            world.battle.command.as_ref().map(|c| &c.phase),
-            Some(CommandPhase::Targeting {
-                command: BattleCommand::Attack,
-                ..
-            })
-        ),
+        world.battle.tutorial_rewind_due,
         "the target cursor is backed out of"
     );
 }
@@ -1054,48 +1054,287 @@ fn the_completion_countdown_drains_once_a_pass_by_the_step() {
     assert_eq!(world.battle.sideband.phase, 3, "the pass skips the wait");
 }
 
-/// A wrong-lesson rewind is the one 967 exit that holds the flow: every
-/// rewind arm calls `FUN_801F7628` (`0x801F7184` and its siblings), whose
-/// `ctx[+0x6B4]` countdown raises `ctx[+0x6B0]` until it runs out or a press
-/// lands with no glide up (`0x801F71FC..0x801F7280`). The rewind's prompt
-/// stands through the hold and leaves with it.
-#[test]
-fn a_rewind_holds_the_flow_through_its_countdown_until_a_press() {
-    use legaia_engine_system::input::PadButton;
-    let mut world = tutorial_battle_world();
-    // Past the sparring caption: the per-pass hook call is live.
-    world.battle.sideband.phase = 2;
-    world.open_battle_command(0);
-    clear_prompts(&mut world);
-    world.battle.command = Some(BattleCommandSession {
-        actor: 0,
-        party_slot: 0,
-        no_escape: false,
-        phase: CommandPhase::RunAway,
-    });
-    world.tick_battle_command();
-    assert!(world.sparring_rewind_holds(), "the rewind arms the hold");
-    let standing = |w: &World| w.battle.tutorial_standing.as_ref().map(|b| b.text.clone());
-    assert_eq!(standing(&world), Some(marker(msg::NO_RUNNING)));
-    // The hold outlasts any glide with no input, and its prompt stands.
-    for _ in 0..120 {
-        world.set_pad(0);
-        let _ = world.tick();
+/// The spar as it is played: one member, past the caption, on `lesson`'s
+/// round prompt.
+fn solo_spar(lesson: TutorialLesson) -> World {
+    let mut world = World::new();
+    world.toggles.live_gameplay_loop = true;
+    world.battle.player_driven = true;
+    world.battle.prime_battle_tutorial(synthetic_script());
+    world.party.party_count = 1;
+    world.enter_battle(1, 1);
+    for i in 0..2 {
+        world.actors[i].battle.hp = 100;
+        world.actors[i].battle.max_hp = 100;
     }
-    assert!(world.sparring_rewind_holds(), "360 vsyncs, not yet run out");
-    assert_eq!(standing(&world), Some(marker(msg::NO_RUNNING)));
-    // A press ends it, and the rewind's prompt goes with it.
-    let mut ended = false;
-    for _ in 0..8 {
-        world.set_pad(PadButton::Circle.mask());
-        let _ = world.tick();
-        world.set_pad(0);
-        let _ = world.tick();
-        if !world.sparring_rewind_holds() {
-            ended = true;
+    world.battle.sideband.phase = 2;
+    world.battle.tutorial.as_mut().unwrap().lesson = lesson.raw();
+    for _ in 0..600 {
+        idle(&mut world, 1);
+        if world.battle.flow == BattleFlowState::TurnPrompt {
             break;
         }
     }
-    assert!(ended, "a press ends the rewind's countdown");
-    assert_ne!(standing(&world), Some(marker(msg::NO_RUNNING)));
+    assert_eq!(world.battle.flow, BattleFlowState::TurnPrompt);
+    land(&mut world);
+    world
+}
+
+fn idle(world: &mut World, ticks: usize) {
+    for _ in 0..ticks {
+        world.set_pad(0);
+        let _ = world.tick();
+    }
+}
+
+/// Wait until the surface reads the pad (or a countdown holds it).
+fn land(world: &mut World) {
+    for _ in 0..200 {
+        idle(world, 1);
+        if world.sparring_rewind_holds()
+            || !(world.battle.battle_command_pad_held() || world.battle.tutorial_rewind_due)
+        {
+            return;
+        }
+    }
+    panic!("the surface never lands on {:?}", world.battle.flow);
+}
+
+fn press(world: &mut World, button: legaia_engine_system::input::PadButton) {
+    world.set_pad(button.mask());
+    let _ = world.tick();
+    land(world);
+}
+
+/// Every choice a lesson refuses, played on the pad: the refused surface
+/// stays on screen under the refusal's prompt, which is the only one up, for
+/// the countdown `FUN_801F7628` seeds; the Cancel press the countdown ends on
+/// (`0x801F72A4`), early or not, lands on the surface that one's own cancel
+/// leads to, with that surface's prompt. (`FUN_801D0748`: `0x78` stores
+/// `0x28` at `0x801D1710`, `0x32` stores `0x1E` at `0x801D112C`.)
+#[test]
+fn a_refused_choice_stands_under_its_prompt_and_is_cancelled() {
+    use BattleFlowState as F;
+    use TutorialLesson as L;
+    use legaia_engine_system::input::PadButton::{self, *};
+    type Case = (L, &'static [PadButton], F, u32, F, u32);
+    let cases: &[Case] = &[
+        // Run, in every lesson.
+        (
+            L::Attacks,
+            &[Right],
+            F::EscapePrompt,
+            msg::NO_RUNNING,
+            F::TurnPrompt,
+            msg::LESSON0_INTRO,
+        ),
+        (
+            L::Items,
+            &[Right],
+            F::EscapePrompt,
+            msg::NO_RUNNING,
+            F::TurnPrompt,
+            msg::LESSON1_INTRO,
+        ),
+        (
+            L::Spirit,
+            &[Right],
+            F::EscapePrompt,
+            msg::NO_RUNNING,
+            F::TurnPrompt,
+            msg::LESSON2_INTRO,
+        ),
+        (
+            L::HyperArts,
+            &[Right],
+            F::EscapePrompt,
+            msg::NO_RUNNING,
+            F::TurnPrompt,
+            msg::LESSON3_INTRO,
+        ),
+        // The attack-mode prompt outside the attack lessons.
+        (
+            L::Items,
+            &[Left, Left],
+            F::AttackModePrompt,
+            msg::WRONG_ITEMS,
+            F::CategoryMenu,
+            msg::PICK_ITEM,
+        ),
+        (
+            L::Spirit,
+            &[Left, Left],
+            F::AttackModePrompt,
+            msg::WRONG_SPIRIT,
+            F::CategoryMenu,
+            msg::PICK_SPIRIT,
+        ),
+        // The item window outside the item lesson.
+        (
+            L::Attacks,
+            &[Left, Up],
+            F::ItemWindow,
+            msg::WRONG_ATTACKS,
+            F::CategoryMenu,
+            msg::PICK_ATTACK,
+        ),
+        (
+            L::Spirit,
+            &[Left, Up],
+            F::ItemWindow,
+            msg::WRONG_SPIRIT,
+            F::CategoryMenu,
+            msg::PICK_SPIRIT,
+        ),
+        (
+            L::HyperArts,
+            &[Left, Up],
+            F::ItemWindow,
+            msg::WRONG_HYPER_ARTS,
+            F::CategoryMenu,
+            msg::PICK_ATTACK,
+        ),
+        // Spirit outside the spirit lesson: refused on the commit screen.
+        (
+            L::Attacks,
+            &[Left, Down],
+            F::CommitBegin,
+            msg::WRONG_ATTACKS,
+            F::CategoryMenu,
+            msg::PICK_ATTACK,
+        ),
+        (
+            L::Items,
+            &[Left, Down],
+            F::CommitBegin,
+            msg::WRONG_ITEMS,
+            F::CategoryMenu,
+            msg::PICK_ITEM,
+        ),
+        (
+            L::HyperArts,
+            &[Left, Down],
+            F::CommitBegin,
+            msg::WRONG_HYPER_ARTS,
+            F::CategoryMenu,
+            msg::PICK_ATTACK,
+        ),
+        // The hyper-arts drill: an Auto attack, and the wrong arrows.
+        (
+            L::HyperArts,
+            &[Left, Left, Left],
+            F::TargetSelect,
+            msg::WRONG_HYPER_ARTS,
+            F::AttackModePrompt,
+            msg::ATTACK_MODE_FORCED,
+        ),
+        (
+            L::HyperArts,
+            &[Left, Left, Right, Down, Down, Down],
+            F::TargetSelect,
+            msg::WRONG_COMMANDS,
+            F::ArtsCommandEntry,
+            msg::ENTER_HIGH_LOW_HIGH,
+        ),
+    ];
+    for &(lesson, presses, refused, refusal, back, prompt) in cases {
+        // Confirm mashed from the choice on: whatever pass a press lands on,
+        // the refusal is not confirmed past. The last arrow's pennant glides
+        // on after the cursor has landed, and the cursor drops a cancel under
+        // it.
+        for phase in 0..2 {
+            let what = format!("{lesson:?} {presses:?} mashed {phase}");
+            let mut w = solo_spar(lesson);
+            for &b in &presses[..presses.len() - 1] {
+                press(&mut w, b);
+            }
+            w.set_pad(presses[presses.len() - 1].mask());
+            let _ = w.tick();
+            let (mut held, mut seen) = (false, Vec::new());
+            for i in 0..200 {
+                w.set_pad(if i % 2 == phase { Cross.mask() } else { 0 });
+                let _ = w.tick();
+                seen.push(w.battle.flow);
+                held |= w.sparring_rewind_holds();
+                if held && w.battle.flow != refused {
+                    break;
+                }
+            }
+            assert!(held, "{what}: refused {seen:?}");
+            assert_eq!(w.battle.flow, back, "{what}");
+            assert!(
+                !w.battle.tutorial.as_ref().unwrap().pending_advance,
+                "{what}"
+            );
+        }
+        for early in [false, true] {
+            let what = format!("{lesson:?} {presses:?} early {early}");
+            let mut w = solo_spar(lesson);
+            for &b in presses {
+                press(&mut w, b);
+            }
+            let text = |b: &Option<ActiveTutorialBox>| b.as_ref().map(|b| b.text.clone());
+            assert!(w.sparring_rewind_holds(), "{what}: held");
+            assert_eq!(w.battle.flow, refused, "{what}");
+            assert_eq!(
+                text(&w.battle.tutorial_standing),
+                Some(marker(refusal)),
+                "{what}"
+            );
+            assert_eq!(text(&w.battle.tutorial_standing_wait), None, "{what}");
+            idle(&mut w, 120);
+            assert_eq!(w.battle.flow, refused, "{what}: 120 vsyncs on");
+            if early {
+                // Any press ends the wait, and only that: a Left does not
+                // reach the refused surface's own Left arm.
+                w.set_pad(Left.mask());
+                for _ in 0..4 {
+                    let _ = w.tick();
+                }
+            } else {
+                idle(&mut w, 260);
+            }
+            land(&mut w);
+            assert!(!w.sparring_rewind_holds(), "{what}: let go");
+            assert_eq!(w.battle.flow, back, "{what}");
+            idle(&mut w, 2);
+            assert_eq!(
+                text(&w.battle.tutorial_standing),
+                Some(marker(prompt)),
+                "{what}"
+            );
+            assert!(
+                !w.battle.tutorial.as_ref().unwrap().pending_advance,
+                "{what}"
+            );
+            assert!(
+                w.battle.command.is_some() || w.battle.arts_input.is_some(),
+                "{what}"
+            );
+        }
+    }
+}
+
+/// An accepted choice taken back on the commit screen is not a lesson done:
+/// `Reselect` and a step back to the round prompt leave the lesson where it
+/// was, and the choice made again still completes it.
+#[test]
+fn a_reselected_choice_does_not_finish_the_lesson() {
+    use legaia_engine_system::input::PadButton::*;
+    let mut w = solo_spar(TutorialLesson::Attacks);
+    let lesson = |w: &World| w.battle.battle_tutorial_lesson();
+    for round in 0..2 {
+        for b in [Left, Left, Left, Cross] {
+            press(&mut w, b);
+        }
+        assert_eq!(w.battle.flow, BattleFlowState::CommitBegin, "{round}");
+        assert!(w.battle.tutorial.as_ref().unwrap().pending_advance);
+        if round == 0 {
+            press(&mut w, Circle);
+            assert_eq!(w.battle.flow, BattleFlowState::CategoryMenu);
+            press(&mut w, Circle);
+            assert_eq!(w.battle.flow, BattleFlowState::TurnPrompt);
+            assert_eq!(lesson(&w), Some(TutorialLesson::Attacks));
+        }
+    }
 }

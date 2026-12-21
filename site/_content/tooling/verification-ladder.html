@@ -14,7 +14,7 @@
       <tr><td>2. Port provenance</td><td>Does a <code>// PORT:</code> address name the routine that the Rust code implements?</td><td>The bytes of the executable and overlays at that address</td><td><code>check-port-provenance.py --check</code></td></tr>
       <tr><td>3. Retail kernel differential</td><td>Does the Rust code compute the same result as the original routine?</td><td>The routine itself, run from the disc in an R3000 interpreter</td><td><code>differential-coverage.py --check</code></td></tr>
       <tr><td>4. Retail-compare stills</td><td>Does the engine match at one moment?</td><td>A save state's RAM and VRAM</td><td><code>retail-compare-baseline.json</code> ratchet; <code>pixel-reasons.py</code> for the remaining differences</td></tr>
-      <tr><td>5. Films</td><td>Does it match over a stretch of time?</td><td>An emulator recording, one row per vsync</td><td><code>film-cues.py</code>, <code>film-strict.py</code>, <code>walk-film-rand.py</code>, <code>battle-end-films.py</code>, <code>field-sound-films.py</code>, <code>cutscene-films.py</code>; block scores are reported against <code>film-image-table.tsv</code></td></tr>
+      <tr><td>5. Films</td><td>Does it match over a stretch of time?</td><td>An emulator recording, one row per vsync</td><td><code>film-cues.py</code>, <code>film-strict.py</code>, <code>walk-film-rand.py</code>, <code>battle-end-films.py</code>, <code>field-sound-films.py</code>, <code>minigame-sound-films.py</code>, <code>cutscene-films.py</code>; block scores are reported against <code>film-image-table.tsv</code></td></tr>
       <tr><td>6. Full-game ladder</td><td>Can the game be played from New Game to the credits on pad input?</td><td>Retail saves at each story milestone</td><td><code>full_game_baseline.toml</code> ratchet</td></tr>
     </tbody>
   </table>
@@ -252,11 +252,12 @@
       <tr><td>Random draws</td><td><code>walk-film-rand.py --check</code> (<a href="walk-film.html#the-rand-ratchet">rand ratchet</a>)</td><td>How far each field state's idle film agrees with retail's <code>rand()</code> draws</td></tr>
       <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
       <tr><td>Field sound</td><td><code>field-sound-films.py --check</code> (<a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a>)</td><td>Paired cue and music edges, their widest offset, and edges only the engine makes, with <code>scripts/ci/field-sound-baseline.json</code></td></tr>
+      <tr><td>Minigame sound</td><td><code>minigame-sound-films.py --check</code> (<a href="minigame-film.html#the-sound-set">the sound set</a>)</td><td>Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes</td></tr>
       <tr><td>Cutscenes</td><td><code>cutscene-films.py --check</code> (<a href="walk-film.html#cutscene-films">cutscene films</a>)</td><td>The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with <code>scripts/ci/cutscene-baseline.json</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>In the last three sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
+  <p>In the last four sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
   <h3 id="rung-5-seats">Finding the cause of a low score</h3>
   <p>A film can score low for three reasons: the engine's frames took a different number of vsyncs, it drew different random numbers, or a routine is ported wrong. To tell them apart, a film can be run in up to three configurations (<a href="cast-sequence-oracle.html#running-it">the probe's options</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/cast-sequence-oracle/seru-set.md#the-seru-set-on-three-seats" target="_blank" rel="noopener">an example on the Seru set</a>). Each one takes one more thing from the recording:</p>
   <div class="table-wrap">

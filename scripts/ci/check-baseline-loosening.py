@@ -116,6 +116,15 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/widest", "down"),
         ("films/*/engine_only", "down"),
     ],
+    # A minigame sound film: per channel, as a field sound film's group; the
+    # ring cues that started no voice fall.
+    "scripts/ci/minigame-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/spread", "down"),
+        ("films/*/engine_only", "down"),
+        ("films/*/silent", "down"),
+    ],
     # A cutscene film: the stops the engine makes and whether it visits
     # retail's scenes rise; the widest lag and the camera's off vsyncs fall; the
     # lag on the last op is signed, best at zero. The op and vsync counts are
@@ -371,6 +380,17 @@ def self_test() -> int:
         if got != want:
             print(f"self-test: battle-end {change} -> {got}, want {want}")
             failures += 1
+    mg = "scripts/ci/minigame-sound-baseline.json"
+    row = {"recording": "x", "silent": 0, "cues": {"retail": 3, "paired": 2, "spread": 4, "engine_only": 1}}
+    for change, want in (({"paired": 3, "spread": 2}, []), ({"paired": 1, "spread": 5}, ["films/f/cues/paired", "films/f/cues/spread"])):
+        new = {"films": {"f": {**row, "cues": {**row["cues"], **change}}}}
+        got = [k for k, _, _ in loosenings(mg, {"films": {"f": row}}, new)[0]]
+        if got != want:
+            print(f"self-test: minigame-sound {change} -> {got}, want {want}")
+            failures += 1
+    if [k for k, _, _ in loosenings(mg, {"films": {"f": row}}, {"films": {"f": {**row, "silent": 2}}})[0]] != ["films/f/silent"]:
+        print("self-test: minigame-sound silent")
+        failures += 1
     sound = "scripts/ci/field-sound-baseline.json"
     grp = {"retail": 3, "paired": 2, "widest": 4, "engine_only": 1}
     base = {"films": {"f": {"recording": "x", "cues": grp}}}

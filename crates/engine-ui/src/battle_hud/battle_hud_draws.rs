@@ -715,8 +715,19 @@ pub fn battle_hud_draws_for(
     if let Some(hole) = host_box_frame {
         cut_draws_under(&mut text, panel_text_from, hole, scale);
         cut_draws_under(&mut sprites, panel_sprites_from, hole, scale);
-        // Cut already, and by a box over every one of them.
+        // The cut moves the lists' indices, so the panels go on as one piece.
+        // It is by the box in front alone, where the builder seats it: another
+        // box up beside it, or a layout, still has to find them under a plate.
         pieces.clear();
+        pieces.push(HudPiece {
+            covers: false,
+            ..HudPiece::since(
+                PANEL_RECORDS[0],
+                (panel_text_from, panel_sprites_from),
+                text.len(),
+                sprites.len(),
+            )
+        });
     }
 
     // ---- Surface 2: the active-actor bar ----
@@ -916,7 +927,7 @@ pub fn battle_hud_draws_for(
             // The tab walks in from the prompt's `Begin` seat as the ring
             // opens (`frame.begin_tab_offset`).
             let (tab_dx, tab_dy) = frame.begin_tab_offset;
-            begin_tab_glide(&mut glides, frame);
+            let tab_glide = begin_tab_glide(frame);
             let from = (text.len(), sprites.len());
             plate_run(
                 &mut text,
@@ -935,6 +946,7 @@ pub fn battle_hud_draws_for(
                 ink,
             );
             pieces.push(HudPiece::since(0x01, from, text.len(), sprites.len()));
+            glides.extend(tab_glide.map(|g| g.of(&text[from.0..], &sprites[from.1..])));
             PLAQUE_BEHIND_TAB_X
         } else {
             PLAQUE_X
@@ -1072,10 +1084,6 @@ pub fn battle_hud_draws_for(
         // The class-0 nine-slice over its marbled fill, on the record's fixed
         // content box (`battle_hud_chrome::BANNER_BOX_W`).
         let content = message_banner_content(font, message, frame.banner_box_w);
-        glides.push(crate::battle_hud_chrome::message_banner_glide(
-            content,
-            frame.banner_dy,
-        ));
         if let Some(rects) = frame.chrome {
             sprites.extend(message_banner_chrome_draws_for(
                 rects,
@@ -1089,13 +1097,17 @@ pub fn battle_hud_draws_for(
         text.extend(rows);
         let record = if frame.banner_run_line { 0x43 } else { 0x59 };
         pieces.push(HudPiece::since(record, from, text.len(), sprites.len()));
+        glides.push(
+            crate::battle_hud_chrome::message_banner_glide(content, frame.banner_dy)
+                .of(&text[from.0..], &sprites[from.1..]),
+        );
     } else if frame.begin_tab && !frame.plaque_seat_taken {
         // The commit-confirm screen `0x6E`: the tab stays on its seat and
         // the plaque has gone back up behind the top edge, so the tab
         // stands alone (`party_basic_attack_vs_gobu_gobu`). The flee confirm
         // `0x32` stands `Run` on the same seat at the same width (record 4).
         let (tab_dx, tab_dy) = frame.begin_tab_offset;
-        begin_tab_glide(&mut glides, frame);
+        let tab_glide = begin_tab_glide(frame);
         let from = (text.len(), sprites.len());
         plate_run(
             &mut text,
@@ -1124,6 +1136,7 @@ pub fn battle_hud_draws_for(
             text.len(),
             sprites.len(),
         ));
+        glides.extend(tab_glide.map(|g| g.of(&text[from.0..], &sprites[from.1..])));
     }
 
     // ---- The move-name label ----
@@ -1761,11 +1774,69 @@ pub fn battle_hud_draws_for(
         text.extend(text_draws_for(&layout, (ax, ay), popup_color));
     }
 
+    name_pieces(&mut glides, &pieces, &text, &sprites, origin, scale);
     BattleHudDraws {
         text,
         sprites,
         glides,
         pieces,
+    }
+}
+
+/// The breadcrumb trail's records: the `Begin` and `Run` tabs, the acting
+/// member's plaque, the arm's tab, a target step's name plates.
+const TRAIL_RECORDS: [u8; 6] = [0x01, 0x04, 0x0C, 0x1A, 0x3B, 0x3C];
+
+/// Name every piece of the HUD to the UI layout, the ones on a glide of
+/// their own aside: a plate's caps and body abut, and hold together from the
+/// draws only where its label covers every joint. The piece is placed by the
+/// seat its record rests on, so it keeps its rule while it slides, and a box
+/// that cuts it short does not change its rule either.
+fn name_pieces(
+    glides: &mut Vec<crate::ui_layout::Glide>,
+    pieces: &crate::hud_stack::HudPieces,
+    text: &[TextDraw],
+    sprites: &[SpriteDraw],
+    origin: (i32, i32),
+    scale: i32,
+) {
+    use crate::ui_layout::{Glide, glide_members};
+    for p in pieces.iter() {
+        let draws = || {
+            text[p.text.0 as usize..p.text.1 as usize]
+                .iter()
+                .chain(&sprites[p.sprites.0 as usize..p.sprites.1 as usize])
+                .filter(|d| d.dst.2 > 0 && d.dst.3 > 0)
+        };
+        let members = glide_members(draws());
+        let Some(first) = members.first() else {
+            continue;
+        };
+        if glides.iter().any(|g| g.members.contains(first)) {
+            continue;
+        }
+        let edge = |v: i32, o: i32| (v - o).div_euclid(scale);
+        let x0 = draws().map(|d| edge(d.dst.0, origin.0)).min().unwrap_or(0);
+        let y0 = draws().map(|d| edge(d.dst.1, origin.1)).min().unwrap_or(0);
+        let far = |f: fn(&TextDraw) -> i32, o: i32| {
+            draws().map(|d| edge(f(d) - 1, o) + 1).max().unwrap_or(0)
+        };
+        let x1 = far(|d| d.dst.0 + d.dst.2 as i32, origin.0);
+        let y1 = far(|d| d.dst.1 + d.dst.3 as i32, origin.1);
+        let seat = if TRAIL_RECORDS.contains(&p.record) {
+            [PLAQUE_X, PLAQUE_Y, 2 * PLATE_CAP_W, PLATE_H]
+        } else if PANEL_RECORDS.contains(&p.record) {
+            let (_, _, w, h) = crate::battle_chrome::PANEL_BG;
+            [
+                x0,
+                i32::from(crate::battle_chrome::PANEL_Y),
+                i32::from(w),
+                i32::from(h),
+            ]
+        } else {
+            [x0, y0, x1 - x0, y1 - y0]
+        };
+        glides.push(Glide::held(seat, members));
     }
 }
 
@@ -1775,11 +1846,11 @@ const PANEL_RECORDS: [u8; 3] = [0x06, 0x4E, 0x4F];
 /// The `Begin` / `Run` tab's walk from the round prompt up to its trail
 /// seat, for the UI layout: the prompt is the HUD's centre, the trail its
 /// top-left corner.
-fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudFrame<'_>) {
+fn begin_tab_glide(frame: &BattleHudFrame<'_>) -> Option<crate::ui_layout::Glide> {
     let (dx, dy) = frame.begin_tab_offset;
     let (fx, fy) = frame.begin_tab_from;
     if (dx, dy) == (0, 0) || (fx, fy) == (0, 0) {
-        return;
+        return None;
     }
     let rect = |ox: i32, oy: i32| {
         [
@@ -1789,13 +1860,13 @@ fn begin_tab_glide(glides: &mut Vec<crate::ui_layout::Glide>, frame: &BattleHudF
             PLATE_H,
         ]
     };
-    glides.push(crate::ui_layout::Glide {
+    Some(crate::ui_layout::Glide {
         drawn: rect(dx, dy),
         from: rect(fx, fy),
         to: rect(0, 0),
         members: Vec::new(),
         side: None,
-    });
+    })
 }
 
 /// Cut the draws from index `from` on down to what the opaque rect `hole`

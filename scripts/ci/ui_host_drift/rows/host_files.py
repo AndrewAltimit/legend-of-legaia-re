@@ -53,6 +53,7 @@ NATIVE_MINIGAME_SESSIONS = (
     "crates/engine-core/src/world/frame_tick/minigame_sessions/muscle_dome.rs"
 )
 NATIVE_BOOT_CUTSCENE = "crates/engine-shell/src/window/boot_cutscene.rs"
+NATIVE_LOAD_SCREEN = "crates/engine-shell/src/window/load_screen.rs"
 NATIVE_REDRAW = "crates/engine-shell/src/window/event_handler/redraw.rs"
 NATIVE_FIELD_RENDER = "crates/engine-shell/src/window/field_render.rs"
 NATIVE_GEOMETRY = "crates/engine-shell/src/window/geometry.rs"

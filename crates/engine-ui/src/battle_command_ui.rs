@@ -508,67 +508,77 @@ fn plate_run_of(
     out
 }
 
-/// The cluster's chips on a slide from or to a seat past the stage's side,
-/// for the widescreen UI layout: each sliding chip's own of `draws` (the
-/// cluster's sprites and labels as built). `off` is how far each chip's
-/// off-stage seat stands from its seat, `0` for a chip with none.
-pub fn chip_side_glides(
+/// Every chip of the cluster as one piece for the widescreen UI layout, its
+/// plate and its label: `draws` are the cluster's sprites and labels as
+/// built and `runs` the runs the two builders pushed over it, plates first
+/// ([`chip_plate_runs`], [`battle_command_chip_text`]). `off` is how far each
+/// chip's off-stage seat stands from its seat, `0` for a chip with none;
+/// `flight` a chip on the stage the whole way, by its index and the offset
+/// it set out from (the chosen arm's, back from the breadcrumb trail).
+///
+/// The draws are named by their run and not by where they stand: two chips'
+/// rows cross while one slides, and a draw taken by the nearer chip tore the
+/// other's plate for the frames they did.
+pub fn chip_glides(
     frame: &BattleCommandMenuFrame<'_>,
     off: [i32; 4],
+    flight: Option<(usize, (i32, i32))>,
     draws: &[TextDraw],
+    runs: &crate::hud_stack::StackRuns,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<crate::ui_layout::Glide> {
     use crate::ui_layout::{Glide, SideSlide, glide_members};
     let s = stage_scale.max(1) as i32;
     let width = frame.phase.cluster().plate_width();
-    let chips: Vec<(i32, i32, (i32, i32), i32)> = frame
-        .phase
-        .seats()
-        .iter()
-        .take(frame.chips.len())
-        .enumerate()
-        .filter(|&(i, _)| !frame.chip_hidden(i))
-        .filter_map(|(i, seat)| {
-            let (x, y) = seat.plate_origin();
-            Some((x, y, *frame.offsets.get(i)?, *off.get(i)?))
-        })
+    let shown: Vec<usize> = (0..frame.chips.len().min(frame.phase.seats().len()))
+        .filter(|&i| !frame.chip_hidden(i))
         .collect();
-    // Each draw rides with the chip it stands nearest on its row: a label
-    // wider than its plate runs on past it.
-    let owner = |d: &TextDraw| {
-        let cx = d.dst.0 + d.dst.2 as i32 / 2 - stage_origin.0;
-        let cy = d.dst.1 + d.dst.3 as i32 / 2 - stage_origin.1;
-        chips
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &(x, y, (dx, dy), _))| {
-                let (x0, y0) = ((x + dx) * s, (y + dy) * s);
-                let off = (x0 - cx).max(cx - x0 - width * s).max(0);
-                let on_row = (y0..y0 + PLATE_H * s).contains(&cy);
-                (on_row && off <= width * s / 2).then_some((off, i))
-            })
-            .min()
-            .map(|(_, i)| i)
+    let n = shown.len();
+    let of_run = |r: usize| {
+        runs.get(r)
+            .and_then(|r| draws.get(r.start as usize..r.end as usize))
+            .unwrap_or_default()
     };
-    chips
+    shown
         .iter()
         .enumerate()
-        .filter_map(|(i, &(x, y, (dx, _), off))| {
-            let own: Vec<&TextDraw> = draws.iter().filter(|d| owner(d) == Some(i)).collect();
-            // The columns the chip takes at rest.
-            let columns = own.iter().fold([x, x + width], |[l, r], d| {
+        .filter_map(|(at, &i)| {
+            let (x, y) = frame.phase.seats().get(i)?.plate_origin();
+            let (dx, dy) = frame.offsets.get(i).copied().unwrap_or((0, 0));
+            // The plates run from the last chip to the first; a host with no
+            // atlas has only the labels.
+            let (plate, label) = if runs.len() < 2 * n {
+                (&[][..], of_run(at))
+            } else {
+                (of_run(n - 1 - at), of_run(n + at))
+            };
+            let own = || plate.iter().chain(label);
+            let members = glide_members(own());
+            let seat = |(ox, oy): (i32, i32)| [x + ox, y + oy, width, PLATE_H];
+            if let Some((_, from)) = flight.filter(|f| f.0 == i) {
+                return Some(Glide {
+                    drawn: seat((dx, dy)),
+                    from: seat(from),
+                    to: seat((0, 0)),
+                    members,
+                    side: None,
+                });
+            }
+            // The columns the chip takes at rest, a label past its plate
+            // included.
+            let columns = own().fold([x, x + width], |[l, r], d| {
                 let x0 = d.dst.0 - stage_origin.0;
                 [
                     l.min(x0.div_euclid(s) - dx),
                     r.max((x0 + d.dst.2 as i32 + s - 1).div_euclid(s) - dx),
                 ]
             });
-            Some(Glide::sliding(
-                [x, y, width, PLATE_H],
-                glide_members(own),
-                Some(SideSlide::new(columns, dx, off)?),
-            ))
+            let side = off
+                .get(i)
+                .filter(|o| **o != 0)
+                .and_then(|&off| SideSlide::new(columns, dx, off));
+            Some(Glide::sliding(seat((0, 0)), members, side))
         })
         .collect()
 }

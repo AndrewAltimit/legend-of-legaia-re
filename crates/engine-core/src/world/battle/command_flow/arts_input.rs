@@ -616,13 +616,16 @@ impl World {
         // press), whose hook checks the hyper-arts drill against the swing
         // bytes the gauge wrote to `actor[+0x1DF..]`; the review's cancel is
         // `0x5A -> 0x50` and re-raises the entry hook. The commit is the
-        // `110` validator with category `3` (an art is an Attack). Either
-        // hook's rewind discards the entry and reopens the command menu.
+        // `110` validator with category `3` (an art is an Attack). The drill
+        // check's refusal stands over the cursor, whose cancel is the way
+        // back to the entry.
         if self.battle.tutorial.is_some() {
             use legaia_engine_battle::arts_command_input::ArtsInputPhase as P;
             use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
-            let rejected = match &session.phase {
-                P::Entering if !was_entering => self.battle.set_battle_flow(Flow::ArtsCommandEntry),
+            match &session.phase {
+                P::Entering if !was_entering => {
+                    self.battle.set_battle_flow(Flow::ArtsCommandEntry);
+                }
                 P::Review | P::Targeting { .. } | P::Confirmed { .. } if was_entering => {
                     let mut buf = [0u8; 5];
                     for (dst, &b) in buf.iter_mut().zip(session.committed_string()) {
@@ -634,18 +637,12 @@ impl World {
                         // The `Command` chip cleared the Auto flag.
                         tut.inputs.auto_attack = false;
                     }
-                    self.battle.set_battle_flow(Flow::TargetSelect)
+                    self.battle.set_battle_flow(Flow::TargetSelect);
                 }
-                _ => false,
-            };
-            let rejected = rejected
-                || (matches!(session.phase, P::Confirmed { .. })
-                    && self.battle.battle_tutorial_commit(3));
-            if rejected {
-                let actor = session.actor;
-                self.battle.arts_list_window = left;
-                self.open_battle_command(actor);
-                return;
+                _ => {}
+            }
+            if matches!(session.phase, P::Confirmed { .. }) {
+                self.battle.battle_tutorial_commit(3);
             }
         }
 

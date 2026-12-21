@@ -23,6 +23,7 @@ mod bgm_scene_resolution;
 mod bio_castle_entrance_disc;
 mod bylon_dinner_disc;
 mod bylon_mist_apply_snap_disc;
+mod carried_load_disc;
 mod cast_voice_lazy_stage;
 mod cd_reverb_minigame_disc;
 mod dance_sfx_disc;

@@ -234,7 +234,8 @@ pub struct AudioState {
     /// the host's own bank picks the channel.
     pub arts_voice_tables: Option<std::sync::Arc<legaia_art::arts_voice::ArtsVoiceSelectorTables>>,
     /// The selector's party-wide last pick, `gp+0xA4A` (`0x8007BD62`): the
-    /// channel it re-rolls away from.
+    /// channel it re-rolls away from. Every action's seed resets it
+    /// (`legaia_engine_battle::arts_voice_cue::LAST_PICK_NONE`).
     pub arts_voice_last_channel: u8,
     /// Tactical-Arts **shout** cues queued this frame - one per call of the
     /// arts-voice selector `FUN_8004C140`, which the anim commit makes when a
@@ -249,6 +250,12 @@ pub struct AudioState {
     /// a scene starts one. Updated synchronously when the VM emits the
     /// corresponding `Bgm` event.
     pub current_bgm: Option<u16>,
+    /// The track word is the park sentinel and the field-BGM slot still holds
+    /// the track it named before (`_DAT_80070534` up under `0x1000`). The
+    /// swap poller copies a park onto the loaded index and leaves the slot
+    /// as it is (`0x80024558`), so a park over a sounding track is silent
+    /// only once something closes the slot.
+    pub bgm_parked_over_track: bool,
     /// BGM id to swap to when a live-loop encounter begins, restored to the
     /// field track when the battle ends. `None` (the default) leaves music
     /// untouched across the Battle transition - set it via
@@ -591,6 +598,7 @@ impl AudioState {
             arts_voice_last_channel: 0,
             battle_shout_cues: Vec::new(),
             current_bgm: None,
+            bgm_parked_over_track: false,
             battle_bgm: None,
             battle_sound_set: 0,
             field_bgm_resume: None,

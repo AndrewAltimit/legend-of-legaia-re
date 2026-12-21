@@ -4,7 +4,7 @@ use legaia_engine_mode::mode::SceneMode;
 // --- battle pose -> action-clip switching -----------------------------------
 
 /// Synthetic one-part action clip: `frames` keyframes translating from `tx`.
-pub(super) fn pose_test_clip(action_id: u8, frames: usize, tx: i16) -> MonsterAnimation {
+pub(in crate::world) fn pose_test_clip(action_id: u8, frames: usize, tx: i16) -> MonsterAnimation {
     use legaia_actor_formats::monster_archive::PartPose;
     MonsterAnimation {
         variant_track: Default::default(),
@@ -254,6 +254,100 @@ fn the_commit_pass_draws_the_committed_streams_channels() {
         assert_eq!(world.actors[0].battle.current_anim, id);
         world.show_committed_first_keyframe(0);
         assert_eq!(world.actors[0].battle_drawn_objects, Some(want));
+    }
+}
+
+/// The last-key blend walks the queued stream on the playing stream's part
+/// count, so a three-part swing that ends into a two-part idle takes its third
+/// channel from the idle's second keyframe.
+#[test]
+fn a_surplus_channel_swing_leans_into_the_idles_second_frame() {
+    let mut world = pose_test_world();
+    let clip = |id: u8, parts: u8| {
+        let mut c = pose_test_clip(id, 4, 0);
+        let pose = c.frames[0][0];
+        c.variant_track.stream_parts = parts;
+        c.part_count = 3;
+        c.frame_count = 2;
+        c.frames = (0..2i16)
+            .map(|f| {
+                (0..3i16)
+                    .map(|o| legaia_actor_formats::monster_archive::PartPose {
+                        tx: 100 * f + o,
+                        ..pose
+                    })
+                    .collect()
+            })
+            .collect();
+        c
+    };
+    let (idle, swing) = (clip(0, 2), clip(0x0D, 3));
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+    clips[0] = Some(idle);
+    world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+    world.actors[0].battle.hp = 100;
+    world.actors[0].battle_animation =
+        legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&swing);
+    let target = world.battle_tween_target(0).expect("a playing clip");
+    let tx: Vec<i16> = target.frame0.unwrap().iter().map(|p| p.tx).collect();
+    assert_eq!(tx, [0, 1, 100]);
+}
+
+/// The tag-`0x3B` clip arm reads the acting monster's own loop counter
+/// `+0x21B`: the drain's two tint selectors go up as the hold loop reaches
+/// `0x13` cycles left, stand while it counts down, and clear on its last.
+#[test]
+fn a_monsters_drain_clip_tints_both_bodies_off_its_loop_counter() {
+    use legaia_engine_battle_vm::battle_impact_fx::{MONSTER_RENDER_TAG, MONSTER_RENDER_TRIGGER};
+    let mut world = reaction_test_world(false);
+    world.mode = SceneMode::Battle;
+    world.actors[3].active = true;
+    world.actors[3].battle_monster_id = Some(29);
+    world.actors[3].battle.active_target = 0;
+    world.battle_ctx.active_actor = 3;
+    for (cycles, want) in [(MONSTER_RENDER_TRIGGER, (3, 4)), (5, (3, 4)), (0, (0, 0))] {
+        let mut clip = pose_test_clip(0x0F, 4, 0);
+        clip.attach_key = MONSTER_RENDER_TAG;
+        clip.effect_script = vec![0; 0x88];
+        clip.effect_script[0x84] = cycles;
+        clip.effect_script[0x86] = 2;
+        world.actors[3].battle_animation =
+            legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&clip);
+        world.tick_battle_clip_arms();
+        let got = (
+            world.actors[3].battle.render_flag,
+            world.actors[0].battle.render_flag,
+        );
+        assert_eq!(got, want, "{cycles} cycles left");
+    }
+}
+
+/// A hit that lands on the pass its victim's flinch crosses its end takes the
+/// bit-0 cut, which stands ahead of the natural-end test: the `+0x0E` share is
+/// read off the advanced cursor, `24` over `23` frames, so the body steps past
+/// the whole displacement once and not the natural end's exact one.
+#[test]
+fn a_cut_on_the_crossing_pass_steps_past_the_whole_displacement() {
+    for (lock, want) in [(0u8, 240 * 24 / 23), (1, 240)] {
+        let mut world = reaction_test_world(false);
+        world.mode = SceneMode::Battle;
+        world.toggles.battle_sm_frame_cadence = true;
+        let mut flinch = pose_test_clip(2, 23, 0);
+        flinch.effect_script = vec![0; 0x88];
+        flinch.effect_script[0] = 2;
+        flinch.effect_script[0x0E] = 240;
+        flinch.effect_script[0x76] = lock;
+        world.actors[0].battle_animation =
+            legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&flinch);
+        let player = world.actors[0].battle_animation.as_mut().unwrap();
+        player.seek_sixteenths(22 * 16 + 8);
+        // The rate law moves the cursor twice the player step a vsync: 24 sixteenths.
+        player.step = 12 * 16;
+        world.actors[0].battle.facing_angle = 0;
+        world.queue_battle_reaction(0, true);
+        world.battle.anim_pass_vsyncs = 1;
+        world.tick_battle_anim_pass();
+        assert_eq!(world.actors[0].move_state.world_z, want, "lock {lock}");
     }
 }
 
@@ -1950,6 +2044,15 @@ fn a_member_seated_down_kneels_on_entry_8() {
     assert!(world.seat_downed_kneel(0));
     assert_eq!(world.actors[0].battle_reaction, Some(8));
     assert!(world.seat_downed_kneel(0), "already kneeling");
+    // A capture that holds her up, on a replay whose lead-in felled her: a
+    // body still down keeps the kneel, a revived one goes back to its idle.
+    assert!(!world.seat_battle_clip_cursor(0, 0, 16));
+    assert_eq!(world.actors[0].battle_reaction, Some(8));
+    world.actors[0].battle.hp = 5;
+    assert!(world.seat_battle_clip_cursor(0, 0, 16));
+    assert_eq!(world.actors[0].battle_reaction, None);
+    let player = world.actors[0].battle_animation.as_ref().unwrap();
+    assert_eq!(player.frame_count(), 2, "the idle, not the kneel");
 }
 
 /// `FUN_8004AD80` `0x8004AFC0..0x8004B05C`: a flinch re-committed onto

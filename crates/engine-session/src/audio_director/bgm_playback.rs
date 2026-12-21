@@ -87,8 +87,13 @@ impl<S: AudioSink> AudioDirector<S> {
     /// every scene load (`_DAT_8007B910 = _DAT_8008457C` in `FUN_8003AEB0`,
     /// `0x8003B6B4`): a level the front end stored (the Load's fade to
     /// silence) does not outlive the field's entry. The next
-    /// [`Self::tick_duck`] applies it.
+    /// [`Self::tick_duck`] applies it. Under a held launch the level is the
+    /// launch's to fade, and it rests as the hold ends
+    /// ([`Self::end_launch_hold`]).
     pub fn rest_audio_level(&mut self) {
+        if self.launch_holding() {
+            return;
+        }
         self.duck_target =
             legaia_engine_audio::duck::duck_target_for_pct_of(self.duck_ref, self.duck_pct);
         self.duck_level = self.duck_target;

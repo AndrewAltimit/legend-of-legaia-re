@@ -35,11 +35,15 @@
 --                          on: `shot_<vsync>.raw` (16-bit, the display's own
 --                          width) and a `.raw.meta` beside it.
 --
--- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices`.
+-- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices,clips`.
 -- `cues` is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty),
 -- whose new ids are the cues stored that vsync. `voices` is the direct voice
 -- calls since the last row, `;`-joined (`-` none):
 -- `k<voice>:<vab>:<program>:<tone>:<note>` a key, `s<voice>` a release.
+-- `clips` (with the voices) is the CD-XA clip starts since the last row, every
+-- call of FUN_8003D53C: `<slot>:<channel>:<dur>`. The row ends on the music:
+-- the track word, whether the field source plays, its sequence's volume and
+-- the score's sounding voices (`word,play,vol,mv`).
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -150,8 +154,10 @@ local header = { "vsync" }
 for _, w in ipairs(words) do header[#header + 1] = w.name end
 header[#header + 1] = "cues"
 header[#header + 1] = "voices"
+header[#header + 1] = "clips"
+for _, n in ipairs({ "word", "play", "vol", "mv" }) do header[#header + 1] = n end
 local VOICES = probe.getenv_num("LEGAIA_FILM_VOICES", 0) ~= 0
-local voice_calls, voices_armed = {}, false
+local voice_calls, clip_calls, voices_armed = {}, {}, false
 local function u32(v) return (tonumber(v) or 0) % 0x100000000 end
 local function arm_voices()
     if voices_armed or not VOICES then return end
@@ -171,6 +177,29 @@ local function arm_voices()
         if u32(r.GPR.n.ra) < 0x801C0000 then return end
         voice_calls[#voice_calls + 1] = string.format("s%d", u32(r.GPR.n.a0))
     end)
+    probe.arm_breakpoint(0x8003D53C, "Exec", 4, "clip_start", function()
+        local r = PCSX.getRegisters()
+        clip_calls[#clip_calls + 1] = string.format("%d:%d:%d", u32(r.GPR.n.a0),
+            u32(r.GPR.n.a1), u32(r.GPR.n.a2))
+    end)
+end
+-- The music: the track word `0x8007BAC8`, whether the field source
+-- (`0x8007052C`) is open with its libsnd sequence playing, that sequence's
+-- volume, and the score's sounding voice records as a 24-bit mask. The words
+-- are autorun_field_walk_film.lua's.
+local function music_cols()
+    local rec = probe.read_u32(0x801CD2C0 + ((probe.read_u16(0x8007052C + 0xA) or 0) % 32) * 4) or 0
+    local play, vol, mv = 0, -1, 0
+    if probe.in_ram(rec) then
+        local flags = probe.read_u32(rec + 0x98) or 0
+        if (probe.read_u16(0x8007052C + 8) or 0) ~= 0 and flags % 2 == 1 then play = 1 end
+        vol = probe.read_u16(rec + 0x58) or -1
+    end
+    for i = 0, 23 do
+        local r = 0x801CDB50 + i * 0x36
+        if (probe.read_u16(r + 6) or 0) ~= 0 and (probe.read_u16(r + 0x10) or 0) ~= 0x21 then mv = mv + 2 ^ i end
+    end
+    return string.format("%d,%d,%d,%d", probe.read_u16(0x8007BAC8) or 0, play, vol, mv)
 end
 local CUE_RING = 0x8007B6D8 -- DAT_8007B6D8[4], the cue ring's ids (i16, -1 empty)
 fh:write(table.concat(header, ",") .. "\n")
@@ -205,6 +234,9 @@ probe.run({
         arm_voices()
         row[#row + 1] = #voice_calls > 0 and table.concat(voice_calls, ";") or "-"
         voice_calls = {}
+        row[#row + 1] = #clip_calls > 0 and table.concat(clip_calls, ";") or "-"
+        clip_calls = {}
+        row[#row + 1] = music_cols()
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
         if SHOTS[el] then screenshot(string.format("shot_%05d", el)) end

@@ -1,0 +1,301 @@
+//! The loading window over a long load in the play window: what the load is,
+//! when it runs, and the frames drawn meanwhile.
+//!
+//! The pacing and the picture are `legaia_engine_screens::load_window`'s,
+//! which the browser page shows too; the music under it is the session's
+//! (`BootSession::begin_carried_load`). This file holds the window's half: a
+//! confirm hands its work to [`PlayWindowApp::begin_load`] instead of running
+//! it inside the tick, the window is drawn, and only then does the work run,
+//! so the player sees it for the whole wait.
+//!
+//! None of it exists on a retail-faithful session, one that keeps retail's
+//! loading pauses, a scripted run (a capture, a parity child), a recording or
+//! a netplay seat ([`PlayWindowApp::load_window_allowed`]): those run the work
+//! in the tick that asked for it, as retail's timing has it.
+
+use super::*;
+use legaia_engine_scene_host::scene_host::BgmDirector;
+use legaia_engine_screens::load_window::{LoadWindow, SHOW_FROM_MS, load_window_draws};
+
+/// Frames the window is drawn before the work starts: the one being drawn
+/// and one more, so the picture has left the swap chain when the load takes
+/// the thread.
+const PAINT_FRAMES: u32 = 2;
+
+/// What a confirm asked to be loaded.
+pub(super) enum LoadWork {
+    /// A New Game from the title, with the rules screen's choices when it
+    /// was up.
+    NewGame(
+        Option<(
+            legaia_engine_run_rules::rules::RunRules,
+            Option<Box<legaia_save::SaveFile>>,
+        )>,
+    ),
+    /// A save the title's Continue screen read.
+    Continue(Box<legaia_engine_session::title_continue::ContinueLoad>),
+}
+
+/// The loading window's state in the play window.
+#[derive(Default)]
+pub(super) struct LoadScreen {
+    pub(super) window: LoadWindow,
+    /// The work waiting for the window to be on screen.
+    work: Option<LoadWork>,
+    /// Frames drawn since the load began.
+    painted: u32,
+    /// How long the last load's work took, in milliseconds: what the next is
+    /// expected to.
+    last_ms: Option<f64>,
+}
+
+impl PlayWindowApp {
+    /// Whether this session may show the loading window ([module docs](self)).
+    fn load_window_allowed(&self) -> bool {
+        self.win.renderer.is_some()
+            && !self.scripted_run()
+            && !self.retail_session()
+            && self.session.host.world.toggles.skip_load_holds
+            && self.record_log.is_none()
+            && self.netplay.is_none()
+    }
+
+    /// Milliseconds on the window's clock.
+    fn load_now(&self) -> f64 {
+        self.started_at.elapsed().as_secs_f64() * 1e3
+    }
+
+    /// Whether a card load would open the window now: the renderer still has
+    /// pipelines to build, or the last load ran long. The Continue screen
+    /// asks ahead of its landing, to keep the theme up for it.
+    pub(super) fn card_load_shows_window(&self) -> bool {
+        self.load_window_allowed()
+            && (!self.pipelines_ready || self.load.last_ms.is_some_and(|ms| ms >= SHOW_FROM_MS))
+    }
+
+    /// Run `work`, behind the loading window when this load gets one. A New
+    /// Game always does: the title's launch is a second and a half of black
+    /// that the window takes the place of.
+    pub(super) fn begin_load(&mut self, work: LoadWork) {
+        let show = match &work {
+            LoadWork::NewGame(_) => self.load_window_allowed(),
+            LoadWork::Continue(_) => self.card_load_shows_window(),
+        };
+        self.boot_ui = BootUiState::Inactive;
+        if !show {
+            self.run_load_work(work);
+            return;
+        }
+        let place = match &work {
+            LoadWork::NewGame(_) => String::new(),
+            LoadWork::Continue(load) => load.location.clone(),
+        };
+        self.session.begin_carried_load();
+        let now = self.load_now();
+        self.load.window.begin(now, &place, None);
+        self.load.painted = 0;
+        self.load.work = Some(work);
+    }
+
+    /// The work itself. `false` when no scene was entered.
+    fn run_load_work(&mut self, work: LoadWork) -> bool {
+        let started = std::time::Instant::now();
+        let entered = match work {
+            LoadWork::NewGame(rules) => self.start_picked_new_game(rules),
+            LoadWork::Continue(load) => self.land_continue(*load),
+        };
+        self.load.last_ms = Some(started.elapsed().as_secs_f64() * 1e3);
+        entered
+    }
+
+    /// Mirror the retail NEW GAME -> field-launch (master mode 2 -> mode 3):
+    /// one call on both hosts - the seeded slate, the title theme handed
+    /// over, and the shared opening order (`resume::enter_new_game`:
+    /// `opdeene`, else `town01`), or the run the rules screen confirmed. The
+    /// page's twin is `play_new_game`. See docs/subsystems/boot.md
+    /// "New Game boot chain".
+    fn start_picked_new_game(
+        &mut self,
+        rules: Option<(
+            legaia_engine_run_rules::rules::RunRules,
+            Option<Box<legaia_save::SaveFile>>,
+        )>,
+    ) -> bool {
+        let cold = !self.session.host.world.game_behind_title;
+        let entered = match rules {
+            Some((rules, source)) => {
+                log::info!("new game: run rules {:?}", rules.summary());
+                self.session
+                    .start_run(rules, source.map(|s| *s), &self.field_live_opts)
+            }
+            None => self.session.start_new_game(&self.field_live_opts),
+        };
+        let Some(scene) = entered else {
+            log::warn!("new game: no opening scene would enter; staying on the pre-booted scene");
+            return false;
+        };
+        // The cutscene -> Rim Elm handoff is armed inside `enter_field_scene`
+        // off opdeene's MAN timeline (World::arm_prologue_handoff_from_man).
+        log::info!(
+            "new game: seeded party_count={}, entered '{scene}'",
+            self.session.host.world.party.party_count,
+        );
+        // The host swapped to the prologue scene: rebuild the render-side
+        // scene state so its geometry replaces the boot scene's.
+        self.drop_vram_behind_cold_title(cold);
+        self.rebuild_scene_render_state();
+        true
+    }
+
+    /// Land a save the title's Continue read. A Load re-enters the save's
+    /// own scene; the pre-booted `--scene` is only the fallback for a file
+    /// with no resume point.
+    fn land_continue(&mut self, load: legaia_engine_session::title_continue::ContinueLoad) -> bool {
+        let landing = self
+            .session
+            .resume_save(load.save, &load.scene, &self.field_live_opts);
+        log::info!(
+            "continue: port {} block {} landed {} ({:?})",
+            load.port + 1,
+            load.block,
+            landing.kind(),
+            landing.scene()
+        );
+        let entered = landing.entered_scene();
+        if entered {
+            self.rebuild_scene_render_state();
+        }
+        // Hand the score from the title theme to the loaded scene: stop, then
+        // re-play the world's own op-0x35 track when it is a global-pool id.
+        // Under the loading window both wait for it to leave.
+        if let Some(bgm) = self.session.bgm.as_mut() {
+            bgm.stop();
+            // The scene load rests the level the fade left at 0.
+            bgm.rest_audio_level();
+        }
+        self.session.restore_field_bgm();
+        entered
+    }
+
+    /// Run the loading window's frame. `true` when it drew the frame, which
+    /// is then the whole redraw.
+    pub(super) fn service_load_screen(&mut self) -> bool {
+        if !self.load.window.visible() {
+            return false;
+        }
+        if self.load.window.failed() {
+            // The one press it takes: back to the title. No tick reads the
+            // controllers or the touch screen under the window.
+            self.platform_frame();
+            self.poll_gamepad();
+            let pressed = self.pad_taps.take_frame_word(self.pad | self.gamepad_held) != 0;
+            self.drop_loading_input();
+            if pressed && self.load.painted > 30 {
+                self.load.window.dismiss();
+                self.reopen_title();
+                self.quiet_input();
+                return false;
+            }
+        } else {
+            self.drop_loading_input();
+        }
+        if self.load.window.holds_game() {
+            // The wait is not play time.
+            let _ = self.win.advance_tick(100);
+            self.session.step_carried_load();
+            if self.load.painted >= PAINT_FRAMES
+                && let Some(work) = self.load.work.take()
+            {
+                if !self.run_load_work(work) {
+                    self.session.cancel_carried_load();
+                    self.load
+                        .window
+                        .fail("The game data for this scene did not load.");
+                    self.load.painted = 0;
+                }
+                // The work is not a frame's time either.
+                let _ = self.win.advance_tick(100);
+            }
+            if self.load.work.is_none() && self.scene_pipelines_ready() {
+                self.load.window.loaded();
+            }
+        } else {
+            // On its way out: the game runs its launch frames under it.
+            self.run_frame_ticks();
+            self.drop_loading_input();
+        }
+        let now = self.load_now();
+        if self.load.window.step(now) {
+            self.session.release_carried_load();
+        }
+        if !self.load.window.visible() {
+            return false;
+        }
+        self.draw_load_window();
+        self.load.painted += 1;
+        crate::launcher::announce_window_up(self.from_launcher);
+        self.win.request_redraw();
+        true
+    }
+
+    /// Whether every pipeline the scene draws with is built; the count built
+    /// so far is the window's progress until then.
+    fn scene_pipelines_ready(&mut self) -> bool {
+        if self.pipelines_ready {
+            return true;
+        }
+        let Some(r) = self.win.renderer.as_ref() else {
+            return true;
+        };
+        let (built, total) = r.pipelines_built_for(legaia_engine_render::PipelineTier::Scene);
+        if built >= total {
+            return true;
+        }
+        self.load.window.set_progress(built, total);
+        false
+    }
+
+    /// Draw the window: black, the frame off the system-UI atlas, the text
+    /// and the strip off the font atlas.
+    pub(super) fn draw_load_window(&self) {
+        let (Some(r), Some(atlas)) = (self.win.renderer.as_ref(), self.font_atlas.as_ref()) else {
+            return;
+        };
+        let key = self
+            .mapping
+            .prompt_label("Cross", self.last_pad)
+            .unwrap_or_else(|| "Any button".to_string());
+        let Some(picture) = self.load.window.picture(self.load_now(), &key) else {
+            return;
+        };
+        let (w, h) = r.overlay_size();
+        let (origin, scale) = self.save_select_stage(w, h);
+        let chrome = self
+            .save_menu
+            .as_ref()
+            .and_then(|m| m.atlas.as_ref().map(|a| (a, &m.rects)));
+        let draws = load_window_draws(
+            &self.font,
+            chrome.map(|(_, rects)| rects),
+            &picture,
+            origin,
+            scale,
+        );
+        let text = TextOverlay {
+            atlas,
+            draws: &draws.texts,
+            blend: &[],
+        };
+        let frame = chrome.map(|(atlas, _)| TextOverlay {
+            atlas,
+            draws: &draws.sprites,
+            blend: &[],
+        });
+        let layers: Vec<&TextOverlay<'_>> = frame.iter().chain([&text]).collect();
+        r.set_black_backdrop(true);
+        if let Err(e) = r.render(legaia_engine_render::RenderTarget::Overlays(&layers)) {
+            log::warn!("loading window: {e:#}");
+        }
+        r.set_black_backdrop(false);
+    }
+}

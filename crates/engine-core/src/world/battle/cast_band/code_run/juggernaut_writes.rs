@@ -656,6 +656,7 @@ mod tests {
                 halted_walks: 0,
                 walk_reached: false,
                 after_walk: false,
+                priced: false,
             };
             p.state.world_x = x;
             p

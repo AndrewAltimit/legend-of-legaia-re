@@ -159,6 +159,28 @@ mod tests {
         assert!(matches!(op35(&mut w, 2033, 9), StepResult::Advance { .. }));
     }
 
+    /// A park over a sounding track leaves the slot open for the next door's
+    /// close (`0x801D6A9C` tests the slot, not the word); a park in the init's
+    /// own slice, or over a walk that tore the slot down, does not.
+    #[test]
+    fn a_park_over_a_track_leaves_the_source_open() {
+        let park = crate::world::BGM_PARK_SENTINEL;
+        let mut w = World::new();
+        w.audio.current_bgm = Some(2015);
+        op35(&mut w, park, 1);
+        op35(&mut w, park, 1);
+        assert!(w.field_bgm_source_open(), "parked twice over 2015");
+        w.release_field_init_voices();
+        op35(&mut w, 2011, 1);
+        op35(&mut w, park, 1);
+        assert!(!w.field_bgm_source_open(), "parked in the install slice");
+        let mut w = World::new();
+        w.audio.current_bgm = Some(2015);
+        op35(&mut w, 2001, 1);
+        op35(&mut w, park, 1);
+        assert!(!w.field_bgm_source_open(), "parked over a walk");
+    }
+
     /// The field init's install slice loads with the init: no walk.
     #[test]
     fn an_entry_start_does_not_run_the_walk() {

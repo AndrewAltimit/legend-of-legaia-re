@@ -145,6 +145,30 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
 - [Real retail PCM: gates, seek windows and Rage's frame cost](audio/pcm-drive-late.md) - where a recording starts, the seek window, the conditions on a head cue, single casts and Rage's frame cost.
 - [Real retail PCM: sources of timing error](audio/pcm-residuals.md) - how a low score is traced to its cause, and the timing rules found that way.
 
+### Coverage by sound
+
+Which comparison hears each sound of the game. "Held" sets have a committed baseline and fail the gate
+when they get worse. "Report" sets are scored on demand.
+
+| Sound | Compared by | State |
+|---|---|---|
+| Strike, cast, art and item cues | [film cues](../tooling/cast-sequence-oracle/sound.md) | held |
+| Arts, Super and Miracle shouts | `arts-voice.txt`, by clip and channel | report |
+| Item and Spirit lines, Seru calls | `item-voice.txt`, `seru-voice.txt` | report |
+| Killing shout, wipe line | `battle-end-voice.txt` | report |
+| Enemy spell voices | `voice.txt`, where the enemy's film has one | held |
+| Victory theme, results, level-up | [battle-end films](../tooling/cast-sequence-oracle/other-films.md) and the PCM `mix` channel | held |
+| Walking, chests, inn, shops' doors, emitters | [field sound films](../tooling/walk-film.md#the-field-sound-ratchet) | held |
+| Shop, item use, menus, prize counter | `menu-sound.txt` | report |
+| Music across doors and kingdom maps | `door-sound.txt` | report |
+| A fight entered from the overworld and left | [`map03_flee`](../tooling/walk-film.md#a-fight-in-a-film) | report |
+| Baka Fighter, slots, dance, fishing, dome lobby | [minigame sound set](../tooling/minigame-film.md#the-sound-set) | gated once its baseline is committed |
+| Leaving a minigame | the music columns of a minigame film | report |
+| The browser page | `host-pair.mjs --audio`, the page's mix against the desktop's | report |
+
+Three sounds have no recording to compare with: the save point's menu, the casino's coin counter and
+a purchase from the pond's prize list. Their cues are ported from the disassembly and checked by unit tests.
+
 ## Open items
 
 - **Credits bank SPU layout** is pinned by
@@ -160,8 +184,8 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
   key-on, has 14 `jal` sites disc-wide: the ring drainer (twice), the emitter arm, and
   the fishing, slot, dance and arena overlays, each documented on its page and ported.
   `FUN_800250D4` releases voices and keys none, so a battle cue is on the ring or it
-  is a CD-XA clip (`FUN_8003D53C`), and only the ring half is in the cast oracle's
-  sound channel.
+  is a CD-XA clip (`FUN_8003D53C`). The cast oracle pairs the ring cues of every film and
+  the clips of films recorded with `--sfx-callers`.
 - **Remaining core differences.** The [real retail PCM](audio/pcm.md) core
   channel misses `±1` in its first seconds only ([to the sample](audio/pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample));
   the envelope divider is not seated. The track channel's rest is a fraction of a
@@ -178,9 +202,10 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
   averages the two sides (`0x800224D4..0x800224E8`) and the direct voice
   write keeps that average, so a mono emitter sounds at the mean of its
   levels, not the larger one `Spu::mono` gives a keyed voice.
-- **The Field↔Battle swap** has no retail audio trace
+- **The Field↔Battle swap** has no per-vsync SPU trace
   ([the battle music](audio/trace-oracle.md#the-fieldbattle-swap-is-not-on-this-axis)); the track it picks is
-  checked by the sweep's `battle_track` channel.
+  checked by the sweep's `battle_track` channel, and its timing by a [walk film that runs through a
+  fight](../tooling/walk-film.md#a-fight-in-a-film).
 - **`.MAP` / `.PCH` / `.spk` / `.pac`** have no retail carrier to decode; the
   dispatch chain into them and the `.dpk` payload are traced on
   [`sound-driver.md`](../formats/sound-driver.md). `FUN_8001FA88`'s buffer

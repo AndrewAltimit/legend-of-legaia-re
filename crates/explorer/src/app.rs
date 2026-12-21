@@ -197,9 +197,12 @@ impl Automation {
 const DIALOG_NEVER_SHOWN: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// Where a controller's export lands when no export folder is remembered:
-/// `Legaia Explorer` in Pictures, else in Documents, else in the home
+/// `exports` in a portable program folder's data, else `Legaia Explorer` in Pictures, else in Documents, else in the home
 /// folder.
 fn default_export_dir() -> PathBuf {
+    if let Some(dir) = legaia_app_theme::portable::dir("exports") {
+        return dir;
+    }
     dirs::picture_dir()
         .or_else(dirs::document_dir)
         .or_else(dirs::home_dir)
@@ -1256,7 +1259,10 @@ impl App {
         }
         let mut dialog = rfd::FileDialog::new()
             .set_title("Choose your Legend of Legaia disc image")
-            .add_filter("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]);
+            .add_filter(
+                "PlayStation disc image",
+                legaia_app_theme::folder_list::DISC_DIALOG,
+            );
         if let Some(dir) = self.last_dir() {
             dialog = dialog.set_directory(dir);
         }

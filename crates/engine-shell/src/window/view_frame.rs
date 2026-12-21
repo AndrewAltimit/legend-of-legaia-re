@@ -316,9 +316,8 @@ impl PlayWindowApp {
 
     /// The frame target for this window: PSX mode's native 240 lines at the
     /// view's aspect (`320 x 240` at 4:3), a fixed render scale's
-    /// `240 n`-line frame, or - at the *Window* scale - the window itself or
-    /// the next whole step of the stage when the window is just short of it
-    /// (`legaia_engine_render::fill_target_for`, 4:3 only).
+    /// `240 n`-line frame, or - at the *Window* scale - `None`, the window
+    /// itself (laid out by [`Self::wanted_layout`]).
     pub(super) fn wanted_frame_target(&self, window: (u32, u32)) -> Option<(u32, u32)> {
         let aspect = self.view_aspect();
         if self.psx_render {
@@ -332,13 +331,20 @@ impl PlayWindowApp {
             }
             return Some(widescreen::psx_target(aspect, window));
         }
-        if let Some(t) = widescreen::frame_target(self.render_scale(), aspect, window) {
-            return Some(t);
-        }
+        widescreen::frame_target(self.render_scale(), aspect, window)
+    }
+
+    /// The layout of a frame drawn at the window's own size: the window's
+    /// pixels where it holds the 320x240 stage a whole number of times, else
+    /// the one that spreads the stage over it
+    /// (`legaia_engine_render::layout_size_for`), so the picture reaches the
+    /// window's edges at every size. *Pixel-exact scaling* keeps the largest
+    /// whole step instead, black around it.
+    pub(super) fn wanted_layout(&self, window: (u32, u32)) -> Option<(u32, u32)> {
         if self.options_state.integer_scale {
             return None;
         }
-        legaia_engine_render::fill_target_for(window.0, window.1)
+        legaia_engine_render::layout_size_for(window.0, window.1)
     }
 
     /// The width of the display this frame's screen primitives are authored

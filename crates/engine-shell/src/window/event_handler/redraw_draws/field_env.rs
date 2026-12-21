@@ -50,11 +50,16 @@ impl<'m> DrawCtx<'_, 'm> {
         // character stays solid however near the lens it is. The browser
         // page stages the same set (`field_occlusion_fade_draws`).
         if !self.app.occl_fade.borrow().draws().is_empty() {
-            let mask = |n: usize, marks: &[usize]| {
-                let mut m = vec![false; n];
-                for &i in marks {
-                    if let Some(b) = m.get_mut(i) {
-                        *b = true;
+            use legaia_engine_render::occlusion_fade as of;
+            use legaia_engine_scene::field_occlusion::FadeHole;
+            let mask = |n: usize, marks: &[(usize, FadeHole)]| {
+                let mut m = vec![of::OCCL_WORD_ENV_SOLID; n];
+                for &(i, hole) in marks {
+                    if let Some(w) = m.get_mut(i) {
+                        *w = match hole {
+                            FadeHole::Wide => of::OCCL_WORD_ENV_FADE,
+                            FadeHole::Body => of::OCCL_WORD_ENV_FADE_BODY,
+                        };
                     }
                 }
                 m
@@ -211,12 +216,12 @@ impl<'m> DrawCtx<'_, 'm> {
                         cam,
                         linked,
                     );
-                    if app
+                    if let Some(hole) = app
                         .field_terrain_cell_keys
                         .get(di)
-                        .is_some_and(|k| fade.contains(OCCLUDER_LIST_TERRAIN, k.cell))
+                        .and_then(|k| fade.hole(OCCLUDER_LIST_TERRAIN, k.cell))
                     {
-                        occl_fade_marks.push(draws.len());
+                        occl_fade_marks.push((draws.len(), hole));
                     }
                     link_rank_marks.push((
                         draws.len(),
@@ -262,12 +267,12 @@ impl<'m> DrawCtx<'_, 'm> {
                         cam,
                         linked,
                     );
-                    if app
+                    if let Some(hole) = app
                         .field_terrain_color_cell_keys
                         .get(di)
-                        .is_some_and(|k| fade.contains(OCCLUDER_LIST_TERRAIN, k.cell))
+                        .and_then(|k| fade.hole(OCCLUDER_LIST_TERRAIN, k.cell))
                     {
-                        color_occl_fade_marks.push(color_draws.len());
+                        color_occl_fade_marks.push((color_draws.len(), hole));
                     }
                     color_link_rank_marks.push((
                         color_draws.len(),
@@ -330,10 +335,10 @@ impl<'m> DrawCtx<'_, 'm> {
         let fade = app.occl_fade.borrow();
         let fade = fade.draws();
         use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_PLACEMENTS;
-        let fades_cell = |key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
-            key.is_some_and(|k| fade.contains(OCCLUDER_LIST_PLACEMENTS, k.cell))
+        let cell_hole = |key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
+            key.and_then(|k| fade.hole(OCCLUDER_LIST_PLACEMENTS, k.cell))
         };
-        let fades_object = |record: Option<usize>| record.is_some_and(|r| fade.contains_object(r));
+        let object_hole = |record: Option<usize>| record.and_then(|r| fade.object_hole(r));
         // Static environment geometry: draw each placed
         // building / terrain mesh at its world transform
         // (resolved at scene load in
@@ -561,8 +566,8 @@ impl<'m> DrawCtx<'_, 'm> {
                         draws.len(),
                         placed_order(record, app.field_placement_cell_keys.get(di)),
                     ));
-                    if fades_cell(app.field_placement_cell_keys.get(di)) {
-                        occl_fade_marks.push(draws.len());
+                    if let Some(hole) = cell_hole(app.field_placement_cell_keys.get(di)) {
+                        occl_fade_marks.push((draws.len(), hole));
                     }
                     if matches!(app.field_placement_window_keys.get(di), Some(Some(_))) {
                         link_rank_marks.push((draws.len(), window_rank));
@@ -603,8 +608,8 @@ impl<'m> DrawCtx<'_, 'm> {
                         clip_marks.push((draws.len(), c));
                     }
                     order_marks.push((draws.len(), placed_order(*record, Some(key))));
-                    if fades_object(*record) {
-                        occl_fade_marks.push(draws.len());
+                    if let Some(hole) = object_hole(*record) {
+                        occl_fade_marks.push((draws.len(), hole));
                     }
                     draws.push(SceneDraw {
                         mesh,
@@ -627,8 +632,8 @@ impl<'m> DrawCtx<'_, 'm> {
                     clip_marks.push((draws.len(), c));
                 }
                 order_marks.push((draws.len(), placed_order(*record, Some(key))));
-                if fades_object(*record) {
-                    occl_fade_marks.push(draws.len());
+                if let Some(hole) = object_hole(*record) {
+                    occl_fade_marks.push((draws.len(), hole));
                 }
                 draws.push(SceneDraw {
                     mesh,
@@ -702,8 +707,8 @@ impl<'m> DrawCtx<'_, 'm> {
                         color_draws.len(),
                         placed_order(record, app.field_placement_color_cell_keys.get(di)),
                     ));
-                    if fades_cell(app.field_placement_color_cell_keys.get(di)) {
-                        color_occl_fade_marks.push(color_draws.len());
+                    if let Some(hole) = cell_hole(app.field_placement_color_cell_keys.get(di)) {
+                        color_occl_fade_marks.push((color_draws.len(), hole));
                     }
                     if matches!(app.field_placement_color_window_keys.get(di), Some(Some(_))) {
                         color_link_rank_marks.push((color_draws.len(), window_rank));
@@ -732,8 +737,8 @@ impl<'m> DrawCtx<'_, 'm> {
                         color_clip_marks.push((color_draws.len(), c));
                     }
                     color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
-                    if fades_object(*record) {
-                        color_occl_fade_marks.push(color_draws.len());
+                    if let Some(hole) = object_hole(*record) {
+                        color_occl_fade_marks.push((color_draws.len(), hole));
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,
@@ -756,8 +761,8 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_clip_marks.push((color_draws.len(), c));
                 }
                 color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
-                if fades_object(*record) {
-                    color_occl_fade_marks.push(color_draws.len());
+                if let Some(hole) = object_hole(*record) {
+                    color_occl_fade_marks.push((color_draws.len(), hole));
                 }
                 color_draws.push(ColorSceneDraw {
                     mesh,

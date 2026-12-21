@@ -1544,7 +1544,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // the flat packet colour raw (64 / 128 set it in the vertex stage).
     let ground_diag = select(0u, ground_diag_mode(), is_battle_ground(cba, tsb));
     if ((u.flags.z % 2.0) > 0.75 && (ground_diag & 16u) == 0u
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     // Prologue palette-collapse grade: retail rewrites the scene's uploaded
@@ -1752,7 +1752,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // Camera-occlusion fade: same screen-door as the opaque pass, so a
     // semi-transparent wall patch (water panes, glass) opens up too.
     if ((u.flags.z % 2.0) > 0.75
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     let tsb = in.cba_tsb.y;

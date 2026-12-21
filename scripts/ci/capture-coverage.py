@@ -12,6 +12,12 @@ retail-disc corpus state covers it:
     enemy attacks   every (monster, attack) pair: its physical attack plus
                     each named magic attack its record carries
     player casts    every named summon-band spell (0x81..=0xA0)
+    enemy clips     every distinct clip data of the monster records that a fight
+                    can play: each swing the physical pick rolls, each cast clip,
+                    walk, taunt and reaction; monsters that share a clip's data
+                    are one row
+    party swings    every distinct direction swing of the three battle files, by
+                    the item worn in its equipment section
     party arts      every art of the executable's arts table, plus the Super Arts
     battle items    every item the battle window offers, attack items first
     cast modules    every slot-B cast / summon image (PROT 0903..0966)
@@ -47,6 +53,7 @@ Exit 0 and a `[skip]` line when the library or the extracted disc is missing.
 """
 
 import argparse
+import csv
 import importlib.util
 import json
 import os
@@ -63,7 +70,7 @@ SCENES = REPO / "data" / "gamedata" / "scenes.toml"
 FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
-ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item")
+ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -230,7 +237,36 @@ def read_films():
             line = line.split("#", 1)[0].strip()
             if line:
                 name, *args = shlex.split(line)
-                yield name, ap.parse_known_args(args)[0]
+                film = ap.parse_known_args(args)[0]
+                film.recording = recording_of(name, args)
+                yield name, film
+
+
+def recording_of(name: str, args: list[str]) -> Path | None:
+    """A film's finished retail recording on this machine (`film-strict.py`'s rule)."""
+    spec = importlib.util.spec_from_file_location("film_strict", REPO / "scripts" / "ci" / "film-strict.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.recording(name, args)
+
+
+def played_clips(rec: Path) -> set[tuple[int, int]]:
+    """Each `(pool slot, clip)` a recording's seats committed (`seats.csv`)."""
+    out = set()
+    with open(rec / "seats.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            for slot in range(8):
+                if row.get(f"s{slot}clip", "") != "":
+                    out.add((slot, int(row[f"s{slot}clip"])))
+    return out
+
+
+def clip_kind(tag: int) -> str:
+    """What a monster's action entry is, off its tag (docs/formats/monster-animation.md)."""
+    if 0x0C <= tag <= 0x1F:
+        return "swing"
+    return {0: "idle", 1: "walk", 2: "flinch", 3: "flinch", 4: "knockdown", 5: "get-up", 0x0B: "block",
+            0x20: "walk-in", 0x21: "close-in", 0x22: "taunt", 0x23: "cast"}.get(tag, f"tag 0x{tag:02X}")
 
 
 def cutscene_films():
@@ -385,6 +421,53 @@ def build(census: dict, baseline: dict) -> dict:
     for k, v in BATTLE_SURFACES.items():
         bs.add(k, f"0x{k:02X} {v}" if isinstance(k, int) else v)
 
+    # A clip counts once however many records hold its data. Rows are keyed on
+    # the data; `clip_data` finds it from a seat's monster and committed entry.
+    clip_data, holders = {}, defaultdict(list)
+    for m in disc["monsters"]:
+        for c in m.get("clips", []):
+            if clip_kind(c["tag"]) == "swing" and not c["rolled"]:
+                continue
+            # A swing dearer than the gauge is never paid for.
+            if clip_kind(c["tag"]) == "swing" and c["cost"] > m["agility"]:
+                continue
+            clip_data[m["id"], c["entry"]] = (clip_kind(c["tag"]), c["data"])
+            holders[clip_kind(c["tag"]), c["data"]].append((m, c))
+    ec = dims["enemy_clips"] = Coverage("enemy clips (distinct data)")
+    esw = dims["enemy_swings"] = Coverage("enemy swings (distinct data)")
+    for key, who in holders.items():
+        rows = sum(sum(met[m["id"]].values()) for m, _ in who)
+        label = ", ".join(f'{m["id"]} {m["name"]} entry {c["entry"]}' for m, c in who[:4])
+        dim = esw if key[0] == "swing" else ec
+        dim.add(key, f"{key[0]}: {label}", rank=rows, hint=where(who[0][0]["id"]))
+    pw = dims["party_swings"] = Coverage("party swings (distinct data)")
+    swing_data = {}
+    for w in disc.get("swings", []):
+        key = (w["character"], w["slot"], w["data"])
+        swing_data[w["character"], w["section"], w["slot"], w["item"]] = key
+        if key not in pw.items:
+            pw.add(key, f'{roster[w["character"]]} {"LRDU"[w["slot"] - 0x0C]}: item 0x{w["item"]:02X}')
+        else:
+            pw.items[key] += f', 0x{w["item"]:02X}'
+
+    def cover_clips(b, clips, lab, sco, film=None):
+        """Cover the clips the seats of battle row `b` have committed."""
+        for slot, clip in clips:
+            if slot < 3:
+                if slot >= len(b["party"]) or not 0x0C <= clip <= 0x0F:
+                    continue
+                # Sections 2..4 hold L, R and D + U (`swing_battle_animations`).
+                section = min(clip - 0x0A, 4)
+                item = b["equipped"][slot][section]
+                who = b["party"][slot]
+                pw.cover(swing_data.get((who, section, clip, item)) or swing_data.get((who, section, clip, 0)),
+                         lab, sco, film)
+            elif slot - 3 < len(b["monster_ids"]):
+                key = clip_data.get((b["monster_ids"][slot - 3], clip))
+                for d in (ec, esw):
+                    if key and not (film and film in d.filmed[key]):
+                        d.cover(key, lab, sco, film)
+
     def cover_action(b, lab, sco, film=None):
         """Cover what the battle row `b` has on screen, as a still or a film."""
         acting = b["band"] in ("attack", "magic", "summon", "module") or (
@@ -457,6 +540,7 @@ def build(census: dict, baseline: dict) -> dict:
         for mid in set(b["monster_ids"]):
             mo.cover(mid, lab, sco)
         cover_action(b, lab, sco)
+        cover_clips(b, b.get("clips", []), lab, sco)
 
     # A film plays the action its line injects (`--spell` on `--caster`, or a
     # party member's `--item`), or the one its state holds (`--physical`).
@@ -469,6 +553,8 @@ def build(census: dict, baseline: dict) -> dict:
         if not b:
             unread.append(name)
             continue
+        if film.recording and "equipped" in b:
+            cover_clips(b, played_clips(film.recording), film.state, False, film=name)
         if film.spell is not None:
             seat = film.caster - 3
             ids = b["monster_ids"]
@@ -480,7 +566,7 @@ def build(census: dict, baseline: dict) -> dict:
         elif film.spirit:
             continue
         cover_action(b, film.state, False, film=name)
-    for d in (ea, es, pc, pa, ps, it, cm):
+    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw):
         d.has_films = True
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)
@@ -502,7 +588,7 @@ def render(result: dict, worklist_rows: int) -> str:
                    else f"| {d.name} | 0 | - | - | - |")
     if result["unread_films"]:
         out += ["", "Films whose state the census holds no battle for: " + ", ".join(result["unread_films"])]
-    for key in ("cutscenes", "enemy_attacks", "monsters", "enemy_spells", "scene_walk", "cast_modules",
+    for key in ("cutscenes", "enemy_attacks", "monsters", "enemy_spells", "scene_walk", "enemy_swings", "enemy_clips", "party_swings", "cast_modules",
                 "player_casts", "party_arts", "battle_items", "party_strikes", "menu_screens", "battle_surfaces", "mode_classes"):
         d = dims[key]
         un = d.uncovered()

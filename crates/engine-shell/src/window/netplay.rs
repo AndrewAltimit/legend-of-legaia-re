@@ -92,7 +92,7 @@ const NET_REMEMBERED_FILE: &str = "legaia-netplay.toml";
 /// panel remembers the same two (and, like it, not the room code, which is
 /// a new one for every room).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(in crate::window) struct NetRemembered {
+pub(crate) struct NetRemembered {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]

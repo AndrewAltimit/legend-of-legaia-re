@@ -1501,6 +1501,13 @@ pub const LAUNCH_FADE_WAIT: i32 = 0x5A;
 pub const LAUNCH_FADE_RAMP_END: i32 = 0x1200;
 
 impl LaunchFade {
+    /// Put the wait at its end, so the next frame starts the ramp. The port's
+    /// loading window calls it as it leaves: the player has already waited
+    /// for the load, and retail's press skips the same wait.
+    pub fn skip_wait(&mut self) {
+        self.wait = self.wait.max(LAUNCH_FADE_WAIT);
+    }
+
     /// One frame of the arm, `frame_step` vsyncs long, with `edge` the
     /// frame's newly pressed retail pad word. `true` on the `LaunchGame`
     /// frame, after which master mode `2` begins.

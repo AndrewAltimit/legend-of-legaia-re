@@ -162,6 +162,27 @@ pub fn reseat_party_bars(world: &mut legaia_engine_core::world::World, seeds: &[
     }
 }
 
+/// Stand up the party members the replay's lead-in felled and the capture
+/// holds alive, on the capture's own HP / MP. The bars land on the first
+/// battle tick, so a lead-in that takes a round of its own can bring a member
+/// to the film's gate at zero. A member alive on both sides keeps the replay's
+/// bars. The clip seat then releases the kneel
+/// (`World::seat_battle_clip_cursor`). A harness seat.
+pub fn revive_felled_party(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
+    let felled: Vec<BarSeed> = seeds
+        .iter()
+        .filter(|s| {
+            s.hp != 0
+                && world
+                    .actors
+                    .get(usize::from(s.slot))
+                    .is_some_and(|a| a.battle.hp == 0)
+        })
+        .cloned()
+        .collect();
+    reseat_party_bars(world, &felled);
+}
+
 /// Seed the capture's HP / MP onto the engine actors (the engine enters a
 /// fight on full bars). Run on the first battle tick by the headless seed and
 /// by the `play-window` image child alike: the monster AI's picks and every

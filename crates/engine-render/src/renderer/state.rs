@@ -330,8 +330,11 @@ pub struct Renderer {
     pub(super) semi_blend: std::cell::Cell<bool>,
     /// Where the 3D pass and the screen-primitive overlay draw inside the
     /// target, as `(x, y, w, h)` in target pixels; `None` = the whole target.
-    /// Set with [`Renderer::set_scene_viewport`].
+    /// Set with [`Renderer::set_scene_viewport`], in the frame's own pixels.
     pub(super) scene_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
+    /// The size hosts lay the frame out in, when not the size it draws at
+    /// ([`Renderer::set_layout_size`]).
+    pub(super) layout: std::cell::Cell<Option<(u32, u32)>>,
     /// The 2D stage rect inside a widened [`Self::scene_viewport`]
     /// (widescreen): the screen-primitive pass keeps its 320x240 coordinates
     /// in this column. `None` = the stage is the scene viewport. Set with
@@ -392,7 +395,7 @@ pub struct Renderer {
     pub(super) occl_env_counts: std::cell::Cell<(usize, usize)>,
     /// [`Self::set_occlusion_fade_draws`]: which environment slots the fade
     /// may dissolve this frame `(textured, colour)`; `None` = every one.
-    pub(super) occl_fade_draws: std::cell::RefCell<Option<(Vec<bool>, Vec<bool>)>>,
+    pub(super) occl_fade_draws: std::cell::RefCell<Option<(Vec<f32>, Vec<f32>)>>,
     /// [`Self::set_field_prim_order`].
     pub(super) field_prim_order: std::cell::Cell<bool>,
     /// [`Self::set_draw_order`]: textured, colour.
@@ -681,7 +684,8 @@ impl Renderer {
     }
 
     /// Confine the **3D scene pass** and the **screen-primitive overlay** to a
-    /// sub-rectangle of the target (`(x, y, w, h)` in target pixels), or give
+    /// sub-rectangle of the target (`(x, y, w, h)` in the pixels of
+    /// [`Self::surface_size`]), or give
     /// them the whole target again with `None`.
     ///
     /// The play window passes its 2D stage rect here: every stage-anchored
@@ -693,7 +697,8 @@ impl Renderer {
     /// A caller that sets a rect also composes its projection at the rect's
     /// aspect, not the target's.
     pub fn set_scene_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
-        self.scene_viewport.set(rect);
+        self.scene_viewport
+            .set(rect.map(|r| self.layout_rect_to_target(r)));
     }
 
     /// The 2D stage rect when the [`scene viewport`](Self::set_scene_viewport)
@@ -705,7 +710,8 @@ impl Renderer {
     /// `None`, or a rect as wide as the scene viewport, draws them as
     /// before.
     pub fn set_stage_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
-        self.stage_viewport.set(rect);
+        self.stage_viewport
+            .set(rect.map(|r| self.layout_rect_to_target(r)));
     }
 
     /// The width of the display this frame's screen primitives are authored
@@ -926,8 +932,10 @@ impl Renderer {
     }
 
     /// Stage which **environment** draws the occlusion fade may dissolve this
-    /// frame: `textured[i]` for `Scene::draws[i]`, `color[i]` for
-    /// `Scene::color_draws[i]`; a missing entry is `false`. `None` (the
+    /// frame, by their words
+    /// ([`crate::occlusion_fade::OCCL_WORD_ENV_FADE`] and its siblings):
+    /// `textured[i]` for `Scene::draws[i]`, `color[i]` for
+    /// `Scene::color_draws[i]`; a missing entry is solid. `None` (the
     /// default) lets every environment slot below the
     /// [`Self::set_occlusion_env_draws`] watermark fade.
     ///
@@ -938,7 +946,7 @@ impl Renderer {
     /// left out is still environment to every other pass (SSAO keeps it as
     /// a receiver); it is only exempt from the fade. Held until the next
     /// call.
-    pub fn set_occlusion_fade_draws(&self, draws: Option<(Vec<bool>, Vec<bool>)>) {
+    pub fn set_occlusion_fade_draws(&self, draws: Option<(Vec<f32>, Vec<f32>)>) {
         *self.occl_fade_draws.borrow_mut() = draws;
     }
 
@@ -1514,9 +1522,9 @@ impl Renderer {
     }
 
     /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
-    /// the native target's when one is set, the surface's otherwise.
+    /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
-        self.target_size()
+        self.surface_size()
     }
 
     /// The graphics adapter, its backend and its driver.
@@ -1542,12 +1550,13 @@ impl Renderer {
         self.depth_view = create_depth_view(&self.device, w, h);
     }
 
-    /// The size the hosts lay a frame out in: the surface's, or the native
-    /// target's while one is set ([`Self::set_native_resolution`]) - the 2D
-    /// stage then sits at scale 1 and the window only magnifies the frame.
-    /// The window's own size is [`Self::presented_size`].
+    /// The size the hosts lay a frame out in: the surface's, the layout's
+    /// while one is set ([`Self::set_layout_size`]), or the native target's
+    /// ([`Self::set_native_resolution`]) - the 2D stage then sits at scale 1
+    /// and the window only magnifies the frame. The window's own size is
+    /// [`Self::presented_size`].
     pub fn surface_size(&self) -> (u32, u32) {
-        self.target_size()
+        self.layout_override().unwrap_or_else(|| self.target_size())
     }
 }
 

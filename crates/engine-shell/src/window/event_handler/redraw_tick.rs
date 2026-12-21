@@ -16,7 +16,7 @@ impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
     /// windowed movie first.
-    pub(super) fn run_frame_ticks(&mut self) {
+    pub(in crate::window) fn run_frame_ticks(&mut self) {
         let dt = self.win.advance_tick(100);
         // The shared frame-step rule (`frame_step::SimStepper`): whole 1/60 s
         // ticks, at most four a frame, and a backlog past four dropped rather
@@ -200,7 +200,11 @@ impl PlayWindowApp {
                 .to_string(),
             );
         }
-        let run_ticks = if self.cutscene.is_some() || panel_holds || self.focus_paused {
+        let run_ticks = if self.cutscene.is_some()
+            || panel_holds
+            || self.focus_paused
+            || self.load.window.holds_game()
+        {
             0
         } else {
             ticks
@@ -264,6 +268,10 @@ impl PlayWindowApp {
             // reached, so the frame drawn is that one and not up to three
             // ticks past it.
             if self.capture_phase_met() {
+                break;
+            }
+            // Nor does a tick run past the one that confirmed a load.
+            if self.load.window.holds_game() {
                 break;
             }
             self.pad = if std::mem::take(&mut first_tick) {

@@ -230,6 +230,12 @@ impl MinigameFilm {
             .fold(0, |p, s| p | s.2)
     }
 
+    /// `LEGAIA_RC_MINIGAME_FILM_AUDIO=1`: the film's session carries the
+    /// hosts' director behind a detached output ([`FilmSound`]).
+    pub(super) fn listens() -> bool {
+        std::env::var_os("LEGAIA_RC_MINIGAME_FILM_AUDIO").is_some()
+    }
+
     /// Film the session from the tick it stands where the capture's first
     /// vsync does. The dance's venue step (`step_dance_tail`) runs after each
     /// tick, as both play hosts run it.
@@ -276,14 +282,19 @@ impl MinigameFilm {
             }
         }
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
-        writeln!(f, "vsync,aligned_at,{},cues,voices", columns(sub).join(","))?;
+        writeln!(
+            f,
+            "vsync,aligned_at,{},cues,voices,clips,keyed,silent,word,play,vol,mv",
+            columns(sub).join(",")
+        )?;
+        let mut sound = FilmSound::new(session);
         let row = |session: &NativeSession| values(sub, &session.host.world);
         // The cues up to the aligned tick are the entry's, not the film's.
         session.host.world.open_sfx_ring_tap();
         let _ = (cues(session), voices(session));
         writeln!(
             f,
-            "1,{aligned_tick},{},-,-",
+            "1,{aligned_tick},{},-,-,-,-,-,-1,-1,-1,0",
             row(session)
                 .iter()
                 .map(i64::to_string)
@@ -324,16 +335,18 @@ impl MinigameFilm {
             session.host.world.input.set_pad(pad);
             session.tick()?;
             let _ = session.step_dance_tail();
+            let (cue_ids, ring) = cue_ids(session);
+            let heard = sound.step(session, &cue_ids[ring..]);
             writeln!(
                 f,
-                "{},{aligned_tick},{},{},{}",
+                "{},{aligned_tick},{},{},{},{heard}",
                 t + 1,
                 row(session)
                     .iter()
                     .map(i64::to_string)
                     .collect::<Vec<_>>()
                     .join(","),
-                cues(session),
+                join(&cue_ids),
                 voices(session)
             )?;
         }
@@ -404,6 +417,22 @@ impl FishingCatchPolicy {
 /// the minigame cue queue (`World::drain_minigame_sfx_cues`: the fishing hub
 /// and exchange, the count-in) and the duel's own (`BakaFight::take_cues`).
 fn cues(session: &mut NativeSession) -> String {
+    join(&cue_ids(session).0)
+}
+
+/// A sound column's cell: the values `;`-joined, `-` for none.
+fn join<T: ToString>(v: &[T]) -> String {
+    if v.is_empty() {
+        "-".to_string()
+    } else {
+        v.iter().map(T::to_string).collect::<Vec<_>>().join(";")
+    }
+}
+
+/// The ids behind [`cues`], and how many of them came off the ring: the
+/// session's tick routed those to its director already, the rest are the
+/// hosts' own per-frame drains.
+fn cue_ids(session: &mut NativeSession) -> (Vec<i64>, usize) {
     use legaia_engine_system::sound_state::SfxRingOp as O;
     let w = &mut session.host.world;
     // The session drains the ring for its director inside the tick; the tap
@@ -418,14 +447,88 @@ fn cues(session: &mut NativeSession) -> String {
             _ => None,
         })
         .collect();
+    let ring = ids.len();
     ids.extend(w.drain_minigame_sfx_cues().into_iter().map(i64::from));
     if let Some(f) = w.minigames.baka_fighter.as_mut() {
         ids.extend(f.take_cues().into_iter().map(i64::from));
     }
-    if ids.is_empty() {
-        "-".to_string()
-    } else {
-        ids.iter().map(i64::to_string).collect::<Vec<_>>().join(";")
+    (ids, ring)
+}
+
+/// What the hosts' director does with a minigame's sound, one row a tick: the
+/// `clips`, `keyed`, `silent` and music columns of a film run with
+/// `LEGAIA_RC_MINIGAME_FILM_AUDIO=1` (`-` without a director).
+///
+/// * `clips`: the CD-XA requests the director received
+///   (`<slot>:<channel>:<dur>`, a stop as `stop`): retail's side is every call
+///   of the clip starter `FUN_8003D53C`.
+/// * `keyed`: the cue ids that started a voice.
+/// * `silent`: ring cues that came due and started none, by count.
+/// * `word`, `play`, `vol`, `mv`: the track word, whether the director's
+///   sequence plays, its volume, and the score's sounding voices.
+struct FilmSound {
+    commands: u64,
+    silent: u64,
+    /// Each voice's key-on count at the last row (`audio_sweep::film_frame`).
+    keys: Vec<u32>,
+}
+
+impl FilmSound {
+    fn new(session: &NativeSession) -> Self {
+        let d = session.bgm.as_ref();
+        Self {
+            commands: d.map_or(0, |d| d.commands().count()),
+            silent: d.map_or(0, |d| d.silent_ring().count()),
+            keys: Vec::new(),
+        }
+    }
+
+    /// Run the tick's audio frame as both play hosts do, on the cues the
+    /// film's own drain took off the minigame queues.
+    fn step(&mut self, session: &mut NativeSession, drained: &[i64]) -> String {
+        use legaia_engine_session::audio_director::AudioCommand as C;
+        let Some(bgm) = session.bgm.as_mut() else {
+            return "-,-,-,-1,-1,-1,0".to_string();
+        };
+        for &id in drained {
+            bgm.enqueue_sfx(id as u16, 0, 0, 0);
+        }
+        session.sound_baka_announcer();
+        session.sound_muscle_hub();
+        let heard = crate::audio_sweep::film_frame(session, false, &mut self.keys, None);
+        let Some(d) = session.bgm.as_ref() else {
+            return "-,-,-,-1,-1,-1,0".to_string();
+        };
+        let new = (d.commands().count() - self.commands) as usize;
+        self.commands = d.commands().count();
+        let held = d.commands().recent().count();
+        let clips: Vec<String> = d
+            .commands()
+            .recent()
+            .skip(held.saturating_sub(new))
+            .filter_map(|c| match *c {
+                C::XaClip(slot, ch, dur) => Some(format!("{slot}:{ch}:{dur}")),
+                C::XaStop => Some("stop".to_string()),
+                _ => None,
+            })
+            .collect();
+        let silent = d.silent_ring().count() - self.silent;
+        self.silent = d.silent_ring().count();
+        let heard = heard.unwrap_or_default();
+        format!(
+            "{},{},{},{},{},{},{}",
+            join(&clips),
+            join(&heard.fired),
+            if silent == 0 {
+                "-".to_string()
+            } else {
+                silent.to_string()
+            },
+            session.host.bgm_track_word.map_or(-1, i32::from),
+            u8::from(heard.playing),
+            heard.vol,
+            heard.bgm_mask
+        )
     }
 }
 
@@ -742,13 +845,19 @@ fn replay_pond(
         let edge_e = (edge as u16).rotate_left(8);
         let input =
             legaia_engine_fishing::fishing::PondInput::from_engine_pad(held_e, held_e & !edge_e);
-        if let Some(p) = session.host.world.minigames.fishing.as_mut() {
+        let world = &mut session.host.world;
+        if let Some(p) = world.minigames.fishing.as_mut() {
+            let (phase, casts) = (p.phase(), p.persist().casts);
             p.tick(
                 input,
                 step.max(1) as i32,
                 legaia_engine_fishing::fishing::CAST_POWER_STEP,
             );
-            session.host.world.minigames.fishing_events = p.take_events();
+            let events = p.take_events();
+            // The frame's sounds, as the world's own fishing tick queues them.
+            world.store_fishing_sounds(phase, casts);
+            world.step_fishing_catch_cues(&events);
+            world.minigames.fishing_events = events;
         }
         // The venue's actors on the same game frame, as both play hosts run
         // them after the world tick: the lead's re-target roll and the
@@ -758,7 +867,7 @@ fn replay_pond(
         let vals = values(sub, &session.host.world);
         writeln!(
             f,
-            "{},{aligned_tick},{},{},{}",
+            "{},{aligned_tick},{},{},{},-,-,-,-1,-1,-1,0",
             w[1][0],
             vals.iter()
                 .map(i64::to_string)

@@ -3,7 +3,7 @@
 Part of [the port's wgpu renderer](../renderer-port.md): horizontal-plus widescreen, the cull widening and the window framing.
 
 The PlayStation projects onto a 320x240 display. The port keeps that display
-as the **stage** - the integer-scaled, centred 4:3 rect every 2D surface is
+as the **stage** - the whole-scaled, centred 4:3 rect every 2D surface is
 laid out in (`engine-ui::pause_menu::stage_transform`) - and widens only the
 3D view around it (`legaia_engine_camera::widescreen`).
 

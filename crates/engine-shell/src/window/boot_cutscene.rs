@@ -364,7 +364,7 @@ impl PlayWindowApp {
     /// scene it ran behind the menu, as the session's does
     /// (`BootSession::begin_new_game_launch`), so the opening's build does not
     /// carry it (`WorldToggles::field_vram_carry`).
-    fn drop_vram_behind_cold_title(&mut self, cold: bool) {
+    pub(super) fn drop_vram_behind_cold_title(&mut self, cold: bool) {
         if cold {
             self.cpu_vram_base = None;
         }
@@ -443,6 +443,11 @@ impl PlayWindowApp {
         let pending_key = self.pending_key_name.take();
         let last_pad = self.last_pad;
         let mut start_attract: Option<i16> = None;
+        // A New Game or a card load the front end confirmed: it runs once the
+        // match has released `self.boot_ui`, behind the loading window when
+        // the load gets one.
+        let mut start_load: Option<super::load_screen::LoadWork> = None;
+        let carry_music = self.card_load_shows_window();
         // The player aborted the attract movie this tick; the decoder is torn
         // down below, once the match has released `self.boot_ui`.
         let mut abort_attract = false;
@@ -510,36 +515,7 @@ impl PlayWindowApp {
                         self.quiet_input();
                     }
                     FrontEndStep::Picked(TitleOutcome::NewGame) => {
-                        // Mirror the retail NEW GAME -> field-launch (master
-                        // mode 2 -> mode 3): one call on both hosts - the
-                        // seeded slate, the title theme stopped, and the
-                        // shared opening order (`resume::enter_new_game`:
-                        // `opdeene`, else `town01`). The page's twin is
-                        // `play_new_game`. See docs/subsystems/boot.md
-                        // "New Game boot chain".
-                        let cold = !self.session.host.world.game_behind_title;
-                        match self.session.start_new_game(&self.field_live_opts) {
-                            Some(scene) => {
-                                // The cutscene -> Rim Elm handoff is armed
-                                // inside `enter_field_scene` off opdeene's
-                                // MAN timeline
-                                // (World::arm_prologue_handoff_from_man).
-                                log::info!(
-                                    "new game: seeded party_count={}, entered '{scene}'",
-                                    self.session.host.world.party.party_count,
-                                );
-                                // The host swapped to the prologue scene:
-                                // rebuild the render-side scene state so its
-                                // geometry replaces the boot scene's.
-                                self.drop_vram_behind_cold_title(cold);
-                                self.rebuild_scene_render_state();
-                            }
-                            None => log::warn!(
-                                "new game: no opening scene would enter; staying on the \
-                                 pre-booted scene"
-                            ),
-                        }
-                        self.boot_ui = BootUiState::Inactive;
+                        start_load = Some(super::load_screen::LoadWork::NewGame(None));
                     }
                     FrontEndStep::Picked(TitleOutcome::Continue) => {
                         // Retail's title card manager over the shell's two
@@ -575,21 +551,8 @@ impl PlayWindowApp {
                     RunRulesStep::Running => {}
                     RunRulesStep::Cancelled => self.reopen_title(),
                     RunRulesStep::Start { rules, source } => {
-                        log::info!("new game: run rules {:?}", rules.summary());
-                        let cold = !self.session.host.world.game_behind_title;
-                        match self.session.start_run(
-                            rules,
-                            source.map(|s| *s),
-                            &self.field_live_opts,
-                        ) {
-                            Some(scene) => {
-                                log::info!("new game: entered '{scene}'");
-                                self.drop_vram_behind_cold_title(cold);
-                                self.rebuild_scene_render_state();
-                            }
-                            None => log::warn!("new game: no opening scene would enter"),
-                        }
-                        self.boot_ui = BootUiState::Inactive;
+                        start_load =
+                            Some(super::load_screen::LoadWork::NewGame(Some((rules, source))));
                     }
                 }
                 true
@@ -612,6 +575,7 @@ impl PlayWindowApp {
                 // window's `save_flow` above serves the pause menu only.
                 use legaia_engine_session::ContinueStep;
                 let ports = [self.port1_card.as_ref(), self.card.as_ref()];
+                screen.carry_music(carry_music);
                 let step = screen.step(raw_pressed, ports);
                 // The Load's `LaunchFade` stores the live audio level each
                 // frame: the title theme swells, then fades out.
@@ -630,32 +594,7 @@ impl PlayWindowApp {
                         self.reopen_title();
                     }
                     ContinueStep::Loaded { load, .. } => {
-                        // A Load re-enters the save's own scene; the
-                        // pre-booted `--scene` is only the fallback for a
-                        // file with no resume point.
-                        let landing =
-                            self.session
-                                .resume_save(load.save, &load.scene, &self.field_live_opts);
-                        log::info!(
-                            "continue: port {} block {} landed {} ({:?})",
-                            load.port + 1,
-                            load.block,
-                            landing.kind(),
-                            landing.scene()
-                        );
-                        if landing.entered_scene() {
-                            self.rebuild_scene_render_state();
-                        }
-                        // Hand the score from the title theme to the loaded
-                        // scene: stop, then re-play the world's own op-0x35
-                        // track when it is a global-pool id.
-                        if let Some(bgm) = self.session.bgm.as_mut() {
-                            bgm.stop();
-                            // The scene load rests the level the fade left at 0.
-                            bgm.rest_audio_level();
-                        }
-                        self.session.restore_field_bgm();
-                        self.boot_ui = BootUiState::Inactive;
+                        start_load = Some(super::load_screen::LoadWork::Continue(load));
                     }
                 }
                 true
@@ -853,6 +792,9 @@ impl PlayWindowApp {
                 true
             }
         };
+        if let Some(work) = start_load {
+            self.begin_load(work);
+        }
         // The title arm cannot reach back into `self`, so the attract's
         // decode + stage happens here, once the match's borrow is dead.
         if let Some(fmv_id) = start_attract {

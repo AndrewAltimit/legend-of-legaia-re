@@ -57,6 +57,8 @@ cut on their own: a cliff beside the character projects inside the circle
 and stands nearer the lens than the character, exactly as the wall in front
 does. The set rides the strength ramp (`FadeFrame`): it holds
 while the fade eases out and empties at zero.
+The set also carries the size of the hole each draw opens
+([below](#two-hole-sizes)).
 `town01_cliff_seat_fades_only_the_draws_that_hide_the_character` (disc) and
 `only_the_walls_between_the_eye_and_the_player_may_fade` pin it.
 
@@ -101,7 +103,8 @@ fragment fades only when all four hold:
   focus depth). Because actors are exempt per draw, an occluder hugging the
   character still opens, and stacked occluders open together since the Bayer
   pattern is screen-aligned.
-- **It lies within the fade circle** around the player's projected centre.
+- **It lies within the fade circle** around the player's projected centre,
+  or within the small share of it a mesh with ground in it opens.
 - **It lies above the player's feet** on screen.
 
 ## The feet-line rule
@@ -138,6 +141,30 @@ viewport height) are guards on that `1/z`, not tuning; the upper one sits
 far above the tightest play-page zoom (about 1.43) so it never caps the
 close-up hole.
 
+## Two hole sizes
+
+A mesh is not a wall: a cliff's draw holds its face, its lip and the grass on
+top, and a house's holds its roof. The occluder build therefore classes each
+draw by how much of its drawn area faces up (`field_occlusion::FadeHole`):
+
+| Draw | Hole |
+|---|---|
+| At most 5% of its area faces up (`FLAT_SHARE`) | `Wide`: the whole circle, so what the character walks toward shows too |
+| More than that: ground, a ledge or a roof | `Body`: `OCCL_BODY_FRAC` (0.22) of the circle, the character and a rim |
+
+The wide circle in a cliff takes the grass with it, and under field grass
+nothing is modelled but the flat untextured tiles of the ground sweep. The way
+down to the Genesis tree in `town01` is the plain case: the pit's rim is one
+draw with the lip that hides the character, and the wide circle turned the
+rim into brown rectangles. When several draws share a key, the smaller hole
+wins. The size travels as the per-draw word (`OCCL_WORD_ENV_FADE_BODY` on
+`flags[2]`, `u_occl_allow == 3` on the page).
+
+`occlusion_fade_sweep_disc` stands the player over the floor of a dozen
+towns and dungeons and samples the picture with eye rays: at every seat where
+the fade arms, at least half of the hidden character opens and no more than a
+trace of up-facing ground dissolves outside the small hole.
+
 **The fade is a screen-door discard** against a 4x4 Bayer threshold
 (`occl_bayer` in the shader prelude). Keep probability ramps from 1.0 at the
 circle's rim down to 0.25 at the centre over a feather band, then blends
@@ -171,5 +198,6 @@ and both points from the engine's `play_occlusion_fade` export.
 the scene draws, and the per-draw word rides the `u_occl_allow` uniform:
 `0` on the player / NPC placements (`noOccl`), `2` on environment outside
 this frame's mesh set (`occlSolid`, from the engine's
-`field_occlusion_fade_draws` mask), `1` on the rest. The other WebGL pages
+`field_occlusion_fade_draws` mask), `3` on a draw that opens the small hole
+(`occlBody`), `1` on the rest. The other WebGL pages
 never stage a focus.

@@ -315,6 +315,20 @@ impl World {
         true
     }
 
+    /// A reaction staged on seat `i` under `+0x1DC` bit 0 over an entry whose
+    /// `+0x76` lock is clear: its tick commits it at the cut, ahead of the
+    /// natural-end test.
+    // PORT: FUN_80047430 (`0x800478F4..0x80047948`, the bit-0 branch and the lock)
+    pub(in crate::world) fn reaction_cuts_ahead_of_end(&self, i: usize) -> bool {
+        self.actors.get(i).is_some_and(|a| {
+            a.battle_reaction_stage
+                .is_some_and(|(_, bits)| bits & 1 != 0)
+                && a.battle_animation
+                    .as_ref()
+                    .is_some_and(|p| p.hit_source().is_none_or(|s| s.event_lock == 0))
+        })
+    }
+
     /// Seat `i`'s own node tick deciding what becomes of the reaction staged
     /// on it, after the tick's advance and the old clip's hit / effect / cue
     /// walks (`FUN_80047430` `0x800478EC..0x80047B58`, through
@@ -359,6 +373,7 @@ impl World {
         // one retail had already replaced at that end (`FUN_8004AD80` from
         // `0x80047B54`), and the clip it committed is what this cut would
         // read: an unlocked entry with nothing left to carry.
+        let cuts_ahead = self.reaction_cuts_ahead_of_end(i);
         let playing = self.actors[i].battle_animation.as_ref().map(|p| {
             let (frames, lock) = p
                 .hit_source()
@@ -371,11 +386,19 @@ impl World {
             // keyframe and wraps a looping clip: this tick's crossing is the
             // natural end either way.
             let tested = if natural_end { i16::from(count) } else { frame };
-            // The advance that crossed the end has already carried the body
-            // the whole `+0x0E` (the natural-end step of
-            // `World::tick_battle_animations_walk`); the cut's pro-rated share
-            // at the end frame is that same carry, so it is not taken twice.
-            let step = if natural_end { 0 } else { p.end_root_step() };
+            // The bit-0 cut stands ahead of the natural-end test
+            // (`0x800478F4` to `0x80047940`, the test at `0x80047A48`), so on
+            // the pass that crosses the end it takes its share off the cursor
+            // the advance left, past the frame count
+            // (`lhu v0,0x68(s5)` at `0x80047990`), and the end's own carry is
+            // never made ([`Self::reaction_cuts_ahead_of_end`]). Any other
+            // crossing has already carried the body the whole `+0x0E`
+            // (the natural-end step of `World::tick_battle_animations_walk`).
+            let (frame, step) = match (natural_end, cuts_ahead) {
+                (true, true) => (p.walked_frame(), p.end_root_step()),
+                (true, false) => (frame, 0),
+                (false, _) => (frame, p.end_root_step()),
+            };
             if held {
                 ([0; 4], 0, 0, 0, count, 0)
             } else {

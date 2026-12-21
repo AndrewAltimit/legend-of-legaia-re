@@ -16,7 +16,7 @@ pub const PRESET_KEYS: &[&str] = &["wide", "wide_large", "wide-large"];
 /// The groups a preset table may name.
 pub const GROUP_KEYS: &[&str] = &["battle", "field_hud", "dialogue", "menu", "shop", "save"];
 /// The keys of one group.
-pub const GROUP_FIELDS: &[&str] = &["join", "rules", "fit_height"];
+pub const GROUP_FIELDS: &[&str] = &["join", "rules", "fit_height", "fit_width"];
 /// The keys of one rule.
 pub const RULE_FIELDS: &[&str] = &[
     "name",

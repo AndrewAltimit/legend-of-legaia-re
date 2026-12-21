@@ -2,6 +2,7 @@
 //! and through each PSX semi-transparency mode, with their quad buffers.
 
 use super::*;
+use crate::renderer::render::TEXT_VERTEX_STRIDE;
 
 /// The text pipelines, the atlas layout + sampler, and the quad buffers.
 pub(super) struct TextParts {
@@ -19,7 +20,7 @@ pub(super) struct TextParts {
 
 /// Text pipeline: 2D textured quads in NDC, alpha blended, no depth.
 /// Vertex layout = 8 (pos: Float32x2) + 8 (uv: Float32x2) +
-/// 16 (color: Float32x4) = 32 bytes.
+/// 16 (color: Float32x4) + 16 (the quad's texels: Float32x4) = 48 bytes.
 pub(super) fn build_text_overlay(
     device: &wgpu::Device,
     pipes: &mut Pipes,
@@ -59,7 +60,7 @@ pub(super) fn build_text_overlay(
         immediate_size: 0,
     });
     let text_vertex_layout = wgpu::VertexBufferLayout {
-        array_stride: 32,
+        array_stride: TEXT_VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &[
             wgpu::VertexAttribute {
@@ -75,6 +76,11 @@ pub(super) fn build_text_overlay(
             wgpu::VertexAttribute {
                 offset: 16,
                 shader_location: 2,
+                format: wgpu::VertexFormat::Float32x4,
+            },
+            wgpu::VertexAttribute {
+                offset: 32,
+                shader_location: 3,
                 format: wgpu::VertexFormat::Float32x4,
             },
         ],
@@ -169,7 +175,7 @@ pub(super) fn build_text_overlay(
     let initial_text_quads: u32 = 64;
     let text_vbuf = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("text vertex buffer"),
-        size: (initial_text_quads as u64) * 4 * 32,
+        size: (initial_text_quads as u64) * 4 * TEXT_VERTEX_STRIDE,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });

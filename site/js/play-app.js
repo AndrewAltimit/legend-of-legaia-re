@@ -557,6 +557,10 @@ void main() {
   }
 
   class ScreenPrimPass {
+    /* Begin the pass's program without waiting for it
+     * (`TmdRenderer.startPrewarm`). */
+    static start(gl) { return [startProgram(gl, VS_SCREEN_PRIM, FS_SCREEN_PRIM)]; }
+
     /* `renderer` is the live TmdRenderer: this pass borrows its GL context,
      * its uploaded VRAM texture and its ABR blend table rather than keeping
      * a second copy of any of the three. `texture`, when given, is a VRAM
@@ -995,28 +999,11 @@ void main() {
     }
   }
 
+  /* Through `compileProgram` (webgl-math.js), which takes a program
+   * `ScreenPrimPass.start` began ahead of the first frame. */
   function compileProgramPair(gl, vsSrc, fsSrc, tag) {
-    const mk = (type, src, kind) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        throw new Error(tag + ' ' + kind + ': ' + gl.getShaderInfoLog(s));
-      }
-      return s;
-    };
-    const v = mk(gl.VERTEX_SHADER, vsSrc, 'VS');
-    const f = mk(gl.FRAGMENT_SHADER, fsSrc, 'FS');
-    const p = gl.createProgram();
-    gl.attachShader(p, v);
-    gl.attachShader(p, f);
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      throw new Error(tag + ' link: ' + gl.getProgramInfoLog(p));
-    }
-    gl.deleteShader(v);
-    gl.deleteShader(f);
-    return p;
+    try { return compileProgram(gl, vsSrc, fsSrc); }
+    catch (e) { throw new Error(tag + ' ' + e.message); }
   }
 
   function compileScreenPrimProgram(gl) {
@@ -1253,6 +1240,10 @@ void main() {
        * fire. Latching the edge here means a tap always lands on exactly one
        * tick, however fast it was. */
       this.pulse = new Set();
+      /* While the loading window is up the pad is its own (`holdPad`), and
+       * what is still down when it goes stays out until it is let go. */
+      this.padHeldOff = false;
+      this.padStale = new Set();
       this.scene = null;
       this.staticDraws = [];
       this._terrainByIdx = null;
@@ -1578,6 +1569,48 @@ void main() {
       const r = JSON.parse(this.rt.play_new_game());
       this._adopt(r.state, r.scene);
       return r;
+    }
+
+    /* `newGame` / `resumeSave` as the steps the loading window paints between
+     * (js/play-loading.js): the entry, the render state it leaves for a second
+     * call, the upload, and one undrawn-over frame, so the passes the first
+     * frame builds are built under the window. The game does not tick in any
+     * of them. */
+    newGameSteps() { return this._entrySteps(() => JSON.parse(this.rt.play_new_game())); }
+
+    resumeSteps() {
+      return this._entrySteps(() => {
+        const r = JSON.parse(this.rt.play_resume_save());
+        if (r.landing === 'nowhere') throw new Error('no scene could be entered for this save');
+        return r;
+      });
+    }
+
+    _entrySteps(entry) {
+      let r = null;
+      return [
+        () => { this.rt.play_load_split_entry(); r = entry(); },
+        () => { this.rt.play_load_build_render_state(); },
+        () => {
+          if (r.entered) this._adopt(r.state, r.scene);
+          else if (r.scene) this.scene = r.scene;
+        },
+        () => { this.drawHeldFrame(); },
+      ];
+    }
+
+    /* Draw the scene as it stands, with no tick: a paused frame. */
+    drawHeldFrame() {
+      const was = this.paused;
+      this.paused = true;
+      try { this._frame(); } finally { this.paused = was; }
+      this.resyncClock();
+    }
+
+    /* The next frame's ticks count from now: a load is not play time. */
+    resyncClock() {
+      this._simLast = performance.now();
+      if (typeof this.rt.play_resync_sim_clock === 'function') this.rt.play_resync_sim_clock();
     }
 
     /* Rebuild the page-side scene after the engine entered one. */

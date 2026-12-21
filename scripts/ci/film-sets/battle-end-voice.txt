@@ -1,0 +1,18 @@
+# The battle end voice film set: the battle ends of battle-end.txt, for the killing action's shout and the wipe's line,
+# recorded with --sfx-callers so the report's voice channel pairs each CD-XA clip start.
+# Frames are taken every 40 vsyncs: the films score sound.
+#
+#   scripts/ci/cast-sequence-batch.py scripts/ci/film-sets/battle-end-voice.txt --out captures/films/battle-end-voice
+#   scripts/ci/film-cues.py --check captures/films/battle-end-voice --set scripts/ci/film-sets/battle-end-voice.txt
+# rugi_flee is left out: its film opens on the grant and no clip plays (battle-end-films.py, uncued_films).
+gimard_solo_voice --physical --state rim_elm_gimard_victory --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/gimard_solo/retail
+rikuroa_absorb_voice --physical --state battle_rikuroa_party_vahn_seru_absorb_strike --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/rikuroa_absorb/retail
+gobu_s81_kill_voice --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --monster-hp 1 --learned 1 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/gobu_s81_kill/retail
+garmel_vahn_tornado_flame_kill_voice --physical --state battle_garmel_party_vahn_tornado_flame_open --monster-hp 1 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/garmel_vahn_tornado_flame_kill/retail
+garmel_levelup_vahn_voice --physical --state battle_garmel_party_vahn_tornado_flame_open --monster-hp 1 --level-up 0 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/garmel_levelup_vahn/retail
+jou_gala_ironhead_kill_voice --physical --state battle_jou_party_gala_super_ironhead_super_open --monster-hp 1 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/jou_gala_ironhead_kill/retail
+ropeway_noa_javelin_kill_voice --physical --state battle_ropeway_party_noa_sonic_javelin_open --monster-hp 1 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/ropeway_noa_javelin_kill/retail
+gaza2_s81_kill_voice --spell 0x81 --state gaza2_card_first_menu --caster 255 --target 3 --monster-hp 1 --learned 1 --battle-end 400 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/gaza2_s81_kill/retail
+map01_gobu_wipe_voice --physical --state battle_map01_gobu_gobu_strike --party-hp 1 --battle-end 180 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/map01_gobu_wipe/retail
+gimard_solo_mash_voice --physical --state rim_elm_gimard_victory --battle-end 180 --end-presses s+4:CROSS:4,s+24:CROSS:4,s+44:CROSS:4,s+64:CROSS:4,r+10:CROSS:4,r+30:CROSS:4,r+50:CROSS:4,r+70:CROSS:4,r+90:CROSS:4,r+110:CROSS:4,r+130:CROSS:4,r+150:CROSS:4,r+170:CROSS:4,r+190:CROSS:4,r+210:CROSS:4,r+230:CROSS:4,r+250:CROSS:4,r+270:CROSS:4,r+290:CROSS:4,r+310:CROSS:4,r+330:CROSS:4,r+350:CROSS:4,r+370:CROSS:4,r+390:CROSS:4 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/gimard_solo_mash/retail
+gimard_solo_held_voice --physical --state rim_elm_gimard_victory --battle-end 180 --end-presses s+2:CROSS:700 --sfx-callers --every 40 --retail-from captures/film-retail/battle-end-voice/gimard_solo_held/retail

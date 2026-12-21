@@ -289,6 +289,7 @@ fn freed_arm_4_turns_then_kills_the_crystals() {
                     halted_walks: 0,
                     walk_reached: false,
                     after_walk: false,
+                    priced: false,
                 });
         }
     }
@@ -352,6 +353,7 @@ fn a_cycler_takes_the_mode_3_arm_on_its_seat_frame() {
             halted_walks: 0,
             walk_reached: false,
             after_walk: false,
+            priced: false,
         });
     world.casting.active_summon = Some(scene);
     world.seat_run_battle_fx();
@@ -400,6 +402,7 @@ fn terra_walks_its_whirl_and_orbit_once_a_pass() {
             halted_walks: 0,
             walk_reached: false,
             after_walk: false,
+            priced: false,
         });
     world.casting.active_summon = Some(scene);
     let step = world.module_frame_step();
@@ -542,6 +545,7 @@ fn nova_draws_its_ring_yaws_and_jitters_on_the_world_stream() {
                 halted_walks: 0,
                 walk_reached: false,
                 after_walk: false,
+                priced: false,
             });
     }
     // Arm 0x0E's one pass jitters all sixteen, x then z, ring by ring.

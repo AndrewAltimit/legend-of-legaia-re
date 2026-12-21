@@ -867,6 +867,26 @@ impl PlayWindowApp {
         }
     }
 
+    /// The visible-tile crop the occlusion fade's gate reads this frame.
+    pub(in crate::window) fn occluder_cells(
+        &self,
+    ) -> Option<legaia_engine_scene::field_view_window::ViewCells> {
+        use legaia_engine_world_views::field_view_window::{
+            crop_framing_at, field_view_cells_under,
+        };
+        let world = &self.session.host.world;
+        field_view_cells_under(
+            world,
+            self.session.frame_draw_mode(),
+            crop_framing_at(
+                world,
+                &self.session.camera,
+                self.field_debug_camera,
+                self.view_widen(),
+            ),
+        )
+    }
+
     /// The camera-occlusion fade: the visibility gate, the strength ramp
     /// and the staged focus (cleared when it does not arm).
     fn stage_occlusion_fade(
@@ -956,17 +976,7 @@ impl PlayWindowApp {
                     // Only what this frame draws can hide the player (the
                     // shared gate the browser page asks too).
                     let world = &self.session.host.world;
-                    let cells =
-                        legaia_engine_world_views::field_view_window::field_view_cells_under(
-                            world,
-                            self.session.frame_draw_mode(),
-                            legaia_engine_world_views::field_view_window::crop_framing_at(
-                                world,
-                                &self.session.camera,
-                                self.field_debug_camera,
-                                self.view_widen(),
-                            ),
-                        );
+                    let cells = self.occluder_cells();
                     let gate = legaia_engine_world_views::field_view_window::OccluderGate::new(
                         world,
                         cells.as_ref(),

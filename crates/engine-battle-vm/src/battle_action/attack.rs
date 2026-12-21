@@ -18,7 +18,16 @@ pub const STRIKE_CAMERA_VARIANT_MASK: u8 = 1;
 /// the attacker-to-target heading the trig consumers (root motion, arrival
 /// shove, effect placement) walk along. Skipped when the host tracks no
 /// positions - the facing is left alone, the pre-accessor behaviour.
+///
+/// Every one of the states arms case 6 first (`jal 0x801D5854` at
+/// `0x801E3060`, `0x801E32E4`, `0x801E3364`, `0x801E34BC`, `0x801E3510`,
+/// `0x801E3560`), so the pass's framing reads the heading the pass before
+/// stored: on `0x14` the one the attacker stood idle on, on `0x19`'s arrival
+/// the walk's. [`BattleActor::strike_arm_facing`] keeps it for the camera.
 fn update_attack_facing<H: BattleActionHost + ?Sized>(host: &mut H, slot: u8, target: u8) {
+    if let Some(actor) = host.actor_mut(slot) {
+        actor.strike_arm_facing = Some(actor.facing_angle);
+    }
     let (Some(a), Some(t)) = (host.actor_position(slot), host.actor_position(target)) else {
         return;
     };
@@ -254,13 +263,6 @@ pub(super) fn attack_short_step<H: BattleActionHost + ?Sized>(
     let slot = ctx.active_actor;
     let target = host.actor(slot).map(|a| a.active_target).unwrap_or(0);
     host.pose(slot, Pose::Idle);
-    // The case-6 arm (`jal 0x801D5854` at `0x801E3560`) runs ahead of the
-    // re-face (`sh v0,0x46(s3)` at `0x801E3588`), so this pass's framing
-    // reads the heading the pass before stored - on the arrival pass the
-    // walk's, not the turn onto the target that follows it.
-    if let Some(actor) = host.actor_mut(slot) {
-        actor.strike_arm_facing = Some(actor.facing_angle);
-    }
     update_attack_facing(host, slot, target);
     let range = host.range_check(slot, target);
     if range != 0 {

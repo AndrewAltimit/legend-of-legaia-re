@@ -305,6 +305,7 @@ impl World {
             // score is gone until a script starts another.
             Some(crate::world::BGM_PARK_SENTINEL) => {
                 self.audio.current_bgm = Some(crate::world::BGM_PARK_SENTINEL);
+                self.audio.bgm_parked_over_track = false;
                 self.pending_field_events.extend([
                     FieldEvent::Bgm {
                         text_id: crate::world::BGM_PARK_SENTINEL,

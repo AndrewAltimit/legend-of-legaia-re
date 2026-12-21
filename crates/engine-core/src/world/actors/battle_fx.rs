@@ -24,6 +24,33 @@ pub(crate) const BATTLE_ENTRY_FADE_ID: i16 = 1;
 /// `0x80051998`): the evolved Cort, whom PROT 0968 drops in.
 const ARRIVAL_HIDDEN_MONSTER: u16 = 0xB5;
 
+/// Frame 0 of the `queued` clip as the decoder's last-key blend walks it for a
+/// playing stream of `playing_parts` channels.
+///
+/// The loop bound is the playing stream's own part count (`lbu v1,0x0(s4)` at
+/// `0x80049BE8` and `0x8004A25C`), and both pointers step nine bytes a part
+/// (`addiu a0,a0,0x9` / `addiu t4,t4,0x9`), so a queued stream with fewer parts
+/// is read on into its second frame. Noa's surplus-channel swings do that: a
+/// 17-part claw swing that ends into her 15-part idle leans channels 15 and 16
+/// toward the idle's second keyframe, parts 0 and 1, and the body pair, the
+/// centroid of all seventeen, moves with them.
+// PORT: FUN_8004998C (the part walk `0x80049C18..0x8004A278`)
+fn queued_first_frame(
+    queued: &legaia_actor_formats::monster_archive::MonsterAnimation,
+    playing_parts: usize,
+) -> Option<Vec<legaia_actor_formats::monster_archive::PartPose>> {
+    let mut frame = queued.frames.first()?.clone();
+    let own = usize::from(queued.variant_track.stream_parts);
+    if own != 0 {
+        for (part, pose) in frame.iter_mut().enumerate().take(playing_parts).skip(own) {
+            if let Some(next) = queued.frames.get(part / own) {
+                *pose = next[part % own];
+            }
+        }
+    }
+    Some(frame)
+}
+
 impl World {
     /// Walk actor `i`'s committed effect script for one frame and queue the
     /// resulting spawn requests (drained via
@@ -1702,8 +1729,13 @@ impl World {
         let cursor = player.cursor_sixteenths();
         let target = actor.battle.active_target as usize;
         if actor.battle_monster_id.is_some() {
-            // The monster arm (tag `0x3B`, `0x8004D2DC..0x8004D32C`).
-            if let Some((own, tgt)) = ifx::monster_render_arm(key, actor.battle.hit_count_bound) {
+            // The monster arm (tag `0x3B`, `0x8004D2DC..0x8004D32C`), on the
+            // clip's loop counter `+0x21B` (`lbu v1,0x21b(s0)` at
+            // `0x8004D2FC`). The actor field mirrors it on the summon creature
+            // alone ([`World::mirrors_loop_counter`]), so a monster's own
+            // reads off its player: Vera's blood drain reddens her and turns
+            // the bitten member blue while its hold loop runs.
+            if let Some((own, tgt)) = ifx::monster_render_arm(key, player.loop_cycles_remaining()) {
                 if let Some(t) = self.actors.get_mut(target) {
                     t.battle.render_flag = tgt;
                 }
@@ -1933,11 +1965,14 @@ impl World {
                 .as_ref()
                 .and_then(|cl| cl.get(usize::from(queued)))
                 .and_then(|c| c.as_ref())
-                .and_then(|c| c.frames.first().cloned())
+                .and_then(|c| {
+                    let own = usize::from(player.variant_track().stream_parts);
+                    queued_first_frame(c, own)
+                })
         };
         // Retail's monster arm checks the queued stream's part count on the
-        // non-idle path only; the player also refuses a mismatched frame
-        // for either seat, which a party table never produces.
+        // non-idle path only; the player also refuses a frame of another
+        // object count for either seat, which a party table never produces.
         let frame0 = frame0.filter(|f| f.len() == player.part_count());
         Some(TweenTarget {
             frame0,

@@ -266,6 +266,15 @@ pub const fn mednafen_poll_cost(work: u16) -> u16 {
 /// their CD interrupt time, over [`CONSOLE_POLL_SHARE_PER_MILLE`]
 /// (`scripts/ci/cd-poll-steps.py` over `--cd-trace` recordings of the same
 /// casts). An arm the clip does not span keeps the PCSX-Redux reading.
+///
+/// Four arms take a Mednafen film's reading instead, whose CPU is a console's:
+/// Swordie's `2`, `4` and `5` and Orb's `5`, a rung off here, with nine passes
+/// in ten on one side of it both at Mednafen's poll share and at a console's
+/// (`scripts/ci/play-clock-films.py --arm-costs`, the GPU's wait in). Of the
+/// `28` arms of eight casts those films hold, sixteen agree with this table.
+/// Nighto's arm 5 parts from it at a console's share alone and keeps its
+/// reading, and seven straddle a rung. The films' fights hold a full party, so
+/// its hidden members' ticks are in them.
 const CONSOLE_ARM_STEPS: &[(u32, &[u8])] = &[
     // gimard
     (903, &[0, 0, 1, 1, 4, 3, 1, 2, 2, 2, 2, 2, 4]),
@@ -282,9 +291,9 @@ const CONSOLE_ARM_STEPS: &[(u32, &[u8])] = &[
     // viguro
     (909, &[0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 2, 3]),
     // swordie
-    (910, &[0, 0, 1, 2, 2, 2, 2, 3, 2, 3, 4]),
+    (910, &[0, 0, 2, 2, 1, 1, 2, 3, 2, 3, 4]),
     // orb
-    (911, &[0, 0, 1, 2, 2, 2, 3, 3, 3, 2, 3]),
+    (911, &[0, 0, 1, 2, 2, 1, 3, 3, 3, 2, 3]),
     // freed
     (
         912,

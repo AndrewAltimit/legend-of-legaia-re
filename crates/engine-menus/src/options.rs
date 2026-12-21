@@ -379,9 +379,9 @@ pub struct OptionsState {
     /// Native window: show the picture only at a whole multiple of the
     /// 320x240 display, centred with black around it, so every stage pixel
     /// is the same size (the launcher's *Pixel-exact scaling* row). Off, the
-    /// default, a clean window just short of the next whole step draws at
-    /// that step and shrinks it to fit (`fill_target_for`); every other
-    /// window, and PSX mode's native target, is whole-step either way.
+    /// default, the picture fits the window: a clean frame draws at the
+    /// window's own size and lays its 2D out over it (`layout_size_for`),
+    /// and PSX mode's native target is magnified by whatever scale fits.
     /// Window chrome like [`Self::fullscreen`].
     pub integer_scale: bool,
     /// The 3D view's shape: 4:3, a fixed widescreen ratio, or the window's

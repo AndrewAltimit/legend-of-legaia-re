@@ -227,7 +227,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     // screen-door discard of fragments between the camera and the player,
     // mirroring the textured opaque pass. Identity while disabled.
     if ((u.flags.z % 2.0) > 0.75
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     // An untextured PSX prim is filled with its packet colour directly - no
@@ -306,7 +306,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     }
     // Camera-occlusion fade: same screen-door as the opaque colour pass.
     if ((u.flags.z % 2.0) > 0.75
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     // Opt-in dynamic light first (identity when disabled), matching the

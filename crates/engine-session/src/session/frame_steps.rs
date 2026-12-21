@@ -606,9 +606,7 @@ impl<S: AudioSink> BootSession<S> {
         if let Some(ramp) = launch
             && bgm.launch_holding()
         {
-            bgm.store_audio_level(legaia_engine_menus::save_select::launch_fade_music_level(
-                ramp,
-            ));
+            bgm.store_audio_level(bgm.launch_level(ramp));
         }
         for (id, voice) in &report.fired {
             log::debug!("SFX cue {id:#04x} fired on voice {voice}");

@@ -99,6 +99,9 @@ def main():
     ap.add_argument("--json", help="write the cue and music pairings to this file (the sound film set's rows)")
     ap.add_argument("--audio", action="store_true",
                     help="run the engine side with its audio director and score the music columns")
+    ap.add_argument("--fight", action="store_true",
+                    help="with --audio: also score a fight the film runs on into, from the field's end through the "
+                         "return (the start cue, the silence, the battle score, the menu's cues, the field's track back)")
     ap.add_argument("--allow-patched", action="store_true",
                     help="film a state saved on a patched disc (refused by default unless a committed film set names it)")
     a = ap.parse_args()
@@ -161,10 +164,11 @@ def main():
     music = report_music(out)
     levels = report_levels(out) if a.audio else None
     score = report_score(out) if a.audio else None
+    fight = report_fight(out) if a.audio and a.fight else None
     if a.json:
         Path(a.json).write_text(json.dumps({"state": a.label, "pad": a.pad, "frames": a.frames,
                                             "cues": cues or [], "music": music or [],
-                                            "levels": levels, "score": score}, indent=1) + "\n")
+                                            "levels": levels, "score": score, "fight": fight}, indent=1) + "\n")
     return 0
 
 
@@ -342,6 +346,72 @@ def report_music(out, window=90):
     if fired:
         print("  engine fired: " + " ".join(f"{t}:{val}" for t, val in fired))
     print(f"music: paired {n_pair}, retail-only {n_miss}, engine-only {len(extra)}")
+    return rows
+
+
+# Vsyncs of silence on the score's voices that make a gap between two tracks,
+# not a rest inside one.
+FIGHT_HUSH_VSYNCS = 20
+
+
+def fight_events(rows, key, retail, start):
+    """What is heard from the field's end on, as `(kind, vsync, value)`: `hush`
+    (the score's voices silent for `FIGHT_HUSH_VSYNCS`), `score` (the first
+    voice after one), `cue` (a ring push), and on the way back `attach` / `key`
+    (the field's track playing and its first key-on, as `music_events` reads
+    them)."""
+    ev, silent, last_voice, prev = [], False, start, ["-1"] * 4
+    for r in rows:
+        v = r[key]
+        if v < start:
+            prev = str(r["cues"]).split(";")
+            continue
+        if mask(r["mv"]):
+            if silent:
+                ev.append(("score", v, ""))
+            silent, last_voice = False, v
+        elif not silent and v - last_voice >= FIGHT_HUSH_VSYNCS:
+            silent = True
+            ev.append(("hush", last_voice + 1, ""))
+        cur = str(r["cues"]).split(";")
+        if retail:
+            ev += [("cue", v, int(c)) for c, p in zip(cur, prev) if c != p and c != "-1"]
+        else:
+            ev += [("cue", v, int(c)) for c in cur if c.lstrip("-").isdigit()]
+        prev = cur
+    # The field's track comes back once: its last attach on either side, off
+    # the source the field's own film reads.
+    back = [e for e in music_events(rows, key, retail) if e[0] in ("attach", "key") and e[1] > start]
+    if retail or any(e[2] == rows[0]["word"] for e in back if e[0] == "attach"):
+        at = max((e[1] for e in back if e[0] == "attach" and (retail or e[2] == rows[0]["word"])), default=None)
+        if at is not None:
+            ev += [e for e in back if e[1] >= at][:2]
+    return sorted(ev, key=lambda e: e[1])
+
+
+def report_fight(out, window=120):
+    """The film's fight, from the field's end through the return: each edge
+    retail makes against the engine's next edge of the same kind and value."""
+    rr, er = read(out / "walk_film.csv"), read(out / "engine.csv")
+    until = field_end(rr)
+    if until is None:
+        return []
+    retail, engine = fight_events(rr, "vsync", True, until), fight_events(er, "tick", False, until)
+    rows, used = [], set()
+    print(f"fight: from vsync {until}, retail {len(retail)} edges, engine {len(engine)}")
+    for kind, v, val in retail:
+        same = [k for k, (ek, t, ev) in enumerate(engine)
+                if k not in used and ek == kind and abs(t - v) <= window and (kind != "cue" or ev == val)]
+        best = min(same, key=lambda k: abs(engine[k][1] - v), default=None)
+        if best is not None:
+            used.add(best)
+        dt = None if best is None else engine[best][1] - v
+        rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": dt})
+        print(f"  R {v:5} {kind:7} {val!s:6} engine: " + ("none" if dt is None else f"dt {dt:+d}"))
+    for k, (kind, t, val) in enumerate(engine):
+        if k not in used:
+            rows.append({"side": "engine", "kind": kind, "at": t, "value": str(val), "dt": None})
+            print(f"  E {t:5} {kind:7} {val!s:6} engine only")
     return rows
 
 

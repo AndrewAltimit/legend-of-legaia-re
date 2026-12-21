@@ -501,6 +501,11 @@ pub struct LegaiaRuntime {
     /// the scene entry once the save has landed, or by the next tick when
     /// the page declined the entry.
     pub(crate) bgm_handoff_pending: bool,
+    /// The loading window over the page's long loads ([`crate::play_loading`]).
+    pub(crate) load_window: legaia_engine_screens::load_window::LoadWindow,
+    /// The next entry leaves its render state to a second call
+    /// ([`LegaiaRuntime::play_load_split_entry`]).
+    pub(crate) load_split_entry: bool,
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
@@ -662,6 +667,8 @@ impl LegaiaRuntime {
             #[cfg(target_arch = "wasm32")]
             page_output_on: true,
             bgm_handoff_pending: false,
+            load_window: Default::default(),
+            load_split_entry: false,
             page_toggles: Default::default(),
             touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),

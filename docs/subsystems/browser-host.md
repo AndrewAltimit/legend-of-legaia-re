@@ -947,7 +947,7 @@ gate:
 | Dance / Baka / Muscle / slots | Closed in-world. Both hosts enter them from the scene's own door warps; this host draws them through `play_minigames` (below) with the standalone page's renderers, and the standalone page stays as the free-play surface. |
 | PSX mode's posed props and the party readout's plate | Closed. The page poses each placed prop on the GTE's corners as the window does ([renderer-port](renderer-port/posed-bodies.md)), and blends the field party readout's half-black plates into the GL frame by the GPU's mode-0 rule (`play_overlay_draws_json`'s `half_black`, the window's text shader's half-black arm) instead of on the canvas at 8 bits. The host pair's `pause_hud` under `--mode retail` went from `1.27%` of pixels apart to `0.12%`. |
 | PSX mode's 15-bit readout | Closed. The PSX target's copy to the canvas reads the frame out as the 15-bit framebuffer on the window's gate (SSAO and bloom off, no fog drawn), the window's `fs_scanout15`; the pair is evaluated byte for byte in `engine-render`'s tests and pinned by two tier-17 rows ([renderer-port](renderer-port/psx-rendering.md#semi-transparency)). |
-| Pixel-exact presentation | Closed. The window presents its `320 x 240` target at the largest whole scale it holds; the page takes the largest whole multiple of `320` device pixels its layout offers (`fitPixelExact`, re-fitted on a resize, fullscreen or a `devicePixelRatio` change) and leaves the rest as letterbox, under PSX rasterisation always and in the clean mode under *Pixel-exact scaling* (`OptionsState::integer_scale`, the window's launcher row). At a fractional ratio the overlay canvas can sit one device row off the 3D picture ([`host-drift.md`](../tooling/host-drift.md#open-differences)). |
+| Pixel-exact presentation | Closed. Both hosts fit the picture to the window by default, a PSX frame between two whole scales through the sharp-bilinear pass. Under *Pixel-exact scaling* (`OptionsState::integer_scale`) both take the largest whole multiple of the stage instead, the page in device pixels (`fitPixelExact`, re-fitted on a resize, fullscreen or a `devicePixelRatio` change), and leave the rest as letterbox. At a fractional ratio the overlay canvas can sit one device row off the 3D picture ([`host-drift.md`](../tooling/host-drift.md#open-differences)). |
 | Widescreen | Closed. Both hosts size the view through `widescreen::page_canvas` and draw every 2D layer in the centred 4:3 stage column; the host pair's `wide169` / `wide219` modes pair the two at a fixed shape ([`host-drift.md`](../tooling/host-drift.md#the-host-pair-run)). The one framing they do not share: a fixed shape wider than the window is cut at the window's edges natively and letterboxed on the page. |
 | PCSX-Redux instrument | Open, by design. The window's `PsxTexelRule::PcsxRedux` (texel rule, flat-quad walk, that emulator's dither table and blend terms) is set only by a retail-compare image child scoring a PCSX-Redux capture; the page scores no capture, draws the console's rules only, and carries no half of the instrument. |
 | Field BGM / SFX / XA | Closed. `play_bgm` carries the native director's guard and volume policy, `play_sfx` the full u16 cue space with the duck and the reward bank, `play_xa` the shout and clip banks. The cast-cue band's voice (the item-use shout) resolves in the world onto the XA channel and plays through `play_xa` on both hosts. |
@@ -1013,6 +1013,38 @@ controller's own loop and the movie overlay. A title loop or outcome that
 captured an older generation bails, so a scene picked during the title card is
 never replaced by the New Game it interrupted, and a New Game over a running
 scene stops that scene's loop until its own outcome enters the opening.
+
+## Loading in steps (`play_loading`)
+
+The engine, its audio mix and the page's picture share the main thread, so an entry
+made in one call stops the picture and runs the output queue dry. A load that gets the
+[loading window](boot.md#loading-window) runs as a list of steps with a painted frame
+between them (`site/js/play-loading.js`):
+
+1. the WebGL context and the first frame's programs, begun without waiting and polled
+   for (`TmdRenderer.startPrewarm`), then the scene program's first draw, where some
+   drivers do the compiling (`TmdRenderer.startFirstDraw`);
+2. the view;
+3. the scene entry (`play_load_split_entry`, then `play_new_game` or
+   `play_resume_save`);
+4. the render state that entry leaves for a second call
+   (`play_load_build_render_state`), the order the native window uses;
+5. the upload to the GPU;
+6. one frame drawn under the window with no tick.
+
+The page fills the audio queue to half a second before the first step, and to twice the
+longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). After the
+last one it lets the queue play down before the music fades, so the fade is heard when
+the window goes.
+
+The first entry of a visit also builds the renderer, which is most of its time. The
+page starts that work while a title screen reads no input: the first second of the New
+Game rules, the card check and the card load. A later entry on a machine that runs it
+in under half a second is made in one call, with no window. So is every entry in an
+automated browser, unless the page is opened with `?load-window=1`.
+
+A New Game's opening arms no picker seat, as on the native window. Arming one reads
+every scene on the disc for its doors.
 
 ## In-world minigames (`play_minigames`)
 

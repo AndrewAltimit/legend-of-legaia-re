@@ -33,7 +33,7 @@ impl World {
         // prompt" was measured, and with it "a player cannot flee at all",
         // when the prompt was in fact one tick behind the look.
         //
-        // Reopening mid-round (a submenu backed out of, or a tutorial rewind)
+        // Reopening mid-round (a submenu backed out of)
         // is *not* a round start: the flow byte is still parked on the window
         // state it bounced from, which is where retail's own cancel arm lands
         // (the item window `0x3C` stores `0x28` at `0x801D180C`), so those
@@ -94,11 +94,7 @@ impl World {
             s.phase = CommandPhase::AttackMode { cursor: 0 };
         }
         let phase = self.battle.command.as_ref().map(|c| c.phase.clone());
-        // A rewind off this edge's hook reopens the ring, as the ring's own
-        // tick does when its sync rewinds.
-        if self.battle.sync_battle_flow(phase.as_ref()) {
-            self.open_battle_command(actor);
-        }
+        self.battle.sync_battle_flow(phase.as_ref());
     }
 
     /// Drive the open command session one frame from [`World::input`]. When the
@@ -230,10 +226,9 @@ impl World {
         self.apply_target_cursor_tint(session.actor, session.picker().map(|p| p.state()));
 
         // Sparring tutorial: the hook for the state this resolution enters can
-        // reject it (the wrong-lesson rewind), in which
-        // case the action is discarded and the command menu reopens. Resolved
-        // phases are gated here; unresolved ones (menu cursor / target cursor)
-        // just mirror onto the retail command-flow byte `ctx[+0x06]`.
+        // refuse it (the wrong-lesson rewind). The surface opens all the same
+        // and is backed out of ([`BattleState::arm_due_tutorial_rewind`]).
+        // Unresolved phases mirror onto the retail flow byte `ctx[+0x06]`.
         let resolution = session.resolved();
         if resolution.is_none() {
             // The `90` hook reads seat 0's Auto flag `ctx[+0x266]`, which
@@ -241,38 +236,46 @@ impl World {
             if let Some(tut) = self.battle.tutorial.as_mut() {
                 tut.inputs.auto_attack = self.battle.auto_combo.pending;
             }
-            // An unresolved surface's hook can rewind too: the target cursor
-            // (`90`) refuses an Attack outside the attack lessons and an
-            // Auto attack in the hyper-arts drill, and the attack-mode
-            // prompt (`120`) refuses Attack in the Items / Spirit lessons.
-            if self.battle.sync_battle_flow(Some(&session.phase)) {
-                self.open_battle_command(session.actor);
-                return;
-            }
+            // An unresolved surface's hook can refuse it: the target cursor
+            // (`90`) an Attack outside the attack lessons and an Auto attack
+            // in the hyper-arts drill, the attack-mode prompt (`120`) Attack
+            // in the Items / Spirit lessons, the flee confirm (`50`) always.
+            // The surface stands under the refusal until its countdown's
+            // Cancel press backs out of it.
+            self.battle.sync_battle_flow(Some(&session.phase));
         }
         if self.battle.tutorial.is_some()
             && let Some(res) = resolution
         {
             use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
-            let rejected = match res {
+            match res {
                 // Attack is the only command that reaches Confirmed with a
                 // target in the engine; it commits category 3.
-                Resolution::Confirmed { .. } => self.battle.battle_tutorial_commit(3),
-                Resolution::SpiritGuard => self.battle.battle_tutorial_commit(4),
-                Resolution::OpenItemMenu => self.battle.set_battle_flow(Flow::ItemWindow),
-                Resolution::OpenArtsMenu => self.battle.set_battle_flow(Flow::ArtsCommandEntry),
-                Resolution::OpenSpellMenu => self.battle.set_battle_flow(Flow::MagicWindow),
-                // Retail's state-50 handler rejects Run unconditionally for the
-                // whole sparring fight.
-                Resolution::RunAway => self.battle.set_battle_flow(Flow::EscapePrompt),
+                Resolution::Confirmed { .. } => {
+                    self.battle.battle_tutorial_commit(3);
+                }
+                Resolution::SpiritGuard => {
+                    self.battle.battle_tutorial_commit(4);
+                }
+                Resolution::OpenItemMenu => {
+                    self.battle.set_battle_flow(Flow::ItemWindow);
+                }
+                Resolution::OpenArtsMenu => {
+                    self.battle.set_battle_flow(Flow::ArtsCommandEntry);
+                }
+                Resolution::OpenSpellMenu => {
+                    self.battle.set_battle_flow(Flow::MagicWindow);
+                }
+                // The state-50 handler refuses the flee confirm as it opens,
+                // so `Escape` is never reached; it goes back to the confirm.
+                Resolution::RunAway => {
+                    self.battle.set_battle_flow(Flow::EscapePrompt);
+                    session.phase = CommandPhase::RunConfirm { cursor: 1 };
+                }
                 Resolution::Aborted
                 | Resolution::StepBack
                 | Resolution::BeginRound
-                | Resolution::Reselect => false,
-            };
-            if rejected {
-                self.open_battle_command(session.actor);
-                return;
+                | Resolution::Reselect => {}
             }
         }
 

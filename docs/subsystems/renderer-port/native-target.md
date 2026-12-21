@@ -6,19 +6,19 @@ Part of [the port's wgpu renderer](../renderer-port.md): drawing every pass at t
 frame - the 3D scene, the composited screen primitives, the text and sprite
 overlays, the fades - into an offscreen texture the size of the PSX display
 ([`native_target`](../../../crates/engine-render/src/renderer/native_target.rs)),
-and presents it with a nearest-neighbour blit at the largest whole scale the
-window holds, black around it. While it is on, `Renderer::surface_size` is
+and presents it on the largest rect of its shape the window holds: a
+nearest-neighbour blit where that is a whole scale, the sharp-bilinear pass
+where it is not (`display_filter::present_plan`). While it is on, `Renderer::surface_size` is
 the native size, so every host lays its 2D out at stage scale 1 without
 knowing the window is larger (`Renderer::presented_size` is the window's), and
 `capture_rgba` reads back the native frame itself. The browser page does the
 same with its canvases: PSX rasterisation gives the GL canvas and the overlay
 canvas a `320 x 240` backing store and lets the browser magnify them with
-`image-rendering: pixelated`. The page also takes the window's whole step: its
-stage takes the largest whole multiple of `320` device pixels (`devicePixelRatio`
-times the CSS width) that the layout offers, and the rest of the column, or of
-the screen in fullscreen, stays letterbox (`fitPixelExact` in
-[`play.html`](../../../site/_content/play.html)). Stretched to the layout's width,
-a stage pixel would come out two or three device pixels wide by turns.
+`image-rendering: pixelated`, or, between two whole scales, through its own
+sharp-bilinear pass (`_psxFrameBetweenSteps` in
+[`play-view-frame.js`](../../../site/js/play-view-frame.js)). Magnified by a
+fraction with nearest sampling, a stage pixel would come out two or three
+device pixels wide by turns.
 
 In widescreen the target keeps the display's `240` lines and widens to the
 view's ratio (`widescreen::psx_target`: `320 x 240` at 4:3, `426 x 240` at
@@ -36,23 +36,57 @@ the blit lays the frame out as the 4:3 picture the display shows, each pixel hal
 as wide as it is tall. The play page sizes its canvas the same way
 (`play_screen_display_width`). Off PSX mode the stage stays 320 wide.
 
-A display filter replaces the nearest-neighbour blit and fills the window at
-the frame's aspect ([display filter](enhancements-filters.md#display-filter-enhancement-not-retail));
+A display filter replaces the blit ([display filter](enhancements-filters.md#display-filter-enhancement-not-retail));
 the capture still reads the native frame itself.
 
-Off PSX mode the same target serves one presentation case
-(`fill_target_for`): a window just short of a whole step of the stage - at
-least `FILL_MIN_RATIO` (0.95) of the next one, as a 960x720 window that a
-768-pixel-tall screen clamps to 960x699 - draws the whole frame at that step
-(960x720) and the blit's fit branch shrinks it onto the window. Text and
-sprites keep their whole-step grid and stay lined up with the 3D, where the
-window-sized frame would fall a whole step (640x480) with black around it.
-The *Pixel-exact scaling* option (`OptionsState::integer_scale`) skips this
-case, so the stage stays on the whole step below and every stage pixel covers
-the same number of window pixels.
 Retail's persisting battle frames (`set_frame_persist`) stay a PSX-mode
-behaviour: the clean mode's fill target clears every frame as its window
-frame does.
+behaviour: a fixed render scale's target clears every frame as the window's
+own does.
+
+## Fitting the window
+
+A clean frame draws at the window's own size, and the picture reaches the
+window's edges at every size. The 2D surfaces are laid out on a stage at a
+whole scale (`pause_menu::stage_transform`), which a 1080-line window does not
+hold: 320x240 fits it 4.5 times. `layout_size_for` names the **layout** for such
+a window, its shape with the stage at the nearest whole step (`1706 x 960` for
+`1920 x 1080`), and `Renderer::set_layout_size` maps that layout onto the
+whole window:
+
+- `Renderer::surface_size` is the layout, so hosts place text, sprites and
+  the scene viewport as on a window of that size. `window_to_frame` takes the
+  pointer back through the same map.
+- The 3D viewport is converted to window pixels and the 3D passes rasterise
+  there, at full resolution.
+- The 2D quads are magnified by the odd fraction (1.125 here). Each carries
+  its texel bounds, and the shader averages the texels under a window pixel
+  (`boxed_texel` in the text shader, `smooth_texel` in the screen-primitive
+  one): every texel keeps its width, a pixel on a boundary takes a share of
+  both sides, and nothing bleeds in from the next sprite of the atlas. Quads
+  that share an edge share its position, so tiled windows show no seam.
+- A window the stage fits whole has no layout of its own and draws the texels
+  unfiltered, byte for byte as before.
+
+Drawing the text at 5x and shrinking the frame, and drawing at 4x and
+stretching it, both soften every glyph edge: a whole frame resampled once has
+no texel grid to hold on to. The direct draw keeps edges as sharp as at a
+whole step.
+
+| Window | Layout | Stage scale | Picture |
+|---|---|---|---|
+| 1366x768 | 1280x720 | 3.2 | whole window |
+| 1600x900 | 1706x960 | 3.75 | whole window |
+| 1920x1080 | 1706x960 | 4.5 | whole window |
+| 1920x1200 | - | 5 | whole window |
+| 2560x1080 | 2276x960 | 4.5 | whole window |
+| 2560x1440, 3440x1440 | - | 6 | whole window |
+| 3840x2160 | - | 9 | whole window |
+
+That is *Match window*. A fixed aspect fills the largest rect of its shape
+(16:9 is all of 1920x1080, 4:3 is 1440x1080 with black at the sides), and a
+window narrower than 4:3 keeps black above and below. *Pixel-exact scaling*
+(`OptionsState::integer_scale`) sets no layout and holds every present to a
+whole scale, black around it: 960 lines on a 1080-line window.
 
 The page's context has MSAA, which cannot change after creation and which WebGL
 cannot turn off on the canvas's framebuffer. So a PSX frame on the page draws into

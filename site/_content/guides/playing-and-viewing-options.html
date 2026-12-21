@@ -28,8 +28,8 @@
     <tbody>
       <tr><td>Fullscreen</td><td>Fill the screen with a borderless window.</td><td>off</td><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td></tr>
       <tr><td>Window size</td><td>The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as <em>Aspect</em> draws the picture. Dragging its edge still resizes it.</td><td>720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100%</td><td>-</td></tr>
-      <tr><td>Pixel-exact scaling</td><td>Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit.</td><td>off</td><td>-</td></tr>
-      <tr><td>Aspect</td><td>Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window.</td><td>Match window</td><td>-</td></tr>
+      <tr><td>Pixel-exact scaling</td><td>Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges.</td><td>off</td><td>-</td></tr>
+      <tr><td>Aspect</td><td>Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
       <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
       <tr><td>UI layout file</td><td>Your own layout (a <code>.toml</code> file) in place of Wide and Wide Large. <kbd>Enter</kbd> chooses the file and Left goes back to the built-in layouts.</td><td>none</td><td>-</td></tr>
@@ -248,7 +248,8 @@
 
   <h3 id="window-size">Window size and scaling</h3>
   <p><em>Window size</em> is a multiple of the PlayStation's 240 lines (<code>--window-scale 2..6</code>). The default is 3, which is 720 lines; the launcher's first start on a 1440p or 4K screen that the desktop leaves at 100% picks 4 or 6, so the game does not open as a small window there. The width follows <em>Aspect</em>: 960x720 at 4:3, 1280x720 at 16:9, and with <em>Match window</em> the shape of your screen, between 4:3 and 21:9.</p>
-  <p>The picture is drawn in whole steps of 320x240 so that text stays sharp. If the window is slightly too small for a step, the picture is drawn at that step and shrunk by a few percent to fit. This happens, for example, when a 960x720 window opens at about 960x699 on a 768-pixel-tall screen. <em>Pixel-exact scaling</em> turns the shrinking off, so that every pixel has the same size and the rest of the window is black. The PlayStation pixel look always works that way.</p>
+  <p>The picture reaches the edges of the window or the screen at every size. The only black bars are the ones the shape needs: 4:3 on a wide screen has black at the sides, and <em>Match window</em> has none on a screen between 4:3 and 32:9.</p>
+  <p><em>Pixel-exact scaling</em> holds the picture to a whole multiple of 320x240 instead, with black around it, so that every pixel of the original is exactly the same size. On a 1080p screen that is 960 lines, with 60 black lines above and below. 1200, 1440 and 2160 lines are whole multiples already, so the option changes nothing there.</p>
 
   <h3 id="saved-chain-arts">The saved-chain Arts list</h3>
   <p>This is an addition of the port. In the original, <strong>Arts</strong> in battle makes you enter each command with the D-pad until the AP runs out. With this option on, it opens a list of the combos you have saved for that character. You create and name them in the chain editor (press Triangle on the pause menu's <em>Status</em> screen).</p>

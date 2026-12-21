@@ -137,6 +137,8 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 | An image whose `PROT.DAT` is missing or whose `SCUS_942.54` is damaged | The image is damaged or partial; make it again. |
 | An image shorter than its own file table says | The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early. |
 | A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
+| A copy with subchannel data after each sector | What it is, and to copy the disc again as plain `.bin` and `.cue`. |
+| A French, German, Italian or Spanish disc whose patch changed the size of the game program | That the patch did, and to use the unpatched disc or a patch for the USA one. A patch that keeps the size plays, as the Portuguese translation of the Spanish disc does. |
 | A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive, a patch file | The type of file, and that it is not a raw disc image. |
 | A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
 
@@ -183,7 +185,9 @@ With a controller, or on a desktop without a file window, *Choose disc...*
 opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
-It lists the folders and the `.bin` and `.cue` files, starting in the folder
+It lists the folders and the disc images (`.bin`, `.cue`, and raw images named
+`.img`, `.iso` or `.mdf`; a `.chd`, `.pbp` or `.ecm` shows too, and choosing it
+says how to unpack it), starting in the folder
 of your last disc (a `.cue` with its `.bin` beside it is one row, the
 `.bin`), or in Downloads or your home folder. Below them are your
 home folder, Downloads, Desktop, Documents, the program's folder and each
@@ -219,6 +223,9 @@ works.
 *Play* opens the title screen. The game's window first shows a loading bar
 while it prepares its graphics. This takes up to half a minute the first time
 on a computer or after a graphics driver update, and a second or two later.
+Starting a New Game shows a small *Loading* window until the opening is ready,
+with the title music still playing. A save shows one too when its scene takes
+long enough to notice.
 When you quit the game, the launcher closes too. If the game stops with an
 error, the launcher comes back and says why
 ([troubleshooting](#the-game-stopped-with-an-error-or-crashed)).
@@ -620,6 +627,38 @@ instead. Use the same directory each time, or pass `--save-dir` (and `config
 set --config-file` for the keys). `LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` change the two folders.
 
+#### Portable mode
+
+To keep everything in the game's own folder instead, put an empty text file
+named `portable.txt` beside *Legend of Legaia*, then start the game again. The
+launcher, the game and Legaia Explorer then write only to a `portable-data`
+folder there:
+
+| In `portable-data` | What it holds |
+|---|---|
+| `legaia-engine` | Settings, saves, keys, options, installed packs, patched discs, the game's log |
+| `legaia-explorer` | Explorer's settings |
+| `screenshots`, `exports` | Screenshots, and what Explorer exports with a controller |
+| `cache` | Compiled shaders; safe to delete |
+
+- Saves you already have stay where they are, and the launcher says where. To
+  go on with them, copy the old `saves` folder into the folder that *Saves
+  folder* opens.
+- The folder can move to another drive or computer. A disc image or pack
+  inside it is found again.
+- An update keeps `portable.txt` and `portable-data`. If you download a new
+  release by hand, copy both into the new folder.
+- The folder must be one you can write to, so not `Program Files`. If it is
+  not, the game says so and stops; it does not fall back to your user folders.
+- To go back, delete `portable.txt`. The files in `portable-data` stay there.
+- The graphics driver and the desktop keep small caches of their own in your
+  user folders. No program can turn those off on Windows or macOS.
+- On macOS, an app that was just downloaded may run from a temporary copy that
+  cannot see the file. The `xattr` command in `README-PLAY.txt` ends that.
+
+The two environment variables above take priority over `portable.txt`. A game
+started from a terminal still uses the current directory.
+
 - `saves/memcard1.mcr`: The memory card in slot 1. It is created with your
   first save. If there is no card yet, the game imports any `slot_NN` save
   files it finds in the folder.
@@ -672,8 +711,8 @@ matching option of `play-window` in a terminal.
 |---|---|---|---|
 | Fullscreen | Fill the screen with a borderless window. | off | `F11`, `Alt`+`Enter` |
 | Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100% | - |
-| Pixel-exact scaling | Keep the picture at a whole multiple of 320x240, so every pixel is one size. Off: a window just short of a step shows that step shrunk to fit. | off | - |
-| Aspect | Widescreen: more of the world at the sides; UI layout places the HUD and menus. Match window fills the window. | Match window | - |
+| Pixel-exact scaling | Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges. | off | - |
+| Aspect | Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
 | UI layout | The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger. | Wide Large | - |
 | UI layout file | Your own layout (a `.toml` file) in place of Wide and Wide Large. `Enter` chooses the file and Left goes back to the built-in layouts. | none | - |
@@ -909,13 +948,15 @@ does not open as a small window there. The width follows *Aspect*:
 960x720 at 4:3, 1280x720 at 16:9, and with *Match window* the shape of your
 screen, between 4:3 and 21:9.
 
-The picture is drawn in whole steps of 320x240 so that text stays sharp. If
-the window is slightly too small for a step, the picture is drawn at that step
-and shrunk by a few percent to fit. This happens, for example, when a 960x720
-window opens at about 960x699 on a 768-pixel-tall screen. *Pixel-exact
-scaling* turns the shrinking off, so that every pixel has the same size and
-the rest of the window is black. The PlayStation pixel look always works that
-way.
+The picture reaches the edges of the window or the screen at every size. The
+only black bars are the ones the shape needs: 4:3 on a wide screen has black
+at the sides, and *Match window* has none on a screen between 4:3 and 32:9.
+
+*Pixel-exact scaling* holds the picture to a whole multiple of 320x240
+instead, with black around it, so that every pixel of the original is exactly
+the same size. On a 1080p screen that is 960 lines, with 60 black lines above
+and below. 1200, 1440 and 2160 lines are whole multiples already, so the
+option changes nothing there.
 
 ### The saved-chain Arts list
 

@@ -147,6 +147,28 @@ pub struct OccluderDraw {
     pub object: Option<usize>,
 }
 
+/// How wide a hole the fade opens in a draw ([`FadeDraws::hole`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum FadeHole {
+    /// Upright walls and nothing else: the wide circle, so what the character
+    /// is walking toward shows as well.
+    Wide = 1,
+    /// A mesh with ground or a roof in it: the character and a rim. The wide
+    /// circle dissolved a cliff's whole grass top with the lip that hid the
+    /// character, and nothing is modelled under grass but a flat brown tile.
+    Body = 2,
+}
+
+/// How far up a triangle's drawn side must face to be ground or a roof
+/// rather than a wall (the cosine off straight up), and the share of a
+/// mesh's drawn area that makes it one that holds some.
+const FLAT_UP: f32 = 0.35;
+const FLAT_SHARE: f32 = 0.05;
+
+/// A static draw's key in a [`FadeDraws`]: its list and object-grid cell.
+type DrawKey = (u8, (u8, u8));
+
 /// The draws the fade may dissolve this frame: every static draw with a
 /// triangle on one of the gate's eye-to-body segments, keyed by the list it
 /// came from ([`OCCLUDER_LIST_TERRAIN`] / [`OCCLUDER_LIST_PLACEMENTS`]) and
@@ -166,23 +188,37 @@ pub struct OccluderDraw {
 /// record) fade together, as one object.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FadeDraws {
-    keys: Vec<(u8, (u8, u8))>,
+    keys: Vec<(DrawKey, FadeHole)>,
     /// The per-object keys ([`OccluderDraw::object`]) of the placed draws in
     /// the set: a posed prop's draw carries only its object key.
-    objects: Vec<usize>,
+    objects: Vec<(usize, FadeHole)>,
 }
 
 impl FadeDraws {
     /// Whether the draw of `list` at `cell` may fade.
     pub fn contains(&self, list: usize, cell: (u8, u8)) -> bool {
-        u8::try_from(list).is_ok_and(|l| self.keys.binary_search(&(l, cell)).is_ok())
+        self.hole(list, cell).is_some()
+    }
+
+    /// The hole the fade opens in the draw of `list` at `cell`, if it may
+    /// fade.
+    pub fn hole(&self, list: usize, cell: (u8, u8)) -> Option<FadeHole> {
+        let key = (u8::try_from(list).ok()?, cell);
+        let at = self.keys.binary_search_by_key(&key, |k| k.0).ok()?;
+        Some(self.keys[at].1)
     }
 
     /// Whether the placed object keyed `object`
     /// (`field_env::placed_object_key`, the key a posed prop draws under)
     /// may fade.
     pub fn contains_object(&self, object: usize) -> bool {
-        self.objects.binary_search(&object).is_ok()
+        self.object_hole(object).is_some()
+    }
+
+    /// [`Self::hole`] for the placed object keyed `object`.
+    pub fn object_hole(&self, object: usize) -> Option<FadeHole> {
+        let at = self.objects.binary_search_by_key(&object, |o| o.0).ok()?;
+        Some(self.objects[at].1)
     }
 
     /// No draw may fade.
@@ -195,18 +231,21 @@ impl FadeDraws {
         self.keys.len()
     }
 
-    fn insert(&mut self, d: &OccluderDraw) {
+    /// Add `d`. A key several draws share takes the smaller hole of theirs.
+    fn insert(&mut self, d: &OccluderDraw, hole: FadeHole) {
+        fn put<K: Ord + Copy>(list: &mut Vec<(K, FadeHole)>, key: K, hole: FadeHole) {
+            match list.binary_search_by_key(&key, |k| k.0) {
+                Ok(at) if hole == FadeHole::Body => list[at].1 = hole,
+                Ok(_) => {}
+                Err(at) => list.insert(at, (key, hole)),
+            }
+        }
         let Ok(l) = u8::try_from(d.list) else {
             return;
         };
-        let cell = d.key.cell;
-        if let Err(at) = self.keys.binary_search(&(l, cell)) {
-            self.keys.insert(at, (l, cell));
-        }
-        if let Some(o) = d.object
-            && let Err(at) = self.objects.binary_search(&o)
-        {
-            self.objects.insert(at, o);
+        put(&mut self.keys, (l, d.key.cell), hole);
+        if let Some(o) = d.object {
+            put(&mut self.objects, o, hole);
         }
     }
 }
@@ -277,6 +316,8 @@ struct DrawRange {
     /// joins the fade's mesh set ([`FieldOccluders::occluding_draws_where`]),
     /// so a door hung on a dissolving house dissolves with it.
     arms: bool,
+    /// The hole the fade opens in it.
+    hole: FadeHole,
     /// The draw it was instanced from.
     source: OccluderDraw,
 }
@@ -452,6 +493,8 @@ impl FieldOccluders {
         let start = self.tris.len();
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
+        // The drawn area, and the part of it that faces up.
+        let (mut area, mut flat) = (0.0f32, 0.0f32);
         for tri in indices.as_chunks::<3>().0 {
             let (Some(a), Some(b), Some(cc)) = (
                 positions.get(tri[0] as usize),
@@ -463,6 +506,12 @@ impl FieldOccluders {
             let w = [xf(*a), xf(*b), xf(*cc)];
             if faces_only_down(&w) {
                 continue;
+            }
+            let n = cross(sub(w[1], w[0]), sub(w[2], w[0]));
+            let size = dot(n, n).sqrt();
+            area += size;
+            if n[1] > FLAT_UP * size {
+                flat += size;
             }
             for v in &w {
                 for ax in 0..3 {
@@ -480,6 +529,11 @@ impl FieldOccluders {
                 end: self.tris.len(),
                 res_tmd: d.res_tmd,
                 arms,
+                hole: if flat > FLAT_SHARE * area {
+                    FadeHole::Body
+                } else {
+                    FadeHole::Wide
+                },
                 source: OccluderDraw {
                     list,
                     key: crate::field_view_window::CellKey::of_draw_reaching(
@@ -591,6 +645,36 @@ impl FieldOccluders {
         None
     }
 
+    /// Every triangle the ray `eye + t * dir`, `t` in `0..=1`, passes through
+    /// from its drawn side, nearest first: what the lens looks at along one
+    /// pixel (diagnostics, and the fade's own measure).
+    pub fn crossings(
+        &self,
+        eye: [f32; 3],
+        dir: [f32; 3],
+        drawn: impl Fn(&OccluderDraw) -> bool,
+    ) -> Vec<Crossing> {
+        let mut out = Vec::new();
+        for dr in &self.draws {
+            if !segment_hits_aabb(eye, dir, dr.lo, dr.hi) || !drawn(&dr.source) {
+                continue;
+            }
+            for tri in &self.tris[dr.start..dr.end] {
+                if let Some(t) = segment_triangle(eye, dir, tri) {
+                    let n = cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]));
+                    out.push(Crossing {
+                        t,
+                        up: n[1] / dot(n, n).sqrt().max(1e-6),
+                        draw: dr.source,
+                        tri: *tri,
+                    });
+                }
+            }
+        }
+        out.sort_by(|a, b| a.t.total_cmp(&b.t));
+        out
+    }
+
     /// The gate: is the character **completely** occluded from `eye`?
     /// Arms only when every sample of the 5-point cross is blocked.
     pub fn fully_occluded(&self, eye: [f32; 3], centre: [f32; 3]) -> bool {
@@ -617,7 +701,8 @@ impl FieldOccluders {
         for p in Self::sample_points(eye, centre) {
             let dir = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
             for dr in &self.draws {
-                if (out.contains(dr.source.list, dr.source.key.cell)
+                let had = out.hole(dr.source.list, dr.source.key.cell);
+                if (had.is_some_and(|h| h == dr.hole || h == FadeHole::Body)
                     && dr.source.object.is_none_or(|o| out.contains_object(o)))
                     || !segment_hits_aabb(eye, dir, dr.lo, dr.hi)
                     || !drawn(&dr.source)
@@ -628,7 +713,7 @@ impl FieldOccluders {
                     .iter()
                     .any(|tri| segment_hits_triangle(eye, dir, tri))
                 {
-                    out.insert(&dr.source);
+                    out.insert(&dr.source, dr.hole);
                 }
             }
         }
@@ -654,6 +739,19 @@ impl FieldOccluders {
             .iter()
             .all(|p| self.segment_blocked_where(eye, *p, &drawn))
     }
+}
+
+/// One triangle on a ray ([`FieldOccluders::crossings`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Crossing {
+    /// Where along the ray, `0` at the eye.
+    pub t: f32,
+    /// How far the drawn side faces up: `1` a floor, `0` a wall, `-1` a
+    /// ceiling.
+    pub up: f32,
+    /// The draw it is part of.
+    pub draw: OccluderDraw,
+    pub tri: [[f32; 3]; 3],
 }
 
 /// Slab test: does the segment `a + t*dir`, `t in [SEG_T_MIN, SEG_T_MAX]`,
@@ -715,26 +813,31 @@ fn faces_only_down(t: &[[f32; 3]; 3]) -> bool {
 /// sits on the visible side exactly when the segment runs along the face
 /// normal, `det < 0`.
 fn segment_hits_triangle(a: [f32; 3], dir: [f32; 3], tri: &[[f32; 3]; 3]) -> bool {
+    segment_triangle(a, dir, tri).is_some()
+}
+
+/// [`segment_hits_triangle`], answering where along the segment.
+fn segment_triangle(a: [f32; 3], dir: [f32; 3], tri: &[[f32; 3]; 3]) -> Option<f32> {
     let e1 = sub(tri[1], tri[0]);
     let e2 = sub(tri[2], tri[0]);
     let p = cross(dir, e2);
     let det = dot(e1, p);
     if det > -1e-8 {
-        return false;
+        return None;
     }
     let inv = 1.0 / det;
     let s = sub(a, tri[0]);
     let u = dot(s, p) * inv;
     if !(0.0..=1.0).contains(&u) {
-        return false;
+        return None;
     }
     let q = cross(s, e1);
     let v = dot(dir, q) * inv;
     if v < 0.0 || u + v > 1.0 {
-        return false;
+        return None;
     }
     let t = dot(e2, q) * inv;
-    (SEG_T_MIN..=SEG_T_MAX).contains(&t)
+    (SEG_T_MIN..=SEG_T_MAX).contains(&t).then_some(t)
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -1089,17 +1192,20 @@ mod fade_ramp_tests {
     #[test]
     fn fade_frame_holds_its_set_through_the_ease_out() {
         let mut set = FadeDraws::default();
-        set.insert(&OccluderDraw {
-            list: OCCLUDER_LIST_TERRAIN,
-            key: crate::field_view_window::CellKey {
-                cell: (4, 7),
-                ..Default::default()
+        set.insert(
+            &OccluderDraw {
+                list: OCCLUDER_LIST_TERRAIN,
+                key: crate::field_view_window::CellKey {
+                    cell: (4, 7),
+                    ..Default::default()
+                },
+                world_x: 0,
+                world_z: 0,
+                window: None,
+                object: None,
             },
-            world_x: 0,
-            world_z: 0,
-            window: None,
-            object: None,
-        });
+            FadeHole::Wide,
+        );
         let mut f = FadeFrame::default();
         assert_eq!(f.step(Some(set.clone())), Some(0.25));
         assert!(f.draws().contains(OCCLUDER_LIST_TERRAIN, (4, 7)));

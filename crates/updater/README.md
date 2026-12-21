@@ -8,10 +8,11 @@ for a newer release on GitHub when it starts and, when there is one, shows an
 
 An update is the release folder's files replaced by the new archive's:
 `install` downloads this platform's archive, checks it against the release's
-`SHA256SUMS`, unpacks it beside the folder and moves each file over its old
+`SHA256SUMS`, unpacks it inside the folder (`.legaia-update`) and moves each file over its old
 copy, renaming the old one aside first (`.update-old`), since a running
 program cannot be overwritten on Windows; the next start removes those
-(`cleanup`). Settings, saves and logs live in the per-user folders, so
+(`cleanup`). Settings, saves and logs live in the per-user folders, or in
+`portable-data` in a portable install (which `cleanup` never enters), so
 none of the player's files are touched, and a file the player added to the
 release folder stays.
 

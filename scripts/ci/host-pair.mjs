@@ -716,7 +716,9 @@ async function pageRun(cfg) {
         view._serveXaStage(rt);
         await new Promise((res) => setTimeout(res, 2));
       }
-      window.__pairMix.pull(ran * 735);
+      /* One display step is 1/60 s of sound however many ticks the cast speed controls ran in it,
+       * as an output device takes it and as the window records it (`record_capture_audio`). */
+      window.__pairMix.pull(735);
       /* The player looks away: the tab hidden, or the window unfocused under *Pause when not
        * focused*. The game stands still and so must its sound, which picks up on the same sample:
        * what the output plays meanwhile is silence, and the mix kept on either side of it is the

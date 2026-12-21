@@ -195,6 +195,30 @@ impl World {
         }
     }
 
+    /// The inverse of [`Self::seat_downed_kneel`]: a living party member on
+    /// the downed loop goes back to its idle. A film's gate stands up a
+    /// member the replay's lead-in felled and the capture holds alive by
+    /// landing the capture's HP, and the kneel re-commits itself at every
+    /// natural end, so nothing else would end it. Called
+    /// only where the capture's `+0x1D9` reads `0`. A harness seat.
+    fn release_revived_kneel(&mut self, slot: usize) {
+        use legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY;
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        if a.battle_monster_id.is_some()
+            || a.battle.hp == 0
+            || a.battle_reaction != Some(PARTY_DOWNED_LOOP_ENTRY)
+        {
+            return;
+        }
+        a.battle_reaction = None;
+        a.battle_reaction_entry = None;
+        a.battle_reaction_next = None;
+        self.seat_battle_setup_idle(slot);
+        self.refresh_battle_body_pairs();
+    }
+
     fn seat_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32, one_shots: bool) -> bool {
         // A party member the capture holds downed plays entry `8`, the kneel
         // that re-commits itself at every natural end
@@ -208,6 +232,9 @@ impl World {
                 .is_some_and(|a| a.battle_monster_id.is_none() && a.battle.hp == 0);
         if downed && !self.seat_downed_kneel(slot) {
             return false;
+        }
+        if clip == 0 {
+            self.release_revived_kneel(slot);
         }
         self.seat_knockdown_end(slot, clip);
         let Some(a) = self.actors.get_mut(slot) else {
@@ -510,6 +537,9 @@ impl World {
                     .flag_bits
                     .has(legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE)
                 && !self.loop_cut_locked(i);
+            // A reaction's cut stands there too, and takes the end's
+            // displacement itself (`World::commit_staged_battle_reaction`).
+            let reaction_cut = commit_after && self.reaction_cuts_ahead_of_end(i);
             let actor = &mut self.actors[i];
             if let Some(player) = &mut actor.battle_animation {
                 player.set_tween_target(tween);
@@ -585,7 +615,7 @@ impl World {
                 // PORT: FUN_80047430 (`0x80047A68..0x80047B2C`)
                 let natural_end = player.take_natural_end();
                 slice_natural_end = natural_end;
-                if natural_end {
+                if natural_end && !reaction_cut {
                     let step = player.end_root_step();
                     if legaia_engine_battle_vm::battle_action::motion::natural_end_steps(
                         step,
@@ -803,7 +833,7 @@ impl World {
                 // one walk back and the swing's root step leave `(136, 325)`.
                 let hands_over = (self.summon_seat_waits_for_cycle(i)
                     || self.loop_cut_locked(i)
-                    || self.spirit_stage_waits_for_cycle(i))
+                    || self.bare_stage_waits_for_cycle(i))
                     && self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
                 if !hands_over {
                     // The re-installed entry's solo byte (`0x8004BE18`), ahead
@@ -825,7 +855,7 @@ impl World {
                 // So does a byte whose bit-0 cut the loop's `+0x76` lock
                 // refused ([`Self::loop_cut_locked`]).
                 // And the Spirit band's stage
-                // ([`Self::spirit_stage_waits_for_cycle`]).
+                // ([`Self::bare_stage_waits_for_cycle`]).
                 if hands_over {
                     self.commit_staged_battle_anim_at_boundary(i);
                     // This tick's pose is the old clip wrapped to frame 0, which
@@ -1391,7 +1421,7 @@ impl World {
                 .is_none_or(|s| s.event_lock == 0);
         if (self.summon_seat_waits_for_cycle(i)
             || self.loop_cut_locked(i)
-            || self.spirit_stage_waits_for_cycle(i))
+            || self.bare_stage_waits_for_cycle(i))
             && !cut_now
             && actor
                 .battle_animation
@@ -1924,7 +1954,7 @@ impl World {
                 self.battle.me_decode_work = self.battle.me_decode_work.saturating_add(w);
                 // Beside the decode, not in it: a shout's `CdlSetloc` is timed
                 // off the decode alone (`World::time_mednafen_shout`).
-                self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(own);
+                self.battle.art_commit_work = self.battle.art_commit_work.saturating_add(own);
             }
             // The same in cycles for the tables that price whole frames: the
             // reader's count on the entry, else the mean a part-frame.

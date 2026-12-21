@@ -105,6 +105,7 @@ impl World {
             // release; behind sub-op 6 a release armed before the door
             // counts on in the next scene.
             self.disarm_sound_release();
+            self.audio.bgm_parked_over_track = false;
             self.audio.sfx_voice_mutes.extend(0x10..=0x17);
             self.pending_field_events.push(FieldEvent::Bgm {
                 text_id: 0,
@@ -155,14 +156,14 @@ impl World {
     }
 
     /// Whether the field-BGM source `0x8007052C` holds a track a door's
-    /// field init would close (`_DAT_80070534`, tested at `0x801D6A84`): the
-    /// track word names one, not the park sentinel a cutscene leaves
-    /// silent behind it. The close costs the init two vsyncs
+    /// field init would close (`_DAT_80070534`, tested at `0x801D6A9C`): the
+    /// track word names one, or is a park over a track nothing has closed
+    /// ([`crate::world::AudioState::bgm_parked_over_track`]). The close costs the init two vsyncs
     /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS`]).
     pub fn field_bgm_source_open(&self) -> bool {
-        self.audio
-            .current_bgm
-            .is_some_and(|id| id != crate::world::BGM_PARK_SENTINEL)
+        self.audio.current_bgm.is_some_and(|id| {
+            id != crate::world::BGM_PARK_SENTINEL || self.audio.bgm_parked_over_track
+        })
     }
 
     /// Drain the SPU voices field-VM ops asked the host to stop this tick.
@@ -295,8 +296,9 @@ mod tests {
         w
     }
 
-    /// The field-BGM source a door's init closes is open on a named track,
-    /// not on the park sentinel or with no track started.
+    /// The field-BGM source a door's init closes is open on a named track and
+    /// on a park over one, not on a park behind the close or with no track
+    /// started.
     #[test]
     fn the_field_bgm_source_is_open_on_a_named_track() {
         let mut w = world_in(SceneMode::Field, "juui1");
@@ -305,6 +307,11 @@ mod tests {
         assert!(!w.field_bgm_source_open());
         w.audio.current_bgm = Some(2011);
         assert!(w.field_bgm_source_open());
+        w.audio.current_bgm = Some(crate::world::BGM_PARK_SENTINEL);
+        w.audio.bgm_parked_over_track = true;
+        assert!(w.field_bgm_source_open());
+        w.release_field_init_voices();
+        assert!(!w.field_bgm_source_open());
     }
 
     /// The tick after a door's field init opens a game frame at once.

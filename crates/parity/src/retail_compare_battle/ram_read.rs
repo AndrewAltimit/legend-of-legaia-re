@@ -2544,13 +2544,14 @@ impl RetailBattle {
             // holds `0E 0F 0E` and Auto's replay struck a single art clip).
             // So is one still waiting in `0x0A` for the seed pass to tokenize
             // it (`party_battle_vahn_hyper_elbow_pre`, `0C 0D 0C`), unless the
-            // seat's Auto flag `ctx[+0x266 + seat]` says who built it.
+            // seat's Auto flag `ctx[+0x266 + seat]` says who built it, and one
+            // walking in through `0x14..=0x19`, its first swing still ahead.
             arts_queue: active.is_some_and(|p| {
                 let starter = (0..0x10)
                     .any(|i| matches!(game_anchors::u8_at(ram, p + 0x1DF + i), 0x19 | 0x1A));
                 starter
                     || (match game_anchors::u8_at(ram, ctx + 7) {
-                        0x0A => {
+                        0x0A | 0x14..=0x19 => {
                             active_actor < 3
                                 && game_anchors::u8_at(ram, ctx + 0x266 + u32::from(active_actor))
                                     == 0

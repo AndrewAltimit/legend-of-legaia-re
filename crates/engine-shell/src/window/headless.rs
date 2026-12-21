@@ -22,6 +22,27 @@ pub struct HeadlessPlayWindow {
     app: PlayWindowApp,
 }
 
+/// [`HeadlessPlayWindow::occlusion_view`]'s answer.
+pub struct OcclusionView<'a> {
+    pub occluders: &'a legaia_engine_scene::field_occlusion::FieldOccluders,
+    pub eye: [f32; 3],
+    pub view_proj: [f32; 16],
+    pub centre: [f32; 3],
+    pub feet: [f32; 3],
+    world: &'a legaia_engine_core::world::World,
+    cells: Option<legaia_engine_scene::field_view_window::ViewCells>,
+}
+
+impl OcclusionView<'_> {
+    /// Which draws the frame draws, as the fade's gate asks.
+    pub fn gate(&self) -> legaia_engine_world_views::field_view_window::OccluderGate<'_> {
+        legaia_engine_world_views::field_view_window::OccluderGate::new(
+            self.world,
+            self.cells.as_ref(),
+        )
+    }
+}
+
 impl HeadlessPlayWindow {
     /// Assemble the window `play-window --disc <disc> --scene <scene>` would
     /// run, with every command-line switch at its default, the audio director
@@ -227,6 +248,22 @@ impl HeadlessPlayWindow {
         !self.app.close_needs_confirm() || self.app.close_press(std::time::Instant::now())
     }
 
+    /// Put up the loading window's failure, as a load that enters no scene
+    /// does.
+    pub fn fail_load(&mut self, reason: &str) {
+        self.app.load.window.fail(reason);
+    }
+
+    /// One redraw of the loading window: `false` once it is gone.
+    pub fn load_screen_frame(&mut self) -> bool {
+        self.app.service_load_screen()
+    }
+
+    /// `Page Up`: the slot written, or the notice saying why not.
+    pub fn quick_save(&mut self) -> std::result::Result<std::path::PathBuf, String> {
+        self.app.quick_save()
+    }
+
     /// The session's view shape and UI layout preset, as `--aspect` and
     /// `--ui-layout` set them (a headless window, like a scripted one, draws
     /// 4:3 under the original layout unless told).
@@ -349,6 +386,41 @@ impl HeadlessPlayWindow {
             &self.app.lighting_mood(),
             true,
         )
+    }
+
+    /// What the camera-occlusion fade's gate reads this frame, as the draw
+    /// path hands it over: the scene's occluders, the follow camera's eye,
+    /// the frame's view-projection at `aspect` (column-major, retail Y-down
+    /// world to clip), and the player's body centre and feet. `None` with no
+    /// player on foot in a field.
+    pub fn occlusion_view(&mut self, aspect: f32) -> Option<OcclusionView<'_>> {
+        use legaia_engine_screens::field_occlusion as fo;
+        // The occluders come with the draw lists, which a window with no
+        // renderer resolves nowhere else.
+        if self.app.field_occluders.is_empty()
+            && let Some(res) = self.app.scene_res.take()
+        {
+            self.app.build_static_env_products(&res);
+            self.app.scene_res = Some(res);
+        }
+        let shot = self.app.resolve_cutscene_camera();
+        let world = &self.app.session.host.world;
+        if !fo::fade_armed(world, shot.is_some()) {
+            return None;
+        }
+        let centre = fo::player_body_centre(world)?;
+        let feet = fo::player_feet(world)?;
+        let eye = self.app.field_follow_camera_eye()?.to_array();
+        let view_proj = self.app.compute_scene_camera(aspect, false, shot);
+        Some(OcclusionView {
+            occluders: &self.app.field_occluders,
+            eye,
+            view_proj: view_proj.to_cols_array(),
+            centre,
+            feet,
+            world: &self.app.session.host.world,
+            cells: self.app.occluder_cells(),
+        })
     }
 
     /// Whether a scripted shot owns this frame's camera.

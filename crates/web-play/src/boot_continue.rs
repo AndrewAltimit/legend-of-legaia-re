@@ -62,11 +62,13 @@ impl LegaiaRuntime {
         // The Load's `LaunchFade` stores the live audio level each frame (the
         // native window's Continue arm does the same); the landing's scene
         // load rests it.
+        // Under a loading window the theme plays on at its level instead.
         let level = screen.music_level();
+        let carried = screen.carries_music();
         let landed = matches!(step, ContinueStep::Loaded { .. });
         if let Some(d) = self.audio_director() {
             d.front_end_level_frame(level);
-            if landed {
+            if landed && !carried {
                 d.rest_audio_level();
             }
         }
@@ -88,6 +90,7 @@ impl LegaiaRuntime {
                     load.scene
                 ));
                 self.park_loaded_save(load.save, &load.scene);
+                self.name_parked_place(&load.location);
                 "loaded".to_string()
             }
         }

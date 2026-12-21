@@ -163,6 +163,7 @@ formations = [{ formation = "ogre_pack", weight = 1 }]</code></pre>
     <tbody>
       <tr><td><code>join</code></td><td>group</td><td><code>overlap</code></td><td>How draws join into elements: <code>overlap</code> (over half the smaller quad) or <code>touch</code> (sharing an edge)</td></tr>
       <tr><td><code>fit_height</code></td><td>group</td><td><code>false</code></td><td>Drop the group's scale on a screen not tall enough for it</td></tr>
+      <tr><td><code>fit_width</code></td><td>group</td><td><code>false</code></td><td>Drop the group's scale on a screen not wide enough for the whole 320-pixel stage at it</td></tr>
       <tr><td><code>rules</code></td><td>group</td><td>none</td><td>The ordered rules; an element takes the first whose region holds its centre</td></tr>
       <tr><td><code>name</code></td><td>rule</td><td>empty</td><td>A name for diagnostics</td></tr>
       <tr><td><code>region</code></td><td>rule</td><td>the whole picture and past it</td><td><code>[x, y, w, h]</code> an element's centre must fall in</td></tr>

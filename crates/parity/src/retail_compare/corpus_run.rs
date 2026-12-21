@@ -132,13 +132,14 @@ pub struct StateTiming {
 }
 
 /// The states `filter` keeps, in corpus order. A scenario another state
-/// supersedes (`superseded_by`) runs only when the filter names it exactly.
+/// supersedes (`superseded_by`), or one that only starts a film (`film_only`),
+/// runs only when the filter names it exactly.
 pub(super) fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
-    let superseded = |label: &str| {
+    let set_aside = |label: &str| {
         opts.manifest
             .scenarios
             .iter()
-            .any(|s| s.label == label && s.superseded_by.is_some())
+            .any(|s| s.label == label && (s.superseded_by.is_some() || s.film_only.is_some()))
     };
     let named_exactly = |label: &str| {
         opts.filter.is_some_and(|f| {
@@ -149,7 +150,7 @@ pub(super) fn filtered_corpus(opts: &RunOptions<'_>) -> Vec<CorpusEntry> {
     };
     enumerate_corpus(opts.manifest, opts.library)
         .into_iter()
-        .filter(|entry| !superseded(&entry.label) || named_exactly(&entry.label))
+        .filter(|entry| !set_aside(&entry.label) || named_exactly(&entry.label))
         .filter(|entry| {
             opts.filter.is_none_or(|f| {
                 f.split(',')

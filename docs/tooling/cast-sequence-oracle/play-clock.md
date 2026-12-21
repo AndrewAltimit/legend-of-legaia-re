@@ -15,6 +15,7 @@ scripts/mednafen/frame-cost-film.py zora_glare_petrify_pre --frames 560 --out DI
 scripts/ci/play-clock-films.py --retail DIR --out WORK                    # console timing, the default
 scripts/ci/play-clock-films.py --retail DIR --out WORK --timing mednafen
 scripts/ci/play-clock-films.py --retail DIR --out WORK --on-steps         # the port on the recording's steps
+scripts/ci/play-clock-films.py --retail DIR --arm-costs                   # a summon arm's cost on a console
 ```
 
 The recorder steps a library state a vsync at a time and logs the frame step, the frame-cost words,
@@ -50,20 +51,68 @@ A pass costs what its view links, so under the wrong view a price cannot be held
 
 ## Scores
 
-Share of vsyncs on the recording's step, then the cues' median offset and the camera's median yaw
-error (4096ths) on console timing. Grade `capture`, on an emulator and not on hardware.
+Share of vsyncs on the recording's step on console timing, on the default price and on the
+[console table alone](../../subsystems/battle-stage-camera/frame-cost-console.md#pricing-on-the-console-table-alone),
+then the default on Mednafen timing, the cues' median offset and the camera's median yaw error
+(4096ths) on console timing. Grade `capture`, on an emulator and not on hardware. The two `overworld_*` films
+run on the randomizer disc their menu state was saved on, whose arts table is shuffled.
 
-| Film | Class | Console | Mednafen | Cues | Yaw |
-|---|---|---:|---:|---:|---:|
-| `party_battle_noa_string_pre` | party strike | `.837` | `.892` | `+1` | `4` |
-| `party_battle_vahn_string_pre` | party strike, battle end | `.753` | `.840` | `-6` | `38` |
-| `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.569` | `.835` | `+1` | `256` |
-| `evil_medallion_rage_battle` | five-strike string | `.936` | `.936` | `-1` | `4` |
-| `player_steal_skeleton_pre` | string, voiced | `.719` | `1.000` | `0` | `5` |
-| `party_battle_vahn_healing_leaf_pre` | item, voiced | `.087` | `.990` | - | `25` |
-| `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.936` | - | `0` |
-| `theeder_summon_mid_cast` | Seru summon | `.660` | `.637` | `0` | `0` |
-| `nighto_summon_mid_cast` | Seru summon | `.896` | `.896` | - | `0` |
+| Film | Class | Console | Table alone | Mednafen | Cues | Yaw |
+|---|---|---:|---:|---:|---:|---:|
+| `party_battle_noa_string_pre` | party strike | `.895` | `.937` | `.909` | `+1` | `6` |
+| `party_battle_vahn_string_pre` | party strike, battle end | `.893` | `.893` | `.852` | `-1` | `3` |
+| `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.569` | `.538` | `.835` | `+1` | `256` |
+| `evil_medallion_rage_battle` | five-strike string | `.936` | `.902` | `.936` | `-1` | `4` |
+| `player_steal_skeleton_pre` | string, voiced | `.719` | `.719` | `1.000` | `0` | `5` |
+| `party_battle_vahn_healing_leaf_pre` | item, voiced | `.087` | `.372` | `.990` | - | `25` |
+| `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.941` | `.936` | - | `0` |
+| `theeder_summon_mid_cast` | Seru summon | `.660` | `.748` | `.637` | `0` | `0` |
+| `nighto_summon_mid_cast` | Seru summon | `.896` | `.896` | `.896` | - | `0` |
+| `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `.984` | `.984` | `.792` | `0` | `21` |
+| `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.969` | `.969` | `.969` | `+2` | `0` |
+| `overworld_gobu_gobu_strike_pre` | enemy strike, then Vahn's | `.945` | `.945` | `.945` | `+8` | `0` |
+| `noa_levelup_fight_pre` | battle end with a level-up | `.737` | `.861` | `.737` | `+6.5` | `8` |
+| `party_battle_noa_spirit_pre` | Spirit, voiced | `.308` | `.337` | `.935` | - | `4` |
+| `battle_gimard_tail_fire_a` | enemy cast | `.906` | `.906` | `.906` | - | `0` |
+| `gizam_summon_mid_cast` | Seru summon | `.965` | `.965` | `.965` | - | `2` |
+| `orb_summon_mid_cast` | Seru summon | `.952` | `.952` | `.952` | - | `0` |
+| `swordie_summon_mid_cast` | Seru summon | `.599` | `.599` | `.695` | - | `0` |
+| `vera_summon_mid_cast` | Seru summon | `.922` | `.922` | `.922` | - | `0` |
+| `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.956` | - | `0` |
+| `zenoir_summon_mid_cast` | Seru summon | `.856` | `.856` | `.875` | - | `0` |
+
+Three more films say nothing of pace, because the fights part: `0x20`, the return behind the last
+blow, runs `48` vsyncs on the port against `138`, `132` against `62` and `98` against `48`. Why the
+two sides part there has not been traced. They are `party_battle_gala_string_pre`,
+`overworld_vahn_string_pre` and `tetsu_spar_vahn_string_pre`; every state ahead of that one runs the
+recording's length to six vsyncs. The battle's opening (`v0_1_battle_start_tetsu`) and running away have
+no action state to pair on, so the tool does not score them.
+
+### What sets a string's pace
+
+One pass decides a full party's string: the one that seeds it. Its entry stands in the ring for
+sixteen passes, and it holds the queue builder, the plaques and, past `508` hblanks, a second
+vertical blank.
+
+- Vahn's costs Mednafen `535`. Priced `500`, without the seed arm's own work, his string ran six
+  vsyncs early to its end. Priced with it, `530`.
+- Noa's costs Mednafen `507`, a hblank short of the second blank. The fitted price reads `546`,
+  because it stands `17` hblanks high on her approach, and holds step `3` for the sixteen passes. The
+  console table reads `508`.
+
+### Reading a recording's passes
+
+The frame counter and the step byte change ahead of the frame end's wait and not behind it, so a
+recorded pass appears to open up to a vsync early. A pass on step `2` behind one on step `3` then
+reads three vsyncs and its neighbour two. The wait itself is the step's
+([frame step](../../subsystems/battle-stage-camera/frame-step.md)). On the recording's own steps the
+two strings therefore score `.983` and `.976` and not `1.000`.
+
+### Cost of a summon's arms
+
+`--arm-costs` prints what each arm of a recorded summon costs on a console: the pass's CPU word less
+its blanks, with Mednafen's polls taken off and a console's put on, or the GPU's wait where the
+recording's entry stands on it.
 
 Hyper Elbow's camera error is one `rand()` draw. Both sides enter `0x1E` on the recording's draw `29`;
 the port then runs `22` passes there where Mednafen runs `21`, because its ring reaches step `3` a pass

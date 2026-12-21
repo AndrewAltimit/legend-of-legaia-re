@@ -81,6 +81,11 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   <p>Over the slot machine's spin train the motor's keys and releases agree call for call on retail's vsyncs. Over a pressed dance song, with the random stream seated on the capture's, each good step's sting keys its two voices on retail's variant. The fishing reel's whirr keys on the first pull and releases on every frame the reel is let go, on both sides.</p>
 </section>
 
+<section class="doc-section" id="the-clips-column" data-doc="the-clips-column">
+  <h2>The clips column</h2>
+  <p><code>--voices</code> also logs every CD-XA clip start, the announcers' lines. Retail's side is a breakpoint on the clip starter <code>FUN_8003D53C</code>; the engine's is the requests the hosts' audio director received, so the engine side runs behind that director. It writes two columns of its own: <code>keyed</code>, the cue ids that started a voice, and <code>silent</code>, how many ring cues came due and started none.</p>
+</section>
+
 <section class="doc-section" id="what-the-dance-film-pins" data-doc="the-dance-film">
   <h2>What the dance film pins</h2>
   <p>To <em>pin</em> a word is to show that it agrees on every game frame of the film.</p>
@@ -123,6 +128,26 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   <h2>The Baka Fighter film</h2>
   <p><code>--set baka</code> from <code>minigame_baka_fighter_retail_attract</code>, START at vsync <code>30</code> and Cross every <code>20</code> vsyncs: the cabinet's state, its clocks, both fighters' HP, wins, chosen attacks and combo counters, and the <code>rand()</code> word, the cabinet's stream seated on the capture's (a harness seat). Map each side's <code>rand()</code> words to their index in the BIOS stream to read which exchange took which draw; the two sides then agree exchange for exchange through both rounds. The cue column reads one hit <code>0x09</code> an exchange on both sides, a drawn exchange included.</p>
   <p class="hint">The cabinet's opponent install (state <code>0x1E</code>) blocks on its CD load for <code>26</code> vsyncs on the film's first rung and <code>30</code> on its later ones; that is drive time, not game logic. The retail and the film's port side hold it as long. The film also carries retail's frame-cost ring and drive word, which price each frame.</p>
+</section>
+
+<section class="doc-section" id="the-sound-set" data-doc="the-sound-set">
+  <h2>The sound set</h2>
+  <p><code>film-sets/minigame-sound.txt</code> names one or more films a minigame, each recorded with <code>--voices</code>, and <code>minigame-sound-films.py</code> runs them. A row holds, for the cue ring, the direct voices and the clips, the calls retail made, how many the engine paired in order, how far the pairs' offsets spread about the film's own, and the calls only the engine makes. <code>--check</code> holds them to a baseline, and every film of the set is owed.</p>
+<pre><code>scripts/ci/minigame-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/minigame-sound
+scripts/ci/minigame-sound-films.py --check --out target/minigame-sound    # engine side, then the baseline</code></pre>
+  <table>
+    <thead><tr><th>Film</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>baka</code></td><td>the title, two rounds and the ladder: 44 cues, and all 9 announcer lines, within <code>6</code> vsyncs</td></tr>
+      <tr><td><code>slots</code>, <code>slots_picker</code></td><td>the motor's keys and releases, the reel stops, the tally, the menu: every call on one offset</td></tr>
+      <tr><td><code>dance</code>, <code>dance_idle</code></td><td>the count-in, a pressed song with its stings, a song with no press: every call on one offset</td></tr>
+      <tr><td><code>hub</code></td><td>the Muscle Dome's Welcome line</td></tr>
+      <tr><td><code>fishing_reel</code>, <code>fishing_break</code></td><td>the pond on retail's own frames: each creak, key and release of the reel within a vsync</td></tr>
+      <tr><td><code>fishing_catch</code></td><td>the hook, the lift and the plate, the engine on its own clock</td></tr>
+      <tr><td><code>fishing_menu</code></td><td>the pond's menu and the prize list</td></tr>
+    </tbody>
+  </table>
+  <p>The two fishing replays stop ahead of the frame the pond's random stream parts on. In <code>fishing_catch</code> the fight runs on the port's own pace, so its reel calls pair only in part.</p>
 </section>
 
 <section class="doc-section" id="adding-a-minigame" data-doc="adding-a-minigame">

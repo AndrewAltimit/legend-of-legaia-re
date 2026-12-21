@@ -161,8 +161,8 @@ Two conditions hold a voice back in retail:
 Two other voices do not use this path. The arts shout (`FUN_8004C140`, `XA2` / `XA4` / `XA6`)
 plays on both hosts, with one forced channel: formation slot 0 `0x4F` (Tetsu) plays channel `0xC`,
 which `route_battle_audio` feeds from `World::formation_slot0_monster_id` every step (test
-`engine-session/tests/arts_shout_battle.rs`). `cast_item_give`
-(`FUN_8003D53C(char_kind + 0x19, 0, 0x5A)`) is dropped at the `BattleActionHost` trait default.
+`engine-session/tests/arts_shout_battle.rs`). The Point Card's line (`cast_item_give`,
+`FUN_8003D53C(char_kind + 0x19, 0, 0x5A)`) queues its clip on the world, which both hosts drain.
 Tests: `engine-core/tests/cast_voice_head_cue_disc.rs`,
 `engine-session/tests/cast_voice_lazy_stage.rs`.
 
