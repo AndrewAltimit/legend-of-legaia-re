@@ -649,9 +649,10 @@ The port splits `FUN_801D0748` into a [`battle_input::BattleCommandSession`](../
   `0x50 -> 0x5A`, which `World::tick_battle_arts_input` raises as `90` with
   the entered arrows written into the hook's command buffer as the gauge's
   swing bytes; the review's cancel is `0x5A -> 0x50` and re-raises `80`.
-- **Other screens.** They can rewind too. The target cursor (`90`) and the
-  attack-mode prompt (`120`) carry wrong-lesson rewinds; the engine honours
-  them as it does a resolved commit's, by reopening the command menu.
+- **Refusals.** The target cursor (`90`), the attack-mode prompt (`120`), the
+  item window (`60`), the flee confirm (`50`) and the commit screen (`110`) can
+  each refuse the choice that led to them. The refused screen opens and stays
+  up under the refusal's prompt; see [the hold](#what-a-prompt-holds).
 - **Lesson counter.** Retail shares `ctx[+0x28A]` with the action SM, where the
   sparring fight's scripted `case 0xFF` bumps it. The engine has no script driver
   for that fight, so `BattleTutorial::pending_advance` bumps the lesson when the
@@ -662,7 +663,7 @@ The flow byte also has to be recomputed on the frame a window opens, because the
 
 The menu ignores the pad while a tracked widget glide is in flight, such as the round prompt unfolding or the ring's arms sliding in, and keeps one late press for the first dispatched pass; see [the stepper's return](battle-hud/round-glides.md#the-steppers-return-holds-the-pad). The glide stepper itself always runs: `FUN_801D0748` calls `FUN_801D9BBC` at `0x801D0B2C`, ahead of the stepper-return exit and the hook's `ctx[+0x6B0]` exit at `0x801D0BDC`, so the arts entry's chips, pennants and AP plate keep gliding under any hold. `crates/engine-session/tests/spar_hyper_arts_chip_slide_disc.rs` holds them landing within `CHIP_SLIDE_FRAMES` with no input while the Hyper Arts lesson's instruction comes up over them.
 
-Tutorial prompts from overlay 967 do not stop the battle; see [input during a prompt](#what-a-prompt-holds). A hook that takes the rewind exit discards the action, reopens the command menu and holds it for the rewind's countdown.
+Tutorial prompts from overlay 967 do not stop the battle; see [input during a prompt](#what-a-prompt-holds). A hook that takes the rewind exit holds the screen it refused for the rewind's countdown, then backs out of it.
 
 The tutorial starts by itself in the one fight that has it. `World::enter_battle` consumes the disc's one-shot system flag ([`battle.md`](battle.md#stage-overlay-dispatch-the-0x47-loader-band)), so the native window and the browser play page both show the boxes in the same fight as retail, with no scene name, flag or environment variable in the condition. For testing, `BattleState::prime_battle_tutorial` forces it, and `play-window` reads `LEGAIA_BATTLE_TUTORIAL` (`0` suppress / `1` force / `now` force and enter a fight). Browser oracle: `crates/web-play/tests/battle_tutorial_page.rs`.
 The `asset-viewer battle-scene` subcommand drives the engine-side composite end-to-end: loads the same battle bundle TMDs, builds an `engine-core::World` in `SceneMode::Battle`, spawns 3 party + 5 monster actor slots, and ticks the [battle-action state machine](battle-action.md) per frame. HUD shows the current `ActionState` (decoded into the named variant), queued action, per-slot liveness, transition counts, and any `BattleEndCause` the SM emits. Triangle cycles `queued_action`; Cross re-seeds at `ActionState::Begin`.
@@ -789,9 +790,18 @@ A prompt does not block input: the player can act while it is on screen, and no 
 
 **Start of a prompt.** A state's prompts appear once the state's own menu animation has finished. The hook is suppressed while the glide stepper's return `ctx[+0x6B2]` is non-zero (`bnez` at `0x801F6BB4`), so the prompts register on the first pass after the sub-draw step's glide has landed. The port stages each edge's emission (`BattleState::tutorial_boxes_due`) and registers it once the menu reads its pad again (`BattleState::battle_command_pad_held` clear); a later edge replaces an emission still waiting.
 
-**Hold after a wrong lesson.** A rewind does block the menu for up to 360 vsyncs. `FUN_801F7628` (called at `0x801F7184` and its siblings) starts the `ctx[+0x6B4]` countdown, and the hook's countdown section then raises `ctx[+0x6B0]` every pass until the count runs out or a press lands with no glide up. The expiry re-injects the cancel mask. The port starts the same countdown on every rewind and stops the command flow on it (`World::sparring_rewind_holds`), with the rewind's prompt shown until the expiry or the press.
+**Hold after a wrong lesson.** A rewind does block the menu for up to 360 vsyncs. `FUN_801F7628` (called at `0x801F7184` and its siblings) starts the `ctx[+0x6B4]` countdown, and the hook's countdown section then raises `ctx[+0x6B0]` every pass until the count runs out or a press lands with no glide up. The expiry re-injects the cancel mask. The port does the same. The refused screen opens and lands, the refusal's prompt and the countdown start on the first pass that would have read the pad (`BattleState::arm_due_tutorial_rewind`), and the count or a press ends in a Cancel press for that screen (`InputState::inject_press`). Each screen's own cancel arm then decides where the player lands:
 
-Two differences remain. The port reopens the command menu at the rewind rather than backing out at the expiry, so the hold happens over the reopened menu instead of the rejected screen. The hook's re-dispatch after a later glide in the same state (the suppressed path clears the latch) is not modelled. The opening caption also holds the battle, through the side-band tick ([below](#the-opening-caption---the-scus-side-band-not-overlay-967)).
+| Refused screen | Cancel leads to |
+|---|---|
+| `0x32` flee confirm | `0x1E` round prompt |
+| `0x3C` item window | `0x28` command ring |
+| `0x78` attack-mode prompt | `0x28` command ring |
+| `0x5A` target cursor after `Auto` | `0x78` attack-mode prompt |
+| `0x5A` target cursor after a wrong drill string | `0x50` arts entry |
+| `0x6E` commit screen | `0x28` command ring |
+
+One difference remains. The hook's re-dispatch after a later glide in the same state (the suppressed path clears the latch) is not modelled. The opening caption also holds the battle, through the side-band tick ([below](#the-opening-caption---the-scus-side-band-not-overlay-967)).
 
 ### Opening caption
 
@@ -857,7 +867,7 @@ On the completion path the expiry raises side-band phase `3`, whose arm ticks th
 
 **Port.** Phase `2`'s hook is split in two. The dispatch runs on each flow edge (`BattleState::set_battle_flow`; its one-shot latch makes an edge call and a per-frame call equivalent). The per-frame half, the completion tail and the countdown section (`BattleTutorial::completion_tail` / `BattleTutorial::tick_countdown`), runs off the side-band's `SparringHook` effect every battle frame. From the completion tail on, the side-band runs the frame (the flow byte `0xC8` is no `FUN_801D0748` case), the sign-off box is aged there, and the expiry raises phase `3`. `World::tick_battle_sideband` applies the `0x43` exit gate after the side-band pass, as the frame driver does, and exits through `World::finish_battle`.
 
-The port uses the same countdown on both paths. The completion tail ends the fight on its expiry, and a wrong-lesson rewind holds the command flow for the same 360 vsyncs or until a press (`World::sparring_rewind_holds`). The one difference is that the port's rewind reopens the command menu directly at the start of the hold, where retail injects a synthetic Cancel at the expiry. The `FUN_801D829C` camera aim at party seat 0 (`0x801F7368`) is not staged either.
+The port uses the same countdown on both paths. The completion tail ends the fight on its expiry, and a wrong-lesson rewind holds the command flow for the same 360 vsyncs or until a press (`World::sparring_rewind_holds`). The `FUN_801D829C` camera aim at party seat 0 (`0x801F7368`) is not staged.
 
 ## Boss stage modules (overlays 968 / 969)
 

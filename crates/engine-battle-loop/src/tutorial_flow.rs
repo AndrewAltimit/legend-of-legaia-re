@@ -141,6 +141,7 @@ impl BattleState {
         self.tutorial_standing = None;
         self.tutorial_standing_wait = None;
         self.tutorial_boxes_due.clear();
+        self.tutorial_rewind_due = false;
     }
 
     /// Register a box under its text-actor key: a self-dismissing style is
@@ -167,6 +168,28 @@ impl BattleState {
         }
     }
 
+    /// The wrong choice's exit, on the first pass after its surface has
+    /// landed: register the refusal's prompt and start the countdown that
+    /// holds the surface on screen. Returns whether one was due.
+    ///
+    /// The hook dispatches with the glide stepper's return at `0`, and
+    /// `FUN_801F7628` raises the hold and clears the pad masks in the same
+    /// call, so the refused surface never reads a press of its own.
+    ///
+    /// REF: FUN_801F6B70, FUN_801F7628
+    pub fn arm_due_tutorial_rewind(&mut self) -> bool {
+        if !std::mem::take(&mut self.tutorial_rewind_due) {
+            return false;
+        }
+        self.register_due_tutorial_boxes();
+        if let Some(tut) = self.tutorial.as_mut() {
+            tut.arm_countdown();
+        }
+        // `FUN_801F7628`: `ctx[+0x884]`, the parked press, goes with the masks.
+        self.command_pad_buffer = None;
+        true
+    }
+
     /// The next free dispatch group id for the box queue.
     pub fn next_battle_tutorial_group(&self) -> u32 {
         self.tutorial_boxes
@@ -180,9 +203,10 @@ impl BattleState {
     }
 
     /// Move the command flow to `next`, dispatching the tutorial hook on a
-    /// change. Returns `true` when the hook took the rewind exit, i.e. the
-    /// caller must bounce the player back to the command menu instead of
-    /// letting the action through.
+    /// change. Returns `true` when the hook took the rewind exit. The caller
+    /// opens the surface all the same: it stands under the refusal's prompt
+    /// for the countdown, and the Cancel press the countdown ends on backs
+    /// the player out of it ([`Self::arm_due_tutorial_rewind`]).
     ///
     /// The latch clear on entry is retail `0x801F71E8`; the dispatch is
     /// `FUN_801F6B70`.
@@ -221,18 +245,14 @@ impl BattleState {
         // Entering a state re-arms the one-shot latch (retail 0x801F71E8), so
         // this state's hook gets exactly one dispatch.
         tut.enter_flow_state();
-        // A wrong-lesson rewind's prompt stands through its countdown: the
-        // engine reopens the command menu at the rewind, where retail holds
-        // the rejected surface and its cancel's step drains the prompt at
-        // the countdown's expiry (`World::run_sparring_hook_frame`).
-        let rewind_holds = tut.countdown > 0 && !tut.finished;
-        if next != BattleFlowState::Idle && !rewind_holds {
+        if next != BattleFlowState::Idle {
             self.drain_tutorial_on_step();
         }
         // The edge's emission replaces one still waiting on the last
         // state's glide: retail's hook only ever dispatches the state the
         // flow stands on once the stepper returns `0`.
         self.tutorial_boxes_due.clear();
+        self.tutorial_rewind_due = false;
         self.dispatch_battle_tutorial(next)
     }
 
@@ -315,15 +335,13 @@ impl BattleState {
         let rewind = tick.emission.rewind;
         // Every wrong-lesson exit calls `FUN_801F7628` (`0x801F7184` and its
         // siblings): the `ctx[+0x6B4]` countdown holds the command flow
-        // until it runs out or a press lands.
-        if rewind {
-            tut.arm_countdown();
-        }
+        // until it runs out or a press lands. It starts where the hook would
+        // dispatch, once the surface has landed.
+        self.tutorial_rewind_due = rewind;
         self.queue_tutorial_boxes(&tick.emission);
-        // The completion tail closes the command flow (`ctx[+0x06] = 0xC8`)
-        // and a rewind holds it: no menu pass follows to register on, so
-        // their prompts go up now.
-        if tick.battle_over || rewind {
+        // The completion tail closes the command flow (`ctx[+0x06] = 0xC8`):
+        // no menu pass follows to register on, so its prompt goes up now.
+        if tick.battle_over {
             self.register_due_tutorial_boxes();
         }
         // The completion tail (`tick.battle_over`) wrote ctx[0x06] = 0xC8 /
@@ -360,7 +378,9 @@ impl BattleState {
 
     /// Run the commit hook (flow state `110`) for a resolution that commits
     /// `category` (the retail `actor[+0x1DE]` byte). Returns `true` when the
-    /// tutorial rejected it, so the caller must reopen the command menu.
+    /// tutorial rejected it. The commit goes through to the `Begin` /
+    /// `Reselect` screen either way, as retail's does; a rejection ends in the
+    /// Cancel press that is that screen's `Reselect`.
     ///
     /// On acceptance the lesson is marked due to advance; the bump lands at the
     /// next turn start so this validator kept the lesson it validated against.

@@ -270,11 +270,7 @@ impl World {
                 };
                 self.seat_sweep_target(flow);
                 self.battle.spell_menu = Some(menu);
-                if self.battle.set_battle_flow(flow) {
-                    self.battle.spell_menu = None;
-                    let actor = self.battle_ctx.active_actor;
-                    self.open_battle_command(actor);
-                }
+                self.battle.set_battle_flow(flow);
             }
         }
     }
@@ -699,18 +695,14 @@ impl World {
             // (`lw v0,-0x6c90(0x801d)` / `lbu v1,0x1de(v0)`, `0x801F70D4..`
             // in overlay 967), so an item commit must reach it with `1` in
             // `+0x1DE` - which is what lets the Items lesson ever advance.
-            // A rejection (the wrong lesson) discards the pick before the
-            // copy is consumed and reopens the ring, as the attack path does.
+            // A rejection lets the commit through to `0x6E` and backs out of
+            // it: that screen's cancel refunds the copy.
             //
             // REF: FUN_801F6B70 (state 110, `0x801F7088..0x801F7190`)
-            if item_before.is_some()
-                && self.battle.tutorial.is_some()
-                && self.battle.battle_tutorial_commit(
+            if item_before.is_some() {
+                self.battle.battle_tutorial_commit(
                     legaia_engine_battle_vm::battle_action::ActionCategory::Item.as_byte(),
-                )
-            {
-                self.open_battle_command(actor);
-                return;
+                );
             }
             match item_before {
                 Some(item_id) => {
@@ -773,11 +765,7 @@ impl World {
                 };
                 self.seat_sweep_target(flow);
                 self.battle.item_menu = Some(menu);
-                if self.battle.set_battle_flow(flow) {
-                    self.battle.item_menu = None;
-                    let actor = self.battle_ctx.active_actor;
-                    self.open_battle_command(actor);
-                }
+                self.battle.set_battle_flow(flow);
             }
         }
     }

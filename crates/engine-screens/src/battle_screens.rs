@@ -222,6 +222,50 @@ fn battle_tutorial_chrome_draws(
     }
 }
 
+/// Each text actor with an explicit rect as one piece for the widescreen UI
+/// layout: the sparring tutorial's boxes and Koru's timed-fight strip, frame
+/// and rows together (`Glide::spanning`).
+fn text_actor_glides(
+    world: &World,
+    font: &legaia_font::Font,
+    rects: Option<&SaveMenuAtlasRects>,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<legaia_engine_ui::ui_layout::Glide> {
+    use legaia_engine_ui::ui_layout::{Glide, glide_members};
+    // The frame stands 8 rows past the text's rect on every side.
+    let whole =
+        |(_, y, _, h): (i32, i32, i32, i32), mut texts: Vec<TextDraw>, chrome: Vec<SpriteDraw>| {
+            legaia_engine_ui::scale_stage_text_draws(&mut texts, origin, scale);
+            Glide::spanning(y - 8, h + 16, glide_members(texts.iter().chain(&chrome)))
+        };
+    let mut out = Vec::new();
+    for (rect, tbox) in battle_tutorial_stage_boxes(world, font) {
+        let texts = tutorial_box_text(font, rect, tbox, rects.is_some());
+        let chrome = rects.map_or_else(Vec::new, |r| {
+            legaia_engine_ui::battle_tutorial_chrome_draws_for(
+                r,
+                rect,
+                tbox.waits_for_input,
+                origin,
+                scale,
+            )
+        });
+        out.push(whole(rect, texts, chrome));
+    }
+    if let Some(texts) = timed_fight_strip_text(world, font) {
+        let chrome = rects.map_or_else(Vec::new, |r| {
+            legaia_engine_ui::timed_fight_strip_chrome_draws(r, origin, scale)
+        });
+        out.push(whole(
+            legaia_engine_ui::TIMED_FIGHT_STRIP_RECT,
+            texts,
+            chrome,
+        ));
+    }
+    out
+}
+
 /// One battle-HUD frame from the shared builder: the party strip, the
 /// top-left plaque and the popups, in surface pixels.
 ///
@@ -450,6 +494,13 @@ pub fn battle_sprite_layer(
     let (arts, arts_runs, arts_glides) = arts_input_layer(w, inputs.chrome, origin, scale);
     let mut glides = with_battle_glides(inputs, (surface_w, surface_h), hud.glides);
     glides.extend(arts_glides);
+    glides.extend(text_actor_glides(
+        w,
+        inputs.font,
+        inputs.chrome,
+        origin,
+        scale,
+    ));
     let mut runs: StackRuns = hud
         .pieces
         .iter()
@@ -1748,31 +1799,44 @@ pub fn battle_tutorial_stage_draws(
 ) -> Vec<TextDraw> {
     let mut out = Vec::new();
     for (rect, tbox) in battle_tutorial_stage_boxes(world, font) {
-        out.extend(legaia_engine_ui::battle_tutorial_text_draws_for(
-            font, &tbox.text, rect,
-        ));
-        if tbox.waits_for_input && !has_chrome {
-            let lines = tbox.text.lines().count() as i32;
-            out.extend(legaia_engine_ui::text_draws_for(
-                &font.layout_ascii(&legaia_engine_ui::prompt_words::prompt_words(
-                    "Cross=continue",
-                )),
-                (rect.0, rect.1 + lines * 14),
-                MENU_DIM,
-            ));
-        }
+        out.extend(tutorial_box_text(font, rect, tbox, has_chrome));
     }
-    if let Some(strip) = legaia_engine_world_views::timed_fight::timed_fight_strip(world) {
-        out.extend(legaia_engine_ui::timed_fight_strip_text_draws(
-            font,
-            &legaia_engine_ui::TimedFightStripView {
-                label: &strip.label,
-                turns_left: strip.turns_left,
-                hp_left: strip.hp_left,
-            },
+    out.extend(timed_fight_strip_text(world, font).unwrap_or_default());
+    out
+}
+
+/// One tutorial box's rows, in stage pixels.
+fn tutorial_box_text(
+    font: &legaia_font::Font,
+    rect: (i32, i32, i32, i32),
+    tbox: &legaia_engine_battle_menus::battle_flow::ActiveTutorialBox,
+    has_chrome: bool,
+) -> Vec<TextDraw> {
+    let mut out = legaia_engine_ui::battle_tutorial_text_draws_for(font, &tbox.text, rect);
+    if tbox.waits_for_input && !has_chrome {
+        let lines = tbox.text.lines().count() as i32;
+        out.extend(legaia_engine_ui::text_draws_for(
+            &font.layout_ascii(&legaia_engine_ui::prompt_words::prompt_words(
+                "Cross=continue",
+            )),
+            (rect.0, rect.1 + lines * 14),
+            MENU_DIM,
         ));
     }
     out
+}
+
+/// Koru's timed-fight strip's text, in stage pixels, while it is up.
+fn timed_fight_strip_text(world: &World, font: &legaia_font::Font) -> Option<Vec<TextDraw>> {
+    let strip = legaia_engine_world_views::timed_fight::timed_fight_strip(world)?;
+    Some(legaia_engine_ui::timed_fight_strip_text_draws(
+        font,
+        &legaia_engine_ui::TimedFightStripView {
+            label: &strip.label,
+            turns_left: strip.turns_left,
+            hp_left: strip.hp_left,
+        },
+    ))
 }
 
 /// The post-battle report's windows this frame, with the stage transform:

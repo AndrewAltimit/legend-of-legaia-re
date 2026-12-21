@@ -154,11 +154,11 @@ impl World {
     /// half the flow-edge dispatch (`BattleState::set_battle_flow`) cannot carry:
     /// the `ctx[+0x6B4]` countdown section, which runs on every hook frame.
     ///
-    /// Only the completion tail arms the countdown in the engine
-    /// ([`legaia_engine_battle::battle_tutorial::BattleTutorial::arm_countdown`]), so this
-    /// is idle until the fourth lesson is done; then it holds the fight until
-    /// the countdown runs out (or a press lands with the sign-off box gone),
-    /// and its expiry is the fight's exit arm.
+    /// Two things arm the countdown
+    /// ([`legaia_engine_battle::battle_tutorial::BattleTutorial::arm_countdown`]): a
+    /// choice the lesson refuses, whose expiry is a Cancel press on the
+    /// refused surface, and the completion tail after the fourth lesson, whose
+    /// expiry is the fight's exit arm. Either is cut short by a press.
     pub(in crate::world) fn run_sparring_hook_frame(&mut self) {
         use legaia_engine_battle::battle_tutorial::{COMPLETION_FADE, CountdownTick};
         // The completion tail runs on every hook frame, not only on a flow
@@ -212,15 +212,16 @@ impl World {
         self.input.clear_edges();
         match t {
             CountdownTick::Idle | CountdownTick::Holding => {}
-            // A wrong-lesson rewind's countdown ran out: retail re-injects
-            // the cancel mask here, which backs the player out of the
-            // rejected surface, and the cancel's sub-draw step drains the
-            // rewind's prompt. The engine reopened the command menu at the
-            // rewind itself, so the drain is what is left; the reopened
-            // surface's own prompt registers behind it.
+            // A wrong-lesson rewind's countdown ran out (or a press cut it):
+            // retail re-injects the cancel mask as this pass's press
+            // (`0x801F729C..0x801F72A4`), which backs the player out of the
+            // refused surface by the surface's own cancel arm, and that
+            // edge's hook raises the prompt of the surface it lands on.
             CountdownTick::Rewind => {
                 self.battle.tutorial_standing = None;
                 self.battle.tutorial_standing_wait = None;
+                self.input
+                    .inject_press(legaia_engine_system::input::PadButton::Circle.mask());
             }
             CountdownTick::Close => {
                 // `0x801F72B4..0x801F72C0`: phase 3, the teardown staging.

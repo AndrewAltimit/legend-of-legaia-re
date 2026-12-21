@@ -73,16 +73,15 @@ fn a_rejected_tutorial_pick_sounds_only_its_commit() {
     let mut world = ring_world();
     world.battle.arm_battle_tutorial();
     world.battle.tutorial.as_mut().expect("armed").lesson = TutorialLesson::Attacks.raw();
-    // The Item arm during the attack lesson: committed, then rewound.
+    // The Item arm during the attack lesson: committed, and refused.
     assert_eq!(
         press(&mut world, PadButton::Up),
         vec![SfxRingOp::Push(0x20)]
     );
     assert!(
-        world.battle.item_menu.is_none(),
-        "the hook rewound the pick"
+        world.battle.item_menu.is_some() && world.battle.tutorial_rewind_due,
+        "the window opens to be backed out of"
     );
-    assert!(world.battle.command.is_some(), "the ring is back up");
 }
 
 /// The arts entry sounds the commit cue for every arrow it takes

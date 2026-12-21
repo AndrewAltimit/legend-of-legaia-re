@@ -1723,6 +1723,10 @@ pub struct BattleState {
     /// the round prompt's glide returns `0`). A later edge replaces them -
     /// the hook then dispatches the state the flow has moved to.
     pub tutorial_boxes_due: Vec<legaia_engine_battle_menus::battle_flow::ActiveTutorialBox>,
+    /// The boxes due are a wrong choice's: the pass that registers them also
+    /// starts the rewind's countdown ([`Self::arm_due_tutorial_rewind`]),
+    /// ahead of the surface's first read of the pad.
+    pub tutorial_rewind_due: bool,
     /// The battle screen's chip / banner labels, read off the user's own disc
     /// ([`legaia_ui_formats::battle_ui_strings`]). Empty when the host had no disc
     /// to read - the port's own wording is used then, so the surfaces still
@@ -2624,6 +2628,7 @@ impl BattleState {
             tutorial_standing: None,
             tutorial_standing_wait: None,
             tutorial_boxes_due: Vec::new(),
+            tutorial_rewind_due: false,
             ui_strings: legaia_ui_formats::battle_ui_strings::BattleUiStrings::default(),
             spell_anim_pairs: legaia_game_tables::spell_anim_pairs::SpellAnimPairs::default(),
             spell_cam: None,

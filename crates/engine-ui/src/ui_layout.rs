@@ -989,6 +989,20 @@ impl Glide {
         }
     }
 
+    /// A framed window that stands still at stage rows `y..y + h`, held whole
+    /// about the frame's centre column whatever its width: the rule its rows
+    /// fall under claims it as a window spanning the stage.
+    ///
+    /// For a window sized to its text (the sparring prompts, Koru's strip).
+    /// Its frame's runs and its glyphs abut rather than overlap, so joined
+    /// from the draws a wide one falls apart at the glyph gaps and the top
+    /// row's left and right rules take the parts to the frame's two sides;
+    /// claimed by its own box, a short prompt would stand at one side and a
+    /// longer one at the other.
+    pub fn spanning(y: i32, h: i32, members: Vec<GlideQuad>) -> Self {
+        Self::held([0, y, STAGE_W as i32, h], members)
+    }
+
     /// [`Self::held`] for a piece on a [`SideSlide`]; `seat` is where it
     /// rests.
     pub fn sliding(seat: [i32; 4], members: Vec<GlideQuad>, side: Option<SideSlide>) -> Self {

@@ -497,8 +497,10 @@ impl World {
         // last flow edge emitted register once its glide has landed.
         // REF: FUN_801F6B70
         // Under a rewind's countdown the surface does not move, so the
-        // latch holds and nothing new registers until it runs out.
+        // latch holds and nothing new registers until it runs out. A
+        // rewind's own prompt goes up with its countdown, below.
         if !self.battle.tutorial_boxes_due.is_empty()
+            && !self.battle.tutorial_rewind_due
             && !self.battle.battle_command_pad_held()
             && !self.sparring_rewind_holds()
         {
@@ -621,6 +623,14 @@ impl World {
             if let Some(session) = self.battle.arts_input.as_mut() {
                 session.step_glides();
             }
+            self.price_command_surface_frame();
+            return None;
+        }
+        // A choice the sparring lesson refuses: its surface has landed, so
+        // the hook dispatches, and its countdown holds the surface from here
+        // on without it having read a press.
+        if surface_up && self.battle.arm_due_tutorial_rewind() {
+            self.input.clear_edges();
             self.price_command_surface_frame();
             return None;
         }
