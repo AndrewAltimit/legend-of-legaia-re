@@ -270,7 +270,14 @@ fn a_live_battle_shows_the_real_prompts_in_order() {
             phase: legaia_engine_battle_menus::battle_input::CommandPhase::RunAway,
         },
     );
-    world.tick();
+    // The refused prompt opens; the hook refuses it once it has landed.
+    for _ in 0..64 {
+        world.input.set_pad(0);
+        world.tick();
+        if world.battle.tutorial_standing.is_some() {
+            break;
+        }
+    }
     assert_eq!(
         world.battle.battle_tutorial_box().map(|b| b.text.as_str()),
         Some(no_running.as_str()),
@@ -278,7 +285,7 @@ fn a_live_battle_shows_the_real_prompts_in_order() {
     );
     assert!(
         world.battle.command.is_some(),
-        "and the command menu comes back"
+        "and the refused surface stands under it"
     );
 }
 

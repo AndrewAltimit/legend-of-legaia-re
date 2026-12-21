@@ -1238,6 +1238,35 @@ fn a_refused_choice_stands_under_its_prompt_and_is_cancelled() {
         ),
     ];
     for &(lesson, presses, refused, refusal, back, prompt) in cases {
+        // Confirm mashed from the choice on: whatever pass a press lands on,
+        // the refusal is not confirmed past. The last arrow's pennant glides
+        // on after the cursor has landed, and the cursor drops a cancel under
+        // it.
+        for phase in 0..2 {
+            let what = format!("{lesson:?} {presses:?} mashed {phase}");
+            let mut w = solo_spar(lesson);
+            for &b in &presses[..presses.len() - 1] {
+                press(&mut w, b);
+            }
+            w.set_pad(presses[presses.len() - 1].mask());
+            let _ = w.tick();
+            let (mut held, mut seen) = (false, Vec::new());
+            for i in 0..200 {
+                w.set_pad(if i % 2 == phase { Cross.mask() } else { 0 });
+                let _ = w.tick();
+                seen.push(w.battle.flow);
+                held |= w.sparring_rewind_holds();
+                if held && w.battle.flow != refused {
+                    break;
+                }
+            }
+            assert!(held, "{what}: refused {seen:?}");
+            assert_eq!(w.battle.flow, back, "{what}");
+            assert!(
+                !w.battle.tutorial.as_ref().unwrap().pending_advance,
+                "{what}"
+            );
+        }
         for early in [false, true] {
             let what = format!("{lesson:?} {presses:?} early {early}");
             let mut w = solo_spar(lesson);

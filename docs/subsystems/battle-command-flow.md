@@ -801,6 +801,13 @@ A prompt does not block input: the player can act while it is on screen, and no 
 | `0x5A` target cursor after a wrong drill string | `0x50` arts entry |
 | `0x6E` commit screen | `0x28` command ring |
 
+One port difference. The target cursor drops a cancel while any glide is live
+(`0x801D2304`), and the last arrow's pennant glides for 24 frames against the
+cursor's 20. Read from the disassembly, a press inside those last frames loses
+the injected cancel in retail, and the next confirm commits the refused
+string. The port keeps the press until the cursor can take the cancel, so a
+wrong drill is always refused.
+
 One difference remains. The hook's re-dispatch after a later glide in the same state (the suppressed path clears the latch) is not modelled. The opening caption also holds the battle, through the side-band tick ([below](#the-opening-caption---the-scus-side-band-not-overlay-967)).
 
 ### Opening caption

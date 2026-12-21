@@ -199,7 +199,18 @@ impl World {
             self.input.clear_edges();
             return;
         }
-        let pad_edge = std::mem::take(&mut self.battle.sparring_countdown_press);
+        // The arts cursor drops a cancel while the last arrow's pennant still
+        // glides (`beq s4,zero` at `0x801D2304`), which outlasts the cursor's
+        // own landing by a few frames. Read to the letter, retail loses the
+        // injected cancel of a press made inside them, and the next confirm
+        // commits the refused string. The port keeps such a press for the
+        // first pass that can take the cancel: a refusal always refuses.
+        let cancel_lost = self
+            .battle
+            .arts_input
+            .as_ref()
+            .is_some_and(|s| s.cancel_held());
+        let pad_edge = !cancel_lost && std::mem::take(&mut self.battle.sparring_countdown_press);
         let Some(tut) = self.battle.tutorial.as_mut() else {
             return;
         };

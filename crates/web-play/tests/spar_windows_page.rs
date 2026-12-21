@@ -216,7 +216,14 @@ fn walk(astray: bool, least_prompts: usize) {
         &[&[Right], &[Left, Up], &[Down]],
         &[&[Right], &[Left, Left], &[Down]],
         &[&[Right], &[Left, Left], &[Up]],
-        &[&[Right], &[Left, Up], &[Down]],
+        // The last is the wrong string for the drill, which goes back to
+        // the arts entry.
+        &[
+            &[Right],
+            &[Left, Up],
+            &[Down],
+            &[Left, Right, Down, Down, Down, Cross],
+        ],
     ];
     let answers: [&[PadButton]; 4] = [
         &[Left, Left, Cross, Left],
@@ -235,7 +242,11 @@ fn walk(astray: bool, least_prompts: usize) {
         } else {
             p.play(&[Left]);
         }
-        p.play(answers[i]);
+        p.play(if astray && i == 3 {
+            &[Up, Down, Up, Cross, Cross, Left]
+        } else {
+            answers[i]
+        });
     }
     for _ in 0..6000 {
         p.step(0);

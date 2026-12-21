@@ -630,6 +630,10 @@ impl World {
         // the hook dispatches, and its countdown holds the surface from here
         // on without it having read a press.
         if surface_up && self.battle.arm_due_tutorial_rewind() {
+            // The stepper ran ahead of this pass too.
+            if let Some(session) = self.battle.arts_input.as_mut() {
+                session.step_glides();
+            }
             self.input.clear_edges();
             self.price_command_surface_frame();
             return None;
