@@ -137,6 +137,8 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 | An image whose `PROT.DAT` is missing or whose `SCUS_942.54` is damaged | The image is damaged or partial; make it again. |
 | An image shorter than its own file table says | The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early. |
 | A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
+| A copy with subchannel data after each sector | What it is, and to copy the disc again as plain `.bin` and `.cue`. |
+| A French, German, Italian or Spanish disc whose patch changed the size of the game program | That the patch did, and to use the unpatched disc or a patch for the USA one. A patch that keeps the size plays, as the Portuguese translation of the Spanish disc does. |
 | A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive, a patch file | The type of file, and that it is not a raw disc image. |
 | A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
 
@@ -183,7 +185,9 @@ With a controller, or on a desktop without a file window, *Choose disc...*
 opens the launcher's own file finder. From the keyboard, open it with *Find a
 disc on this computer...* on the *Recent* page.
 
-It lists the folders and the `.bin` and `.cue` files, starting in the folder
+It lists the folders and the disc images (`.bin`, `.cue`, and raw images named
+`.img`, `.iso` or `.mdf`; a `.chd`, `.pbp` or `.ecm` shows too, and choosing it
+says how to unpack it), starting in the folder
 of your last disc (a `.cue` with its `.bin` beside it is one row, the
 `.bin`), or in Downloads or your home folder. Below them are your
 home folder, Downloads, Desktop, Documents, the program's folder and each

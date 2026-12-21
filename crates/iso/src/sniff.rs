@@ -47,6 +47,9 @@ impl std::fmt::Display for Diagnosis {
     }
 }
 
+/// Bytes of subchannel data a raw rip can keep after each sector.
+const SUBCHANNEL: usize = 96;
+
 const RAW_FIX: &str = "Choose the .bin of your disc copy, or the .cue beside it.";
 
 /// Diagnose a file from its lower-cased extension (no dot), its first
@@ -54,6 +57,18 @@ const RAW_FIX: &str = "Choose the .bin of your disc copy, or the .cue beside it.
 /// `None` when the head is a raw CD sector.
 pub fn diagnose_bytes(ext: &str, head: &[u8], len: u64) -> Option<Diagnosis> {
     if head.len() >= SECTOR_SYNC.len() && head[..SECTOR_SYNC.len()] == SECTOR_SYNC {
+        // Raw sectors with 96 bytes of subchannel after each, as some `.img`,
+        // `.mdf` and `.bin` rips carry: the first sector reads, no other does.
+        let next = |stride: usize| {
+            head.get(stride..stride + SECTOR_SYNC.len())
+                .is_some_and(|s| s == SECTOR_SYNC)
+        };
+        if next(SECTOR_SIZE + SUBCHANNEL) && !next(SECTOR_SIZE) {
+            return Some(Diagnosis::new(
+                "This image carries subchannel data between its sectors.",
+                "Copy the disc again as plain .bin + .cue.",
+            ));
+        }
         return None;
     }
     let magic = |m: &[u8]| head.starts_with(m);
@@ -215,6 +230,24 @@ mod tests {
         // The extension does not override the bytes: a raw dump named .img
         // or .iso still opens.
         assert_eq!(diagnose_bytes("iso", &raw_head(), 700 << 20), None);
+    }
+
+    #[test]
+    fn a_rip_with_subchannel_data_is_named_as_one() {
+        let at = |stride: usize| {
+            let mut h = vec![0u8; SNIFF_LEN];
+            for i in 0..3 {
+                h[i * stride..i * stride + SECTOR_SYNC.len()].copy_from_slice(&SECTOR_SYNC);
+            }
+            diagnose_bytes("img", &h, 700 << 20)
+        };
+        assert!(
+            at(SECTOR_SIZE + SUBCHANNEL)
+                .unwrap()
+                .what
+                .contains("subchannel")
+        );
+        assert_eq!(at(SECTOR_SIZE), None);
     }
 
     #[test]

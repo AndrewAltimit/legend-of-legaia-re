@@ -684,10 +684,13 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
                 e.root_cause()
             ))
         } else {
-            damaged(format!(
-                "its game program {program} is not the retail one (a patched or damaged copy \
-                 of this release cannot be mapped)"
-            ))
+            // A patch that keeps the program's size plays (the Portuguese
+            // translation of the Spanish disc is one); this one does not.
+            DiscProblem::Unreadable {
+                path: path.to_path_buf(),
+                reason: format!("its game program {program} was changed in size by a patch."),
+                fix: Some("Use the unpatched disc, or a patch made for the USA disc.".into()),
+            }
         }
     })?;
     if !exe.starts_with(b"PS-X EXE") {
@@ -817,7 +820,7 @@ pub struct FolderEntry {
     pub kind: FolderEntryKind,
 }
 
-/// The folders and disc images (`.bin`, `.cue`) in `dir`, for the
+/// The folders and disc images (`folder_list::DISC_FILES`) in `dir`, for the
 /// launcher's own disc finder: the list a controller can work, where the
 /// desktop's file dialog takes a mouse or a keyboard. Folders come first,
 /// then the images, each by name ignoring case; hidden entries (a leading
@@ -825,7 +828,7 @@ pub struct FolderEntry {
 /// one row, the `.bin` (`folder_list::fold_cue_pairs`). Reads at most as many entries as
 /// [`find_disc`] does from one folder.
 pub fn list_disc_folder(dir: &Path) -> std::io::Result<Vec<FolderEntry>> {
-    list_finder_folder(dir, &["bin", "cue"])
+    list_finder_folder(dir, legaia_app_theme::folder_list::DISC_FILES)
 }
 
 /// The folders and the files with one of `extensions` in `dir`, as
@@ -960,7 +963,7 @@ pub fn card_finder_places() -> Vec<(String, PathBuf)> {
 /// file's text (`settings.json`: `last_source`, then `recent`): what a first
 /// run of the game tries before it searches the usual folders, so a disc
 /// opened in Explorer is not hunted for a second time. Extracted folders
-/// and anything that is not a `.bin` or `.cue` are left out.
+/// and anything that is not a disc image are left out.
 pub fn explorer_discs_from_json(text: &str) -> Vec<PathBuf> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
         return Vec::new();
@@ -979,10 +982,10 @@ pub fn explorer_discs_from_json(text: &str) -> Vec<PathBuf> {
         portable::root().map_or(p.to_path_buf(), |r| portable::loaded_path(r, p))
     };
     for p in last.into_iter().chain(recent).map(whole) {
-        let disc = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("bin") || e.eq_ignore_ascii_case("cue"));
+        let disc = legaia_app_theme::folder_list::has_extension(
+            &p,
+            legaia_app_theme::folder_list::DISC_IMAGES,
+        );
         if disc && !out.contains(&p) {
             out.push(p);
         }

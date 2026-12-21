@@ -73,6 +73,24 @@ pub fn list(dir: &Path, extensions: &[&str], limit: usize) -> std::io::Result<Ve
     Ok(out)
 }
 
+/// The extensions a raw disc image comes under. The bytes decide whether a
+/// file opens (`psx_iso::sniff`): a raw dump named `.img`, `.iso` or `.mdf`
+/// is the same file as a `.bin`.
+pub const DISC_IMAGES: &[&str] = &["bin", "cue", "img", "iso", "mdf"];
+
+/// What an in-app disc finder lists: [`DISC_IMAGES`] and the packed forms a
+/// disc is passed around in. Those do not open, but a player whose copy is
+/// one sees the file and, on choosing it, what to do with it, where a list
+/// without it reads as an empty folder.
+pub const DISC_FILES: &[&str] = &["bin", "cue", "img", "iso", "mdf", "chd", "pbp", "ecm"];
+
+/// [`DISC_FILES`] and the archives a download arrives in, for the desktop's
+/// file dialog, whose filter minds the case on Linux.
+pub const DISC_DIALOG: &[&str] = &[
+    "bin", "cue", "img", "iso", "mdf", "chd", "pbp", "ecm", "ccd", "mds", "zip", "7z", "rar",
+    "BIN", "CUE", "IMG", "ISO", "MDF", "CHD", "PBP", "ECM", "CCD", "MDS", "ZIP", "7Z", "RAR",
+];
+
 /// `entries` (a [`list`] of disc images) with each `.cue` dropped whose
 /// `.bin` of the same name (ignoring case) is listed beside it: a dump's
 /// `.cue` and `.bin` are one disc, so a finder shows one row for them, the
@@ -127,15 +145,15 @@ pub fn drive_places() -> Vec<(String, PathBuf)> {
     out
 }
 
-/// Whether `path` can be a dump of Legend of Legaia by its name: a `.cue`
-/// or `.bin` with "legaia" in its own name or in the name of the folder
+/// Whether `path` can be a dump of Legend of Legaia by its name: one of
+/// [`DISC_IMAGES`] with "legaia" in its own name or in the name of the folder
 /// holding it.
 pub fn looks_like_legaia_dump(path: &Path) -> bool {
     let legaia = |p: Option<&std::ffi::OsStr>| {
         p.and_then(|n| n.to_str())
             .is_some_and(|n| n.to_ascii_lowercase().contains("legaia"))
     };
-    has_extension(path, &["bin", "cue"])
+    has_extension(path, DISC_IMAGES)
         && (legaia(path.file_name()) || legaia(path.parent().and_then(Path::file_name)))
 }
 

@@ -1259,7 +1259,10 @@ impl App {
         }
         let mut dialog = rfd::FileDialog::new()
             .set_title("Choose your Legend of Legaia disc image")
-            .add_filter("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]);
+            .add_filter(
+                "PlayStation disc image",
+                legaia_app_theme::folder_list::DISC_DIALOG,
+            );
         if let Some(dir) = self.last_dir() {
             dialog = dialog.set_directory(dir);
         }

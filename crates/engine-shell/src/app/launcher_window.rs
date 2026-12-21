@@ -174,7 +174,7 @@ impl FinderTarget {
     /// The file extensions the listing shows.
     fn extensions(self) -> &'static [&'static str] {
         match self {
-            Self::Disc => &["bin", "cue"],
+            Self::Disc => legaia_app_theme::folder_list::DISC_FILES,
             Self::Card => &launcher::CARD_EXTENSIONS,
             Self::Expansion => &["lxpack", "toml"],
         }
@@ -664,8 +664,7 @@ const FIRST_RUN_CARD: &str =
 
 /// The *Choose disc* help on the first run. The disc card above says how to
 /// choose.
-const FIRST_RUN_HELP: &str =
-    "Pick your own .bin or .cue disc image; no game data comes with this program. Ctrl+O.";
+const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue). A modded copy works too. No game data is included. Ctrl+O.";
 
 /// The line under *Disc ready* for a build the engine runs through a
 /// relocation map: the help box's short form of
@@ -1543,7 +1542,10 @@ impl LauncherApp {
         let dialog = FileQuestion {
             title: "Choose your Legend of Legaia disc image, or a disc patch",
             filters: &[
-                ("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]),
+                (
+                    "PlayStation disc image",
+                    legaia_app_theme::folder_list::DISC_DIALOG,
+                ),
                 ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
             ],
             folder: folder.as_deref(),

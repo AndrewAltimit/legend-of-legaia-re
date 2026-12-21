@@ -58,7 +58,7 @@ impl Purpose {
 
     fn extensions(self) -> &'static [&'static str] {
         match self {
-            Self::Disc => &["bin", "cue"],
+            Self::Disc => legaia_app_theme::folder_list::DISC_FILES,
             _ => &[],
         }
     }
