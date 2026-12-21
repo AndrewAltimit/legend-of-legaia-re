@@ -316,8 +316,14 @@ impl DiscPatcher {
         // own arithmetic); leaving the bound behind shrank the last entry by
         // the total growth and, once that wrapped, dropped it from the index.
         // Zero words are TOC padding (LBA 0 is the header) and stay zero.
+        //
+        // The table ends with the header's own sectors (its first word counts
+        // them), not at the first entry: between the two lie the boot
+        // textures of raw TOC rows 0 and 1, the dialog font and the window
+        // frames among them, whose every word this loop would add to.
+        let toc_end = u32::from_le_bytes(new_prot[8..12].try_into().unwrap()) as usize * sector;
         let mut off = 8 + (n + 2) * 4;
-        while off + 4 <= start0 {
+        while off + 4 <= start0.min(toc_end) {
             let word = u32::from_le_bytes(new_prot[off..off + 4].try_into().unwrap());
             if word != 0 {
                 new_prot[off..off + 4].copy_from_slice(&(word + cum).to_le_bytes());
@@ -1196,6 +1202,42 @@ pub fn boot_exe_name(patcher: &DiscPatcher) -> Result<String> {
 mod tests {
     use super::synth::{synth_disc, synth_prot};
     use super::*;
+
+    /// Growing an entry moves the TOC's words and none of the boot textures
+    /// between the table's end and the first entry: a disc whose dialogue
+    /// grew keeps its font and window frames.
+    #[test]
+    fn a_grown_entry_leaves_the_boot_textures_alone() {
+        let sec = USER_DATA_SIZE;
+        let mut prot = vec![0u8; 10 * sec];
+        // Three entries at sectors 3, 4 and 5; a one-sector table.
+        for (at, v) in [
+            (4, 3u32),
+            (8, 1),
+            (16, 3),
+            (20, 4),
+            (24, 5),
+            (28, 6),
+            (32, 7),
+        ] {
+            prot[at..at + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        for (i, b) in prot[sec..3 * sec].iter_mut().enumerate() {
+            *b = (i % 251) as u8;
+        }
+        let disc = super::synth::synth_disc_files(&[("PROT.DAT", &prot)]);
+        let mut patcher = DiscPatcher::open(disc).unwrap();
+        let grown = BTreeMap::from([(0usize, vec![0xA5u8; 2 * sec])]);
+        patcher.grow_prot_entries(&grown).unwrap();
+        let after = patcher.read_named_file("PROT.DAT").unwrap();
+        assert_eq!(after.len(), 11 * sec);
+        assert_eq!(after[sec..3 * sec], prot[sec..3 * sec]);
+        let word = |at: usize| u32::from_le_bytes(after[at..at + 4].try_into().unwrap());
+        assert_eq!(
+            [word(16), word(20), word(24), word(28), word(32)],
+            [3, 5, 6, 7, 8]
+        );
+    }
 
     /// A disc of several files reads each back by name, takes a PROT edit
     /// and a by-name edit, and hands every file back intact.
