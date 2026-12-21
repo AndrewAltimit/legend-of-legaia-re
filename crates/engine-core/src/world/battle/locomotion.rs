@@ -404,12 +404,24 @@ impl World {
     }
 
     /// The approach drive's `(entry_speed, scale)`: the playing clip's
-    /// positive speed, else [`FALLBACK_APPROACH`] (a clip-less host, or a
-    /// walk staged but not yet playing).
-    fn battle_root_motion_of(&self, slot: usize) -> (i16, u8) {
+    /// positive speed, `None` for a clip whose entry holds no speed, and
+    /// [`FALLBACK_APPROACH`] where there is no entry to read (a clip-less
+    /// host).
+    ///
+    /// The node tick steps by the entry it holds whatever the action state
+    /// (`lh v0,0xc(s3)` at `0x80047D34`), and the tag-`0x20` wind-up an
+    /// attack opens with on some monsters holds `0`: Caruban and the Evil
+    /// Shadow family stand through it and walk on their tag-`1` clip after.
+    // PORT: FUN_80047430 (`0x80047D34`, the playing entry's speed)
+    fn battle_root_motion_of(&self, slot: usize) -> Option<(i16, u8)> {
         match self.battle_playing_root_motion(slot) {
-            Some((s, scale)) if s > 0 => (s, scale),
-            _ => FALLBACK_APPROACH,
+            Some((s, scale)) if s > 0 => Some((s, scale)),
+            _ => self
+                .actors
+                .get(slot)
+                .and_then(|a| a.battle_animation.as_ref())
+                .is_none_or(|p| p.hit_source().is_none())
+                .then_some(FALLBACK_APPROACH),
         }
     }
 
@@ -958,11 +970,22 @@ impl World {
         };
         let (tx, tz) = (t.move_state.world_x, t.move_state.world_z);
         // Retail facing: bearing(target_live -> attacker_live) + half turn
-        // (`0x801E32EC..0x801E3318` and the sibling state heads).
-        let facing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(tz, tx, az, ax)
-            .wrapping_add(0x800)
-            & 0xFFF;
-        self.actors[slot].battle.facing_angle = facing;
+        // (`0x801E32EC..0x801E3318` and the sibling state heads). The store is
+        // the action SM's own, ahead of the frame's separation pass
+        // (`jal 0x801E295C` at `0x80047048`, `jal 0x80051078` behind it), and
+        // the node tick steps along it (`lh v0,0x46(s2)` at `0x80047D64`), so
+        // on retail's cadence the heading is left as the SM stored it: a
+        // walker a bystander's body nudges aside turns for it a pass later.
+        // The per-vsync cadence walks ahead of its SM step and faces here.
+        let sm_faces = self.toggles.battle_sm_frame_cadence;
+        let bearing = |ax: i16, az: i16| {
+            legaia_engine_battle_vm::battle_action::bearing_12bit_approx(tz, tx, az, ax)
+                .wrapping_add(0x800)
+                & 0xFFF
+        };
+        if !sm_faces {
+            self.actors[slot].battle.facing_angle = bearing(ax, az);
+        }
         // The positive-speed gate: no step once in range.
         if self.battle_range_metric(slot as u8, target) == 0 {
             return;
@@ -976,12 +999,17 @@ impl World {
         let Some(a) = self.actors.get(slot) else {
             return;
         };
-        let (ax, az) = (a.move_state.world_x, a.move_state.world_z);
-        let facing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(tz, tx, az, ax)
-            .wrapping_add(0x800)
-            & 0xFFF;
+        let stood = (a.move_state.world_x, a.move_state.world_z);
+        // A seat the capture alignment has just moved faces from its new ground.
+        let facing = if sm_faces && stood == (ax, az) {
+            a.battle.facing_angle
+        } else {
+            bearing(stood.0, stood.1)
+        };
         self.actors[slot].battle.facing_angle = facing;
-        let (speed, scale) = self.battle_root_motion_of(slot);
+        let Some((speed, scale)) = self.battle_root_motion_of(slot) else {
+            return;
+        };
         let (sin, cos) = legaia_engine_system::trig::trig12(facing);
         let raw = motion::root_motion_raw(sin, cos, speed.abs(), dt, scale);
         let frame = self.battle_frame_id();
@@ -1803,6 +1831,35 @@ mod tests {
         // centroid): it is re-taken at the head of every pass.
         w.tick_battle_locomotion();
         assert_eq!(w.battle_seat_of(0), (0, arrived_z));
+    }
+
+    /// The approach step is the playing entry's own speed along the heading
+    /// the action SM stored: a wind-up whose `+0x0C` is `0` stands, and on
+    /// retail's cadence the walk does not turn the body itself.
+    #[test]
+    fn a_wind_up_clip_stands_and_the_walk_keeps_the_sms_heading() {
+        let clip = |speed: i16| {
+            let mut c = crate::world::tests::battle_anim::pose_test_clip(9, 4, 0);
+            c.effect_script = vec![0; 0x88];
+            c.effect_script[0x0C..0x0E].copy_from_slice(&speed.to_le_bytes());
+            legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&c)
+        };
+        for (speed, walks) in [(0, false), (16, true)] {
+            let mut w = battle_world();
+            w.toggles.battle_sm_frame_cadence = true;
+            w.actors[0].battle.active_target = 1;
+            w.actors[0].battle.action_category = 3;
+            w.actors[1].battle.liveness = 1;
+            w.battle_ctx.active_actor = 0;
+            w.battle_ctx.action_state = ActionState::AttackAdvance.as_byte();
+            w.actors[0].battle_animation = clip(speed);
+            // A heading off the true bearing, as a nudged walker holds.
+            w.actors[0].battle.facing_angle = 40;
+            let start = w.actors[0].move_state.world_z;
+            w.tick_battle_locomotion_dt(3);
+            assert_eq!(w.actors[0].move_state.world_z != start, walks, "{speed}");
+            assert_eq!(w.actors[0].battle.facing_angle, 40);
+        }
     }
 
     /// `FUN_80047430`'s in-range back-off (`0x80047C3C..0x80047D1C`): the

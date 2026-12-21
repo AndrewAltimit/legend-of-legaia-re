@@ -16,7 +16,9 @@ The approach states arm the case first and turn the attacker afterwards (`jal 0x
 in `0x19`). The yaw therefore comes from the heading the pass before stored: on an attack's first
 pass, the one the attacker stood idle on. `garmel_approach_m049` turns from `2048` to `1930` there,
 and its first glide step aims at `2564` where the later ones aim near `2690`. The port keeps that
-heading in `BattleActor::strike_arm_facing`. Grade `disassembly` + `capture`.
+heading in `BattleActor::strike_arm_facing`. The heading is the action SM's alone: the node tick
+steps along it and does not turn the body, so a walker nudged aside by a bystander turns for the
+nudge a pass later (`retona_approach_m136_0a070708`). Grade `disassembly` + `capture`.
 
 ### In-fight and battle-over arms
 

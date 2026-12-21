@@ -562,7 +562,8 @@ and both sides' `+0x16E` words (`World::raw_status_word`).
 0x801E309C  ctx[+0x6D2] = (d >= 0x800) ? d : 0x1000 - d      // branch 0x801E30A0, else arm 0x801E30AC
 0x801E30C4  ctx[+0x6D2] -= 0x800                      // unconditional -> 0 .. 0x800
 
-// FUN_801E295C, each step of the attacker's walk-in (0x801E35DC..0x801E35EC)
+// FUN_801E295C, each pass of the attacker's walk-in (0x801E35DC..0x801E35EC):
+// 0x19, 0x17 and 0x18 while they wait, 0x15 and 0x16 on every pass
 ctx[+0x6D4] += *(u8*)0x1F800393
 ```
 

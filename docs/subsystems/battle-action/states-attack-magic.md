@@ -59,7 +59,7 @@ Both approach exits raise `actor[+0x1DC]` bit 0 with the staged clip (`ori v0,v0
 
 ## State `0x15` - Attack - windup
 
-This state waits until the pre-approach clip has started, then stages the monster's walk. It repeats the idle pose and facing update each pass. When the staged `actor[+0x1DA]` matches the committed `actor[+0x1D9]`, it stages tag `1` (`FUN_80050E2C` at `0x801E3340`).
+This state waits until the pre-approach clip has started, then stages the monster's walk. It repeats the idle pose and facing update each pass. When the staged `actor[+0x1DA]` matches the committed `actor[+0x1D9]`, it stages tag `1` (`FUN_80050E2C` at `0x801E3340`). The pre-approach clip is a wind-up: its entry's root speed `+0x0C` is `0` for Caruban and the Evil Shadow family, so the body stands through it (`rikuroa_approach_m073_080606`, `kor_approach_m120_080808`).
 
 **Next:** `0x16`.
 
@@ -73,7 +73,7 @@ On range 0 it stages the tag-`0x21` close-in and then runs the **arrival shove**
 
 ## State `0x17` - Attack - close-range
 
-This state holds until the close-in clip has committed (`actor[+0x1DA] == actor[+0x1D9]`), recomputing pose and facing, then stages idle behind it (`sb zero,0x1da(s3)` at `0x801E3508`).
+This state holds until the close-in clip has committed (`actor[+0x1DA] == actor[+0x1D9]`), recomputing pose and facing, then stages idle behind it (`sb zero,0x1da(s3)` at `0x801E3508`). `0x16` staged the close-in under neither `+0x1DC` bit, so it commits at the walk's natural end: the Shade arrives on walk cursor `72`, plays the cycle out to `216` while the in-range back-off steps it away, and lunges eighteen vsyncs later. Port: `World::bare_stage_waits_for_cycle`.
 
 **Next:** `0x18`.
 

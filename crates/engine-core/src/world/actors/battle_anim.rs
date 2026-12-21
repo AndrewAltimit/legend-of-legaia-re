@@ -806,7 +806,7 @@ impl World {
                 // one walk back and the swing's root step leave `(136, 325)`.
                 let hands_over = (self.summon_seat_waits_for_cycle(i)
                     || self.loop_cut_locked(i)
-                    || self.spirit_stage_waits_for_cycle(i))
+                    || self.bare_stage_waits_for_cycle(i))
                     && self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
                 if !hands_over {
                     // The re-installed entry's solo byte (`0x8004BE18`), ahead
@@ -828,7 +828,7 @@ impl World {
                 // So does a byte whose bit-0 cut the loop's `+0x76` lock
                 // refused ([`Self::loop_cut_locked`]).
                 // And the Spirit band's stage
-                // ([`Self::spirit_stage_waits_for_cycle`]).
+                // ([`Self::bare_stage_waits_for_cycle`]).
                 if hands_over {
                     self.commit_staged_battle_anim_at_boundary(i);
                     // This tick's pose is the old clip wrapped to frame 0, which
@@ -1394,7 +1394,7 @@ impl World {
                 .is_none_or(|s| s.event_lock == 0);
         if (self.summon_seat_waits_for_cycle(i)
             || self.loop_cut_locked(i)
-            || self.spirit_stage_waits_for_cycle(i))
+            || self.bare_stage_waits_for_cycle(i))
             && !cut_now
             && actor
                 .battle_animation

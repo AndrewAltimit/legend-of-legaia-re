@@ -89,8 +89,9 @@
 --   LEGAIA_APPROACH  vsyncs into an attack's approach (states 0x14..0x19,
 --                    either side) before a capture, 0 = never (default): the
 --                    walk-in the strike-loop captures open past. Key
---                    walk_p<char>_m<target id> or walk_m<id>, LEGAIA_PER_KEY
---                    of each, inside LEGAIA_MAX_CAPS
+--                    walk_p<char>_m<target id> or walk_m<id>_q<swings>, so a
+--                    monster's every string is one, LEGAIA_PER_KEY of each,
+--                    inside LEGAIA_MAX_CAPS
 --   LEGAIA_HOLD_EXTRA  `,`-separated vsyncs into a monster's action band to
 --                    save as well (<key>_..._h<hold>_v<vsync>), outside the
 --                    per-key count: the earlier passes of a held capture
@@ -764,7 +765,12 @@ probe.run({
                         local target = probe.read_u8(ap + 0x1DD) or 0
                         local key = seat < 3
                             and string.format("walk_p%d_m%03d", probe.read_u8(0x8007BD10 + seat) or 0, monster(target))
-                            or string.format("walk_m%03d", monster(seat))
+                            or string.format("walk_m%03d_q", monster(seat))
+                        for i = 0, 15 do
+                            local q = probe.read_u8(ap + 0x1DF + i) or 0
+                            if seat < 3 or q == 0 or q == 0xFF then break end
+                            key = key .. string.format("%02x", q)
+                        end
                         if (per_key[key] or 0) < PER_KEY
                             and save_checkpoint(string.format("%s_%s_%s_v%d", PREFIX, key, scene_name(), vsync), vsync) then
                             per_key[key] = (per_key[key] or 0) + 1

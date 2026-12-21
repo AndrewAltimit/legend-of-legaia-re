@@ -119,16 +119,25 @@ impl World {
                 .is_some_and(|e| CLIP_GATED_MODULES.contains(&e))
     }
 
-    /// Whether the actor's byte is the Spirit band's stage: `0x3C` stores
+    /// Whether the acting seat's byte is staged under no `+0x1DC` stage bit
+    /// over a loop. The Spirit band's stage is: `0x3C` stores
     /// `+0x1DA = +0x1E7` with neither `+0x1DC` stage bit
     /// (`0x801E3B4C..0x801E3B54`), so `0x3D` holds until the idle's natural
     /// end commits it (`0x80047B54`). An Orb's Heal stands `51` vsyncs in
     /// `0x3D` on its idle's last `384` cursor units.
-    pub(in crate::world) fn spirit_stage_waits_for_cycle(&self, slot: usize) -> bool {
+    ///
+    /// A walk-in monster's close-in is staged the same way: `0x16` stores the
+    /// tag-`0x21` entry on arrival with neither bit (`0x801E33D8`), and
+    /// `0x17` waits while the walk plays its cycle out, the back-off stepping
+    /// the body away meanwhile. The Shade arrives on walk cursor `72` and
+    /// walks on through `216`, eighteen vsyncs, before it lunges.
+    // PORT: FUN_80047430 (`0x80047A48..0x80047B54`, the commit of a byte staged under no `+0x1DC` bit)
+    pub(in crate::world) fn bare_stage_waits_for_cycle(&self, slot: usize) -> bool {
         use legaia_engine_battle_vm::battle_action::ActionState;
         usize::from(self.battle_ctx.active_actor) == slot
             && (self.battle_ctx.action_state == ActionState::SpiritPreArm.as_byte()
-                || self.battle_ctx.action_state == ActionState::SpiritWait.as_byte())
+                || self.battle_ctx.action_state == ActionState::SpiritWait.as_byte()
+                || self.battle_ctx.action_state == ActionState::AttackCloseRange.as_byte())
     }
 
     /// The summon creature's size class for the range law: slot 7 resolves

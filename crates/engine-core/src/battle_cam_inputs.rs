@@ -235,7 +235,7 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     // (`0x801E3560` before `0x801E3588`) the walk's, its arrival pass, which
     // stores `0x1E`, included.
     let acting = match (acting, world.battle_camera_state()) {
-        (Some(mut a), 0x14..=0x16 | 0x18 | 0x19 | 0x1E | 0x1F) => {
+        (Some(mut a), 0x14..=0x19 | 0x1E | 0x1F) => {
             if let Some(f) = world
                 .actors
                 .get(usize::from(acting_seat))

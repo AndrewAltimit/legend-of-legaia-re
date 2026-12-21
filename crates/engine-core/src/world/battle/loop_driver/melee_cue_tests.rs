@@ -236,6 +236,24 @@ fn the_guard_term_grows_by_the_pass_step() {
     w.battle.guard_ramp = 0;
     w.track_block_approach_terms(ActionState::AttackShortStep.as_byte(), &StepOutcome::Stay);
     assert_eq!(w.battle.guard_ramp, 3);
+    // The monster walk-in's states end on the same store: `0x15` and `0x16`
+    // on the pass that moves on too, `0x17` and `0x18` on a waiting pass only.
+    let moved = StepOutcome::Transition {
+        from: 0,
+        to: ActionState::AttackChain.as_byte(),
+    };
+    for (state, out, want) in [
+        (ActionState::AttackWindup, &moved, 6),
+        (ActionState::AttackAdvance, &moved, 9),
+        (ActionState::AttackCloseRange, &StepOutcome::Stay, 12),
+        (ActionState::AttackCloseRange, &moved, 12),
+        (ActionState::AttackStrike, &StepOutcome::Stay, 15),
+        (ActionState::AttackShortStep, &moved, 15),
+    ] {
+        w.track_block_approach_terms(state.as_byte(), out);
+        assert_eq!(w.battle.guard_ramp, want, "{state:?}");
+    }
+    w.battle.guard_ramp = 3;
     w.toggles.battle_sm_frame_cadence = false;
     w.track_block_approach_terms(ActionState::AttackShortStep.as_byte(), &StepOutcome::Stay);
     assert_eq!(
