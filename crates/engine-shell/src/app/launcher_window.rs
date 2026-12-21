@@ -6317,7 +6317,10 @@ fn saves_left_status(old: &Path) -> Vec<Message> {
             GOLD,
         ),
         (
-            format!("Copy {} into the Saves folder to keep them.", old.display()),
+            format!(
+                "Copy {} into the Saves folder to keep them.",
+                launcher::short_user_path(old)
+            ),
             DIM,
         ),
     ]

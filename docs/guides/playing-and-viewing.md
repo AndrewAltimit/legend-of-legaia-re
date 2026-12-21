@@ -624,6 +624,38 @@ instead. Use the same directory each time, or pass `--save-dir` (and `config
 set --config-file` for the keys). `LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` change the two folders.
 
+#### Portable mode
+
+To keep everything in the game's own folder instead, put an empty text file
+named `portable.txt` beside *Legend of Legaia*, then start the game again. The
+launcher, the game and Legaia Explorer then write only to a `portable-data`
+folder there:
+
+| In `portable-data` | What it holds |
+|---|---|
+| `legaia-engine` | Settings, saves, keys, options, installed packs, patched discs, the game's log |
+| `legaia-explorer` | Explorer's settings |
+| `screenshots`, `exports` | Screenshots, and what Explorer exports with a controller |
+| `cache` | Compiled shaders; safe to delete |
+
+- Saves you already have stay where they are, and the launcher says where. To
+  go on with them, copy the old `saves` folder into the folder that *Saves
+  folder* opens.
+- The folder can move to another drive or computer. A disc image or pack
+  inside it is found again.
+- An update keeps `portable.txt` and `portable-data`. If you download a new
+  release by hand, copy both into the new folder.
+- The folder must be one you can write to, so not `Program Files`. If it is
+  not, the game says so and stops; it does not fall back to your user folders.
+- To go back, delete `portable.txt`. The files in `portable-data` stay there.
+- The graphics driver and the desktop keep small caches of their own in your
+  user folders. No program can turn those off on Windows or macOS.
+- On macOS, an app that was just downloaded may run from a temporary copy that
+  cannot see the file. The `xattr` command in `README-PLAY.txt` ends that.
+
+The two environment variables above take priority over `portable.txt`. A game
+started from a terminal still uses the current directory.
+
 - `saves/memcard1.mcr`: The memory card in slot 1. It is created with your
   first save. If there is no card yet, the game imports any `slot_NN` save
   files it finds in the folder.

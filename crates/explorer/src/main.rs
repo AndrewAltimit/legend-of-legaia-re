@@ -31,6 +31,7 @@ the disc image you choose.
 ";
 
 fn main() -> eframe::Result {
+    legaia_app_theme::portable::keep_driver_caches();
     // The two flags every binary in the release answers. On Windows this is
     // a GUI-subsystem program, so they print only when a console is attached.
     match std::env::args().nth(1).as_deref() {

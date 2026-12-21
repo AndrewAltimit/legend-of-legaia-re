@@ -53,6 +53,7 @@ opens:
 | Linux | `~/.local/share/legaia-engine` |
 | Windows | `%APPDATA%\legaia-engine` |
 | macOS | `~/Library/Application Support/legaia-engine` |
+| [Portable mode](playing-and-viewing.md#portable-mode) | `portable-data/legaia-engine` in the game's folder |
 
 An installed pack is stored there as `<id>.lxpack`, so you can delete the
 downloaded file, and installing a newer version replaces the older one. You

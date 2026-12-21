@@ -86,6 +86,32 @@ pub fn dir(name: &str) -> Option<PathBuf> {
     root().map(|r| r.join(DATA_DIR).join(name))
 }
 
+/// Point the Linux graphics drivers' own shader caches (Mesa's and
+/// NVIDIA's) into a portable program's data, where they would land in
+/// `~/.cache`. A location the player set stays. The drivers on Windows and
+/// macOS take none from a program: theirs is a system cache every game on
+/// the machine shares.
+///
+/// Called first thing in `main`, before any thread is started.
+pub fn keep_driver_caches() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let Some(dir) = dir("cache").map(|d| d.join("driver")) else {
+        return;
+    };
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    for var in ["MESA_SHADER_CACHE_DIR", "__GL_SHADER_DISK_CACHE_PATH"] {
+        if std::env::var_os(var).is_none() {
+            // SAFETY: the program is still single-threaded (see above), so
+            // nothing reads the environment meanwhile.
+            unsafe { std::env::set_var(var, &dir) };
+        }
+    }
+}
+
 /// Why the files cannot be kept in the program folder `root`: the sentence
 /// a program shows before it stops. `None` when they can. The check makes
 /// [`DATA_DIR`] and writes and removes one small file in it.

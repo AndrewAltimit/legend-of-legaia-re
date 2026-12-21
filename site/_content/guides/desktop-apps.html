@@ -331,6 +331,28 @@
   </dl>
   <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
   <p>If you run <code>play-window</code> from a terminal, it keeps the first three in the current directory. Run it from the same directory each time, or pass <code>--save-dir</code>.</p>
+  <h4 id="portable-mode">Portable mode</h4>
+  <p>To keep everything in the game's own folder instead, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>In <code>portable-data</code></th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>legaia-engine</code></td><td>Settings, saves, keys, options, installed packs, patched discs, the game's log</td></tr>
+      <tr><td><code>legaia-explorer</code></td><td>Explorer's settings</td></tr>
+      <tr><td><code>screenshots</code>, <code>exports</code></td><td>Screenshots, and what Explorer exports with a controller</td></tr>
+      <tr><td><code>cache</code></td><td>Compiled shaders; safe to delete</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li>Saves you already have stay where they are, and the launcher says where. To go on with them, copy the old <code>saves</code> folder into the folder that <em>Saves folder</em> opens.</li>
+    <li>The folder can move to another drive or computer. A disc image or pack inside it is found again.</li>
+    <li>An update keeps <code>portable.txt</code> and <code>portable-data</code>. If you download a new release by hand, copy both into the new folder.</li>
+    <li>The folder must be one you can write to, so not <code>Program Files</code>. If it is not, the game says so and stops; it does not fall back to your user folders.</li>
+    <li>To go back, delete <code>portable.txt</code>. The files in <code>portable-data</code> stay there.</li>
+    <li>The graphics driver and the desktop keep small caches of their own in your user folders. No program can turn those off on Windows or macOS.</li>
+    <li>On macOS, an app that was just downloaded may run from a temporary copy that cannot see the file. The <code>xattr</code> command in <code>README-PLAY.txt</code> ends that.</li>
+  </ul>
   <h4 id="port-memory-card">Saves from another emulator</h4>
   <p>Drop the emulator's memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, <code>.gme</code> or <code>.mcs</code>) on the launcher, or right-click <em>Saves folder</em> and choose it. The launcher shows the card and how many Legend of Legaia saves it has (<em>Card 2: epsxe000.mcr, 3 saves</em>). In the game it is card 2 on the load and save screens, and the game saves to the same file.</p>
   <ul class="bullets">
@@ -474,7 +496,7 @@
     <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text for a bug report, and <em>Show log</em> appears when the game stopped with an error.</li>
     <li><em>About</em> (<kbd>F1</kbd>) shows the version, the keyboard shortcuts and where the third-party licenses are.</li>
   </ul>
-  <p>Explorer remembers its window, the last view and selection, the width of each list, the recent discs and its folders. They are in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS).</p>
+  <p>Explorer remembers its window, the last view and selection, the width of each list, the recent discs and its folders. They are in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS), or in the program's folder in <a href="#portable-mode">portable mode</a>.</p>
   <h4 id="explorer-keyboard">Keyboard</h4>
   <div class="table-wrap">
   <table class="compact">

@@ -7,6 +7,7 @@ static COUNTING_ALLOC: legaia_engine_render::profile::CountingAlloc =
     legaia_engine_render::profile::CountingAlloc;
 
 fn main() -> anyhow::Result<()> {
+    legaia_app_theme::portable::keep_driver_caches();
     // The driver's compiled pipelines, kept across launches: the warm-up
     // builds them one at a time on some drivers (`engine-render`'s `pipes`).
     if let Some(dir) = legaia_engine_shell::launcher::pipeline_cache_dir() {

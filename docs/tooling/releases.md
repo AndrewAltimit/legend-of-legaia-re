@@ -142,14 +142,15 @@ newer and carries this platform's archive and `SHA256SUMS`, the launcher shows
 an *Update to x.y.z* button beside *Play online* (with a controller, press Down
 from *Play online*). Explorer shows one in its
 top bar a button beside *Play*. One click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
-it beside the release folder and moves each file over its old copy; the
+it in `.legaia-update` inside the release folder and moves each file over its old copy; the
 program then starts again from the same path. A running program's file is
 renamed aside (`.update-old`) rather than overwritten, which Windows
 allows, and the next start removes it.
 
-The archive folder holds nothing of the player's (settings, saves and logs
-are in the per-user folders), so an update replaces only what the archive
-ships and leaves anything added there. The folder keeps its name, with the
+The archive ships nothing named like a player's file: settings, saves and logs
+are in the per-user folders, or in `portable-data` beside a `portable.txt`
+([portable mode](../guides/playing-and-viewing.md#portable-mode)). An update
+replaces only what the archive ships and leaves anything added there. The folder keeps its name, with the
 old version in it. Only a release build in an unpacked archive offers
 updates; `LEGAIA_NO_UPDATE_CHECK=1` turns the check off, and
 `LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as that release, which is how a

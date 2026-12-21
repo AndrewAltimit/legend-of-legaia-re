@@ -76,6 +76,21 @@ pub fn saves_left_behind() -> Option<PathBuf> {
     saves_left_in(&per_user_data_dir()?, &data_dir()?)
 }
 
+/// `path` as a player can paste it into a file manager, with the long start
+/// of a per-user folder in its short form: `~/...`, or `%APPDATA%\\...` on
+/// Windows.
+pub fn short_user_path(path: &Path) -> String {
+    let (base, short) = if cfg!(windows) {
+        (std::env::var_os("APPDATA").map(PathBuf::from), "%APPDATA%")
+    } else {
+        (dirs::home_dir(), "~")
+    };
+    match base.and_then(|b| path.strip_prefix(b).ok().map(Path::to_path_buf)) {
+        Some(rest) => Path::new(short).join(rest).display().to_string(),
+        None => path.display().to_string(),
+    }
+}
+
 /// `old`'s saves folder when it holds files and `new`'s does not.
 fn saves_left_in(old: &Path, new: &Path) -> Option<PathBuf> {
     let has_files = |d: &Path| {
