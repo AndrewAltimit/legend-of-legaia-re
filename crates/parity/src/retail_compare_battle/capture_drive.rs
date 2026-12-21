@@ -252,14 +252,19 @@ impl RetailBattle {
             && self.committed_queue.first().is_some_and(|&b| b != 0)
     }
 
-    /// Whether the capture's acting seat waits in `0x0A` on a stream `Auto`
-    /// or a monster's strike picker built: the pick drew its bytes from
+    /// Whether the capture's acting seat waits in `0x0A`, or walks in through
+    /// `0x14..=0x19`, on a stream `Auto` or a monster's strike picker built: the pick drew its bytes from
     /// `rand()`, so the replay's own draws fill another
     /// (`party_battle_noa_string_pre` holds `0C 0C 0C 0E`,
     /// `tetsu_spar_tetsu_attack_pre` `08 07 09`).
     pub fn auto_stream_ahead(&self) -> bool {
-        matches!(self.seed_plan(), SeedPlan::Action { state: 0x0A, .. })
-            && self.queued_category == 3
+        matches!(
+            self.seed_plan(),
+            SeedPlan::Action {
+                state: 0x0A | 0x14..=0x19,
+                ..
+            }
+        ) && self.queued_category == 3
             && !self.arts_queue
             && self.committed_queue.first().is_some_and(|&b| b != 0)
     }

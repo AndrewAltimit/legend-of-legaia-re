@@ -510,6 +510,9 @@ impl World {
                     .flag_bits
                     .has(legaia_engine_battle_vm::battle_action::ActorFlags::WINDUP_DONE)
                 && !self.loop_cut_locked(i);
+            // A reaction's cut stands there too, and takes the end's
+            // displacement itself (`World::commit_staged_battle_reaction`).
+            let reaction_cut = commit_after && self.reaction_cuts_ahead_of_end(i);
             let actor = &mut self.actors[i];
             if let Some(player) = &mut actor.battle_animation {
                 player.set_tween_target(tween);
@@ -585,7 +588,7 @@ impl World {
                 // PORT: FUN_80047430 (`0x80047A68..0x80047B2C`)
                 let natural_end = player.take_natural_end();
                 slice_natural_end = natural_end;
-                if natural_end {
+                if natural_end && !reaction_cut {
                     let step = player.end_root_step();
                     if legaia_engine_battle_vm::battle_action::motion::natural_end_steps(
                         step,

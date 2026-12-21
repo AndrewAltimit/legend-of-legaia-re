@@ -257,6 +257,71 @@ fn the_commit_pass_draws_the_committed_streams_channels() {
     }
 }
 
+/// The last-key blend walks the queued stream on the playing stream's part
+/// count, so a three-part swing that ends into a two-part idle takes its third
+/// channel from the idle's second keyframe.
+#[test]
+fn a_surplus_channel_swing_leans_into_the_idles_second_frame() {
+    let mut world = pose_test_world();
+    let clip = |id: u8, parts: u8| {
+        let mut c = pose_test_clip(id, 4, 0);
+        let pose = c.frames[0][0];
+        c.variant_track.stream_parts = parts;
+        c.part_count = 3;
+        c.frame_count = 2;
+        c.frames = (0..2i16)
+            .map(|f| {
+                (0..3i16)
+                    .map(|o| legaia_actor_formats::monster_archive::PartPose {
+                        tx: 100 * f + o,
+                        ..pose
+                    })
+                    .collect()
+            })
+            .collect();
+        c
+    };
+    let (idle, swing) = (clip(0, 2), clip(0x0D, 3));
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 22];
+    clips[0] = Some(idle);
+    world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+    world.actors[0].battle.hp = 100;
+    world.actors[0].battle_animation =
+        legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&swing);
+    let target = world.battle_tween_target(0).expect("a playing clip");
+    let tx: Vec<i16> = target.frame0.unwrap().iter().map(|p| p.tx).collect();
+    assert_eq!(tx, [0, 1, 100]);
+}
+
+/// A hit that lands on the pass its victim's flinch crosses its end takes the
+/// bit-0 cut, which stands ahead of the natural-end test: the `+0x0E` share is
+/// read off the advanced cursor, `24` over `23` frames, so the body steps past
+/// the whole displacement once and not the natural end's exact one.
+#[test]
+fn a_cut_on_the_crossing_pass_steps_past_the_whole_displacement() {
+    for (lock, want) in [(0u8, 240 * 24 / 23), (1, 240)] {
+        let mut world = reaction_test_world(false);
+        world.mode = SceneMode::Battle;
+        world.toggles.battle_sm_frame_cadence = true;
+        let mut flinch = pose_test_clip(2, 23, 0);
+        flinch.effect_script = vec![0; 0x88];
+        flinch.effect_script[0] = 2;
+        flinch.effect_script[0x0E] = 240;
+        flinch.effect_script[0x76] = lock;
+        world.actors[0].battle_animation =
+            legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&flinch);
+        let player = world.actors[0].battle_animation.as_mut().unwrap();
+        player.seek_sixteenths(22 * 16 + 8);
+        // The rate law moves the cursor twice the player step a vsync: 24 sixteenths.
+        player.step = 12 * 16;
+        world.actors[0].battle.facing_angle = 0;
+        world.queue_battle_reaction(0, true);
+        world.battle.anim_pass_vsyncs = 1;
+        world.tick_battle_anim_pass();
+        assert_eq!(world.actors[0].move_state.world_z, want, "lock {lock}");
+    }
+}
+
 /// A staged reaction over a clip whose entry carries the `+0x76` lock: the
 /// bit-0 cut refuses it, the clip plays on, and its natural end commits the
 /// staged byte - or idle, when the stage raised bit 2. The damage primitive

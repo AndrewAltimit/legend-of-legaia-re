@@ -230,11 +230,12 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     // (`jal 0x801D5854` at `0x801E36E8` / `0x801E3AC8`, the heading stored at
     // `0x801E371C` / `0x801E3AFC`), so the attacker's heading as the arm read
     // it is the one the pass before stored (`BattleActor::strike_arm_facing`).
-    // So does the approach poll `0x19` (`0x801E3560` before `0x801E3588`),
-    // the arrival pass included: that pass stores `0x1E` and its case 6 read
-    // the walk's heading.
+    // So do the approach states: `0x14` (`0x801E3060` before `0x801E3088`)
+    // frames the heading the attacker stood idle on, and the poll `0x19`
+    // (`0x801E3560` before `0x801E3588`) the walk's, its arrival pass, which
+    // stores `0x1E`, included.
     let acting = match (acting, world.battle_camera_state()) {
-        (Some(mut a), 0x19 | 0x1E | 0x1F) => {
+        (Some(mut a), 0x14..=0x16 | 0x18 | 0x19 | 0x1E | 0x1F) => {
             if let Some(f) = world
                 .actors
                 .get(usize::from(acting_seat))
