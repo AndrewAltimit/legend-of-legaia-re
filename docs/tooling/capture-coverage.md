@@ -37,7 +37,7 @@ Three tiers, per item:
 - **scored** - that state is in
   [`retail-compare-baseline.json`](../../scripts/ci/retail-compare-baseline.json)
   with an `image` channel, so the corpus median already measures it.
-- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item` under
+- **filmed** - a film of the action sets (`seru`, `enemy`, `strike`, `arts`, `item`, `reaction` under
   [`scripts/ci/film-sets/`](../../scripts/ci/film-sets/)) plays the item, so its motion,
   pacing and sound are measured and not one instant of it. It applies to the attack, cast,
   art, item and module rows, and the report lists what has no film beside what has no
@@ -59,6 +59,9 @@ or its frame is a fade.
 | player casts | the named summon-band spells `0x81..=0xA0` of the [spell table](../formats/spell-table.md) | a party seat acts with that id queued, category `1` or `2` |
 | party strikes | each character's direction chain and Hyper Art | a party seat in the attack band, category `3`: the first queued byte a swing (`0x0C..=0x0F`, a chain) or the Hyper Art starter (`0x1A`) |
 | party arts | every Regular, Hyper, Super and Miracle Art of the three characters | a party seat in the attack band holds the art in its action queue; a Super or Miracle Art is named by its replaced queue |
+| enemy swings | every distinct swing entry of the monster records that the AI's physical pick can roll and pay for | a drawn monster seat has the entry committed; a film covers every entry its recording's `seats.csv` shows |
+| enemy clips | the same for the walk, cast, taunt, flinch, knockdown, get-up and block entries | as above |
+| party swings | every distinct direction swing of the three player battle files, by the item in its equipment section | a party seat wearing the item plays the direction |
 | battle items | every item the battle item window can use | a party seat acts with category `1` and that item id |
 | cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
@@ -137,6 +140,14 @@ Each dimension's uncovered items are listed most valuable first:
 The report closes with every held item and the states that hold it.
 
 ## Filling the worklist
+
+The three clip rows compare data, not names. Entries are the same row when their effect
+script, cues, hit beats, motion, tint class and keyframes match, so a family of three
+monsters that share a clip needs one film; the power bytes and the gauge cost are left out.
+[`film-sets/reaction.txt`](../../scripts/ci/film-sets/reaction.txt) holds the films made for
+these rows. Its states come from the harvester's `LEGAIA_PARTY_ARTS`, each member's
+direction swings against one monster family, and from `LEGAIA_APPROACH`, an attack saved two
+vsyncs into its walk-in.
 
 The enemy-attack rows are filled by
 [`autorun_battle_harvest.lua`](../../scripts/pcsx-redux/autorun_battle_harvest.lua)

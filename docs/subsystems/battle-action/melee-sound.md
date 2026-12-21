@@ -97,6 +97,8 @@ The defender's knockback root motion steps along the new heading, and the post-s
 
 A hit that interrupts a defender's block or flinch moves the body by the share of that clip it had played. Bit 0 of the `5` sends the defender's next anim tick (`FUN_80047430`) straight from `0x800478F4` to the cut at `0x80047940`, past the rate advance and ahead of the natural-end test. When the outgoing entry's `+0x76` event lock is clear and its `+0x0E` end displacement is non-zero, the live pair steps along the heading the commit has just stored by `trig * +0x0E * frame / frames >> 12`. The staged reaction then commits.
 
+The cut reads the cursor the pass has just advanced, ahead of the natural-end test, so a hit that lands as the flinch crosses its last frame steps the body by more than the whole `+0x0E`: Iota's 23-frame flinch, cut at cursor frame `24`, moves it `24 / 23` of the displacement (`deene_party_gala_2143_vs_153_129`, target `(37, 181)` to `(79, 318)`). The natural end's own step is not taken as well. Port: `World::reaction_cuts_ahead_of_end`. Grade `disassembly` + `capture`.
+
 In `jou_theeder_v3_strike`, Vahn is guarding, and each of Theeder's swings restarts his block at keyframe 6 and steps his live pair `(-39, -134)`, three times. Theeder's walk, which measures Vahn's body pair, follows him down the stage, and the strike camera's yaw climbs with it.
 
 Port: `World::commit_melee_reaction` stages the reaction (`Actor::battle_reaction_stage`) and turns the defender. The defender's own slice of the anim walk makes the cut after its advance (`World::commit_staged_battle_reaction`). Off retail's frame cadence the reaction installs on the hit and takes the cut one advance ahead (`MonsterAnimPlayer::frame_after_vsyncs`).

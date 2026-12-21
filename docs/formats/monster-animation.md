@@ -537,6 +537,12 @@ two exceptions tested in order:
    `a1 = t0`); every other case blends toward itself with no Z term
    (`0x80049A7C..0x80049BD0`).
 
+The walk over the parts runs on the **playing** stream's count (`lbu v1,0x0(s4)` at `0x80049BE8`),
+so a party clip that ends into a shorter stream reads on into that stream's second frame. Noa's
+claw swings do: a swing with surplus channels leans them toward the idle's second keyframe,
+parts `0` and up, and the body pair, the centroid of every channel, moves a few units with them.
+Port: `queued_first_frame` in `world/actors/battle_fx.rs`.
+
 A knockdown reads its get-up there. The commit ladder's tag-`4` row stores `+0x1DA` (the get-up
 `+0x1F2`, or a dead member's `7`) and clears `+0x1DC` on the commit that installs the knockdown
 (`sb zero,0x1dc`), so a bit 2 raised before the hit does not survive into the knockdown's last

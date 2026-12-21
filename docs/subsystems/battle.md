@@ -628,6 +628,8 @@ The sweep reads each animation cursor after that frame's advance, which is the p
 | Noa | `0x29` / `0x2D` | any | target `+0x16E` takes bits `0x380`, gated below |
 | a monster | `0x3B` | any | acting `+0x21C = 3`, target `4` while acting `+0x21B == 0x13`; both `0` when it reads `0` |
 
+The monster arm is the blood drain of the Vera family: it turns the monster red and the bitten member blue while the clip's hold loop runs. The port reads the counter off the acting monster's clip player, since the actor field mirrors `+0x21B` on the summon creature alone.
+
 The two Gala tint-only arms are open-ended: `slti v0,v0,0x20` / `0x40` at `0x8004D14C` / `0x8004D168` gate the start, and there is no upper bound. Noa's arm needs a fired strike (acting `+0x1F4 != 0`), an ordinary fight (`ctx[+0x287] == 0`), an even `rand()` (`0x8004D0EC`) and a first monster other than `0xA7` (the byte read is `gp+0x9F4` = `0x8007BD0C`). It has no latch, so it rolls on every battle frame the clip cursor sits in `[384, 704)`: from the first strike keyframe to the end of the 44-keyframe stream, which both art entries always reach because their `+0x76` is `1` ([glitches/status-and-damage.md](../reference/glitches/status-and-damage.md#the-roll-count)). The pass spans `0x8004D01C..0x8004D32C`.
 
 The tag-`0x67` ribbon call (Heaven's Drop) is surfaced as `ClipImpactWrite::effect_at_target`, staged on `World::battle.clip_ribbon`, dealt once a pass on the game's stream by `World::deal_clip_ribbon` and drawn as built on both hosts.
