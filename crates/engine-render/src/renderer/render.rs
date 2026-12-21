@@ -205,6 +205,11 @@ impl Renderer {
                     .borrow_mut()
                     .clone_from(&self.stage_quad_overlays(&[overlay]));
             }
+            RenderTarget::Overlays(overlays) => {
+                self.scene_quad_ranges
+                    .borrow_mut()
+                    .clone_from(&self.stage_quad_overlays(overlays));
+            }
             RenderTarget::ScreenOverlay { prims, .. } => {
                 self.stage_screen_overlay(prims);
             }
@@ -331,6 +336,7 @@ impl Renderer {
                     | RenderTarget::Lines { .. }
                     | RenderTarget::Scene(_)
                     | RenderTarget::TextOnly(_)
+                    | RenderTarget::Overlays(_)
                     | RenderTarget::ScreenOverlay { .. }
             )
             .then(|| wgpu::RenderPassDepthStencilAttachment {
@@ -1024,6 +1030,16 @@ impl Renderer {
                         rp.set_vertex_buffer(0, vbuf_borrow.slice(..));
                         rp.set_index_buffer(ibuf_borrow.slice(..), wgpu::IndexFormat::Uint32);
                         self.draw_quad_overlay(&mut rp, text, base_quad, count);
+                    }
+                }
+                RenderTarget::Overlays(overlays) => {
+                    let ranges = self.scene_quad_ranges.borrow();
+                    let vbuf_borrow = self.text_vbuf.borrow();
+                    let ibuf_borrow = self.text_ibuf.borrow();
+                    rp.set_vertex_buffer(0, vbuf_borrow.slice(..));
+                    rp.set_index_buffer(ibuf_borrow.slice(..), wgpu::IndexFormat::Uint32);
+                    for (overlay, &(base_quad, count)) in overlays.iter().zip(ranges.iter()) {
+                        self.draw_quad_overlay(&mut rp, overlay, base_quad, count);
                     }
                 }
                 RenderTarget::ScreenOverlay { vram, .. } => {
