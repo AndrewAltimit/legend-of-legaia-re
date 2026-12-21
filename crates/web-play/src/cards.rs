@@ -194,6 +194,7 @@ impl LegaiaRuntime {
             .save_at(cell)
             .ok_or_else(|| format!("card block {block} holds no save"))?;
         self.park_loaded_save(sf, &resume.scene);
+        self.name_parked_place(&resume.location);
         Ok(resume.scene)
     }
 

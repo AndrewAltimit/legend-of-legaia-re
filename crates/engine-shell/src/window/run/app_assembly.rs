@@ -60,6 +60,7 @@ impl PlayWindowApp {
             pipelines_ready: false,
             input_quiet_until: None,
             loading_shown: false,
+            load: Default::default(),
             touch_layout: std::cell::Cell::new(None),
             publisher_logos: None,
             pending_publisher_logos_atlas: publisher_logos_atlas_data,

@@ -409,6 +409,9 @@ impl PlayWindowApp {
         // cached-bool branch. The stage marks below carve the frame into
         // tick / pose / drawlist / acquire / uniforms / encode / submit /
         // present.
+        if self.service_load_screen() {
+            return;
+        }
         if self.draw_pipeline_loading() {
             // A press made on the loading screen belongs to no screen: drop
             // it, so mashing Start there cannot skip the first menus.
@@ -425,6 +428,12 @@ impl PlayWindowApp {
         // A sweep's further view redraws the tick just captured.
         if self.sweep_view.is_none() {
             self.run_frame_ticks();
+            // A tick that confirmed a load handed the frame to its window:
+            // the scene behind the title must not show for one.
+            if self.service_load_screen() {
+                legaia_engine_render::profile::end_frame();
+                return;
+            }
             self.seat_capture_frame();
             self.sync_minigame_caption_title();
         }

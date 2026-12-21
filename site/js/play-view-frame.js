@@ -139,6 +139,7 @@
       if (window.legaiaPollGamepad && window.legaiaPollGamepad(this.held, this.pulse)) {
         this._repack();
       }
+      this._dropHeldOffPad();
       const stepping = this.stepOnce;
       /* `focusPaused`: the page's *Pause when not focused* (play.html). */
       const advance = (!this.paused && !this.focusPaused) || stepping;

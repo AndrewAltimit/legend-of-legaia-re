@@ -65,6 +65,9 @@ pub(super) struct SceneSwitchHold {
     /// ([`AudioDirector::stop_launch_source`]); the opening's commands still
     /// wait for the field init's load.
     launch_source_stopped: bool,
+    /// The highest level a held launch stores ([`AudioDirector::launch_level`]):
+    /// the title's own `254`, or the level a carried load found.
+    launch_level_cap: Option<u8>,
 }
 
 impl<S: AudioSink> AudioDirector<S> {
@@ -151,6 +154,36 @@ impl<S: AudioSink> AudioDirector<S> {
         self.switch.active = true;
         self.switch.launch = true;
         self.switch.launch_source_stopped = false;
+        self.switch.launch_level_cap = None;
+    }
+
+    /// The same hold for a load the host shows a loading window over: what is
+    /// playing goes on, at the level it has, until the window leaves
+    /// ([`Self::end_launch_hold`]), and the loaded scene's own commands wait.
+    /// A New Game started under it takes over with [`Self::begin_launch_hold`].
+    pub fn begin_load_hold(&mut self) {
+        self.begin_launch_hold();
+        self.switch.launch_level_cap = Some(self.duck_level);
+    }
+
+    /// Give up a [`Self::begin_load_hold`]: the load failed, what was playing
+    /// plays on, and nothing the load asked for is heard.
+    pub fn cancel_load_hold(&mut self) {
+        if !self.switch.launch {
+            return;
+        }
+        self.switch = SceneSwitchHold::default();
+        self.rest_audio_level();
+    }
+
+    /// The level a held launch stores at `ramp` of its fade: retail's
+    /// ([`legaia_engine_menus::save_select::launch_fade_music_level`]), never
+    /// above what a carried load found.
+    pub fn launch_level(&self, ramp: i32) -> u8 {
+        let level = legaia_engine_menus::save_select::launch_fade_music_level(ramp);
+        self.switch
+            .launch_level_cap
+            .map_or(level, |cap| level.min(cap))
     }
 
     /// Whether a New Game's launch is holding the BGM commands.
@@ -191,6 +224,7 @@ impl<S: AudioSink> AudioDirector<S> {
         self.stop_launch_source();
         self.switch.launch = false;
         self.switch.launch_source_stopped = false;
+        self.switch.launch_level_cap = None;
         self.switch.active = false;
         self.rest_audio_level();
         self.replay_held();

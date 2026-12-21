@@ -113,6 +113,51 @@ impl<S: AudioSink> BootSession<S> {
         }
     }
 
+    /// Start a load the host shows a loading window over: what is playing
+    /// carries on under the window (`AudioDirector::begin_load_hold`). The
+    /// host then runs the load ([`Self::start_new_game`], [`Self::start_run`],
+    /// [`Self::resume_save`], a scene entry), holds its ticks and calls
+    /// [`Self::step_carried_load`] once a frame while the window is up, and
+    /// ends with [`Self::release_carried_load`] or
+    /// [`Self::cancel_carried_load`]. A host that opens no window (the
+    /// retail-faithful mode, a scripted run, a harness) calls none of them.
+    pub fn begin_carried_load(&mut self) {
+        if let Some(bgm) = self.bgm.as_mut() {
+            bgm.begin_load_hold();
+        }
+    }
+
+    /// One frame of a carried load: hold the music at its level.
+    pub fn step_carried_load(&mut self) {
+        if let Some(bgm) = self.bgm.as_mut()
+            && bgm.launch_holding()
+        {
+            let level = bgm.launch_level(0);
+            bgm.front_end_level_frame(Some(level));
+        }
+    }
+
+    /// The loading window starts to leave: run the launch's own ramp and
+    /// nothing before it. The session's next ticks are 18 black frames that
+    /// take the carried music down (`LaunchFade`), then the scene's first
+    /// frame, on which its own music starts. A New Game's `LaunchFade` is
+    /// already armed and has its wait cut short, as a press does in retail.
+    pub fn release_carried_load(&mut self) {
+        self.host
+            .world
+            .launch_fade
+            .get_or_insert_default()
+            .skip_wait();
+    }
+
+    /// The load failed: what was playing plays on, and nothing the load
+    /// asked for is heard.
+    pub fn cancel_carried_load(&mut self) {
+        if let Some(bgm) = self.bgm.as_mut() {
+            bgm.cancel_load_hold();
+        }
+    }
+
     /// `Ok` when the host's loaded scene is `scene`. [`Self::enter_field_live`]
     /// logs a failed scene entry and returns `Ok` anyway (its oracle and
     /// headless callers keep running on the old scene by design), so the

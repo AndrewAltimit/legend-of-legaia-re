@@ -320,6 +320,7 @@ impl LegaiaRuntime {
         let mut summary = lgsf_summary(&sf);
         summary["scene"] = serde_json::Value::from(resume.scene.clone());
         self.land_imported_save(sf, &resume.scene);
+        self.name_parked_place(&resume.location);
         Ok(summary.to_string())
     }
 

@@ -145,7 +145,10 @@ impl PlayWindowApp {
         legaia_engine_render::profile::startup("vram + font upload");
         // The scene's uploads below take seconds on a slow device: a loading
         // frame first, so the wait shows (a scripted run draws nothing extra).
-        if let Some(atlas) = font_opt.as_ref()
+        // Under the loading window (`load_screen`) it is that window's frame.
+        if self.load.window.visible() {
+            self.draw_load_window();
+        } else if let Some(atlas) = font_opt.as_ref()
             && !self.scripted_run()
             && !self.pipelines_ready
         {

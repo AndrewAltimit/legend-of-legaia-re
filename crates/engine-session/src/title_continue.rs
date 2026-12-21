@@ -85,6 +85,8 @@ pub struct ContinueLoad {
     pub save: legaia_save::SaveFile,
     /// The scene the save resumes in (empty when it names none).
     pub scene: String,
+    /// The place's name as the save carries it (empty when it carries none).
+    pub location: String,
 }
 
 /// What one [`ContinueScreen::step`] did.
@@ -128,6 +130,9 @@ pub struct ContinueScreen {
     /// confirmed (the epilogue's gate, `0x801DFDC8..`), back down `0x100` a
     /// frame on the slot picker; at `0x1000` the backdrop is not drawn.
     alpha_b: i32,
+    /// The host shows a loading window over the landing
+    /// ([`Self::carry_music`]).
+    carries_music: bool,
 }
 
 impl ContinueScreen {
@@ -139,6 +144,7 @@ impl ContinueScreen {
             flow: SaveScreenFlow::new(),
             preroll: 0,
             alpha_b: 0,
+            carries_music: false,
         }
         .with_pill_preroll()
     }
@@ -188,10 +194,27 @@ impl ContinueScreen {
     /// so the title theme swells to sequence volume `127` under "Load
     /// successful." and fades out before the field loads. The pause menu's
     /// Load runs the same arm with the word down, and stores nothing.
+    ///
+    /// Under [`Self::carry_music`] the level holds instead of ramping down:
+    /// the theme then fades as the loading window leaves.
     pub fn music_level(&self) -> Option<u8> {
         self.select
             .load_launch_ramp()
+            .map(|ramp| if self.carries_music { 0 } else { ramp })
             .map(legaia_engine_menus::save_select::launch_fade_music_level)
+    }
+
+    /// Say whether the host will show a loading window over this screen's
+    /// landing: the title theme then plays on under it rather than fading
+    /// out with "Load successful.", which left the wait silent. A host with
+    /// no window to show (the retail-faithful mode among them) never does.
+    pub fn carry_music(&mut self, on: bool) {
+        self.carries_music = on;
+    }
+
+    /// Whether the landing carries the theme ([`Self::carry_music`]).
+    pub fn carries_music(&self) -> bool {
+        self.carries_music
     }
 
     /// One frame of the backdrop's two ramps, at a frame step of one.
@@ -257,6 +280,7 @@ impl ContinueScreen {
                     block,
                     save,
                     scene: resume.scene,
+                    location: resume.location,
                 })
             });
         match read {

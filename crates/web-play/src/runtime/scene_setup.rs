@@ -49,7 +49,16 @@ impl LegaiaRuntime {
     /// applies after this returns; `false` for a picker / door /
     /// opening-chain entry.
     pub(crate) fn enter_field_core(&mut self, name: &str, resume: bool) -> Result<String, String> {
-        self.enter_field_seated(name, resume, true)
+        self.enter_field_seated(name, resume, EntrySeat::Story)
+    }
+
+    /// Enter a leg of the New Game opening: no picker seat is armed, as the
+    /// native `BootSession::enter_field_live` arms none. Arming one walked
+    /// every scene on the disc for its arrivals first
+    /// (`SceneHost::arrival_catalog`), a quarter of the New Game's load on
+    /// this page, for a seat the opening never takes.
+    pub(crate) fn enter_opening_field(&mut self, name: &str) -> Result<String, String> {
+        self.enter_field_seated(name, false, EntrySeat::Opening)
     }
 
     /// A **plain** picker visit to `name`: staged as [`Self::enter_field`]
@@ -61,16 +70,15 @@ impl LegaiaRuntime {
     /// side-by-side comparison of the two hosts needs. Rust-side only: the
     /// page's scene list enters through [`Self::enter_field`].
     pub fn enter_field_plain(&mut self, name: &str) -> Result<String, String> {
-        self.enter_field_seated(name, false, false)
+        self.enter_field_seated(name, false, EntrySeat::Plain)
     }
 
-    /// [`Self::enter_field_core`] with the seat rule chosen: `story` arms
-    /// the selector's entry beat, `false` the plain door seat.
+    /// [`Self::enter_field_core`] with the seat rule chosen.
     fn enter_field_seated(
         &mut self,
         name: &str,
         resume: bool,
-        story: bool,
+        seat: EntrySeat,
     ) -> Result<String, String> {
         self.field_morph_last.clear();
         self.field_object_morph.clear();
@@ -106,10 +114,14 @@ impl LegaiaRuntime {
         // opening chain's legs and a cutscene-owned entry; a card Load's
         // resume carries its own seat.
         if !resume {
-            if story {
-                host.arm_picker_story_entry(name);
-            } else {
-                host.arm_picker_entry_seat(name);
+            match seat {
+                EntrySeat::Story => {
+                    host.arm_picker_story_entry(name);
+                }
+                EntrySeat::Plain => {
+                    host.arm_picker_entry_seat(name);
+                }
+                EntrySeat::Opening => {}
             }
         }
         // The page's runtime twins of the native launch switches
@@ -162,7 +174,14 @@ impl LegaiaRuntime {
         if self.live_battles {
             self.arm_live_battles(name);
         }
-        self.rebuild_render_state().map_err(js_error_text)?;
+        // A split entry's render state is the page's next call
+        // (`play_load_build_render_state`). Only an opening leg and a resume
+        // split: the seat heuristic below reads the state it builds.
+        let split = self.load_split_entry && (resume || matches!(seat, EntrySeat::Opening));
+        if !split {
+            self.load_split_entry = false;
+            self.rebuild_render_state().map_err(js_error_text)?;
+        }
         // The seat heuristic is for interactive free-roam entry; the opening
         // chain's cutscene legs stage their own tableau (the timeline owns
         // actor placement) and must not have the anchor relocated under it.
@@ -173,7 +192,7 @@ impl LegaiaRuntime {
         let in_opening = self.scene_host.host().is_some_and(|h| {
             h.world.cutscene.opening_chain_active || h.world.cutscene_timeline_active()
         });
-        if !in_opening && !resume {
+        if !in_opening && !resume && !split {
             self.seat_player();
         }
         // A deliberate scene boot restages BGM from scratch: clear the dedupe
@@ -195,6 +214,18 @@ impl LegaiaRuntime {
         self.run_pending_bgm_handoff();
         Ok(self.state_json())
     }
+}
+
+/// How an entry seats the player.
+#[derive(Clone, Copy)]
+enum EntrySeat {
+    /// The scene picker's: on the scene's story arrival, whose entry beat
+    /// plays (`SceneHost::arm_picker_story_entry`).
+    Story,
+    /// The default door seat (`SceneHost::arm_picker_entry_seat`).
+    Plain,
+    /// None armed: the New Game opening's own.
+    Opening,
 }
 
 /// A `JsValue` error as text, without touching the JS runtime off-wasm

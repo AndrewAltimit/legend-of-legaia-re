@@ -444,8 +444,9 @@ class TmdRenderer {
    * those links are done, when `new TmdRenderer(canvas)` waits on nothing
    * they cover; null with no WebGL2. A second call starts nothing new. The
    * constructor takes the same context and programs, so what it builds is
-   * the same. */
-  static startPrewarm(canvas) {
+   * the same. `passes` are pass classes whose programs the first frame needs
+   * as well (each a `static start(gl)`). */
+  static startPrewarm(canvas, passes) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
     if (!gl) return null;
     if (gl.__parallelCompile === undefined) {
@@ -455,6 +456,7 @@ class TmdRenderer {
       startProgram(gl, VS_SRC, FS_SRC),
       startProgram(gl, GLOW_VS_SRC, GLOW_FS_SRC),
       startProgram(gl, OCEAN_VS_SRC, OCEAN_FS_SRC),
+      ...(passes || []).flatMap((p) => p.start(gl)),
     ];
     return () => progs.every((p) => programLinked(gl, p));
   }

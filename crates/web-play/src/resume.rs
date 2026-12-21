@@ -32,6 +32,8 @@ use crate::runtime::LegaiaRuntime;
 pub(crate) struct ParkedResume {
     pub save: SaveFile,
     pub scene: String,
+    /// The place's name off the save, for the loading window.
+    pub place: String,
 }
 
 impl LegaiaRuntime {
@@ -50,7 +52,15 @@ impl LegaiaRuntime {
         self.pending_card_resume = Some(ParkedResume {
             save,
             scene: scene.to_string(),
+            place: String::new(),
         });
+    }
+
+    /// Name the place the parked save resumes in ([`ParkedResume::place`]).
+    pub(crate) fn name_parked_place(&mut self, place: &str) {
+        if let Some(parked) = self.pending_card_resume.as_mut() {
+            parked.place = place.to_string();
+        }
     }
 
     /// The CDNAME label of the scene the host has loaded, if any.
@@ -133,7 +143,7 @@ impl NewGameHost for PageNewGame<'_> {
     }
 
     fn enter_opening_scene(&mut self, scene: &str) -> Result<(), String> {
-        self.0.enter_field_core(scene, false).map(|_| ())
+        self.0.enter_opening_field(scene).map(|_| ())
     }
 }
 

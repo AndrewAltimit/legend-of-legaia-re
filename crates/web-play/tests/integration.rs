@@ -35,6 +35,7 @@ mod front_end_audio_parity;
 mod ghost_shatter_page;
 mod ground_shadow_link_page;
 mod jou_object_morph_page;
+mod load_window_page;
 mod map03_conkram_shell_page;
 mod map_display_pointer_page;
 mod menu_depth_ladder;

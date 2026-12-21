@@ -271,34 +271,22 @@ void main() {
   const UNIT_GBUF = 6;
   const UNIT_AO = 7;
 
-  function compile(gl, type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      const log = gl.getShaderInfoLog(s);
-      gl.deleteShader(s);
-      throw new Error('ssao shader: ' + log);
-    }
-    return s;
-  }
-
-  function link(gl, vs, fsSrc) {
-    const fs = compile(gl, gl.FRAGMENT_SHADER, fsSrc);
-    const p = gl.createProgram();
-    gl.attachShader(p, vs);
-    gl.attachShader(p, fs);
-    gl.linkProgram(p);
-    gl.deleteShader(fs);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      throw new Error('ssao program: ' + gl.getProgramInfoLog(p));
-    }
+  /* Through `compileProgram` (webgl-math.js), which takes a program
+   * `SsaoPass.start` began ahead of the first frame. */
+  function link(gl, fsSrc) {
+    let p;
+    try { p = compileProgram(gl, VS, fsSrc); }
+    catch (e) { throw new Error('ssao: ' + e.message); }
     const loc = {};
     for (const u of UNIFORMS) loc[u] = gl.getUniformLocation(p, u);
     return { p, loc };
   }
 
   class SsaoPass {
+    /* Begin the pass's programs without waiting for them
+     * (`TmdRenderer.startPrewarm`). */
+    static start(gl) { return [FS_AO, FS_BLUR, FS_APPLY].map((fs) => startProgram(gl, VS, fs)); }
+
     /* Throws where the G-buffer cannot be rendered (no
      * EXT_color_buffer_float): the caller switches the pass off. */
     constructor(gl) {
@@ -306,11 +294,9 @@ void main() {
       if (!gl.getExtension('EXT_color_buffer_float')) {
         throw new Error('ssao: float render targets unsupported');
       }
-      const vs = compile(gl, gl.VERTEX_SHADER, VS);
-      this.ao = link(gl, vs, FS_AO);
-      this.blur = link(gl, vs, FS_BLUR);
-      this.apply = link(gl, vs, FS_APPLY);
-      gl.deleteShader(vs);
+      this.ao = link(gl, FS_AO);
+      this.blur = link(gl, FS_BLUR);
+      this.apply = link(gl, FS_APPLY);
       this.vao = gl.createVertexArray();
       this.targets = null;
     }

@@ -441,6 +441,8 @@ pub(super) struct PlayWindowApp {
     pub(super) input_quiet_until: Option<std::time::Instant>,
     /// The loading screen drew on the last redraw.
     pub(super) loading_shown: bool,
+    /// The loading window over a New Game or a card load (`load_screen`).
+    pub(super) load: super::load_screen::LoadScreen,
     /// The touch-aware UI layout's reading of the on-screen controls, and
     /// the screen it was taken on ([`Self::ui_layout`]): the layout follows
     /// the controls at the next change of screen, not mid-screen.
