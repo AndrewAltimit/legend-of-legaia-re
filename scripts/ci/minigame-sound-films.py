@@ -103,9 +103,12 @@ def run_film(a, film, out_root):
     if last < frames - 12:
         return None, f"the engine film stops at vsync {last} of {frames}"
     sound = json.loads(rep.read_text())
+    # A recording or an engine binary without a channel's column is not a channel of no calls.
+    if missing := [c for c in CHANNELS if c not in sound]:
+        return None, f"no {' / '.join(missing)} on one side (see {out / 'report.txt'})"
     row = {"recording": hashlib.sha1((out / RETAIL).read_bytes()).hexdigest()[:12]}
     for c in CHANNELS:
-        s = sound.get(c, dict(retail=0, engine=0, paired=0, spread=0))
+        s = sound[c]
         row[c] = {"retail": s["retail"], "paired": s["paired"], "spread": s["spread"],
                   "engine_only": s["engine"] - s["paired"]}
     row["silent"] = sound["silent"]
