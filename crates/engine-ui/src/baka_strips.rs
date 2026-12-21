@@ -16,6 +16,8 @@
 //! bars ([`baka_bar_prim`]) are screen primitives against the duel VRAM,
 //! which carries the PROT 1203 pages; `engine-screens::minigame_hud` composes
 //! them into the frame's layer.
+//!
+//! REF: FUN_801d6ef4
 
 use crate::*;
 
