@@ -384,9 +384,6 @@ impl World {
     pub(in crate::world::frame_tick) fn tick_fishing(&mut self) {
         use legaia_engine_fishing::fishing::CAST_POWER_STEP as FISHING_CAST_STEP;
         use legaia_engine_fishing::fishing::{PondEvent, PondInput};
-        /// The lure-landing cue and the ring slot it is stored into.
-        const LURE_DOWN_CUE: i16 = 0x204;
-        const LURE_DOWN_CUE_SLOT: u8 = 2;
         if self.minigames.fishing.is_none() {
             // Mode is Fishing but no session installed - drop back to a sane mode.
             self.mode = self.minigames.fishing_return_mode;
@@ -407,45 +404,17 @@ impl World {
             return;
         }
         let pond_input = PondInput::from_engine_pad(self.input.pad(), self.input.pad_prev());
-        let (events, lure_down, spent_lures) = match self.minigames.fishing.as_mut() {
+        let (events, spent_lures, phase, casts) = match self.minigames.fishing.as_mut() {
             Some(s) => {
-                let casts = s.persist().casts;
+                let (phase, casts) = (s.phase(), s.persist().casts);
                 // The venue's game frame, on the step its frame cost gives.
                 s.set_frame_cost(self.toggles.fishing_frame_cost);
-                let phase = s.phase();
                 s.vsync(pond_input, FISHING_CAST_STEP);
-                // The cast's two presses: the confirm as the wind-up starts
-                // and the swish as the meter locks, both into ring slot 0.
-                if let Some(id) = legaia_engine_fishing::fishing::cast_cue(phase, s.phase()) {
-                    self.audio.sfx_ring_ops.push(
-                        legaia_engine_system::sound_state::SfxRingOp::WriteSlot(0, id),
-                    );
-                }
-                for _ in 0..s.take_rod_creaks() {
-                    // The hooked rod's creak, `0x201` into ring slot 1.
-                    self.audio.sfx_ring_ops.push(
-                        legaia_engine_system::sound_state::SfxRingOp::WriteSlot(1, 0x201),
-                    );
-                }
-                // The reel's whirr, keyed and released on its own voice.
-                let (stop, key) =
-                    legaia_engine_fishing::fishing_actors::reel_voice_ops(&s.take_reel_voice());
-                if stop {
-                    self.audio
-                        .sfx_voice_stops
-                        .push(legaia_engine_fishing::fishing_actors::REEL_WHIRR_VOICE);
-                }
-                if key {
-                    self.audio.sfx_voice_keys.push(reel_whirr_cue());
-                }
-                (
-                    s.take_events(),
-                    s.persist().casts != casts,
-                    s.take_spent_lures(),
-                )
+                (s.take_events(), s.take_spent_lures(), phase, casts)
             }
-            None => (Vec::new(), false, Vec::new()),
+            None => return,
         };
+        self.store_fishing_sounds(phase, casts);
         self.fishing_hook_music(&events);
         self.fishing_shore_replay();
         // A broken line spends the equipped lure: the break arm's
@@ -488,19 +457,62 @@ impl World {
             self.close_minigame_round_trip();
             return;
         }
+        self.step_fishing_catch_cues(&events);
+        self.minigames.fishing_events = events;
+    }
+
+    /// Queue the sounds one pond frame stored itself: the cast's two presses,
+    /// the hooked rod's creaks, the reel's voice and the lure's landing.
+    /// `phase` and `casts` are the pond's as the frame opened.
+    pub fn store_fishing_sounds(
+        &mut self,
+        phase: legaia_engine_fishing::fishing::PondPhase,
+        casts: i32,
+    ) {
+        use legaia_engine_fishing::{fishing, fishing_actors};
+        use legaia_engine_system::sound_state::SfxRingOp;
+        /// The lure-landing cue and the ring slot it is stored into.
+        const LURE_DOWN_CUE: i16 = 0x204;
+        const LURE_DOWN_CUE_SLOT: u8 = 2;
+        let Some(s) = self.minigames.fishing.as_mut() else {
+            return;
+        };
+        // The cast's two presses: the confirm as the wind-up starts and the
+        // swish as the meter locks, both into ring slot 0.
+        if let Some(id) = fishing::cast_cue(phase, s.phase()) {
+            self.audio.sfx_ring_ops.push(SfxRingOp::WriteSlot(0, id));
+        }
+        for _ in 0..s.take_rod_creaks() {
+            // The hooked rod's creak, `0x201` into ring slot 1.
+            self.audio.sfx_ring_ops.push(SfxRingOp::WriteSlot(1, 0x201));
+        }
+        // The reel's whirr, keyed and released on its own voice.
+        let (stop, key) = fishing_actors::reel_voice_ops(&s.take_reel_voice());
+        if stop {
+            self.audio
+                .sfx_voice_stops
+                .push(fishing_actors::REEL_WHIRR_VOICE);
+        }
+        if key {
+            self.audio.sfx_voice_keys.push(reel_whirr_cue());
+        }
         // The lure landing: the arm of the lure tick that bumps the
         // persistent cast counter stores cue `0x204` straight into ring
         // slot 2 (`sh v0,-0x4924(v1)` at `0x801D2950`, `FUN_801d26cc`). A
         // runtime-bank id, resolved through the venue scene's own bundle -
         // the fishing init loads no `efect.dat` of its own.
-        if lure_down {
+        if s.persist().casts != casts {
             self.audio
                 .sfx_ring_ops
-                .push(legaia_engine_system::sound_state::SfxRingOp::WriteSlot(
-                    LURE_DOWN_CUE_SLOT,
-                    LURE_DOWN_CUE,
-                ));
+                .push(SfxRingOp::WriteSlot(LURE_DOWN_CUE_SLOT, LURE_DOWN_CUE));
         }
+    }
+
+    /// Step the hook and catch cues' clock over one pond frame's `events`.
+    pub fn step_fishing_catch_cues(
+        &mut self,
+        events: &[legaia_engine_fishing::fishing::PondEvent],
+    ) {
         // The hook and catch cues - one clock shared with the minigames
         // page, on the world's cue queue every host drains. The celebration's
         // cues land on the line actor's stage frames, not the landing frame.
@@ -514,10 +526,9 @@ impl World {
             let cues = self
                 .minigames
                 .fishing_cues
-                .frame(&events, strength, step as i16);
+                .frame(events, strength, step as i16);
             self.minigames.pending_sfx.extend(cues);
         }
-        self.minigames.fishing_events = events;
     }
 }
 

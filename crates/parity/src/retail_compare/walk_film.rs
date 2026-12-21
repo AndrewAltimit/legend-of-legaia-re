@@ -538,6 +538,7 @@ impl WalkFilm {
         morphs_path.set_extension("morphs.csv");
         let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
         writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
+        let mut battle_hud = legaia_engine_battle::battle_hud_state::BattleHud::default();
         // `LEGAIA_RC_WALK_CLONES=1`: each live after-image (`engine.clones.csv`),
         // against the recorder's `walk_film_clones.csv` (`LEGAIA_CLONES=1`).
         let mut clones = match std::env::var_os("LEGAIA_RC_WALK_CLONES") {
@@ -918,6 +919,17 @@ impl WalkFilm {
             // (`AudioDirector::queue_ui_cue`). The cue column takes it below.
             if let (Some(cue), Some(d)) = (overlay_cue, session.bgm.as_mut()) {
                 d.queue_ui_cue(u16::from(cue));
+            }
+            // A listening film that runs on into a fight takes the hosts'
+            // battle step (`BootSession::step_battle_presentation`) at the
+            // hosts' point of the frame: it hands the director what a fight
+            // raises off the ring (the start cue, the CD-XA clips, the duck,
+            // the results' cues). The HUD is thrown away.
+            if session.bgm.is_some()
+                && (session.host.world.mode == SceneMode::Battle
+                    || session.host.world.battle.intro.is_some())
+            {
+                let _ = session.step_battle_presentation(&mut battle_hud, &mut None);
             }
             // The audio frame a play host runs once a sim tick, and one
             // video frame of samples through the mix (`listens`).

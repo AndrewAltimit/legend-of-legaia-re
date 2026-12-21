@@ -1068,7 +1068,8 @@ fn run_engine_minigame(
     let listen_on: Option<u32> = std::env::var("LEGAIA_SWEEP_LISTEN_TICKS")
         .ok()
         .and_then(|v| v.parse().ok());
-    if listening && (mg.drive().is_none() || listen_on.is_some()) {
+    // A film starts on the phase itself, not a listening span past it.
+    if listening && film.is_none() && (mg.drive().is_none() || listen_on.is_some()) {
         session.host.world.input.set_pad(0);
         let span = listen_on.map_or(crate::audio_sweep::LISTEN_SPAN, |n| n as usize);
         for _ in 0..span {
@@ -1156,8 +1157,15 @@ pub(super) fn run_minigame(
     }
     let departure = departure_scene(retail, &mg, cdname);
     let film = super::minigame_film::MinigameFilm::from_env();
-    let engine = match run_engine_minigame(opts.extracted, retail, &departure, film.as_ref(), None)
-    {
+    let mut listen = (film.is_some() && super::minigame_film::MinigameFilm::listens())
+        .then(crate::audio_sweep::EngineAudio::default);
+    let engine = match run_engine_minigame(
+        opts.extracted,
+        retail,
+        &departure,
+        film.as_ref(),
+        listen.as_mut(),
+    ) {
         Ok(e) => e,
         Err(e) => {
             report.unseeded = format!("seeding failed: {e:#}");

@@ -35,11 +35,13 @@
 --                          on: `shot_<vsync>.raw` (16-bit, the display's own
 --                          width) and a `.raw.meta` beside it.
 --
--- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices`.
+-- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices,clips`.
 -- `cues` is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty),
 -- whose new ids are the cues stored that vsync. `voices` is the direct voice
 -- calls since the last row, `;`-joined (`-` none):
 -- `k<voice>:<vab>:<program>:<tone>:<note>` a key, `s<voice>` a release.
+-- `clips` (with the voices) is the CD-XA clip starts since the last row, every
+-- call of FUN_8003D53C: `<slot>:<channel>:<dur>`.
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
@@ -150,8 +152,9 @@ local header = { "vsync" }
 for _, w in ipairs(words) do header[#header + 1] = w.name end
 header[#header + 1] = "cues"
 header[#header + 1] = "voices"
+header[#header + 1] = "clips"
 local VOICES = probe.getenv_num("LEGAIA_FILM_VOICES", 0) ~= 0
-local voice_calls, voices_armed = {}, false
+local voice_calls, clip_calls, voices_armed = {}, {}, false
 local function u32(v) return (tonumber(v) or 0) % 0x100000000 end
 local function arm_voices()
     if voices_armed or not VOICES then return end
@@ -170,6 +173,11 @@ local function arm_voices()
         local r = PCSX.getRegisters()
         if u32(r.GPR.n.ra) < 0x801C0000 then return end
         voice_calls[#voice_calls + 1] = string.format("s%d", u32(r.GPR.n.a0))
+    end)
+    probe.arm_breakpoint(0x8003D53C, "Exec", 4, "clip_start", function()
+        local r = PCSX.getRegisters()
+        clip_calls[#clip_calls + 1] = string.format("%d:%d:%d", u32(r.GPR.n.a0),
+            u32(r.GPR.n.a1), u32(r.GPR.n.a2))
     end)
 end
 local CUE_RING = 0x8007B6D8 -- DAT_8007B6D8[4], the cue ring's ids (i16, -1 empty)
@@ -205,6 +213,8 @@ probe.run({
         arm_voices()
         row[#row + 1] = #voice_calls > 0 and table.concat(voice_calls, ";") or "-"
         voice_calls = {}
+        row[#row + 1] = #clip_calls > 0 and table.concat(clip_calls, ";") or "-"
+        clip_calls = {}
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
         if SHOTS[el] then screenshot(string.format("shot_%05d", el)) end
