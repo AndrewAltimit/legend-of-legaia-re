@@ -289,6 +289,12 @@ recipe replayed onto the original's own frame, holds pitch `15` and yaw `4090` o
 pass (the table steps them `9` and `-6` a frame) and reads `1.0000`, where the original and the
 recapture without the seat read `.9734`.
 
+A state can also start a film and make a poor still. The attack-approach states are saved one or two
+passes into the action, so the screen shows the frame before it, and the harness applies neither the
+sidecar's near-camera ghost words nor that frame's camera. Such a scenario carries `film_only` with
+the reason: `--check-split` keeps it out of the baseline, and it runs as a still only under an exact
+filter.
+
 | Still | Without the sidecar | `_displayed` |
 |---|---|---|
 | `gaza2_card_pre_neo_star_slash` | `.7983` | `1.0000` |

@@ -11708,6 +11708,7 @@ topics = ["battle", "party strike", "monster reaction", "town01", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m064"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "b2a8f0e000517d0dc56e4337dc9c4c69b9bea233af9647b7c7b7b9fad70533da"
 description = "garmel battle, formation [64, 55], the approach of monster 64 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 1273 vsyncs in."
 phase = "battle"
@@ -11718,6 +11719,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_noa_vs_55"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "07bcd7f92c47cff2d6a2316ec900fa59dfce50082d2f50c6717aa77a482430fb"
 description = "garmel battle, formation [64, 55], the approach of Noa on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3279 vsyncs in."
 phase = "battle"
@@ -11728,6 +11730,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_vahn_vs_55"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "02e57e1ae6e47a50b90612ceeaadb0ab0fac4562ec6897de44ad8f0def1d1898"
 description = "garmel battle, formation [64, 55], the approach of Vahn on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3625 vsyncs in."
 phase = "battle"
@@ -11738,6 +11741,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_gala_vs_55"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "58f490d6fa4064a1d16d5a44b21dc7bdf08cb843e597512d42ee68f3311fd57d"
 description = "garmel battle, formation [64, 55], the approach of Gala on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4288 vsyncs in."
 phase = "battle"
@@ -11748,6 +11752,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_noa_vs_64"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "57fa0ca964b445de24325da2a38f73d1da3ef9419da7bad75739ad17e2ed5692"
 description = "garmel battle, formation [64, 55], the approach of Noa on seat 4's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5136 vsyncs in."
 phase = "battle"
@@ -11758,6 +11763,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_vahn_vs_64"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "ad635802bff9deb8b3f520ba1fd60bd870b539844cdabaeed7d0c6d31f585140"
 description = "garmel battle, formation [64, 55], the approach of Vahn on seat 4's attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5689 vsyncs in."
 phase = "battle"
@@ -11768,6 +11774,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_gala_vs_64"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "31ed7b1cd671f8210ffe12555dc8a180dea39324aa9d9a96a7a6ef6420853e0a"
 description = "garmel battle, formation [64, 55], the approach of Gala on seat 4's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5957 vsyncs in."
 phase = "battle"
@@ -11778,6 +11785,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m026"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "7b7e2d01ffd482e8d1766eb917d63d11c5ba389a0a3370611b3a83d072c8bced"
 description = "garmel battle, formation [11, 26], the approach of monster 26 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9343 vsyncs in."
 phase = "battle"
@@ -11788,6 +11796,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m011"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "ef091489a51c6907ae24e3869750cdf5b2387b2f0f40e41fd67fa5681abc1040"
 description = "garmel battle, formation [11, 26], the approach of monster 11 (seat 3)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9616 vsyncs in."
 phase = "battle"
@@ -11798,6 +11807,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m029"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "90128e2a8e599b77bcaeebd91403257470e317d68da031c370e99967c1731406"
 description = "garmel battle, formation [29, 49], the approach of monster 29 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17119 vsyncs in."
 phase = "battle"
@@ -11808,6 +11818,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m049"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "485dba69bf62ac651e0d7deb6a776ef66a47ea8f6b6577b8c84da90278810cde"
 description = "garmel battle, formation [29, 49], the approach of monster 49 (seat 3)'s attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18090 vsyncs in."
 phase = "battle"
@@ -11818,6 +11829,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_chitei2_approach_m170_090708090606"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "323b780e4a252a416c21c0518a84f6d126c01effea3f8399e43638512ad41932"
 description = "chitei2 battle, formation [170], the approach of monster 170 (seat 3, swings 090708090606), two vsyncs into it (action state 0x14). RETAIL disc: chitei2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 10523 vsyncs in."
 phase = "battle"
@@ -11828,6 +11840,7 @@ topics = ["battle", "approach", "chitei2", "harvest"]
 
 [[scenarios]]
 label = "battle_taiku_approach_m112_06"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "02663963b6791beb65fa36c090522307ef85dea50bf4e60c67499265cb43da76"
 description = "taiku battle, formation [112, 91], the approach of monster 112 (seat 4, swings 06), two vsyncs into it (action state 0x14). RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 7768 vsyncs in."
 phase = "battle"
@@ -11838,6 +11851,7 @@ topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
 label = "battle_tunnelb_approach_m024_07"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "35c1d7fd9fce8b5a66ef036385643fa743d470ebab5b3600440e4e76f24576a5"
 description = "tunnelb battle, formation [113, 24, 24], the approach of monster 24 (seat 3, swings 07), two vsyncs into it (action state 0x14). RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 12590 vsyncs in."
 phase = "battle"
@@ -11848,6 +11862,7 @@ topics = ["battle", "approach", "tunnelb", "harvest"]
 
 [[scenarios]]
 label = "battle_tower_approach_m086_09"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "2127c844f6e1bb82f6dfa0e63d4732c058e5e32d4ea724f5d56a36f2455c98ef"
 description = "tower battle, formation [86, 50], the approach of monster 86 (seat 3, swings 09), two vsyncs into it (action state 0x19). RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 5858 vsyncs in."
 phase = "battle"
@@ -11858,6 +11873,7 @@ topics = ["battle", "approach", "tower", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m075_0806"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "23d648d4d9765ff8d3d31a45a4d8ad14dca4cb3ded675346196671b41dbb19c5"
 description = "garmel battle, formation [75], the approach of monster 75 (seat 3, swings 0806), two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1244 vsyncs in."
 phase = "battle"
@@ -11868,6 +11884,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_retona_approach_m101_06"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d7c97c1ed4f5d31707ef3e4ed244bcdf360509bbfd76c28b236db25dc875ad5c"
 description = "retona battle, formation [101, 45], the approach of monster 101 (seat 4, swings 06), two vsyncs into it (action state 0x19). RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 20297 vsyncs in."
 phase = "battle"
@@ -11878,6 +11895,7 @@ topics = ["battle", "approach", "retona", "harvest"]
 
 [[scenarios]]
 label = "battle_deene_approach_m059_08"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "93beb8405578fe7d2b58fb39050e3825417c51633807dd2d126c600747b99fd0"
 description = "deene battle, formation [111, 59], the approach of monster 59 (seat 4, swings 08), two vsyncs into it (action state 0x14). RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 7169 vsyncs in."
 phase = "battle"
@@ -11888,6 +11906,7 @@ topics = ["battle", "approach", "deene", "harvest"]
 
 [[scenarios]]
 label = "battle_map02_approach_m003_05"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "02c6a748b849d6a20017f182828cceb3b9c307515b4a23ade019dd625cd7cb29"
 description = "map02 battle, formation [40, 3], the approach of monster 3 (seat 4, swings 05), two vsyncs into it (action state 0x14). RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 24415 vsyncs in."
 phase = "battle"
@@ -11898,6 +11917,7 @@ topics = ["battle", "approach", "map02", "harvest"]
 
 [[scenarios]]
 label = "battle_cave01_approach_m021_09"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "a15c25601ac8242cc3c214ff0429cbca0f3db8c42b1f5ab0c7e7a9234e9df4b8"
 description = "cave01 battle, formation [22, 21], the approach of monster 21 (seat 3, swings 09), two vsyncs into it (action state 0x19). RETAIL disc: cave01_attached_light played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 781 vsyncs in."
 phase = "battle"
@@ -11908,6 +11928,7 @@ topics = ["battle", "approach", "cave01", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_approach_m165_07070909"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "27c9770c0ccab0d50ca4b0147bca88e0df579f1800b425c337d6187de7251e0e"
 description = "kor battle, formation [165], the approach of monster 165 (seat 3, swings 07070909), two vsyncs into it (action state 0x19). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 5650 vsyncs in."
 phase = "battle"
@@ -11918,6 +11939,7 @@ topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_retona_approach_m136_0a070708"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "0a18a58e0675ba06b22ce29e0807f3b161f83f8c70a3e57aa57a6bb2d66bf4c7"
 description = "retona battle, formation [136], the approach of monster 136 (seat 3, swings 0a070708), two vsyncs into it (action state 0x14). RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 3087 vsyncs in."
 phase = "battle"
@@ -11928,6 +11950,7 @@ topics = ["battle", "approach", "retona", "harvest"]
 
 [[scenarios]]
 label = "battle_noaru_approach_m179_06040405"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "44958d0e5ae57f3b39e2e70d03175cb34f122ea6ac909aabb633cffc3234942e"
 description = "noaru battle, formation [179], the approach of monster 179 (seat 3, swings 06040405), two vsyncs into it (action state 0x14). RETAIL disc: noaru_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 19078 vsyncs in."
 phase = "battle"
@@ -11938,6 +11961,7 @@ topics = ["battle", "approach", "noaru", "harvest"]
 
 [[scenarios]]
 label = "battle_rikuroa_approach_m046_06"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "c855a46d7d0836024a479b7813d7a61b07ea92a367c04c53d1b29508f6911107"
 description = "rikuroa battle, formation [28, 46], the approach of monster 46 (seat 4, swings 06), two vsyncs into it (action state 0x19). RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 555 vsyncs in."
 phase = "battle"
@@ -11948,6 +11972,7 @@ topics = ["battle", "approach", "rikuroa", "harvest"]
 
 [[scenarios]]
 label = "battle_dolk_approach_m013_0709"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "4f3c6a8306c31d9dfbee5713c8948a92b2a80437e0621b81b68424e1b196d556"
 description = "dolk battle, formation [13, 13], the approach of monster 13 (seat 4, swings 0709), two vsyncs into it (action state 0x19). RETAIL disc: drake_castle_to_worldmap played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 492 vsyncs in."
 phase = "battle"
@@ -11958,6 +11983,7 @@ topics = ["battle", "approach", "dolk", "harvest"]
 
 [[scenarios]]
 label = "battle_rugi_approach_m148_07080807"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "c2c5038d8846d2a8a4d1b3b0f685b8de837f820b4d22856c7ce981fbd834b601"
 description = "rugi battle, formation [148, 150, 150], the approach of monster 148 (seat 5, swings 07080807), two vsyncs into it (action state 0x14). RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 19865 vsyncs in."
 phase = "battle"
@@ -11968,6 +11994,7 @@ topics = ["battle", "approach", "rugi", "harvest"]
 
 [[scenarios]]
 label = "battle_dohaty_approach_m080_080808"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "81f7997d23d1afc42212d8fde3b239b74c79be44bd6e7fbcf6343087dd707d82"
 description = "dohaty battle, formation [80, 101], the approach of monster 80 (seat 4, swings 080808), two vsyncs into it (action state 0x19). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 943 vsyncs in."
 phase = "battle"
@@ -11978,6 +12005,7 @@ topics = ["battle", "approach", "dohaty", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_approach_m031_05"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "35c104e12b7e9f0100224acd0a56091c1425fbd22f19296e958486f8ad047487"
 description = "map01 battle, formation [31, 43], the approach of monster 31 (seat 4, swings 05), two vsyncs into it (action state 0x19). RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 23166 vsyncs in."
 phase = "battle"
@@ -11988,6 +12016,7 @@ topics = ["battle", "approach", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_approach_m114_09"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1aa8447cb351549bf2b113329700ea8f9a916e3043884bfa4977c9f4824dac4e"
 description = "kor battle, formation [89, 114], the approach of monster 114 (seat 3, swings 09), two vsyncs into it (action state 0x14). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1965 vsyncs in."
 phase = "battle"
@@ -11998,6 +12027,7 @@ topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_approach_m120_080808"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "0f48ea7c29fab0e3d27fc694cd3d96ef2c38210b0b5a0b5340eb9523ccf0713e"
 description = "kor battle, formation [15, 120], the approach of monster 120 (seat 4, swings 080808), two vsyncs into it (action state 0x14). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 22089 vsyncs in."
 phase = "battle"
@@ -12008,6 +12038,7 @@ topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_rugi_approach_m150_0807070707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d96cf0b6c81ed897d5ce5cef375c55594db8eac4644fdf170cd4c5cdbe061009"
 description = "rugi battle, formation [148, 150, 150], the approach of monster 150 (seat 4, swings 0807070707), two vsyncs into it (action state 0x14). RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 19565 vsyncs in."
 phase = "battle"
@@ -12018,6 +12049,7 @@ topics = ["battle", "approach", "rugi", "harvest"]
 
 [[scenarios]]
 label = "battle_kor_approach_m089_070807"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "5b81444e206abfb78c4fc210c86de4b2b254898930310d289cc8c3c9049fe93a"
 description = "kor battle, formation [89, 114], the approach of monster 89 (seat 4, swings 070807), two vsyncs into it (action state 0x19). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1061 vsyncs in."
 phase = "battle"
@@ -12028,6 +12060,7 @@ topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
 label = "battle_dohaty_approach_m092_070808"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d37f2252835efd656a2502eb7e54aa4609195e192276189516612bc7d25a5b29"
 description = "dohaty battle, formation [80, 92], the approach of monster 92 (seat 3, swings 070808), two vsyncs into it (action state 0x14). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 29312 vsyncs in."
 phase = "battle"
@@ -12038,6 +12071,7 @@ topics = ["battle", "approach", "dohaty", "harvest"]
 
 [[scenarios]]
 label = "battle_taiku_approach_m141_0707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "a52704999885fcee9df9552503ec30ccf64da14bdcea13330106ca875dabd6ee"
 description = "taiku battle, formation [141, 127], the approach of monster 141 (seat 3, swings 0707), two vsyncs into it (action state 0x14). RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 20471 vsyncs in."
 phase = "battle"
@@ -12048,6 +12082,7 @@ topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
 label = "battle_nilboa2_approach_m105_0908080809"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "3c97103db958bc9eb142cac6075a04f0d49b9253ec6f11628373b5ee1f9235d3"
 description = "nilboa2 battle, formation [105, 105, 118], the approach of monster 105 (seat 5, swings 0908080809), two vsyncs into it (action state 0x19). RETAIL disc: nilboa2_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 556 vsyncs in."
 phase = "battle"
@@ -12058,6 +12093,7 @@ topics = ["battle", "approach", "nilboa2", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_approach_m061_06"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "65c71eb2c21e50f956c6669a2420dc26d72cebfe3f76d78d66b3373fcd7dd773"
 description = "map01 battle, formation [5, 61], the approach of monster 61 (seat 4, swings 06), two vsyncs into it (action state 0x14). RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 12013 vsyncs in."
 phase = "battle"
@@ -12068,6 +12104,7 @@ topics = ["battle", "approach", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_tunnelb_approach_m122_05"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "3e95dfbab0be4996a491a3a69ec1f80d0a839b486a2305dbdcd02f78bae53d7b"
 description = "tunnelb battle, formation [95, 122], the approach of monster 122 (seat 3, swings 05), two vsyncs into it (action state 0x14). RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 2951 vsyncs in."
 phase = "battle"
@@ -12078,6 +12115,7 @@ topics = ["battle", "approach", "tunnelb", "harvest"]
 
 [[scenarios]]
 label = "battle_taiku_approach_m127_0605"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "fcb7c433e1edcd768391ec9d6813bdfde674cb3b08ae9bc31c29d83f9f4cbcaf"
 description = "taiku battle, formation [141, 127], the approach of monster 127 (seat 4, swings 0605), two vsyncs into it (action state 0x14). RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 22934 vsyncs in."
 phase = "battle"
@@ -12088,6 +12126,7 @@ topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
 label = "battle_ropeway_approach_m083_070707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "c8480a2e3aee14a020b918916bc04581dd68a6515642d04b5fddebdb713ccdc2"
 description = "ropeway battle, formation [83, 62], the approach of monster 83 (seat 4, swings 070707), two vsyncs into it (action state 0x14). RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 11253 vsyncs in."
 phase = "battle"
@@ -12098,6 +12137,7 @@ topics = ["battle", "approach", "ropeway", "harvest"]
 
 [[scenarios]]
 label = "battle_rugi_approach_m153_0708070909"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "63b8631c5051a50e2e2d2357cbbb22213f44a3ea43e0791c7a942868add14e30"
 description = "rugi battle, formation [153, 99], the approach of monster 153 (seat 4, swings 0708070909), two vsyncs into it (action state 0x19). RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1470 vsyncs in."
 phase = "battle"
@@ -12108,6 +12148,7 @@ topics = ["battle", "approach", "rugi", "harvest"]
 
 [[scenarios]]
 label = "battle_vozz_approach_m074_080907"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "5270545b2544dd47c1ef5d167fa7a9b26ef885cda788ba96019b414c4c9dc39f"
 description = "vozz battle, formation [74, 74], the approach of monster 74 (seat 4, swings 080907), two vsyncs into it (action state 0x14). RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1691 vsyncs in."
 phase = "battle"
@@ -12118,6 +12159,7 @@ topics = ["battle", "approach", "vozz", "harvest"]
 
 [[scenarios]]
 label = "battle_jou_approach_m158_07080707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "101db387778e9e74917cb570034b5e8a87e152ebfa9b73a3e825b9f1a69532e0"
 description = "jou battle, formation [158, 158, 158], the approach of monster 158 (seat 5, swings 07080707), two vsyncs into it (action state 0x14). RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1570 vsyncs in."
 phase = "battle"
@@ -12128,6 +12170,7 @@ topics = ["battle", "approach", "jou", "harvest"]
 
 [[scenarios]]
 label = "battle_tunnelb_approach_m113_09"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1268cd156a2b5fb3fc4d06169d6f537e92027ab508f59005cb9fbfe878653310"
 description = "tunnelb battle, formation [113, 24, 24], the approach of monster 113 (seat 5, swings 09), two vsyncs into it (action state 0x19). RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 12869 vsyncs in."
 phase = "battle"
@@ -12138,6 +12181,7 @@ topics = ["battle", "approach", "tunnelb", "harvest"]
 
 [[scenarios]]
 label = "battle_vozz_approach_m055_060505"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "631e72e7abc2c3e7af99fa6fd11055fb4f5f7e95728847ca885b17cce6b48a0a"
 description = "vozz battle, formation [55, 49], the approach of monster 55 (seat 3, swings 060505), two vsyncs into it (action state 0x14). RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 1719 vsyncs in."
 phase = "battle"
@@ -12148,6 +12192,7 @@ topics = ["battle", "approach", "vozz", "harvest"]
 
 [[scenarios]]
 label = "battle_tower_approach_m070_07"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "b495ef1a6042105f14127c5accfb87270fbff7f3c2baa751bc7ba31c89af7323"
 description = "tower battle, formation [17, 70], the approach of monster 70 (seat 4, swings 07), two vsyncs into it (action state 0x14). RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 12862 vsyncs in."
 phase = "battle"
@@ -12158,6 +12203,7 @@ topics = ["battle", "approach", "tower", "harvest"]
 
 [[scenarios]]
 label = "battle_map02_approach_m040_0807"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d2091bded93cd04f93a2f3d1c8ec2063ca3888ca0694a316b2282b9268c1a204"
 description = "map02 battle, formation [40, 3], the approach of monster 40 (seat 3, swings 0807), two vsyncs into it (action state 0x19). RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 20196 vsyncs in."
 phase = "battle"
@@ -12168,6 +12214,7 @@ topics = ["battle", "approach", "map02", "harvest"]
 
 [[scenarios]]
 label = "battle_map01_approach_m037_0505"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "0b861e7dbf1a3d2438d92f2c288fc8211e5d36b70baac4adab780d6494b1e612"
 description = "map01 battle, formation [43, 37], the approach of monster 37 (seat 4, swings 0505), two vsyncs into it (action state 0x14). RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 7714 vsyncs in."
 phase = "battle"
@@ -12178,6 +12225,7 @@ topics = ["battle", "approach", "map01", "harvest"]
 
 [[scenarios]]
 label = "battle_tower_approach_m050_08"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "de91349bba18d919ca2ca8b0798b8c9096f5027201afeaf1903d8f26c59f5289"
 description = "tower battle, formation [86, 50], the approach of monster 50 (seat 4, swings 08), two vsyncs into it (action state 0x14). RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 2944 vsyncs in."
 phase = "battle"
@@ -12188,6 +12236,7 @@ topics = ["battle", "approach", "tower", "harvest"]
 
 [[scenarios]]
 label = "battle_deene_approach_m129_06060706"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1832ab675dacb7041abae540c83870b384974bc89731ce3e900fe2431afef635"
 description = "deene battle, formation [153, 129], the approach of monster 129 (seat 4, swings 06060706), two vsyncs into it (action state 0x14). RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 13224 vsyncs in."
 phase = "battle"
@@ -12198,6 +12247,7 @@ topics = ["battle", "approach", "deene", "harvest"]
 
 [[scenarios]]
 label = "battle_map02_approach_m035_04"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1767d337cb82b6fa45b7725da0829ca0aa178e85b1e51fd53bdfc14006531bb3"
 description = "map02 battle, formation [8, 35], the approach of monster 35 (seat 4, swings 04), two vsyncs into it (action state 0x14). RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 11481 vsyncs in."
 phase = "battle"
@@ -12208,6 +12258,7 @@ topics = ["battle", "approach", "map02", "harvest"]
 
 [[scenarios]]
 label = "battle_vozz_approach_m023_07"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "9b4d3fa02a632aefd682ebfe935cea30c327373d3b83820339a42eab12d3efd4"
 description = "vozz battle, formation [52, 23, 23], the approach of monster 23 (seat 3, swings 07), two vsyncs into it (action state 0x19). RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 12363 vsyncs in."
 phase = "battle"
@@ -12218,6 +12269,7 @@ topics = ["battle", "approach", "vozz", "harvest"]
 
 [[scenarios]]
 label = "battle_retona_approach_m045_0607060607"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "efe84372ae00739a281f405141f0a6035e4a6d573127bd1557c50628817bc2e9"
 description = "retona battle, formation [101, 45], the approach of monster 45 (seat 3, swings 0607060607), two vsyncs into it (action state 0x14). RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 13348 vsyncs in."
 phase = "battle"
@@ -12228,6 +12280,7 @@ topics = ["battle", "approach", "retona", "harvest"]
 
 [[scenarios]]
 label = "battle_teien_approach_m077_0808"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "63cb319e966edc49a45979566ebd65aecb1012c92bba4281e3c5aadfdbdc3160"
 description = "teien battle, formation [77], the approach of monster 77 (seat 3, swings 0808), two vsyncs into it (action state 0x19). RETAIL disc: teien_field_run played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 4516 vsyncs in."
 phase = "battle"
@@ -12238,6 +12291,7 @@ topics = ["battle", "approach", "teien", "harvest"]
 
 [[scenarios]]
 label = "battle_rikuroa_approach_m073_080606"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "3bedb830420e21881e8c3bf0730f25b4c1433038eec2d590c300fd2f9e899b68"
 description = "rikuroa battle, formation [73], the approach of monster 73 (seat 3, swings 080606), two vsyncs into it (action state 0x15). RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 519 vsyncs in."
 phase = "battle"
@@ -12248,6 +12302,7 @@ topics = ["battle", "approach", "rikuroa", "harvest"]
 
 [[scenarios]]
 label = "battle_taiku_approach_m169_0706060707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "6b0abfef7dd8d5bb5076fe7561a0a1bc2b1fb11527eb4106732659d23a0f411f"
 description = "taiku battle, formation [169], the approach of monster 169 (seat 3, swings 0706060707), two vsyncs into it (action state 0x14). RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 956 vsyncs in."
 phase = "battle"
@@ -12258,6 +12313,7 @@ topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
 label = "battle_garmel_approach_m075_0706"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "6861896ddc944c16953428d80686952406f8b60ea1b60fa0037ad9ae6b4ee84c"
 description = "garmel battle, formation [75], the approach of monster 75 (seat 3, swings 0706), two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 2586 vsyncs in."
 phase = "battle"
@@ -12268,6 +12324,7 @@ topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
 label = "battle_jagaroom_approach_m137_060608"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d9dc7659124fadb5bd988a0af703827087abc37220e417928f864a33797cb5f0"
 description = "jagaroom battle, formation [137], the approach of monster 137 (seat 3, swings 060608), two vsyncs into it (action state 0x19). RETAIL disc: jagaroom_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 3364 vsyncs in."
 phase = "battle"
@@ -12278,6 +12335,7 @@ topics = ["battle", "approach", "jagaroom", "harvest"]
 
 [[scenarios]]
 label = "battle_dohaty_approach_m138_060707"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "ca07b46258b60ddd877f20880404271fd3db51b0dee898090140908f73bd66a0"
 description = "dohaty battle, formation [138], the approach of monster 138 (seat 3, swings 060707), two vsyncs into it (action state 0x14). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 3327 vsyncs in."
 phase = "battle"
@@ -12288,6 +12346,7 @@ topics = ["battle", "approach", "dohaty", "harvest"]
 
 [[scenarios]]
 label = "battle_deene_approach_m167_07070607060606"
+film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "33fa7ef8b3f356bb23980b316d7ed4435c79315a0790eb28d0a92aeb5ddf55fc"
 description = "deene battle, formation [167], the approach of monster 167 (seat 3, swings 07070607060606), two vsyncs into it (action state 0x14). RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2, formation row picked by LEGAIA_WANT. Saved 2134 vsyncs in."
 phase = "battle"

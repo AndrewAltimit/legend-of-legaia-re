@@ -106,6 +106,9 @@ def split_problems(manifest: dict, baseline: dict) -> tuple[list[str], list[str]
             names = [s["label"] for s in manifest["scenarios"] if s.get("backup_fingerprint") == fp]
             problems.append(f"backup {fp[:12]}: scenarios disagree on resident_patch: {', '.join(names)}")
     for s in manifest.get("scenarios", []):
+        if "film_only" in s and any(s["label"] in baseline.get(k, {}) for k in ("states", "patched_states")):
+            problems.append(f"{s['label']}: film_only, so it leaves the baseline")
+    for s in manifest.get("scenarios", []):
         by = s.get("superseded_by")
         if by is None:
             continue
