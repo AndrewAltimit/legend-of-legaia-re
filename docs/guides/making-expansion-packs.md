@@ -158,6 +158,7 @@ is misspelt. How the presets use the rules is in
 |---|---|---|---|
 | `join` | group | `overlap` | How draws join into elements: `overlap` (over half the smaller quad) or `touch` (sharing an edge) |
 | `fit_height` | group | `false` | Drop the group's scale on a screen not tall enough for it |
+| `fit_width` | group | `false` | Drop the group's scale on a screen not wide enough for the whole 320-pixel stage at it |
 | `rules` | group | none | The ordered rules; an element takes the first whose region holds its centre |
 | `name` | rule | empty | A name for diagnostics |
 | `region` | rule | the whole picture and past it | `[x, y, w, h]` an element's centre must fall in |

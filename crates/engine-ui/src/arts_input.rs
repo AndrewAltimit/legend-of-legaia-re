@@ -644,18 +644,108 @@ impl ArtsInputFrame<'_> {
         ]
     }
 
+    /// One direction chip's draws: its plate, its word and the two diamonds.
+    fn chip_draws(
+        &self,
+        rects: &ArtsInputAtlasRects,
+        dir: ChipDirection,
+        stage_origin: (i32, i32),
+        stage_scale: u32,
+    ) -> Vec<SpriteDraw> {
+        let scale = stage_scale.max(1);
+        let mut out = Vec::new();
+        let mut push = |src: (u32, u32, u32, u32), x: i32, y: i32, w: u32, h: u32| {
+            out.push(SpriteDraw {
+                dst: (
+                    stage_origin.0 + x * scale as i32,
+                    stage_origin.1 + y * scale as i32,
+                    w * scale,
+                    h * scale,
+                ),
+                src,
+                color: [1.0; 4],
+            });
+        };
+        // Cost-shifted seat and cost-sized body: the one place the cost
+        // geometry branches per direction.
+        let (bx, by) = self.chip_anchor(dir);
+        let body_w = self.chip_w(dir);
+        let cap_l_w = rects.chip_cap_l.2 as i32;
+        push(
+            rects.chip_cap_l,
+            bx - cap_l_w,
+            by,
+            rects.chip_cap_l.2,
+            rects.chip_cap_l.3,
+        );
+        // The body is tiled, not stretched: retail lays the 24-wide
+        // cell down from the body's left edge and clips the last one
+        // (`arts_list_vahn_page2`'s 48-wide `Arms` chip is two whole
+        // `uv (215, 96)` sprites, `arts_bar_offclass_gala_nail`'s 36-wide
+        // one a whole cell and a 12-wide one).
+        let tile = rects.chip_body.2 as i32;
+        let mut x = 0;
+        while x < body_w && tile > 0 {
+            let w = tile.min(body_w - x);
+            push(
+                (
+                    rects.chip_body.0,
+                    rects.chip_body.1,
+                    w as u32,
+                    rects.chip_body.3,
+                ),
+                bx + x,
+                by,
+                w as u32,
+                rects.chip_body.3,
+            );
+            x += w;
+        }
+        push(
+            rects.chip_cap_r,
+            bx + body_w,
+            by,
+            rects.chip_cap_r.2,
+            rects.chip_cap_r.3,
+        );
+        let label = self.chip_label(rects, dir);
+        for (t, x0, x1) in label_strip_columns(body_w) {
+            push(
+                (label.0 + t, label.1, 1, label.3),
+                bx + x0,
+                by + 4,
+                (x1 - x0) as u32,
+                label.3,
+            );
+        }
+        push(
+            rects.diamond_l,
+            bx - rects.diamond_l.2 as i32,
+            by + 4,
+            rects.diamond_l.2,
+            rects.diamond_l.3,
+        );
+        push(
+            rects.diamond_r,
+            bx + body_w,
+            by + 4,
+            rects.diamond_r.2,
+            rects.diamond_r.3,
+        );
+        out
+    }
+
     /// The direction chips on their slide from or to seat A, off the right
-    /// edge, for the widescreen UI layout: each chip's own of `draws` (the
-    /// screen's, as [`arts_input_chrome_draws`] built them). Empty once they
-    /// stand on their seats.
+    /// edge, for the widescreen UI layout: each chip's own draws, not the
+    /// bar's under it nor a pennant crossing it. Empty once they stand on
+    /// their seats.
     pub fn chip_glides(
         &self,
         rects: &ArtsInputAtlasRects,
-        draws: &[SpriteDraw],
         stage_origin: (i32, i32),
         stage_scale: u32,
     ) -> Vec<crate::ui_layout::Glide> {
-        use crate::ui_layout::{Glide, SideSlide, draws_in};
+        use crate::ui_layout::{Glide, SideSlide, glide_members};
         if !self.chips_visible() {
             return Vec::new();
         }
@@ -676,10 +766,9 @@ impl ArtsInputFrame<'_> {
                     / 2;
                 let off = CHIP_SEAT_A_X[dir.seat_slot()] - shift - rest_x;
                 let side = SideSlide::new([rest[0], rest[0] + rest[2]], dx, off)?;
-                let drawn = [rest[0] + dx, rest[1], rest[2], rest[3]];
                 Some(Glide::sliding(
                     rest,
-                    draws_in(draws, drawn, stage_origin, stage_scale),
+                    glide_members(&self.chip_draws(rects, dir, stage_origin, stage_scale)),
                     Some(side),
                 ))
             })
@@ -881,89 +970,29 @@ pub fn arts_input_chrome_draws(
             ChipDirection::Right,
             ChipDirection::Low,
         ] {
-            // Cost-shifted seat and cost-sized body: the one place the cost
-            // geometry branches per direction.
-            let (bx, by) = frame.chip_anchor(dir);
-            let body_w = frame.chip_w(dir);
-            let cap_l_w = rects.chip_cap_l.2 as i32;
-            push(
-                rects.chip_cap_l,
-                bx - cap_l_w,
-                by,
-                rects.chip_cap_l.2,
-                rects.chip_cap_l.3,
-            );
-            // The body is tiled, not stretched: retail lays the 24-wide
-            // cell down from the body's left edge and clips the last one
-            // (`arts_list_vahn_page2`'s 48-wide `Arms` chip is two whole
-            // `uv (215, 96)` sprites, `arts_bar_offclass_gala_nail`'s 36-wide
-            // one a whole cell and a 12-wide one).
-            let tile = rects.chip_body.2 as i32;
-            let mut x = 0;
-            while x < body_w && tile > 0 {
-                let w = tile.min(body_w - x);
-                push(
-                    (
-                        rects.chip_body.0,
-                        rects.chip_body.1,
-                        w as u32,
-                        rects.chip_body.3,
-                    ),
-                    bx + x,
-                    by,
-                    w as u32,
-                    rects.chip_body.3,
-                );
-                x += w;
-            }
-            push(
-                rects.chip_cap_r,
-                bx + body_w,
-                by,
-                rects.chip_cap_r.2,
-                rects.chip_cap_r.3,
-            );
-            let label = frame.chip_label(rects, dir);
-            for (t, x0, x1) in label_strip_columns(body_w) {
-                push(
-                    (label.0 + t, label.1, 1, label.3),
-                    bx + x0,
-                    by + 4,
-                    (x1 - x0) as u32,
-                    label.3,
-                );
-            }
-            push(
-                rects.diamond_l,
-                bx - rects.diamond_l.2 as i32,
-                by + 4,
-                rects.diamond_l.2,
-                rects.diamond_l.3,
-            );
-            push(
-                rects.diamond_r,
-                bx + body_w,
-                by + 4,
-                rects.diamond_r.2,
-                rects.diamond_r.3,
-            );
+            out.extend(frame.chip_draws(rects, dir, stage_origin, stage_scale));
         }
         // The glyph comes and goes with the menu SM's dispatch: no state arm
         // runs while the chips are still sliding in
         // (`engine-battle-hud::battle_chip_dpad_visible`).
         if frame.dpad && frame.phase == ArtsInputScreen::Entering {
-            push(
-                rects.dpad,
-                DPAD_SEAT.0,
-                DPAD_SEAT.1,
-                DPAD_SIZE.0,
-                DPAD_SIZE.1,
-            );
             // The glyph is a `POLY_FT4` run `uv 0..16` over fifteen pixels
             // (`ui_tint::ALPHA_WALKED_QUAD`).
-            if let Some(d) = out.last_mut() {
-                d.color[3] = legaia_render_kernels::ui_tint::ALPHA_WALKED_QUAD;
-            }
+            out.push(SpriteDraw {
+                dst: (
+                    stage_origin.0 + DPAD_SEAT.0 * scale as i32,
+                    stage_origin.1 + DPAD_SEAT.1 * scale as i32,
+                    DPAD_SIZE.0 * scale,
+                    DPAD_SIZE.1 * scale,
+                ),
+                src: rects.dpad,
+                color: [
+                    1.0,
+                    1.0,
+                    1.0,
+                    legaia_render_kernels::ui_tint::ALPHA_WALKED_QUAD,
+                ],
+            });
         }
     }
 

@@ -897,6 +897,22 @@ pub fn gold_shop_screen(
     let (recip_text, recip_marks) = recipient_window_draws(inputs);
     win.texts.extend(recip_text);
     win.marks.extend(recip_marks);
+    // On a press frame the phase has moved on and its windows have not been
+    // opened yet: what a painter puts in one of those waits for it. Drawn
+    // there, the sell list's item line stood on the bare screen for a frame.
+    let holds = |ids: &[usize], x: i32, y: i32| {
+        ids.iter().any(|&id| {
+            let (wx, wy, ww, wh) = ctx.rects.frame_rect(id);
+            (wx..wx + ww).contains(&x) && (wy..wy + wh).contains(&y)
+        })
+    };
+    let coming: Vec<usize> = legaia_engine_menus::shop::shop_screen_windows(phase, false)
+        .into_iter()
+        .filter(|id| !windows.contains(id))
+        .collect();
+    let early = |x: i32, y: i32| holds(&coming, x, y) && !holds(&windows, x, y);
+    win.texts
+        .retain(|t| !early(t.dst.0 + t.dst.2 as i32 / 2, t.dst.1 + t.dst.3 as i32 / 2));
     // Every shop hand is kind `0` of `FUN_8002B994`: the picker's and the
     // list's in mode `1` while their window has the pad (the cursor word's
     // `0x1000` bit clear), the painters' in the mode each call passes. One

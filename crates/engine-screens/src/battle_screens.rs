@@ -666,7 +666,7 @@ fn cluster_keys(
         ChipPhase::CommitConfirm => [0x10, 0x13, 0xFF, 0xFF],
     };
     let mut out = records.map(|r| keys.key(r));
-    if let Some((chip, _)) = bh::battle_trail_return_offset(w, font)
+    if let Some((chip, _, _)) = bh::battle_trail_return_offset(w, font)
         && let Some(k) = out.get_mut(chip)
     {
         *k = keys.key(0x0C);
@@ -925,7 +925,7 @@ fn arts_input_layer(
         origin,
         scale,
     );
-    let mut glides = frame.chip_glides(&ai::ArtsInputAtlasRects::BAKED, &out, origin, scale);
+    let mut glides = frame.chip_glides(&ai::ArtsInputAtlasRects::BAKED, origin, scale);
     // The Rot stamp over each direction the caster's rotted limbs refuse, on
     // top of the chips (retail draws it right after the D-pad glyph).
     if let Some(rot) = chrome.and_then(|r| r.battle).and_then(|b| b.rot_stamp) {
@@ -1128,7 +1128,7 @@ fn command_chip_text(
 /// trail onto the ring among them ([`bh::battle_trail_return_offset`]).
 fn ring_chip_offsets(w: &World, font: &legaia_font::Font) -> [(i32, i32); 4] {
     let mut out = bh::battle_chip_offsets(w);
-    if let Some((chip, o)) = bh::battle_trail_return_offset(w, font)
+    if let Some((chip, o, _)) = bh::battle_trail_return_offset(w, font)
         && let Some(slot) = out.get_mut(chip)
     {
         *slot = o;
@@ -1296,8 +1296,8 @@ fn with_battle_glides(
     }
 }
 
-/// The command chips sliding from or to their seats past the stage's sides:
-/// the cluster that is up and the one a sub-draw step is sending off.
+/// The command chips, a piece each: the cluster that is up and the one a
+/// sub-draw step is sending off.
 fn chip_glides(
     inputs: &BattleScreenInputs<'_>,
     origin: (i32, i32),
@@ -1310,29 +1310,12 @@ fn chip_glides(
     }
     let mut glides = Vec::new();
     let slides = bh::battle_chip_slides(w);
-    if slides.iter().any(|s| s.off != 0)
-        && let Some((chips, cursor, phase)) = crate::battle_command::battle_command_menu_chips(w)
-    {
+    if let Some((chips, cursor, phase)) = crate::battle_command::battle_command_menu_chips(w) {
         let views = bcu::command_chip_views(&chips);
-        let mut draws = Vec::new();
+        let (mut draws, mut runs) = (Vec::new(), StackRuns::default());
         let keys = RecordKeys::default();
-        command_chip_sprites(
-            inputs,
-            &keys,
-            &mut draws,
-            &mut StackRuns::default(),
-            origin,
-            scale,
-        );
-        command_chip_text(
-            w,
-            inputs.font,
-            &keys,
-            &mut draws,
-            &mut StackRuns::default(),
-            origin,
-            scale,
-        );
+        command_chip_sprites(inputs, &keys, &mut draws, &mut runs, origin, scale);
+        command_chip_text(w, inputs.font, &keys, &mut draws, &mut runs, origin, scale);
         let offsets = ring_chip_offsets(w, inputs.font);
         // The chosen arm's chip comes back from the trail, on the stage the
         // whole way.
@@ -1343,7 +1326,7 @@ fn chip_glides(
                 0
             }
         });
-        glides.extend(bcu::chip_side_glides(
+        glides.extend(bcu::chip_glides(
             &bcu::BattleCommandMenuFrame {
                 chips: &views,
                 cursor,
@@ -1353,7 +1336,9 @@ fn chip_glides(
                 dpad: false,
             },
             off,
+            bh::battle_trail_return_offset(w, inputs.font).map(|(chip, _, from)| (chip, from)),
             &draws,
+            &runs,
             origin,
             scale,
         ));
@@ -1363,26 +1348,11 @@ fn chip_glides(
             crate::battle_command::battle_leaving_menu_chips(w)
     {
         let views = bcu::command_chip_views(&chips);
-        let mut draws = Vec::new();
+        let (mut draws, mut runs) = (Vec::new(), StackRuns::default());
         let keys = RecordKeys::default();
-        leaving_chip_sprites(
-            inputs,
-            &keys,
-            &mut draws,
-            &mut StackRuns::default(),
-            origin,
-            scale,
-        );
-        leaving_chip_text(
-            w,
-            inputs.font,
-            &keys,
-            &mut draws,
-            &mut StackRuns::default(),
-            origin,
-            scale,
-        );
-        glides.extend(bcu::chip_side_glides(
+        leaving_chip_sprites(inputs, &keys, &mut draws, &mut runs, origin, scale);
+        leaving_chip_text(w, inputs.font, &keys, &mut draws, &mut runs, origin, scale);
+        glides.extend(bcu::chip_glides(
             &bcu::BattleCommandMenuFrame {
                 chips: &views,
                 cursor,
@@ -1392,7 +1362,9 @@ fn chip_glides(
                 dpad: false,
             },
             leaving.off,
+            None,
             &draws,
+            &runs,
             origin,
             scale,
         ));

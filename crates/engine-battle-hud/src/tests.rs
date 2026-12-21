@@ -1342,7 +1342,10 @@ fn the_chosen_arm_flies_back_from_the_trail_onto_the_ring() {
     let (_, name) = battle_active_actor(&w).expect("the ring's plaque");
     let trail = (font.layout_ascii(&name).advance_x as i32 + 0x54, 14);
     let start = (trail.0 - 204, trail.1 - 34);
-    assert_eq!(battle_trail_return_offset(&w, &font), Some((0, start)));
+    assert_eq!(
+        battle_trail_return_offset(&w, &font),
+        Some((0, start, start))
+    );
     // The arm the chip stands in for draws nowhere else.
     assert_eq!(battle_chip_offsets(&w)[0], (0, 0));
     assert_eq!(battle_chip_offsets(&w)[1], (168, 0));
@@ -1351,7 +1354,7 @@ fn the_chosen_arm_flies_back_from_the_trail_onto_the_ring() {
     }
     assert_eq!(
         battle_trail_return_offset(&w, &font),
-        Some((0, (start.0 - start.0 / 2, start.1 - start.1 / 2)))
+        Some((0, (start.0 - start.0 / 2, start.1 - start.1 / 2), start))
     );
     for _ in 0..8 {
         w.battle.step_action_plate_glides();

@@ -38,6 +38,8 @@ use legaia_engine_camera::widescreen::UiLayoutPreset;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+pub mod audit;
+
 /// The stage the builders lay out in.
 const STAGE_W: f32 = 320.0;
 const STAGE_H: f32 = 240.0;
@@ -271,6 +273,12 @@ pub struct GroupRules {
     /// Off for a group whose elements slide in from past the stage's edge
     /// (the battle HUD), which would drop it for its glides.
     pub fit_height: bool,
+    /// Drop the group's scale, every rule at once, on a frame the stage's
+    /// whole width does not fit at it (an upright picture). For a group whose
+    /// windows reach the stage's sides: the battle HUD's bar and trail are cut
+    /// at the picture's edge otherwise, and windows held inside it one by one
+    /// (the roster panels, the pause menu's columns) stand over each other.
+    pub fit_width: bool,
 }
 
 /// A preset's rules, per group. Deserialisable, so a layout can be written
@@ -380,6 +388,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
     let battle = GroupRules {
         join: Join::Overlap,
         fit_height: false,
+        fit_width: true,
         rules: vec![
             // The message banner (a Seru absorbed, a magic level up): one
             // frame across the top row, named by the HUD builder
@@ -388,6 +397,15 @@ fn wide_spec(k: f32) -> LayoutSpec {
             // that wide or tall: left to the rules below, its left half rode
             // the trail to the frame's left edge and its right half the
             // target plaque to the right.
+            // A window named as spanning the stage's top row
+            // ([`Glide::spanning`]): the sparring tutorial's prompts and
+            // Koru's strip, on the trail's seat as in retail. Against the
+            // frame's top margin and to its left, since at a scale the item
+            // window beside it comes up by more rows than it stands clear of
+            // the prompt in retail.
+            LayoutRule::named("prompt", [-FAR, -FAR, 2 * FAR, FAR + 30], Left, Top, k)
+                .min(STAGE_W as i32, 24)
+                .snap(SAFE_MARGIN as i32),
             LayoutRule::named("banner", [-FAR, -FAR, 2 * FAR, FAR + 30], Centre, Top, k)
                 .min(BANNER_MIN_W, 24)
                 .keep([8, 4, 296, 28]),
@@ -447,6 +465,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
     let field_hud = GroupRules {
         join: Join::Touch,
         fit_height: false,
+        fit_width: false,
         rules: vec![
             // The readout's member plates, spread like the battle panels; the
             // row drops to the bottom while the player stands under it.
@@ -461,6 +480,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
     let dialogue = GroupRules {
         join: Join::Touch,
         fit_height: false,
+        fit_width: false,
         rules: vec![
             // Windows in the top half grow down from the top edge, windows in
             // the bottom half up from the bottom, so a box and its choice window
@@ -486,6 +506,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
     let menu = GroupRules {
         join: Join::Touch,
         fit_height: true,
+        fit_width: true,
         rules: vec![
             // Claimed by a centre near the stage's: a widened list window
             // (`MenuRects::with_list_columns`) is as wide but stands in the
@@ -529,6 +550,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
         join: Join::Touch,
         rules: menu.rules.clone(),
         fit_height: true,
+        fit_width: true,
     };
     // The save screen is one composition - the slot pills, the hand, the
     // card's block grid and the slot panel point at each other across the
@@ -542,6 +564,7 @@ fn wide_spec(k: f32) -> LayoutSpec {
     let save = GroupRules {
         join: Join::Touch,
         fit_height: true,
+        fit_width: true,
         rules: vec![
             LayoutRule::named(
                 "composition",
@@ -989,9 +1012,17 @@ impl Glide {
         }
     }
 
+    /// This glide for the draws of `text` and `sprites`.
+    pub(crate) fn of(self, text: &[TextDraw], sprites: &[TextDraw]) -> Self {
+        Self {
+            members: glide_members(text.iter().chain(sprites)),
+            ..self
+        }
+    }
+
     /// A framed window that stands still at stage rows `y..y + h`, held whole
-    /// about the frame's centre column whatever its width: the rule its rows
-    /// fall under claims it as a window spanning the stage.
+    /// whatever its width: the rule its rows fall under claims it as a window
+    /// spanning the stage.
     ///
     /// For a window sized to its text (the sparring prompts, Koru's strip).
     /// Its frame's runs and its glyphs abut rather than overlap, so joined
@@ -1043,8 +1074,10 @@ pub fn apply_glides(
     if preset == UiLayoutPreset::Original {
         return;
     }
-    with_spec(preset, |spec| {
-        apply_glides_spec(spec, group, frame, layers, glides)
+    audit::observe(group, frame, layers, glides, &[], |layers| {
+        with_spec(preset, |spec| {
+            apply_glides_spec(spec, group, frame, layers, glides)
+        })
     });
 }
 
@@ -1111,6 +1144,30 @@ pub fn apply_spec(
     apply_glides_spec(spec, group, frame, layers, &[]);
 }
 
+/// `rules` on `frame`: without their scale, and with the pull each asks for
+/// then, where a [`GroupRules::fit_width`] group's stage does not fit the
+/// picture's width at it.
+fn fitted<'a>(
+    rules: &'a [LayoutRule],
+    fit_width: bool,
+    frame: &LayoutFrame,
+) -> std::borrow::Cow<'a, [LayoutRule]> {
+    let width = frame.bounds[2] - frame.bounds[0];
+    let too_wide =
+        |r: &LayoutRule| STAGE_W * step_scale(frame.scale, r.scale) / frame.scale as f32 > width;
+    if !fit_width || !rules.iter().any(too_wide) {
+        return rules.into();
+    }
+    rules
+        .iter()
+        .map(|r| LayoutRule {
+            scale: r.scale.min(1.0),
+            pull: r.pull_unscaled.unwrap_or(r.pull),
+            ..r.clone()
+        })
+        .collect()
+}
+
 /// [`apply_glides`] with an explicit spec.
 pub fn apply_glides_spec(
     spec: &LayoutSpec,
@@ -1123,11 +1180,13 @@ pub fn apply_glides_spec(
         join,
         rules,
         fit_height,
+        fit_width,
     } = spec.group(group);
     let touch = *join == Join::Touch;
     if rules.is_empty() || !frame.is_wide() {
         return;
     }
+    let rules = &*fitted(rules, *fit_width, frame);
     let items = stage_items(frame, layers);
     if items.is_empty() {
         return;
@@ -1320,8 +1379,10 @@ pub fn apply_windows(
     if preset == UiLayoutPreset::Original {
         return;
     }
-    with_spec(preset, |spec| {
-        apply_windows_spec(spec, group, frame, layers, Measure::default(), windows)
+    audit::observe(group, frame, layers, &[], windows, |layers| {
+        with_spec(preset, |spec| {
+            apply_windows_spec(spec, group, frame, layers, Measure::default(), windows)
+        })
     });
 }
 
@@ -1449,8 +1510,10 @@ pub fn apply_windows_measured(
     if preset == UiLayoutPreset::Original {
         return;
     }
-    with_spec(preset, |spec| {
-        apply_windows_spec(spec, group, frame, layers, measure, windows)
+    audit::observe(group, frame, layers, &[], windows, |layers| {
+        with_spec(preset, |spec| {
+            apply_windows_spec(spec, group, frame, layers, measure, windows)
+        })
     });
 }
 
@@ -1476,8 +1539,14 @@ pub fn apply_windows_spec(
     measure: Measure<'_>,
     windows: &[WindowElement],
 ) {
-    let rules = &spec.group(group).rules;
-    let fit_height = spec.group(group).fit_height;
+    let GroupRules {
+        rules,
+        fit_height,
+        fit_width,
+        ..
+    } = spec.group(group);
+    let fit_height = *fit_height;
+    let rules = &*fitted(rules, *fit_width, frame);
     if rules.is_empty() || !frame.is_wide() {
         return;
     }
@@ -1892,7 +1961,7 @@ fn place(
             let dst = rules.iter().position(|r| r.claims(to))?;
             for (ri, b) in [(src, from), (dst, to)] {
                 let b = stage_part(b, clamp_columns);
-                if g.side.is_some() {
+                if g.side.is_some() || g.from == g.to {
                     // It counts where it rests, so the rule stands on the
                     // slide where it does once the piece has landed.
                     rule_bounds[ri] = Some(union(rule_bounds[ri], b));
@@ -2343,7 +2412,7 @@ pub fn windows_fit(
             side: None,
         })
         .collect();
-    apply_windows(preset, group, frame, &mut [&mut draws], &windows);
+    audit::unseen(|| apply_windows(preset, group, frame, &mut [&mut draws], &windows));
     let mut placed: Vec<Option<[i32; 4]>> = vec![None; rects.len()];
     for (d, &i) in draws.iter().zip(&owner) {
         let r = [

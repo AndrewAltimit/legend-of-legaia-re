@@ -242,19 +242,22 @@ pub fn battle_third_tab_glide(
 /// PORT: FUN_801D388C (`0x801D3948..0x801D3A0C`)
 pub const TRAIL_TAB_X_PAST_NAME: i32 = 0x54;
 
+/// An offset from a seat, stage pixels.
+type SeatOffset = (i32, i32);
+
 /// The chosen arm's chip on its way back from the breadcrumb trail onto its
 /// ring seat: steps 6, 8, `0xA`, `0x2B` and `0x31` raise record `0x0C` /
 /// `0x0D` / `0x0E` in mode `1` - on seat B, the trail, gliding to seat A,
 /// the arm's own ring seat - and leave the arm's ring record out, so the
 /// chip that lands is the arm. As `(ring chip index, offset from the arm's
-/// seat this frame)`; the trail seat is the plaque name's measure past
-/// [`TRAIL_TAB_X_PAST_NAME`].
+/// seat this frame, the trail seat's offset from it)`; the trail seat is the
+/// plaque name's measure past [`TRAIL_TAB_X_PAST_NAME`].
 ///
 /// REF: FUN_801D388C, FUN_801D8DE8
 pub fn battle_trail_return_offset(
     world: &legaia_engine_core::world::World,
     font: &legaia_font::Font,
-) -> Option<(usize, (i32, i32))> {
+) -> Option<(usize, SeatOffset, SeatOffset)> {
     let (chip, (m, e, t)) = [0x0C, 0x0D, 0x0E]
         .into_iter()
         .enumerate()
@@ -269,5 +272,6 @@ pub fn battle_trail_return_offset(
         ..m
     };
     let (x, y) = path.at(e, t);
-    Some((chip, (x - m.to.0, y - m.to.1)))
+    let off = |(x, y): (i32, i32)| (x - m.to.0, y - m.to.1);
+    Some((chip, off((x, y)), off(path.from)))
 }
