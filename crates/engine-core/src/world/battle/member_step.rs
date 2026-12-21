@@ -51,6 +51,11 @@ impl World {
     /// REF: FUN_801D388C (case `0x21`, `0x801D4750`)
     pub(in crate::world) fn reselect_battle_commands(&mut self, actor: u8) {
         let party_count = self.party.party_count.clamp(1, 3);
+        // The sparring lesson counts an action that ran, not a commit taken
+        // back: retail bumps it from the action SM (`case 0xFF`).
+        if let Some(tut) = self.battle.tutorial.as_mut() {
+            tut.pending_advance = false;
+        }
         self.step_member_cursor_back(party_count, actor, false);
     }
 

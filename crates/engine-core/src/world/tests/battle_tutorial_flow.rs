@@ -1314,3 +1314,27 @@ fn a_refused_choice_stands_under_its_prompt_and_is_cancelled() {
         }
     }
 }
+
+/// An accepted choice taken back on the commit screen is not a lesson done:
+/// `Reselect` and a step back to the round prompt leave the lesson where it
+/// was, and the choice made again still completes it.
+#[test]
+fn a_reselected_choice_does_not_finish_the_lesson() {
+    use legaia_engine_system::input::PadButton::*;
+    let mut w = solo_spar(TutorialLesson::Attacks);
+    let lesson = |w: &World| w.battle.battle_tutorial_lesson();
+    for round in 0..2 {
+        for b in [Left, Left, Left, Cross] {
+            press(&mut w, b);
+        }
+        assert_eq!(w.battle.flow, BattleFlowState::CommitBegin, "{round}");
+        assert!(w.battle.tutorial.as_ref().unwrap().pending_advance);
+        if round == 0 {
+            press(&mut w, Circle);
+            assert_eq!(w.battle.flow, BattleFlowState::CategoryMenu);
+            press(&mut w, Circle);
+            assert_eq!(w.battle.flow, BattleFlowState::TurnPrompt);
+            assert_eq!(lesson(&w), Some(TutorialLesson::Attacks));
+        }
+    }
+}
