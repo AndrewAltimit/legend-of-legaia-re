@@ -81,59 +81,43 @@ fn sprite_uv(uv: vec2<f32>, alpha: f32) -> vec2<f32> {
 // 4.5 pixels a texel draws columns four and five wide by turns; averaged,
 // every texel keeps its width and only the pixel on a boundary mixes. The
 // quad's own texels bound it, so a glyph packed beside it never bleeds in.
-struct Box {
-    a: vec2<f32>,
-    b: vec2<f32>,
-    w: vec2<f32>,
-};
-fn texel_box(uv: vec2<f32>, texels: vec4<f32>, step: vec2<f32>) -> Box {
-    let p = uv * vec2<f32>(textureDimensions(t_atlas));
+//
+// `nearest` is the texel the pixel samples unfiltered, the answer for a quad
+// that is not magnified and for a pixel inside one texel. The average is
+// weighted by alpha, so a transparent texel lends the edge no colour. It is
+// taken before the tint: the tint once a pixel, not once a texel, is what
+// keeps the pipelines quick to build on a first start.
+fn boxed_texel(nearest: vec4<f32>, uv: vec2<f32>, texels: vec4<f32>) -> vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(t_atlas));
+    let step = fwidth(uv) * dims;
+    if PSX_BLEND != 0u || texels.z <= texels.x || any(step <= vec2<f32>(0.0)) || any(step >= vec2<f32>(1.0)) {
+        return nearest;
+    }
+    let hi = uv * dims + 0.5 * step;
+    let b = floor(hi);
+    let w = clamp((hi - b) / step, vec2<f32>(0.0), vec2<f32>(1.0));
+    let first = floor(uv * dims - 0.5 * step);
+    if all(first == b) {
+        return nearest;
+    }
     let last = texels.zw - vec2<f32>(1.0);
-    var o: Box;
-    o.a = floor(p - 0.5 * step);
-    o.b = floor(p + 0.5 * step);
-    o.w = select(vec2<f32>(0.0), clamp((p + 0.5 * step - o.b) / step, vec2<f32>(0.0), vec2<f32>(1.0)), o.b > o.a);
-    o.a = clamp(o.a, texels.xy, last);
-    o.b = clamp(o.b, texels.xy, last);
-    return o;
-}
-fn box_weight(b: Box, i: u32) -> f32 {
-    let x = select(1.0 - b.w.x, b.w.x, (i & 1u) != 0u);
-    let y = select(1.0 - b.w.y, b.w.y, (i & 2u) != 0u);
-    return x * y;
-}
-fn box_texel(b: Box, i: u32) -> vec4<f32> {
-    let at = vec2<f32>(select(b.a.x, b.b.x, (i & 1u) != 0u), select(b.a.y, b.b.y, (i & 2u) != 0u));
-    return textureLoad(t_atlas, vec2<i32>(at), 0);
-}
-// Texels a frame pixel steps, and whether the quad is box-filtered: only a
-// magnified one is.
-fn texel_step(uv: vec2<f32>) -> vec2<f32> {
-    return fwidth(uv) * vec2<f32>(textureDimensions(t_atlas));
-}
-fn boxed(texels: vec4<f32>, step: vec2<f32>) -> bool {
-    return texels.z > texels.x && all(step > vec2<f32>(0.0)) && all(step < vec2<f32>(1.0));
+    let p = vec2<i32>(clamp(first, texels.xy, last));
+    let q = vec2<i32>(clamp(b, texels.xy, last));
+    let t00 = textureLoad(t_atlas, p, 0);
+    let t10 = textureLoad(t_atlas, vec2<i32>(q.x, p.y), 0);
+    let t01 = textureLoad(t_atlas, vec2<i32>(p.x, q.y), 0);
+    let t11 = textureLoad(t_atlas, q, 0);
+    let k = vec4<f32>((1.0 - w.x) * (1.0 - w.y), w.x * (1.0 - w.y), (1.0 - w.x) * w.y, w.x * w.y)
+        * vec4<f32>(t00.a, t10.a, t01.a, t11.a);
+    let a = k.x + k.y + k.z + k.w;
+    let rgb = t00.rgb * k.x + t10.rgb * k.y + t01.rgb * k.z + t11.rgb * k.w;
+    return vec4<f32>(rgb / max(a, 1e-5), a);
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
-    let step = texel_step(in.uv);
-    if !boxed(in.texels, step) {
-        return shade(in, texel);
-    }
-    // Each texel is tinted by the console's rule first, then averaged by the
-    // light it puts on the frame.
-    let b = texel_box(in.uv, in.texels, step);
-    var sum = vec4<f32>(0.0);
-    for (var i = 0u; i < 4u; i = i + 1u) {
-        let c = shade(in, box_texel(b, i));
-        sum = sum + vec4<f32>(c.rgb * c.a, c.a) * box_weight(b, i);
-    }
-    return vec4<f32>(sum.rgb / max(sum.a, 1e-5), sum.a);
-}
-
-fn shade(in: VsOut, texel: vec4<f32>) -> vec4<f32> {
+    let nearest = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
+    let texel = boxed_texel(nearest, in.uv, in.texels);
     if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
         return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
     }
@@ -222,24 +206,10 @@ fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
 // atlas alpha is zero is PSX colour 0x0000 - never drawn - so it discards.
 // The tint's alpha plays no part: the equation carries the blend.
 fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
-    let step = texel_step(in.uv);
-    if PSX_BLEND == 0u && boxed(in.texels, step) {
-        // The mode's equation has no coverage to give, so the drawn texels
-        // hold the pixel when they cover half of it.
-        let b = texel_box(in.uv, in.texels, step);
-        var sum = vec4<f32>(0.0);
-        for (var i = 0u; i < 4u; i = i + 1u) {
-            let t = box_texel(b, i);
-            if t.a >= 0.5 {
-                sum = sum + vec4<f32>(ui_tint(t, in.color.rgb, UI_QUANTIZE).rgb, 1.0) * box_weight(b, i);
-            }
-        }
-        if sum.a < 0.5 {
-            discard;
-        }
-        return vec4<f32>(sum.rgb / sum.a * psx_blend_scale(mode), 1.0);
-    }
+    let nearest = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
+    // The mode's equation has no coverage to give, so an averaged pixel draws
+    // when the drawn texels cover half of it.
+    let texel = boxed_texel(nearest, in.uv, in.texels);
     if (texel.a < 0.5) {
         discard;
     }
