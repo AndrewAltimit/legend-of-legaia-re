@@ -41,8 +41,6 @@ pub const LEAF_CONSOLE_DELTA: [[i64; 3]; 10] = [
 
 /// A term's console cycles in thousandths of its PCSX-Redux ones.
 pub mod milli {
-    /// `FUN_80043390`'s calls (`949`) and groups (`912`).
-    pub const DISPATCH: u64 = 930;
     /// `FUN_80048A08`.
     pub const DRAWS: u64 = 1005;
     /// `FUN_8004998C`.
@@ -74,15 +72,94 @@ pub mod milli {
     pub const CHILD_DRAW: u64 = 809;
     /// `FUN_8004DA00`.
     pub const HUD: u64 = 1038;
-    /// `FUN_80016444`, `FUN_80025EEC` and the pacer `FUN_80016B6C` up to its
-    /// `VSync(1)`: the window less every other routine, `20_500` cycles on
-    /// this clock against `12_750` over some three hundred passes of four
-    /// Mednafen RAM films (half of them within `500`). The pacer is most of
-    /// it, cold code and I/O writes once a frame.
-    pub const BASE: u64 = 1608;
     /// The `"ME"` reader ([`crate::frame_clock::ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`]
     /// over its PCSX-Redux rate).
     pub const EXTRA: u64 = 512;
+}
+
+/// What a primitive's loop pass saves on this clock beside its leaf's delta:
+/// the back edge, a `bgtz` and its delay slot out of the cache, at a cycle
+/// each where PCSX-Redux charges two.
+pub const BACK_EDGE_CONSOLE_SAVED: u64 = 2;
+
+/// The dispatcher `FUN_80043390` on this clock: a call with its groups, and
+/// more for each group whose leaf shares the dispatcher's lines of the 4 KiB
+/// instruction cache. Bank 1's leaves of kinds 18 and 19 (`0x800453BC..`,
+/// `0x80045584..`) fall on the lines of `0x80043390..0x80043620`, so the
+/// group head is fetched again behind each; bank 2's do not. Over `241`
+/// passes of three Mednafen RAM films in the interpreter, back edges out, the
+/// two read a frame's dispatch to `249` cycles rms of a mean `32_500`. A
+/// group that evicts nothing cannot be told from its call there: two go with
+/// every call.
+pub const DISPATCH_CONSOLE_CYCLES: (u64, u64) = (428, 109);
+
+/// `FUN_80016444`, `FUN_80025EEC` and the pacer `FUN_80016B6C` up to its
+/// `VSync(1)` on this clock: the window less every other routine, at the
+/// median of the same `241` passes (`22_100`, `21_400` and `18_500` by film).
+/// The pacer is most of it, cold code and I/O writes once a frame.
+pub const FRAME_BASE_CONSOLE_CYCLES: u64 = 21_400;
+
+/// One poll of the acting member's walk onto the edge of its reach
+/// (`FUN_8004AD80` `0x8004BF7C..0x8004C118`: the range law `FUN_8004E2F0`, the
+/// bearing `FUN_80019B28` and the step). Seven commits of `4` to `34` polls in
+/// the interpreter: `503` a poll over `1150` a commit, to `30` cycles
+/// (PCSX-Redux's clock `504` over `310`).
+///
+/// REF: FUN_8004AD80, FUN_8004E2F0, FUN_80019B28
+pub const REACH_SNAP_POLL_CYCLES: u64 = 503;
+
+/// The action seed's arm (`0x0C`) over the driver's usual pass, its queue
+/// builder left out ([`gc::QUEUE_BUILD_CONSOLE_CYCLES`]): the name and target
+/// plaques `FUN_801E6D84` raises, each string measured glyph by glyph
+/// (`FUN_80035F04`, `15_900` cycles in all), and the arm's own cold code. The
+/// driver runs `35_341` cycles on the seed of Noa's string against `17_126`
+/// on the passes behind it. Vahn's seed, the round's first, also draws the
+/// command window's last frame, `3_500` more.
+///
+/// REF: FUN_801E295C, FUN_801E6D84
+pub const SEED_ARM_CYCLES: u64 = 18_200;
+
+/// A part's seating on this clock, for a pricing that counts no births
+/// ([`gc::PART_SPAWN_CYCLES`] at this clock's rate: a burst's thirteen parts
+/// cost `29_100` cycles over a tick on eight strikes).
+///
+/// REF: FUN_80021B04, FUN_80023070
+pub const PART_BIRTH_CYCLES: u64 = 2237;
+
+/// What a sector of a data read costs the pass it lands in on this clock: its
+/// data-ready interrupt into the read poller `FUN_8003EF14` and the transfer
+/// of its `2048` bytes, which the CPU stands out. Mednafen's CPU word over the
+/// interpreter's on `23` passes that a side-band slot streams through (Noa's
+/// Done band and Theeder's opening, two films) grows `5.5` hblanks a sector
+/// that lands inside the pass's own work, from nothing (`.07`).
+///
+/// REF: FUN_8005DAB0, FUN_8003EF14
+pub const READ_SECTOR_CYCLES: u64 = 11_840;
+
+/// `price` with the sectors of a side-band slot that land inside the pass, the
+/// slot's `first` sector so many cycles past the pass's start: each lengthens
+/// the pass, which can bring the next one in.
+pub fn with_read_sectors(price: u16, first: i64) -> u16 {
+    let mut sectors = 0;
+    loop {
+        let longer = with_added_work(price, hblanks(sectors * READ_SECTOR_CYCLES));
+        let span = u64::from(longer) * CYCLES_PER_HBLANK_X10 / 10;
+        let landed = gc::side_band_sectors_in(first, span);
+        if landed <= sectors {
+            return longer;
+        }
+        sectors = landed;
+    }
+}
+
+/// `cycles` of this clock in whole hblanks.
+pub const fn hblanks(cycles: u64) -> u16 {
+    let h = (cycles * 10 + CYCLES_PER_HBLANK_X10 / 2) / CYCLES_PER_HBLANK_X10;
+    if h > u16::MAX as u64 {
+        u16::MAX
+    } else {
+        h as u16
+    }
 }
 
 /// Tenths of a hblank a frame's CPU word reads over its work on Mednafen with
@@ -164,9 +241,10 @@ pub fn with_added_work(price: u16, added: u16) -> u16 {
 /// Ten times the CPU cycles of a line (`3412.5` GPU clocks).
 const CYCLES_PER_HBLANK_X10: u64 = 21_526;
 
-/// A census-priced frame's work on the console clock, in cycles, interrupts
-/// out: [`gc::frame_terms`]' terms at their own ratios.
-pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
+/// A census-priced frame's work on the console clock, term by term, in
+/// cycles, interrupts out: [`gc::frame_terms`]' terms at their own ratios, in
+/// [`gc::GroundedTerms::columns`]' order without its interrupts.
+pub fn work_terms(u: &DerivedUnits, w: &GroundedWorld) -> [u64; 14] {
     let t = gc::frame_terms(u, w);
     let delta: i64 = u
         .prims
@@ -176,29 +254,36 @@ pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
         .flat_map(|(n, d)| n.iter().zip(d.iter()))
         .map(|(&n, &d)| i64::from(n) * d)
         .sum();
-    let prims = t.prims.saturating_add_signed(delta);
+    let passes: u64 = u.prims.leaves.iter().flatten().map(|&n| u64::from(n)).sum();
     let draws = u64::from(w.walker.drawn) * u64::from(gc::CHILD_DRAW_CYCLES);
     let sweeps = u64::from(gc::WALKER_CYCLES.0)
         + u64::from(w.walker.live_sweeps.max(1)) * u64::from(gc::WALKER_CYCLES.1);
     let steps = t.walker.saturating_sub(draws + sweeps);
     let shatter = crate::derived_cost::shatter_walk_cycles(u);
-    let scaled = t.dispatch * milli::DISPATCH
-        + t.draws * milli::DRAWS
-        + t.decodes * milli::DECODES
-        + t.builds * milli::BUILDS
-        + t.grid * milli::GRID
-        + t.trails * milli::TRAILS
-        + t.floor.saturating_sub(shatter) * milli::FLOOR
-        + shatter * milli::SHATTER
-        + t.ticks * milli::TICKS
-        + t.lists * milli::LISTS
-        + sweeps * milli::WALKER
-        + steps * milli::CHILD_STEP
-        + draws * milli::CHILD_DRAW
-        + t.hud * milli::HUD
-        + t.base * milli::BASE
-        + t.extra * milli::EXTRA;
-    prims + scaled / 1000
+    [
+        t.prims
+            .saturating_add_signed(delta)
+            .saturating_sub(passes * BACK_EDGE_CONSOLE_SAVED),
+        u64::from(u.objects) * DISPATCH_CONSOLE_CYCLES.0
+            + u64::from(u.prims.evicting_groups) * DISPATCH_CONSOLE_CYCLES.1,
+        t.draws * milli::DRAWS / 1000,
+        t.decodes * milli::DECODES / 1000,
+        t.builds * milli::BUILDS / 1000,
+        t.grid * milli::GRID / 1000,
+        t.trails * milli::TRAILS / 1000,
+        (t.floor.saturating_sub(shatter) * milli::FLOOR + shatter * milli::SHATTER) / 1000,
+        t.ticks * milli::TICKS / 1000,
+        t.lists * milli::LISTS / 1000,
+        (sweeps * milli::WALKER + steps * milli::CHILD_STEP + draws * milli::CHILD_DRAW) / 1000,
+        t.hud * milli::HUD / 1000,
+        FRAME_BASE_CONSOLE_CYCLES,
+        t.extra * milli::EXTRA / 1000,
+    ]
+}
+
+/// The sum of [`work_terms`].
+pub fn work_cycles(u: &DerivedUnits, w: &GroundedWorld) -> u64 {
+    work_terms(u, w).iter().sum()
 }
 
 /// The frame's window on a console's clock, interrupts in, in hblanks: what
@@ -341,6 +426,38 @@ mod tests {
         // A blank no host counts takes the score's mean.
         let mean = with_blanks(4000, &[None; 4]);
         assert_eq!(mean, 4177 + VBLANK_SCORE_MEAN_TENTHS);
+    }
+
+    /// Noa's Done band under a slot: three sectors land inside a pass of `306`
+    /// hblanks whose first is due `160_000` cycles in, and Mednafen reads
+    /// `318` to `326`.
+    #[test]
+    fn a_slots_sectors_lengthen_the_pass_they_land_in() {
+        let period = gc::SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
+        assert_eq!(with_read_sectors(306, 160_000), 306 + 17);
+        assert_eq!(with_read_sectors(306, 160_000 - 4 * period), 306 + 17);
+        // Not started, and over.
+        assert_eq!(with_read_sectors(306, 3 * period + 700_000), 306);
+        assert_eq!(with_read_sectors(306, -33 * period), 306);
+        // Five sectors carry the pass to its second blank, and the `17.7`
+        // hblanks of that handler with them.
+        assert_eq!(with_read_sectors(495, 100_000), 540);
+    }
+
+    /// Bank 1's Gouraud-textured groups cost the dispatcher its cache lines
+    /// and bank 2's do not.
+    #[test]
+    fn a_group_that_evicts_the_dispatcher_costs_more() {
+        let w = GroundedWorld::default();
+        let mut u = DerivedUnits {
+            objects: 56,
+            ..Default::default()
+        };
+        u.prims.groups = 100;
+        let bare = work_terms(&u, &w)[1];
+        u.prims.evicting_groups = 10;
+        assert_eq!(bare, 56 * 428);
+        assert_eq!(work_terms(&u, &w)[1], bare + 1090);
     }
 
     /// Work added to a priced frame takes the handler of a blank it carries

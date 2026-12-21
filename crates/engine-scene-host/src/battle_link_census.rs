@@ -94,6 +94,8 @@ pub struct LinkObject {
     /// The object's primitive groups, each one a pass of the dispatcher's
     /// group head.
     groups: u32,
+    /// Those of kinds 18 and 19.
+    gouraud_textured_groups: u32,
 }
 
 /// A TMD's primitives, object by object, as the census walks them.
@@ -128,6 +130,7 @@ impl LinkMesh {
             let n_vert = o.header.n_vert;
             let mut prims = Vec::new();
             let mut groups = 0;
+            let mut gouraud_textured_groups = 0;
             for g in legaia_tmd::legaia_prims::groups_lenient_iter(
                 raw,
                 o.primitives_byte_offset,
@@ -135,6 +138,7 @@ impl LinkMesh {
             ) {
                 groups += 1;
                 let kind = (g.header.flags >> 1) as u8;
+                gouraud_textured_groups += u32::from(matches!(kind, 18 | 19));
                 for ref p in g.prims() {
                     let idx = p.vertex_indices();
                     if idx.iter().any(|&i| u32::from(i) >= n_vert) {
@@ -162,6 +166,7 @@ impl LinkMesh {
                 verts,
                 prims,
                 groups,
+                gouraud_textured_groups,
             });
         }
         out
@@ -580,6 +585,13 @@ pub(crate) fn tally_retail(
     use legaia_engine_battle_loop::grounded_cost::{LeafPath, leaf_pass_cycles, off_screen_test};
     let mut t = PrimTally {
         groups: obj.groups,
+        // The tessellating bank's leaf (`0x80045BB4`) stands clear of the
+        // dispatcher's lines, as bank 2's do.
+        evicting_groups: if bank2 || split {
+            0
+        } else {
+            obj.gouraud_textured_groups
+        },
         ..Default::default()
     };
     // The census's winding sign against retail's: `Faces::Ccw` keeps a
@@ -1065,6 +1077,7 @@ pub fn battle_link_count(
             units.prims.path_cycles +=
                 SHADOW_COLUMNS * legaia_engine_battle_loop::grounded_cost::KIND4_QUAD_CYCLES;
             units.prims.groups += 1;
+            units.prims.evicting_groups += 1;
             units.objects += 1;
         }
         let drawn = legaia_engine_world_views::battle_draws::battle_drawn_objects(
@@ -1372,6 +1385,7 @@ fn count_effects(
         }
         units.objects += 1;
         units.prims.groups += 1;
+        units.prims.evicting_groups += u32::from(!k.tessellated);
         {
             use legaia_engine_battle_loop::grounded_cost as gc;
             units.prims.path_cycles += if k.tessellated {
@@ -1700,6 +1714,7 @@ mod tests {
                 gpu: PrimGpu::default(),
             }],
             groups: 1,
+            gouraud_textured_groups: 1,
         }
     }
 

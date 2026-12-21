@@ -888,6 +888,7 @@ fn seed_part(p: &SummonPart, record_bytes: &[u8], origin: [i16; 3]) -> Option<Su
         halted_walks: 0,
         walk_reached: false,
         after_walk: false,
+        priced: false,
     })
 }
 

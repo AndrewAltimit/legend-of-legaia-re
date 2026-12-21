@@ -219,6 +219,13 @@ pub fn seeking_read_cycles(from: u32, to: u32, sectors: u32) -> u64 {
         + read_pause_cycles(to + sectors)
 }
 
+/// Cycles from a read's `CdlSetloc` to its first sector on the drive of
+/// [`seeking_read_cycles`]: the read less its `CdlPause` and the sectors
+/// behind the first.
+pub fn seeking_first_sector_cycles(from: u32, to: u32) -> u64 {
+    seeking_read_cycles(from, to, 1).saturating_sub(read_pause_cycles(to))
+}
+
 /// [`seeking_read_cycles`] in thousandths of a console's vsync.
 pub fn seeking_read_vsyncs_milli(from: u32, to: u32, sectors: u32) -> u32 {
     (seeking_read_cycles(from, to, sectors) * 1000 / CONSOLE_VSYNC_CYCLES) as u32

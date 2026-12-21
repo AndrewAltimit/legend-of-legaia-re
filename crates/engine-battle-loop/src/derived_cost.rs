@@ -510,6 +510,10 @@ pub struct PrimTally {
     pub path_cycles: u32,
     /// The primitive groups the dispatcher walked.
     pub groups: u32,
+    /// Those whose leaf evicts the dispatcher from a console's instruction
+    /// cache: kinds 18 and 19 on handler bank 1
+    /// ([`crate::console_cost::DISPATCH_CONSOLE_CYCLES`]).
+    pub evicting_groups: u32,
 }
 
 /// The row of [`LEAF_COSTS`] that runs a primitive of `kind` (the group flags
@@ -530,6 +534,7 @@ impl PrimTally {
         self.near_tris += o.near_tris;
         self.path_cycles += o.path_cycles;
         self.groups += o.groups;
+        self.evicting_groups += o.evicting_groups;
         for (a, b) in self.leaves.iter_mut().zip(o.leaves.iter()) {
             for (x, y) in a.iter_mut().zip(b.iter()) {
                 *x += y;

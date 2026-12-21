@@ -914,7 +914,11 @@ impl World {
             return;
         }
         let forward = self.battle_range_metric(slot as u8, target) != 0;
+        // The loop's polls are the pass's own work: one ahead of it and one a
+        // step (`console_cost::REACH_SNAP_POLL_CYCLES`).
+        self.battle.reach_snap_polls += 1;
         for _ in 0..REACH_SNAP_MAX_STEPS {
+            self.battle.reach_snap_polls += 1;
             let (tx, tz) = self.battle_seat_of(usize::from(target));
             let ms = &self.actors[slot].move_state;
             let facing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(

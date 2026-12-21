@@ -131,6 +131,9 @@ pub struct SummonPartRuntime {
     /// step on that frame, and the walk first reaches it on the next
     /// ([`SummonScene::tick`] skips its part tick once and clears this).
     pub after_walk: bool,
+    /// The battle frame's price has met this part
+    /// (`World::count_part_births`): a part costs its seating once.
+    pub priced: bool,
 }
 
 impl SummonPartRuntime {

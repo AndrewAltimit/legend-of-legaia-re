@@ -1206,10 +1206,21 @@ pub struct BattleState {
     pub me_decode_work: u16,
     /// The hblanks the results sequencer's own work adds to the pass in
     /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
-    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`) and an art commit's own work
-    /// beside its decode (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by
-    /// the pass's push.
+    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
     pub sequencer_work: u16,
+    /// An art commit's own work beside its decode, in hblanks
+    /// (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by the pass's push.
+    pub art_commit_work: u16,
+    /// The range polls the acting member's commits of the pass in flight took
+    /// walking onto the edge of their reach (`FUN_8004AD80`'s loop), taken by
+    /// the pass's push (`console_cost::REACH_SNAP_POLL_CYCLES`).
+    pub reach_snap_polls: u32,
+    /// The action state the pass being priced opened on, `None` on a fight's
+    /// first.
+    pub pass_opened_on: Option<u8>,
+    /// The move-VM parts first met by the pass being priced
+    /// (`World::count_part_births`).
+    pub part_births: u16,
     /// The steps the arts queue builder took over the acting member's string
     /// (`FUN_801EED1C`), until the pass that seeds the action (`0x0C`) pays
     /// for them.
@@ -1255,6 +1266,9 @@ pub struct BattleState {
     /// (`crate::grounded_cost::GroundedWorld::ticked`, `spawned`). `None`
     /// ahead of a fight's first priced pass.
     pub parts_priced: Option<u16>,
+    /// The same census on the console clock, term by term
+    /// ([`crate::console_cost::work_terms`]), whatever clock the push took.
+    pub console_diag: Option<[u64; 14]>,
     /// The grounded pricing of the pass [`Self::price_diag`] holds, with its
     /// terms (`crate::grounded_cost::GroundedTerms`), whichever pricing the
     /// push took: a recorder holds each term against retail's own parts.
@@ -2514,12 +2528,17 @@ impl BattleState {
             price_diag: None,
             leaf_terms_diag: (-1, 0, 0),
             grounded_diag: None,
+            console_diag: None,
             parts_priced: None,
             shadow_price_due: false,
             shadow_cost: 0,
             push_diag: (0, 0),
             me_decode_work: 0,
             sequencer_work: 0,
+            art_commit_work: 0,
+            reach_snap_polls: 0,
+            pass_opened_on: None,
+            part_births: 0,
             queue_build: None,
             cast_arm_pass: None,
             pending_frame_step: None,

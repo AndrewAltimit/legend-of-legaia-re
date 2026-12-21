@@ -1924,7 +1924,7 @@ impl World {
                 self.battle.me_decode_work = self.battle.me_decode_work.saturating_add(w);
                 // Beside the decode, not in it: a shout's `CdlSetloc` is timed
                 // off the decode alone (`World::time_mednafen_shout`).
-                self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(own);
+                self.battle.art_commit_work = self.battle.art_commit_work.saturating_add(own);
             }
             // The same in cycles for the tables that price whole frames: the
             // reader's count on the entry, else the mean a part-frame.

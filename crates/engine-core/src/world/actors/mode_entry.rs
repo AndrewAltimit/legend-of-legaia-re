@@ -318,6 +318,10 @@ impl World {
             self.battle.opening_first_step = None;
             self.battle.frame_work = 0;
             self.battle.frame_cost_state = None;
+            self.battle.pass_opened_on = None;
+            self.battle.art_commit_work = 0;
+            self.battle.reach_snap_polls = 0;
+            self.battle.part_births = 0;
             self.battle.cast_arm_pass = None;
             // The last fight's closing pass (its exit's sequencer pass) left
             // the step its cost read for a frame that never came.

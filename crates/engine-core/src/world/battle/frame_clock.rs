@@ -182,6 +182,7 @@ impl World {
         };
         let state = self.battle_ctx.action_state;
         let before = self.battle.frame_cost_state.map(|(s, _)| s);
+        self.battle.pass_opened_on = before;
         let passes = match self.battle.frame_cost_state {
             Some((s, n)) if s == state => n.saturating_add(1),
             _ => 0,
@@ -216,15 +217,8 @@ impl World {
             CdTiming::PcsxRedux => state == seed,
             _ => before == Some(seed),
         };
-        if seeds && let Some(walk) = self.battle.queue_build.take() {
-            use legaia_engine_battle_loop::grounded_cost as gc;
-            let (law, hblank) = match self.toggles.battle_cd_timing {
-                CdTiming::PcsxRedux => (&gc::QUEUE_BUILD_CYCLES, 2146),
-                _ => (&gc::QUEUE_BUILD_CONSOLE_CYCLES, 2152),
-            };
-            let work = gc::queue_build_cycles(&walk, law).div_ceil(hblank) as u16;
-            self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
-        }
+        self.count_part_births();
+        self.charge_pass_events(seeds);
         let window_source = self.toggles.battle_poly_window_count;
         let summon_band = (ActionState::SummonFadeIn.as_byte()
             ..=ActionState::SummonReturn.as_byte())
@@ -485,6 +479,8 @@ impl World {
                     let (t, gw) = self.grounded_battle_terms(&units, wash, leaf_terms.0);
                     grounded = Some(t.hblanks());
                     grounded_diag = Some((t.hblanks(), t, gw));
+                    self.battle.console_diag =
+                        Some(legaia_engine_battle_loop::console_cost::work_terms(&units, &gw));
                 }
                 // Under the derived pricing the census's units are priced
                 // from retail's instruction counts instead, the wash an
@@ -600,6 +596,33 @@ impl World {
                     self.toggles.battle_cd_timing,
                 )
             }
+        };
+        // The fitted price holds a part's standing ticks and no seating
+        // (`frame_clock::EFFECT_PART_COST`); the console table counts its own.
+        let births = if console_clock
+            && !self.toggles.battle_console_twin_cost
+            && !self.capture_band_priced()
+        {
+            use legaia_engine_battle_loop::console_cost as cc;
+            cc::hblanks(u64::from(self.battle.part_births) * cc::PART_BIRTH_CYCLES)
+        } else {
+            0
+        };
+        let sectors = if console_clock {
+            self.console_slot_first_sector()
+        } else {
+            None
+        };
+        let with_me = |w: u16| {
+            use legaia_engine_battle_loop::console_cost as cc;
+            let mut w = with_me(w);
+            if births > 0 {
+                w = cc::with_added_work(w, births);
+            }
+            if let Some(first) = sectors {
+                w = cc::with_read_sectors(w, first);
+            }
+            w
         };
         let poly = poly.map(with_me);
         let poly_line = poly_line.map(with_me);
@@ -945,6 +968,25 @@ impl World {
         )
     }
 
+    /// The action state whose arm the pass being priced ran. The push stands
+    /// behind the arm, so on a console's clock it is the state the pass opened
+    /// on; the seed arm's own work is charged apart
+    /// ([`Self::charge_pass_events`]).
+    fn priced_action_state(&self) -> u8 {
+        use legaia_engine_battle_vm::battle_action::ActionState;
+        let now = self.battle_ctx.action_state;
+        if self.toggles.battle_cd_timing
+            == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            return now;
+        }
+        match self.battle.pass_opened_on {
+            Some(s) if s == ActionState::ActionSeed.as_byte() => now,
+            Some(s) => s,
+            None => now,
+        }
+    }
+
     fn grounded_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -975,7 +1017,7 @@ impl World {
         // Parts already up on a fight's first priced pass were not born on it.
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
-            action_state: self.battle_ctx.action_state,
+            action_state: self.priced_action_state(),
             party_acts: u32::from(self.battle_ctx.active_actor) < party,
             actors,
             party,
@@ -983,7 +1025,13 @@ impl World {
             drawn: drawn.min(7),
             parts: u32::from(parts),
             ticked: u32::from(before),
-            spawned: u32::from(parts.saturating_sub(before)),
+            // The grounded pricing's walk is noted a frame ahead of the births
+            // counted here, so it keeps the count's own change.
+            spawned: u32::from(if self.noted_walk().is_some() {
+                parts.saturating_sub(before)
+            } else {
+                self.battle.part_births
+            }),
             morph_stage: self.battle_part_morph_work(),
             hud_packets: if hud_packets >= 0 {
                 hud_packets as u32
@@ -1097,6 +1145,26 @@ impl World {
             first_sector,
             issues: st.read_at == Some(start),
         })
+    }
+
+    /// Where the first sector of the side-band slot in flight stands against
+    /// the pass being priced, in cycles past its start, on a drive that takes
+    /// time to seek (a console's, Mednafen's). `None` with no slot being read
+    /// and behind a sounding clip, which sends the read back to its request.
+    fn console_slot_first_sector(&self) -> Option<i64> {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let st = self.casting.sideband_turn_passes?;
+        if !self.toggles.battle_sideband_sector_cost
+            || self.battle_ctx.menu_open == 0
+            || self.audio.battle_xa_busy_frames != 0
+        {
+            return None;
+        }
+        let (head, read, start) = (st.head?, st.read_at?, self.battle.frame_start_ticks[0]?);
+        Some(
+            (read as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
+                + cd::seeking_first_sector_cycles(head, st.lba) as i64,
+        )
     }
 
     fn derived_battle_work(
@@ -1533,6 +1601,69 @@ impl World {
             + c.mystic_shield_fx.as_ref().map_or(0, scene_parts)
             + c.stage_fx.as_ref().map_or(0, scene_parts);
         u16::try_from(parts).unwrap_or(u16::MAX)
+    }
+
+    /// Counts the live parts no pass has priced yet and marks them. A burst
+    /// whose twelve sparks open on the pass an older burst's twelve go out on
+    /// leaves the live count where it stood, so the births cannot be read off
+    /// the count.
+    fn count_part_births(&mut self) {
+        let c = &mut self.casting;
+        let mut births = 0u16;
+        for p in c
+            .active_summon
+            .iter_mut()
+            .chain(c.active_move_fx.iter_mut())
+            .chain(c.active_action_fx.iter_mut())
+            .chain(c.mystic_shield_fx.iter_mut())
+            .chain(c.stage_fx.iter_mut())
+            .flat_map(|s| s.parts.iter_mut())
+            .filter(|p| !p.priced)
+        {
+            births += u16::from(!p.finished);
+            p.priced = true;
+        }
+        // Parts already up on a fight's first priced pass were not born on it.
+        self.battle.part_births = if self.battle.parts_priced.is_some() {
+            births
+        } else {
+            0
+        };
+    }
+
+    /// The one-off work of the pass being priced that no census counts. On
+    /// every timing the arts queue builder's walk over the member's string,
+    /// on the pass that `seeds` the action; on a console's and Mednafen's also
+    /// the seed arm's own work, the acting member's walk onto its reach and an
+    /// art commit's (`legaia_engine_battle_loop::console_cost`), which
+    /// PCSX-Redux's prices were fitted without.
+    ///
+    /// REF: FUN_801EED1C, FUN_801E6D84, FUN_8004AD80
+    fn charge_pass_events(&mut self, seeds: bool) {
+        use legaia_engine_battle_loop::{console_cost as cc, grounded_cost as gc};
+        let polls = std::mem::take(&mut self.battle.reach_snap_polls);
+        let art = std::mem::take(&mut self.battle.art_commit_work);
+        let walk = if seeds {
+            self.battle.queue_build.take()
+        } else {
+            None
+        };
+        let work = if self.toggles.battle_cd_timing
+            == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            walk.map_or(0, |w| {
+                gc::queue_build_cycles(&w, &gc::QUEUE_BUILD_CYCLES).div_ceil(2146) as u16
+            })
+        } else {
+            let build = walk.map_or(0, |w| {
+                gc::queue_build_cycles(&w, &gc::QUEUE_BUILD_CONSOLE_CYCLES)
+            });
+            let seed = if seeds { cc::SEED_ARM_CYCLES } else { 0 };
+            // The art commit's constant was read off commits that walked too.
+            let snap = cc::hblanks(u64::from(polls) * cc::REACH_SNAP_POLL_CYCLES).max(art);
+            cc::hblanks(build + seed).saturating_add(snap)
+        };
+        self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
     }
 
     /// The effect pool's live children (`frame_count != 0`).
@@ -3934,6 +4065,7 @@ mod tests {
                     halted_walks: 0,
                     walk_reached: false,
                     after_walk: false,
+                    priced: false,
                 });
         }
         w.casting.active_summon = Some(scene);
@@ -5415,6 +5547,73 @@ mod tests {
             w.push_frame_cost(None);
             assert!(w.battle.queue_build.is_none(), "{timing:?}");
         }
+    }
+
+    /// On a console's clock the pass that leaves the seed pays for its arm,
+    /// an acting member's walk onto its reach for its polls, and an art's
+    /// commit for the dearer of the two readings that hold the walk; on
+    /// PCSX-Redux's none of them is charged and none is carried over.
+    #[test]
+    fn a_pass_pays_for_the_events_no_census_counts() {
+        use legaia_engine_battle_loop::console_cost as cc;
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let charged = |timing, seeds, polls, art| {
+            let mut w = World::new();
+            w.toggles.battle_cd_timing = timing;
+            w.battle.reach_snap_polls = polls;
+            w.battle.art_commit_work = art;
+            w.charge_pass_events(seeds);
+            assert_eq!(
+                (w.battle.reach_snap_polls, w.battle.art_commit_work),
+                (0, 0)
+            );
+            w.battle.sequencer_work
+        };
+        let con = CdTiming::Console;
+        assert_eq!(charged(con, false, 0, 0), 0);
+        assert_eq!(charged(con, true, 0, 0), cc::hblanks(cc::SEED_ARM_CYCLES));
+        // Noa's first strike: `26` polls, `13_078` cycles.
+        assert_eq!(charged(con, false, 26, 0), 6);
+        assert_eq!(charged(con, false, 26, 8), 8, "the commit's own holds it");
+        assert_eq!(charged(CdTiming::PcsxRedux, true, 26, 8), 0);
+    }
+
+    /// A burst that opens on the pass an older one goes out on leaves the live
+    /// count where it stood; its parts are births all the same, once.
+    #[test]
+    fn a_part_is_born_once_whatever_the_live_count_does() {
+        use legaia_engine_effects::summon::{SummonPartRuntime, SummonScene};
+        let part = || SummonPartRuntime {
+            model_sel: -1,
+            reserved: 0,
+            buf: vec![0x08],
+            state: Default::default(),
+            finished: false,
+            origin: None,
+            tag: None,
+            seat_pokes: Vec::new(),
+            seat_halve_speed: false,
+            halted_walks: 0,
+            walk_reached: false,
+            after_walk: false,
+            priced: false,
+        };
+        let mut w = World::new();
+        let mut scene = SummonScene::spawn_parts(&[], &[], 0, [0; 3]);
+        scene.parts = (0..12).map(|_| part()).collect();
+        w.casting.active_action_fx.push(scene);
+        w.count_part_births();
+        assert_eq!(w.battle.part_births, 0, "a fight's first priced pass");
+        w.battle.parts_priced = Some(12);
+        w.count_part_births();
+        assert_eq!(w.battle.part_births, 0);
+        let parts = &mut w.casting.active_action_fx[0].parts;
+        parts.iter_mut().for_each(|p| p.finished = true);
+        parts.extend((0..12).map(|_| part()));
+        w.count_part_births();
+        assert_eq!((w.battle_live_parts(), w.battle.part_births), (12, 12));
+        w.count_part_births();
+        assert_eq!(w.battle.part_births, 0);
     }
 
     /// Glare's band runs on its own frames' cost on a console's clock and on
