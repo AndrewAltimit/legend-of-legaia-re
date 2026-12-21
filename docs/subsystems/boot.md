@@ -455,7 +455,9 @@ The port runs the same span after the New Game rules screen
 `World::field_init_hold`): the launch in every mode, and the mode-2 hold of
 `NEW_GAME_FIELD_INIT_HOLD_VSYNCS` in the retail-faithful mode only, since the
 port's loads are instant otherwise
-(`engine-session/tests/new_game_launch_hold_disc.rs`).
+(`engine-session/tests/new_game_launch_hold_disc.rs`). A play host outside the
+retail-faithful mode shows the [loading window](#loading-window) in place of the
+launch's wait.
 4. **Field scene init.** `FUN_801D6704` reads the resident scene name, loads
    geometry + MAN + camera + fog + BGM, allocates the game-mode work buffer and
    writes `_DAT_8007B83C = 3`. It is generic field entry, used for every scene
@@ -529,6 +531,36 @@ retail roster, and a NEW GAME reseeds it.
 <a id="title-screen-is-not-in-the-mode-table"></a>
 
 <a id="the-title-screen-runs-under-the-card-pair-modes-2223"></a>
+
+#### Loading window
+
+A port enhancement with no retail counterpart: a window in the menu's style, on
+black, that says *Loading* while a scene is entered from the title. Both play
+hosts show the same one (`engine-screens::load_window`, state and draws). It names
+the place when the save carries a name, shows a bar while the renderer's pipelines
+are being counted in, and a moving mark otherwise.
+
+- **When it opens.** At once for a New Game. For any other entry, only when the host
+  expects the load to take `SHOW_FROM_MS` (500 ms) or longer: the renderer is not
+  ready, or the last load ran that long. A shorter load opens nothing.
+- **How long it stays.** Until the load is done, and at least `MIN_SHOWN_MS`
+  (500 ms). It then fades over the launch's 18-frame ramp. The launch's `0x5A` wait
+  is skipped (`LaunchFade::skip_wait`, what a button press does), so the opening
+  starts sooner than it does behind retail's black.
+- **Music.** The title theme plays on under the window and fades with it. The scene's
+  own music commands wait until then
+  (`BootSession::begin_carried_load` / `release_carried_load`), so one track sounds
+  at a time.
+- **Input.** Every press made while it is up is dropped, and a button still held when
+  it goes does nothing until it is released.
+- **Failure.** The window says what did not load, and a press returns to the title.
+  The music does not stop.
+
+The retail-faithful mode, `--load-pauses`, scripted runs, recordings, automated
+browsers and online rooms keep the black and run the load in one step. The window
+draws no `rand()` and leaves the opening's random stream as it was
+(`engine-session/tests/carried_load_disc.rs`). The page's half is on
+[browser-host](browser-host.md#loading-in-steps-play_loading).
 
 #### Title screen mode (`CARD`, 22/23)
 

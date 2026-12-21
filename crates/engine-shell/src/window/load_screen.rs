@@ -8,10 +8,10 @@
 //! it inside the tick, the window is drawn, and only then does the work run,
 //! so the player sees it for the whole wait.
 //!
-//! None of it exists on a retail-faithful session, a scripted run (a capture,
-//! a parity child), a recording or a netplay seat
-//! ([`PlayWindowApp::load_window_allowed`]): those run the work in the tick
-//! that asked for it, as retail's timing has it.
+//! None of it exists on a retail-faithful session, one that keeps retail's
+//! loading pauses, a scripted run (a capture, a parity child), a recording or
+//! a netplay seat ([`PlayWindowApp::load_window_allowed`]): those run the work
+//! in the tick that asked for it, as retail's timing has it.
 
 use super::*;
 use legaia_engine_scene_host::scene_host::BgmDirector;
@@ -55,6 +55,7 @@ impl PlayWindowApp {
         self.win.renderer.is_some()
             && !self.scripted_run()
             && !self.retail_session()
+            && self.session.host.world.toggles.skip_load_holds
             && self.record_log.is_none()
             && self.netplay.is_none()
     }

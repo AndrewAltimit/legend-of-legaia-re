@@ -212,6 +212,13 @@
   <p>The steps fill two memos and the disc index&rsquo;s cache and write nothing else, so no frame or tick can see whether they ran. A key the edge then reads differently is a miss, and builds as it would have. Both hosts and the headless drivers go through the memos; only this page prewarms.</p>
 </section>
 
+<section class="doc-section" id="loading-in-steps">
+  <h2>Loading in steps</h2>
+  <p>The engine, its audio mix and the page&rsquo;s picture share the main thread, so an entry made in one call stops the picture and runs the sound out. A load that gets the <a href="boot-internals.html#loading-window">loading window</a> runs as a list of steps with a painted frame between them (<code>play-loading.js</code>): the WebGL context and the first frame&rsquo;s programs, begun without waiting and polled for; the view; the scene entry; the render state, built by a second call; the upload; and one frame drawn under the window.</p>
+  <p>Before each step the page fills the audio queue to half a second, or to one and a half times the longest step so far. After the last one it lets the queue play down before the music fades, so the fade is heard when the window goes.</p>
+  <p>The first entry of a visit also builds the renderer, which is most of its time. The page starts that work while a title screen reads no input: the first second of the New Game rules, the card check and the card load. A later entry that takes under half a second is made in one call, with no window. So is every entry in an automated browser, unless the page is opened with <code>?load-window=1</code>.</p>
+</section>
+
 <section class="doc-section" id="input">
   <h2>Touch pad and the bug report</h2>
   <p id="the-touch-pad-touch-padjs"><strong>The touch pad</strong> (<code>touch-pad.js</code>) is an on-screen PSX pad over the picture: a D-pad, the four face buttons, the shoulders and Select / Start.</p>

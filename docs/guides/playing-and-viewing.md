@@ -223,6 +223,9 @@ works.
 *Play* opens the title screen. The game's window first shows a loading bar
 while it prepares its graphics. This takes up to half a minute the first time
 on a computer or after a graphics driver update, and a second or two later.
+Starting a New Game shows a small *Loading* window until the opening is ready,
+with the title music still playing. A save shows one too when its scene takes
+long enough to notice.
 When you quit the game, the launcher closes too. If the game stops with an
 error, the launcher comes back and says why
 ([troubleshooting](#the-game-stopped-with-an-error-or-crashed)).

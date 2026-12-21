@@ -1014,6 +1014,37 @@ captured an older generation bails, so a scene picked during the title card is
 never replaced by the New Game it interrupted, and a New Game over a running
 scene stops that scene's loop until its own outcome enters the opening.
 
+## Loading in steps (`play_loading`)
+
+The engine, its audio mix and the page's picture share the main thread, so an entry
+made in one call stops the picture and runs the output queue dry. A load that gets the
+[loading window](boot.md#loading-window) runs as a list of steps with a painted frame
+between them (`site/js/play-loading.js`):
+
+1. the WebGL context and the first frame's programs, begun without waiting and polled
+   for (`TmdRenderer.startPrewarm`);
+2. the view;
+3. the scene entry (`play_load_split_entry`, then `play_new_game` or
+   `play_resume_save`);
+4. the render state that entry leaves for a second call
+   (`play_load_build_render_state`), the order the native window uses;
+5. the upload to the GPU;
+6. one frame drawn under the window with no tick.
+
+Before each step the page fills the audio queue to half a second, or to one and a half
+times the longest step so far (`play_load_hold_audio`, `MixPump::brace_to`). After the
+last one it lets the queue play down before the music fades, so the fade is heard when
+the window goes.
+
+The first entry of a visit also builds the renderer, which is most of its time. The
+page starts that work while a title screen reads no input: the first second of the New
+Game rules, the card check and the card load. A later entry on a machine that runs it
+in under half a second is made in one call, with no window. So is every entry in an
+automated browser, unless the page is opened with `?load-window=1`.
+
+A New Game's opening arms no picker seat, as on the native window. Arming one reads
+every scene on the disc for its doors.
+
 ## In-world minigames (`play_minigames`)
 
 The casino slots, Muscle Dome, Baka Fighter and dance-hall sessions install

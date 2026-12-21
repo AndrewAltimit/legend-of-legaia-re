@@ -11,7 +11,8 @@
 //! an entry whose render state is built by a second call
 //! ([`LegaiaRuntime::play_load_split_entry`]).
 //!
-//! The retail-faithful session never opens the window
+//! The retail-faithful session, and one that keeps retail's loading pauses,
+//! never opens the window
 //! ([`LegaiaRuntime::play_load_window_allowed`]), and a page that calls none
 //! of this enters scenes exactly as before.
 
@@ -25,9 +26,14 @@ use crate::runtime::LegaiaRuntime;
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// Whether this session may show the loading window: not under the
-    /// retail-faithful switch, and not without the menu font.
+    /// retail-faithful switch or with retail's loading pauses kept, and not
+    /// without the menu font.
     pub fn play_load_window_allowed(&mut self) -> bool {
-        !self.page_toggles.retail && self.ensure_menu_assets()
+        let skips_pauses = self
+            .scene_host
+            .host()
+            .is_none_or(|h| h.world.toggles.skip_load_holds);
+        !self.page_toggles.retail && skips_pauses && self.ensure_menu_assets()
     }
 
     /// A load starts at page time `now` (ms). `place` is the name to show;
