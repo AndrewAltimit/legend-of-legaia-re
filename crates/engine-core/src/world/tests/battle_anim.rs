@@ -293,6 +293,35 @@ fn a_surplus_channel_swing_leans_into_the_idles_second_frame() {
     assert_eq!(tx, [0, 1, 100]);
 }
 
+/// The tag-`0x3B` clip arm reads the acting monster's own loop counter
+/// `+0x21B`: the drain's two tint selectors go up as the hold loop reaches
+/// `0x13` cycles left, stand while it counts down, and clear on its last.
+#[test]
+fn a_monsters_drain_clip_tints_both_bodies_off_its_loop_counter() {
+    use legaia_engine_battle_vm::battle_impact_fx::{MONSTER_RENDER_TAG, MONSTER_RENDER_TRIGGER};
+    let mut world = reaction_test_world(false);
+    world.mode = SceneMode::Battle;
+    world.actors[3].active = true;
+    world.actors[3].battle_monster_id = Some(29);
+    world.actors[3].battle.active_target = 0;
+    world.battle_ctx.active_actor = 3;
+    for (cycles, want) in [(MONSTER_RENDER_TRIGGER, (3, 4)), (5, (3, 4)), (0, (0, 0))] {
+        let mut clip = pose_test_clip(0x0F, 4, 0);
+        clip.attach_key = MONSTER_RENDER_TAG;
+        clip.effect_script = vec![0; 0x88];
+        clip.effect_script[0x84] = cycles;
+        clip.effect_script[0x86] = 2;
+        world.actors[3].battle_animation =
+            legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot(&clip);
+        world.tick_battle_clip_arms();
+        let got = (
+            world.actors[3].battle.render_flag,
+            world.actors[0].battle.render_flag,
+        );
+        assert_eq!(got, want, "{cycles} cycles left");
+    }
+}
+
 /// A hit that lands on the pass its victim's flinch crosses its end takes the
 /// bit-0 cut, which stands ahead of the natural-end test: the `+0x0E` share is
 /// read off the advanced cursor, `24` over `23` frames, so the body steps past

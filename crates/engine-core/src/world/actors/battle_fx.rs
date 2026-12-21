@@ -1729,8 +1729,13 @@ impl World {
         let cursor = player.cursor_sixteenths();
         let target = actor.battle.active_target as usize;
         if actor.battle_monster_id.is_some() {
-            // The monster arm (tag `0x3B`, `0x8004D2DC..0x8004D32C`).
-            if let Some((own, tgt)) = ifx::monster_render_arm(key, actor.battle.hit_count_bound) {
+            // The monster arm (tag `0x3B`, `0x8004D2DC..0x8004D32C`), on the
+            // clip's loop counter `+0x21B` (`lbu v1,0x21b(s0)` at
+            // `0x8004D2FC`). The actor field mirrors it on the summon creature
+            // alone ([`World::mirrors_loop_counter`]), so a monster's own
+            // reads off its player: Vera's blood drain reddens her and turns
+            // the bitten member blue while its hold loop runs.
+            if let Some((own, tgt)) = ifx::monster_render_arm(key, player.loop_cycles_remaining()) {
                 if let Some(t) = self.actors.get_mut(target) {
                     t.battle.render_flag = tgt;
                 }

@@ -10415,3 +10415,1401 @@ description = "The same round, the first frame of Gala's action (action state 0x
 topics = ["battle", "party strike"]
 phase = "battle"
 expected_game_mode = 0x15
+label = "battle_map01_party_noa_1243_vs_4"
+backup_fingerprint = "49853f37fcac92b9a7e4c11a470bc0a57871d6cbf447aef0d2ef4cf2d4416a51"
+description = "map01 battle, formation [4], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 4, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2340 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_2143_vs_43_37"
+backup_fingerprint = "9686a62bb3723484c861028c3a499218bbc8e25f473ccc9d174d03548a402d81"
+description = "map01 battle, formation [43, 37], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 43, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 6636 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_noa_4312_vs_43_37"
+backup_fingerprint = "1b0f2a410609b7f7e94c6c816463397904187528b16bacf5ed622d4bf2d9a576"
+description = "map01 battle, formation [43, 37], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 37, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 8183 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_gala_2143_vs_43_37"
+backup_fingerprint = "7be674c2f415388e6ee89530abb703a98f351f215767c21ae9ec09586d7b3da0"
+description = "map01 battle, formation [43, 37], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 37, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 7273 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_2143_vs_7_7"
+backup_fingerprint = "bed40143dc7d63916f507fc1e4c03e53e92fa64483e4a296d882ab8f721168ce"
+description = "map01 battle, formation [7, 7], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 7, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12792 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_noa_1243_vs_7_7"
+backup_fingerprint = "89db5c304f78450d214e55aa2baf70a4c8d398ffefe910e569fab70e236857cc"
+description = "map01 battle, formation [7, 7], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 7, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12482 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_3412_vs_61_52"
+backup_fingerprint = "505d53d1877988d905262e8a94fac6460842e9b3a6a73a122e35eb0a2ffcde5c"
+description = "map01 battle, formation [61, 52], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 61, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4995 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_noa_4312_vs_61_52"
+backup_fingerprint = "a83a417299b4f6b0d838d4771535cde57308ad13dee931dcefb2ebceb64616a7"
+description = "map01 battle, formation [61, 52], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 61, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4502 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_gala_3421_vs_61_52"
+backup_fingerprint = "d9246f68d797f82e605c603b4febd74523fd8cc65912b4ad7af5e101f4875a5c"
+description = "map01 battle, formation [61, 52], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D) on seat 4's monster 52, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5718 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_3412_vs_5_61"
+backup_fingerprint = "387b5204e4fe6e631fce95713731c073c97b54fab26e792757cb4e8cf752b06c"
+description = "map01 battle, formation [5, 61], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 61, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13523 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_noa_1243_vs_5_61"
+backup_fingerprint = "360421c7eee01a36dc925086ccec854f5da4d8d829491a7bb6671dabd63a011c"
+description = "map01 battle, formation [5, 61], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 5, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 11172 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_gala_2143_vs_5_61"
+backup_fingerprint = "5740fc6670daa38308d72a64412abcb175e7f0f6b1979b790f827516f6d7eb29"
+description = "map01 battle, formation [5, 61], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 5, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12172 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_2143_vs_31_43"
+backup_fingerprint = "49908ec722e6e56efd0ae9827d2ab5634b0a49c6230ecf39465d3d43e498e9a0"
+description = "map01 battle, formation [31, 43], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 31, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19468 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_noa_4312_vs_31_43"
+backup_fingerprint = "f0389959f8fa16cd1b80dfd2ef158cc648ceaa5d440916a53bb3b39bf3ce3768"
+description = "map01 battle, formation [31, 43], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 43, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 20718 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_gala_2143_vs_31_43"
+backup_fingerprint = "4a4bc4eae4f5ec5d0601d4dcc6b2425d0c338805c0ea186791a03fcc18d10506"
+description = "map01 battle, formation [31, 43], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 43, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19819 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_cave01_party_vahn_3412_vs_22_21"
+backup_fingerprint = "9d8f1f78a051d88bc8fb797d5b18a70eebc1d3b1b639cff81370e2cafc6bd1ae"
+description = "cave01 battle, formation [22, 21], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C) on seat 3's monster 22, six vsyncs into the strike loop. RETAIL disc: cave01_attached_light played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2781 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "cave01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "cave01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_2143_vs_25"
+backup_fingerprint = "e0731d92eaa8255dda03656317b215cdc6568e09bf91df0d434997efb2eed5d1"
+description = "map01 battle, formation [25], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 25, six vsyncs into the strike loop. RETAIL disc: cave01_attached_light played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10953 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa_party_vahn_3412_vs_28_46"
+backup_fingerprint = "9d1f3f41a8d1931c74539dca62c5f8113ddd0eb14973a1f7de67a04754e5ccc1"
+description = "rikuroa battle, formation [28, 46], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C) on seat 3's monster 28, six vsyncs into the strike loop. RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2607 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "rikuroa", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa_party_vahn_2143_vs_34_46"
+backup_fingerprint = "0255297ca218b33987b66d12af1df7f52aad89934c5be0b8df9f744a7f11f5c8"
+description = "rikuroa battle, formation [34, 46], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 34, six vsyncs into the strike loop. RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 7975 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "rikuroa", "harvest"]
+
+[[scenarios]]
+label = "battle_dolk_party_vahn_3412_vs_13_13"
+backup_fingerprint = "ee726a8d99dbda5d6aa8dfff4531f269103535729779f4ffbf90366a6eb84217"
+description = "dolk battle, formation [13, 13], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C) on seat 3's monster 13, six vsyncs into the strike loop. RETAIL disc: drake_castle_to_worldmap played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2739 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dolk"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "dolk", "harvest"]
+
+[[scenarios]]
+label = "battle_dolk_party_vahn_2143_vs_10_13"
+backup_fingerprint = "f9885f770b4015930a9eddf16d60941f23525378d912ca9029ec3ff60fdc1a05"
+description = "dolk battle, formation [10, 13], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 10, six vsyncs into the strike loop. RETAIL disc: drake_castle_to_worldmap played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 11708 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dolk"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "dolk", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_vahn_3412_vs_55_49"
+backup_fingerprint = "4f265382ecac1082d90708b939af8428f201cafd529cc5062ab315985b77d76d"
+description = "vozz battle, formation [55, 49], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 49, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5110 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_noa_1243_vs_55_49"
+backup_fingerprint = "b48f7c7cddd4dd86ecbe81ddaa61fb7864378740d577cec3d630c7fd00ce7d21"
+description = "vozz battle, formation [55, 49], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 55, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2865 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_gala_3421_vs_55_49"
+backup_fingerprint = "e28e645ad1da1dfd6f6f10c902e409365b33fc2d1292f70ccaf168c4e1e4bbd3"
+description = "vozz battle, formation [55, 49], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D) on seat 4's monster 49, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5691 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_vahn_2143_vs_52_23_23"
+backup_fingerprint = "cb860f72f55615e90568d64d5bad32bd90e7296fd09b1ff2da3a5938494e44d8"
+description = "vozz battle, formation [52, 23, 23], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 52, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 11567 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_noa_4312_vs_52_23_23"
+backup_fingerprint = "31b057f8838d3a1bdfd51f3d99d0d77c0dbe8ab5977b56f4413948e7ae661da1"
+description = "vozz battle, formation [52, 23, 23], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 23, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13141 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_party_gala_3421_vs_52_23_23"
+backup_fingerprint = "eb08989b235df10a104b59c6f7b784a246df0dbf9a1669400a2b8c7251de3d2e"
+description = "vozz battle, formation [52, 23, 23], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D) on seat 4's monster 23, six vsyncs into the strike loop. RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14337 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_vahn_3412_vs_64_55"
+backup_fingerprint = "06cdf5bd512556d3ead85ac03c3109e683e789123776240b90b92640d96809ae"
+description = "garmel battle, formation [64, 55], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 55, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5315 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_noa_1243_vs_64_55"
+backup_fingerprint = "45e2d839e5575d49cd41f1cba7e395fafccf2e934580776982de01971aaf572f"
+description = "garmel battle, formation [64, 55], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 64, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3345 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_gala_2143_vs_64_55"
+backup_fingerprint = "dbaf9a23182e8c58d56cc775e4051a7c37d32273f73805ca102a66302bab6fa4"
+description = "garmel battle, formation [64, 55], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 64, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4240 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_vahn_2143_vs_11_26"
+backup_fingerprint = "50db3cc09f36af570e9715497bda93dd8a2404e02feca776e78b392cf830395a"
+description = "garmel battle, formation [11, 26], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 11, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10713 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_noa_4312_vs_11_26"
+backup_fingerprint = "160d6d528821adfb89fe8402dcbcaa1584aa1111fbce62fca752a4bb6350928b"
+description = "garmel battle, formation [11, 26], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 11, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12359 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_gala_3421_vs_11_26"
+backup_fingerprint = "35330902bf835e4fee07b8084915adb02bd7bb8c84d7388730357112753d8f4e"
+description = "garmel battle, formation [11, 26], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D) on seat 4's monster 26, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13036 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_vahn_3412_vs_29_49"
+backup_fingerprint = "05432de64a3cb636f1e807459b2ed7c421546aa7c90badf87ff219474e3487e2"
+description = "garmel battle, formation [29, 49], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 49, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 20359 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_noa_1243_vs_29_49"
+backup_fingerprint = "52d13dbf427c1531975f26aeb6c3a048a38757c09633f4f8181a90469f50a33b"
+description = "garmel battle, formation [29, 49], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 29, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18274 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_party_gala_2143_vs_29_49"
+backup_fingerprint = "865ea7c77d41b4b389fcb957224c7ea8b5f57eeea52d52e5ebd2f411cb3edc61"
+description = "garmel battle, formation [29, 49], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 29, six vsyncs into the strike loop. RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19359 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_vahn_2143_vs_86_50"
+backup_fingerprint = "d1864af84205bd00a93027402d88be77db771428990bee08ec6b46fffbfd2484"
+description = "tower battle, formation [86, 50], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 86, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3035 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_noa_4312_vs_86_50"
+backup_fingerprint = "53f0cb7dba34e300eb7a8a6a536c28dce591f8b9e7724b5cb238801f1af55c13"
+description = "tower battle, formation [86, 50], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 86, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4698 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_gala_3421_vs_86_50"
+backup_fingerprint = "8015bea6b88d22085f8d18ab9d697cdc3d3e12779e15a43221ec8f93ff53b7b7"
+description = "tower battle, formation [86, 50], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D) on seat 4's monster 50, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5228 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_vahn_3412_vs_17_70"
+backup_fingerprint = "38aa9126c9f43317f7a709eea601abe1eaa707bfa862fa856b81ce2722b13163"
+description = "tower battle, formation [17, 70], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 17, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12551 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_noa_1243_vs_17_70"
+backup_fingerprint = "515f16b54aff4adcef7751dde8d61f508670dc7a9b4d05cb1207cbb2b7e30fea"
+description = "tower battle, formation [17, 70], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 17, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10133 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_party_gala_2143_vs_17_70"
+backup_fingerprint = "f7bd2da16d238f6c51270942f3ce1f13b937e59211632e7e3e57ebcaa72aafa9"
+description = "tower battle, formation [17, 70], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 17, six vsyncs into the strike loop. RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10685 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_vahn_2143_vs_95_122"
+backup_fingerprint = "8f8ffcef166a61ef1f76ee53705c1aee8bce25cdc19a9c8ec8781e46a37385e4"
+description = "tunnelb battle, formation [95, 122], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 95, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2715 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_noa_4312_vs_95_122"
+backup_fingerprint = "1a0a06260f2f1cdcbe4e295a1b438793e0858cab29d7378202ddb12895ecf266"
+description = "tunnelb battle, formation [95, 122], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 95, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3947 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_gala_3421_vs_95_122"
+backup_fingerprint = "8943e4d8a70caee39ccac0d321e8c2b1801c8bb3b4709aca80265084a917232b"
+description = "tunnelb battle, formation [95, 122], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 122, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4517 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_vahn_3412_vs_113_24_24"
+backup_fingerprint = "2c50d82cff2b64aa410dea3256dc3e38fc75481556e930a8dcd4cb5925d94e91"
+description = "tunnelb battle, formation [113, 24, 24], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 24, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12749 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_noa_1243_vs_113_24_24"
+backup_fingerprint = "0d3c81fb81f742f4cb9a3d06e820cb0a3f35fccffc707f80109aa370ca7803f3"
+description = "tunnelb battle, formation [113, 24, 24], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 113, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9245 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_party_gala_2143_vs_113_24_24"
+backup_fingerprint = "6be62dcd90d223b804e231ce2293fa39772018289a97f5ed517de22c44849940"
+description = "tunnelb battle, formation [113, 24, 24], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 113, six vsyncs into the strike loop. RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10464 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_vahn_2143_vs_33_68"
+backup_fingerprint = "a2672e48df1d2b4227bd70bb6e0fcff15435fc7c966db7a8672e1553e28665f1"
+description = "retona battle, formation [33, 68], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 33, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3764 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_noa_4312_vs_33_68"
+backup_fingerprint = "0a06e2fcd461a6e10077e9ba3124660ea33aad11cbd6cd90093d49d03a5c3193"
+description = "retona battle, formation [33, 68], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 33, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4811 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_gala_3421_vs_33_68"
+backup_fingerprint = "778f14ed943f4157b73b26f727bba30916486d745fc63c3af33a79d6b68411c1"
+description = "retona battle, formation [33, 68], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 68, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5721 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_vahn_3412_vs_101_45"
+backup_fingerprint = "0d41c64b0826d7f2097a00104a8aa1e492906d7c7358ac9cb951a3bb0157fd29"
+description = "retona battle, formation [101, 45], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 45, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 15313 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_noa_1243_vs_101_45"
+backup_fingerprint = "29ce57e173722ad7b4e529b5015078970efdf31bd90d438b43c7f645500a9ba9"
+description = "retona battle, formation [101, 45], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 101, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12834 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_party_gala_2143_vs_101_45"
+backup_fingerprint = "f74ed31624bbe7355a178db758fd326a679ee905c4f5d2af362489ffb18c91af"
+description = "retona battle, formation [101, 45], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 101, six vsyncs into the strike loop. RETAIL disc: retona_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13155 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_vahn_2143_vs_62_53"
+backup_fingerprint = "9c656ec984b125d4402bbdf4b234d60c935f4e4185d616a17c75d151768d50df"
+description = "ropeway battle, formation [62, 53], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 62, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2781 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_noa_4312_vs_62_53"
+backup_fingerprint = "3e2697843426e33c89ffc0f4ba75fda7afe444979364de7a12b71e27c578b052"
+description = "ropeway battle, formation [62, 53], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 53, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4169 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_gala_2143_vs_62_53"
+backup_fingerprint = "4841845d35a4cf1f2b9bd824038d0ee18f12298921f1c1f6e69d3f3cf923ab4f"
+description = "ropeway battle, formation [62, 53], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 62, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3123 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_vahn_3412_vs_83_62"
+backup_fingerprint = "ee2de69596488a58c85c330ba8f95b041fa4421916da336ac6993dadaefc134d"
+description = "ropeway battle, formation [83, 62], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 62, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 10110 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_noa_1243_vs_83_62"
+backup_fingerprint = "20da1f8f8f2348b0e46736bcff11fca1fcaed8dc31cc605afb0aab8a436a5332"
+description = "ropeway battle, formation [83, 62], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 83, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 8130 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_gala_2143_vs_83_62"
+backup_fingerprint = "55ecf4baac0e8e4c95cfcc947cc2f849f5706b7b6606ac529e00e86d340c2704"
+description = "ropeway battle, formation [83, 62], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 62, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 8802 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_vahn_2143_vs_116_62"
+backup_fingerprint = "224c869221f27df63e662f0ac9778c8f0aa8f9e7a84b34278c1e07fd31595103"
+description = "ropeway battle, formation [116, 62], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 116, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14569 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_noa_4312_vs_116_62"
+backup_fingerprint = "3effcb70cc2b5436caac1ffcc80e96ee1abb88449c2a9f7a1c54e28f90e97705"
+description = "ropeway battle, formation [116, 62], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 116, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 15932 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_party_gala_3421_vs_116_62"
+backup_fingerprint = "3e6ad5c4b00f48eb34638172db6e4a324c343915e21f96200c9007cd41c094dc"
+description = "ropeway battle, formation [116, 62], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 62, six vsyncs into the strike loop. RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 16741 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_vahn_2143_vs_107_2"
+backup_fingerprint = "2263757e35fd2d065c1ed977fd44b46cd64d7964f73dbcd5c4549a59a445c940"
+description = "map02 battle, formation [107, 2], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 107, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3056 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_noa_1243_vs_107_2"
+backup_fingerprint = "a40c6da9c5b8c58ccea6a96e31a8e8c76204504cc4a53b82a21bd553a85c817e"
+description = "map02 battle, formation [107, 2], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 107, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2756 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_gala_2143_vs_107_2"
+backup_fingerprint = "6c536701d3c06f25edcae4d6ebba726c649660a9149d2c2283d32701e9c8a535"
+description = "map02 battle, formation [107, 2], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 2, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3395 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_vahn_2143_vs_8_35"
+backup_fingerprint = "4aa51f50afbf18426ec7b37c7ebbcf8d084ce8d89f69ed94c600232b669a7040"
+description = "map02 battle, formation [8, 35], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 35, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 7246 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_noa_1243_vs_8_35"
+backup_fingerprint = "d505025c65108075c3baeba7b98cb3a6ad037c8ff2f1bfe660c43014a8596e36"
+description = "map02 battle, formation [8, 35], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 8, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 6838 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_gala_2143_vs_8_35"
+backup_fingerprint = "3066d4e00de6fcf46b7359bd20ffedb5dcf25434c1ee8adf95f775313c884709"
+description = "map02 battle, formation [8, 35], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 4's monster 35, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 7576 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_vahn_3412_vs_40_3"
+backup_fingerprint = "4819b06540f1e2c6bcdb27db318767ace223b9e9cd6ab1e106f631580b1bbd94"
+description = "map02 battle, formation [40, 3], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 3, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13470 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_noa_4312_vs_40_3"
+backup_fingerprint = "0c86de9e230a7613f9a4e795645d6e98890fe89a6ce41124b9231dd02b0e9388"
+description = "map02 battle, formation [40, 3], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 3, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12924 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_party_gala_3421_vs_40_3"
+backup_fingerprint = "b75a02d153814bec315b50447a7ecaefdecadc0f059434c0b8668356f5a66cf7"
+description = "map02 battle, formation [40, 3], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 3, six vsyncs into the strike loop. RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13836 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_vahn_3412_vs_80_101"
+backup_fingerprint = "dc1a3fd4b842a7a1c0feb4b169f6decd500c4ab916f39bad4932d0d7d2f54cdb"
+description = "dohaty battle, formation [80, 101], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 101, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5776 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_noa_4312_vs_80_101"
+backup_fingerprint = "2455e4671b661404e14b2a5b1bb472515792aedca6e0d3ae23d20f3e9216cb93"
+description = "dohaty battle, formation [80, 101], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 80, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4598 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_gala_3421_vs_80_101"
+backup_fingerprint = "a7d09f28b97a580ed5c008c9ab87e117eea5823681bdd766bf4c1f4ffa18e61a"
+description = "dohaty battle, formation [80, 101], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 101, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5514 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_vahn_3412_vs_80_98"
+backup_fingerprint = "25cbc9106a197968d2d3fbf76503868da3d7d7dfbd7d346e11b74700f68b3551"
+description = "dohaty battle, formation [80, 98], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 98, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14942 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_noa_1243_vs_80_98"
+backup_fingerprint = "5adb710640c23ef66055e42f23512282e8bdcb7f796e53b38c4dd76e764e93d5"
+description = "dohaty battle, formation [80, 98], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 80, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 11860 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_gala_3421_vs_80_98"
+backup_fingerprint = "2813107df99dff437c2848608b2bd886900ea58b64f0afd8417f91c2ed00fd9c"
+description = "dohaty battle, formation [80, 98], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 80, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14586 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_vahn_2143_vs_80_92"
+backup_fingerprint = "e4359d2a1db6a9b613a37b65ecf9e94707ada92b1e8c6001075464e20f7249d1"
+description = "dohaty battle, formation [80, 92], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 80, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 22953 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_noa_4312_vs_80_92"
+backup_fingerprint = "53736883e7924e1126de9661868afe98a7e6e7ecf50c02651a1c804bc99fa301"
+description = "dohaty battle, formation [80, 92], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 92, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 23792 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_party_gala_3421_vs_80_92"
+backup_fingerprint = "232c3ad1fade84b66a7e17acd0287cc072132853303b04bcc6bfe59f4a70d0e4"
+description = "dohaty battle, formation [80, 92], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 4's monster 92, six vsyncs into the strike loop. RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 24412 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_vahn_3412_vs_89_114"
+backup_fingerprint = "1c6e076dfda0a84332ee7f4c359d4f3f780b1df6e9fd8532149a3a7545fdad6a"
+description = "kor battle, formation [89, 114], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 89, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5763 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_noa_1243_vs_89_114"
+backup_fingerprint = "45da77947564c5c2eccbd8e60ef7fb5bef2b1391359969378b650bca1fab41b8"
+description = "kor battle, formation [89, 114], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 89, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3085 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_gala_2143_vs_89_114"
+backup_fingerprint = "c1382e32caa04c9b9697288c828b0cfd773b19ebd0292bf067ae2bf0285f25cd"
+description = "kor battle, formation [89, 114], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 89, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2824 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_vahn_2143_vs_15_120"
+backup_fingerprint = "18e180c4c30b6ffc848a17d9fde9f2cdb3943940727e84574d316d4cd5542314"
+description = "kor battle, formation [15, 120], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 15, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17771 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_noa_1243_vs_15_120"
+backup_fingerprint = "abfdf54ee10e207cd45cfccec08a525bbefbbfbb239f7ef0ecac53c9fbf66e28"
+description = "kor battle, formation [15, 120], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 15, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14880 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_gala_3421_vs_15_120"
+backup_fingerprint = "f01fe6b8b6c3939029389bbd48f12687d7b02719f7562169614f62bbbdba82a3"
+description = "kor battle, formation [15, 120], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 15, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18404 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_vahn_2143_vs_147_18"
+backup_fingerprint = "93a1fc8239bcab2aa34e20f46c6235330ad5b96af756736cbfd84d46402e8cba"
+description = "kor battle, formation [147, 18], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 147, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 28555 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_noa_1243_vs_147_18"
+backup_fingerprint = "a3bb188c179a9f954de22f24e1043b09d343ed7c21a99219eafe2a532cbe22cc"
+description = "kor battle, formation [147, 18], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 147, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 28282 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_party_gala_2143_vs_147_18"
+backup_fingerprint = "84ac4533f7773483775d1d429c31c221f91a665d630518abad397ca4dcb925da"
+description = "kor battle, formation [147, 18], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 147, six vsyncs into the strike loop. RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 27997 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_vahn_3412_vs_42_39"
+backup_fingerprint = "5b7e01e4d2c412268b5199623b0748531c8367e122c86d917ebcdfb8761625e7"
+description = "map03 battle, formation [42, 39], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 39, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9211 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_noa_4312_vs_42_39"
+backup_fingerprint = "6339876ba04029d80272f5ddf2acd85585571f3d337983513a274a37a6caac96"
+description = "map03 battle, formation [42, 39], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 42, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5398 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_gala_3421_vs_42_39"
+backup_fingerprint = "0a9513f0cda1881be86eb5e0bb374fd7806480a3e67e8465400938dce25c27b2"
+description = "map03 battle, formation [42, 39], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 42, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4230 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_vahn_3412_vs_104_9"
+backup_fingerprint = "ced923cec52ae9c7d2cbcdd42783072e9178609227c4b0254118cbf4a6f66536"
+description = "map03 battle, formation [104, 9], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 9, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17286 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_noa_1243_vs_104_9"
+backup_fingerprint = "3c5bfef00a445d19933e5bca6c90a112b3c4fd7432079ee6fc7b155db2232665"
+description = "map03 battle, formation [104, 9], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 104, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14684 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_party_gala_2143_vs_104_9"
+backup_fingerprint = "977c94d8b7001b11f5dab24cda8f46a07b96e5964ab3e5f5e9c840138ea970a9"
+description = "map03 battle, formation [104, 9], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 104, six vsyncs into the strike loop. RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14423 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_vahn_2143_vs_93_41"
+backup_fingerprint = "378d35f1c4b0d6bcb918f4b351d36a5ce9832ecc629481e25caea02fb781818a"
+description = "doman battle, formation [93, 41], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4332 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_noa_4312_vs_93_41"
+backup_fingerprint = "1c86cec5160a2113e1b7c9e1ea12bfd408ea13b6f556358963b9293fa9d096f7"
+description = "doman battle, formation [93, 41], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5583 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_gala_3421_vs_93_41"
+backup_fingerprint = "98ad3cc11eb71dfeeb3be56633832e9e8e139cc79eac1525a64fbb5bc8ffa013"
+description = "doman battle, formation [93, 41], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5112 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_vahn_3412_vs_93_48"
+backup_fingerprint = "52469458b96f0b7614a7e2a1c179ca788605dd8540c48f25f87ed3f0b8f7039b"
+description = "doman battle, formation [93, 48], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18070 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_noa_4312_vs_93_48"
+backup_fingerprint = "4e77bfe6f4f52246318568561b1ec87f37dc778353bf3caf304251203a3e4078"
+description = "doman battle, formation [93, 48], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17743 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_doman_party_gala_2143_vs_93_48"
+backup_fingerprint = "0467e87e7a078de77ba72810e3afc9499fcddf74c02c84e9ae01711339ca9ab4"
+description = "doman battle, formation [93, 48], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 93, six vsyncs into the strike loop. RETAIL disc: doman_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14125 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "doman"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "doman", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_vahn_2143_vs_112_91"
+backup_fingerprint = "2e9728815f110f2527cd8e83eddbac952381646b3998668cd57d9cff3298c8a5"
+description = "taiku battle, formation [112, 91], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 112, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3679 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_noa_4312_vs_112_91"
+backup_fingerprint = "4cd470b2fa4d6f983ab02f3ff26e8d2a97ddab574b2016522cdea3ea9d4c08d7"
+description = "taiku battle, formation [112, 91], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 112, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5152 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_gala_3421_vs_112_91"
+backup_fingerprint = "53d92193bfee168ab88a1938644895c864cc17442a5ca2178fe12d4873239bac"
+description = "taiku battle, formation [112, 91], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 112, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5635 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_vahn_3412_vs_141_127"
+backup_fingerprint = "c0734a4e32c2b85dda78a24f61ed3fb26129acf540678d98c8047c207265c62d"
+description = "taiku battle, formation [141, 127], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 141, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18275 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_noa_1243_vs_141_127"
+backup_fingerprint = "97f377ab8e518147433449eee4a390ae2a92316b4bd80576cefc0b2009277479"
+description = "taiku battle, formation [141, 127], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 141, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 16036 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_party_gala_2143_vs_141_127"
+backup_fingerprint = "14577c9d1ae226a87e59b3ff681c4d70f964787058add805dc16c73dc14f1432"
+description = "taiku battle, formation [141, 127], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 141, six vsyncs into the strike loop. RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17238 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_vahn_2143_vs_153_99"
+backup_fingerprint = "6a5d76e17a4a4ed647f50df2058326c0a6def3391664da2876a38f6fe589a870"
+description = "rugi battle, formation [153, 99], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 153, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4018 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_noa_4312_vs_153_99"
+backup_fingerprint = "89ff9c7db6d215d664f245b43035b58bb106da7f126d18d4dd7516eb06b35fe6"
+description = "rugi battle, formation [153, 99], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 153, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4808 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_gala_3421_vs_153_99"
+backup_fingerprint = "21eeb56a084e8fee0ae2eb9b95287120ce67fa8239281227c849d48dc881097c"
+description = "rugi battle, formation [153, 99], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 153, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 6262 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_vahn_3412_vs_148_150_150"
+backup_fingerprint = "d01d43f3f0dcd892704eb5f874ba8d335b1143eed65316db92600a26985f00f0"
+description = "rugi battle, formation [148, 150, 150], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 148, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 20977 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_noa_1243_vs_148_150_150"
+backup_fingerprint = "5ef0459f29037b966cbd6a18cef1532cf92dc945c4d08354d9559e7399c41cf6"
+description = "rugi battle, formation [148, 150, 150], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 148, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17014 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_party_gala_2143_vs_148_150_150"
+backup_fingerprint = "203dd8ce61399432b7faf9bbf44f1d00be83f828870154f6e9cd9532822f59f3"
+description = "rugi battle, formation [148, 150, 150], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 148, six vsyncs into the strike loop. RETAIL disc: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17735 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_vahn_2143_vs_111_59"
+backup_fingerprint = "a77809ecd0948e28abb8a6b9360fce6e5b2d6e0ccc773b5a80556ce6b0d6b0bf"
+description = "deene battle, formation [111, 59], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 111, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2961 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_noa_4312_vs_111_59"
+backup_fingerprint = "67303a8bf550a6d8a02c81db8ad8e8ae2132d791faa0de89826acef6c8f84d2b"
+description = "deene battle, formation [111, 59], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 4's monster 59, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5638 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_gala_3421_vs_111_59"
+backup_fingerprint = "2e60f826b2cbc588ce7fa4750f18c623e9521e2dbbe824213000434e6f5bb7a7"
+description = "deene battle, formation [111, 59], party strike: Gala's swings (arrows 3 4 2 1, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0D 0C) on seat 3's monster 111, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4937 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_vahn_3412_vs_153_129"
+backup_fingerprint = "18320f716f7338457735029bbd51e36b5fa10154c4aa116510baf5c65b9f0f93"
+description = "deene battle, formation [153, 129], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 4's monster 129, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 13846 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_noa_1243_vs_153_129"
+backup_fingerprint = "1146776eab19edf6927cc073442c4b1e34b45878e71a7fcf210a2c7ec9f872a6"
+description = "deene battle, formation [153, 129], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 153, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 11950 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_party_gala_2143_vs_153_129"
+backup_fingerprint = "3c24a691a9d38e79e9e63b0555038d99829d3766d3d8d3d513006c6a0cd8b62a"
+description = "deene battle, formation [153, 129], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 153, six vsyncs into the strike loop. RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 12292 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_2143_vs_158_158_158"
+backup_fingerprint = "ae50486e03c1071c8179f2fdb90968f38ef5105fa11326f7e2d193b02a0d5e76"
+description = "jou battle, formation [158, 158, 158], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 158, six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5356 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_1243_vs_158_158_158"
+backup_fingerprint = "c6d8859d64afd7ae3bf731a10dc4cf4f90768b4927c6f7c3815d9c35e946b85e"
+description = "jou battle, formation [158, 158, 158], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 158, six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5707 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_vahn_3412_vs_161_161_161"
+backup_fingerprint = "2c13e706471dc19b2abef490c51ed0c2987e3bfc804ed5d1cf8ff478d208a7a0"
+description = "jou battle, formation [161, 161, 161], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C 0D) on seat 3's monster 161, six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18933 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_party_noa_4312_vs_161_161_161"
+backup_fingerprint = "a658039f8ee708d5bf1dc0dfdc908a73ab0f9e77f2afec3cafe27c0a4bfcf7c3"
+description = "jou battle, formation [161, 161, 161], party strike: Noa's swings (arrows 4 3 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0F 0E 0C 0D) on seat 3's monster 161, six vsyncs into the strike loop. RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19300 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "party strike", "monster reaction", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_vell_party_vahn_2143_vs_49_28"
+backup_fingerprint = "b09e28310f500a6c18f687133f6f707bb68f52bd8208bf10d413ab60075d99ff"
+description = "vell battle, formation [49, 28], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 49, six vsyncs into the strike loop. RETAIL disc: vell_fog_field played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 1995 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vell"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "vell", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_party_vahn_3412_vs_31_43_43"
+backup_fingerprint = "28b58962c50294744dd1a5395b70cf9e1d0a8213fd6f0e3973c2e7b4c80cfb9d"
+description = "map01 battle, formation [31, 43, 43], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C) on seat 3's monster 31, six vsyncs into the strike loop. RETAIL disc: vell_fog_field played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17340 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_town01_party_vahn_2143_vs_10_10"
+backup_fingerprint = "3a67a8f18926183a917504a9171c2de4128d8df50f1070f93d890202a65ebc3e"
+description = "town01 battle, formation [10, 10], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 10, six vsyncs into the strike loop. RETAIL disc: first_town_interactive played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2121 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "town01", "harvest"]
+
+[[scenarios]]
+label = "battle_town01_party_vahn_3412_vs_4"
+backup_fingerprint = "67060838842f213ad41375bf74dea8e4a7e5e7f47b9ab975edcf2aa2a72ab71e"
+description = "town01 battle, formation [4], party strike: Vahn's swings (arrows 3 4 1 2, 1 Left 2 Right 3 Down 4 Up; action queue 0E 0F 0C) on seat 3's monster 4, six vsyncs into the strike loop. RETAIL disc: first_town_interactive played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 14723 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "town01", "harvest"]
+
+[[scenarios]]
+label = "battle_town01_party_vahn_2143_vs_7"
+backup_fingerprint = "f4ce6731c4a77c1761c4e290cdad244a4e2cc8509b284b1702ca79193370b177"
+description = "town01 battle, formation [7], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 7, six vsyncs into the strike loop. RETAIL disc: first_town_interactive played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 19187 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town01"
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "party strike", "monster reaction", "town01", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m064"
+backup_fingerprint = "b2a8f0e000517d0dc56e4337dc9c4c69b9bea233af9647b7c7b7b9fad70533da"
+description = "garmel battle, formation [64, 55], the approach of monster 64 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 1273 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_noa_vs_55"
+backup_fingerprint = "07bcd7f92c47cff2d6a2316ec900fa59dfce50082d2f50c6717aa77a482430fb"
+description = "garmel battle, formation [64, 55], the approach of Noa on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3279 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_vahn_vs_55"
+backup_fingerprint = "02e57e1ae6e47a50b90612ceeaadb0ab0fac4562ec6897de44ad8f0def1d1898"
+description = "garmel battle, formation [64, 55], the approach of Vahn on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 3625 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_gala_vs_55"
+backup_fingerprint = "58f490d6fa4064a1d16d5a44b21dc7bdf08cb843e597512d42ee68f3311fd57d"
+description = "garmel battle, formation [64, 55], the approach of Gala on seat 3's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 4288 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_noa_vs_64"
+backup_fingerprint = "57fa0ca964b445de24325da2a38f73d1da3ef9419da7bad75739ad17e2ed5692"
+description = "garmel battle, formation [64, 55], the approach of Noa on seat 4's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5136 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_vahn_vs_64"
+backup_fingerprint = "ad635802bff9deb8b3f520ba1fd60bd870b539844cdabaeed7d0c6d31f585140"
+description = "garmel battle, formation [64, 55], the approach of Vahn on seat 4's attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5689 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_gala_vs_64"
+backup_fingerprint = "31ed7b1cd671f8210ffe12555dc8a180dea39324aa9d9a96a7a6ef6420853e0a"
+description = "garmel battle, formation [64, 55], the approach of Gala on seat 4's attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 5957 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m026"
+backup_fingerprint = "7b7e2d01ffd482e8d1766eb917d63d11c5ba389a0a3370611b3a83d072c8bced"
+description = "garmel battle, formation [11, 26], the approach of monster 26 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9343 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m011"
+backup_fingerprint = "ef091489a51c6907ae24e3869750cdf5b2387b2f0f40e41fd67fa5681abc1040"
+description = "garmel battle, formation [11, 26], the approach of monster 11 (seat 3)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 9616 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m029"
+backup_fingerprint = "90128e2a8e599b77bcaeebd91403257470e317d68da031c370e99967c1731406"
+description = "garmel battle, formation [29, 49], the approach of monster 29 (seat 4)'s attack, two vsyncs into it (action state 0x19). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 17119 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m049"
+backup_fingerprint = "485dba69bf62ac651e0d7deb6a776ef66a47ea8f6b6577b8c84da90278810cde"
+description = "garmel battle, formation [29, 49], the approach of monster 49 (seat 3)'s attack, two vsyncs into it (action state 0x14). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_APPROACH=2 and LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 18090 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest"]
