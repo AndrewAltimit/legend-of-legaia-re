@@ -234,7 +234,8 @@ pub struct AudioState {
     /// the host's own bank picks the channel.
     pub arts_voice_tables: Option<std::sync::Arc<legaia_art::arts_voice::ArtsVoiceSelectorTables>>,
     /// The selector's party-wide last pick, `gp+0xA4A` (`0x8007BD62`): the
-    /// channel it re-rolls away from.
+    /// channel it re-rolls away from. Every action's seed resets it
+    /// (`legaia_engine_battle::arts_voice_cue::LAST_PICK_NONE`).
     pub arts_voice_last_channel: u8,
     /// Tactical-Arts **shout** cues queued this frame - one per call of the
     /// arts-voice selector `FUN_8004C140`, which the anim commit makes when a

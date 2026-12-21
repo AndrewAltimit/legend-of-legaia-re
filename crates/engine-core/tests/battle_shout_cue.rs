@@ -312,12 +312,8 @@ fn a_newly_learned_art_plays_the_starter_line_not_a_shout() {
     );
 }
 
-/// With the selector's SCUS bytes staged the world resolves the call itself:
-/// the cue is marked resolved and the clip rides the CD-XA queue as the
-/// starter's raw `(slot, channel, dur)` - `XA2` (slot 1) for Vahn, a member of
-/// the art's pool, the duration from the per-channel table.
-#[test]
-fn a_staged_selector_resolves_the_shout_onto_the_xa_queue() {
+/// A world whose selector tables hold Vahn's Somersault pool `{0, 6}`.
+fn build_selector_world() -> World {
     use legaia_art::arts_voice::{
         ArtsVoiceSelectorTables, DUR_TABLE_VA, FIRST_HALF_VARIANT_BASES, RANGE_TABLE_VA,
         SELECTOR_SPAN_END, SELECTOR_SPAN_START,
@@ -338,6 +334,16 @@ fn a_staged_selector_resolves_the_shout_onto_the_xa_queue() {
     w.audio.arts_voice_tables = Some(std::sync::Arc::new(
         ArtsVoiceSelectorTables::from_span_bytes(b),
     ));
+    w
+}
+
+/// With the selector's SCUS bytes staged the world resolves the call itself:
+/// the cue is marked resolved and the clip rides the CD-XA queue as the
+/// starter's raw `(slot, channel, dur)` - `XA2` (slot 1) for Vahn, a member of
+/// the art's pool, the duration from the per-channel table.
+#[test]
+fn a_staged_selector_resolves_the_shout_onto_the_xa_queue() {
+    let mut w = build_selector_world();
     let (shouts, xa) = drive_arts_entry(&mut w, &[PadButton::Up, PadButton::Down, PadButton::Up]);
     assert_eq!(shouts.len(), 1, "{shouts:?}");
     assert!(shouts[0].resolved);
@@ -350,4 +356,21 @@ fn a_staged_selector_resolves_the_shout_onto_the_xa_queue() {
         shout[0]
     );
     assert_eq!(u32::from(w.audio.arts_voice_last_channel), ch);
+}
+
+/// The last pick does not outlive the action: the seed stores `0x10` over it
+/// (`0x801E2CE8`), so whatever channel the action before shouted on, the next
+/// one draws from the art's whole pool with the same draws.
+#[test]
+fn an_actions_first_shout_ignores_the_action_before() {
+    let shout = |before: u8| {
+        let mut w = build_selector_world();
+        w.audio.arts_voice_last_channel = before;
+        let (_, xa) = drive_arts_entry(&mut w, &[PadButton::Up, PadButton::Down, PadButton::Up]);
+        let ch = xa.iter().find(|c| c.clip == 1).expect("a shout").channel;
+        (ch, w.rng_state)
+    };
+    let fresh = shout(0x10);
+    assert_eq!(shout(0), fresh);
+    assert_eq!(shout(6), fresh);
 }

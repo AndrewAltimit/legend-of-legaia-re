@@ -89,6 +89,14 @@ pub enum ArtsVoiceEmit {
     Route(u16),
 }
 
+/// The last pick every battle action opens on: `li v0,0x10` /
+/// `sb v0,-0x429e(v1)` (`0x8007BD62`) at `0x801E2CE4..0x801E2CE8` of the action
+/// seed. No record holds a channel `16`, so an action's first shout draws from
+/// its whole pool, and only the shouts of one action avoid each other.
+///
+/// REF: FUN_801E295C
+pub const LAST_PICK_NONE: u8 = 0x10;
+
 /// The channel-pick loop over one candidate record: the membership walk, the
 /// re-rolled draw and the party-wide last-pick store. Returns `(clip slot,
 /// channel)`.
@@ -174,7 +182,8 @@ pub fn shout_dur(t: &ArtsVoiceSelectorTables, cslot: u8, channel: u8) -> u32 {
 ///    channel; with `flag != 0` no clip plays and a sound cue goes out
 ///    instead ([`ArtsVoiceEmit::Dispatch`] / [`ArtsVoiceEmit::Route`]).
 ///
-/// `last` is `gp+0xA4A`, shared by every character.
+/// `last` is `gp+0xA4A`, shared by every character and reset by every action's
+/// seed ([`LAST_PICK_NONE`]).
 ///
 /// PORT: FUN_8004C140
 pub fn select_arts_voice(

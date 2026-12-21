@@ -409,6 +409,10 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     }
     fn seed_entry(&mut self, actor: u8) {
         self.world.seed_capture_gauges(actor);
+        // `0x801E2CE4..0x801E2CE8`: the shout selector's last pick starts
+        // every action over.
+        self.world.audio.arts_voice_last_channel =
+            legaia_engine_battle::arts_voice_cue::LAST_PICK_NONE;
     }
     fn seed_formation_recentre(&mut self, actor: u8) {
         self.world.seed_battle_formation_recentre(actor);
