@@ -770,6 +770,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             cpu=1,
         )
     )
+    p.add(Gate("play-loading", "wasm", "node scripts/ci/play-loading-check.mjs", cpu=1))
     p.add(
         Gate(
             "pages",

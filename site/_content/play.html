@@ -2819,7 +2819,9 @@ div.play-vis-head { cursor: default; }
     loadSeq++;
     if (!loading) return;
     loading = false;
-    try { runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
+    try { runtime.play_load_hold_audio(0); runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
+    /* The next start may open no window, and so never hand the pad back. */
+    if (view) view.holdPad(false);
   }
 
   /* The boot title's (and the post-wipe title's) outcome: 'loaded' = a

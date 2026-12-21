@@ -87,6 +87,8 @@
     canvas.addEventListener('pointerdown', onPointer);
     const padHeld = new Set(), padPulse = new Set();
 
+    /* Another start has the engine's window: only that one may move it on. */
+    const replaced = () => !!o.alive && !o.alive();
     let state = 'hold';
     let raf = 0;
     let settle = null;
@@ -107,7 +109,7 @@
       font.blit(ctx, d.texts);
     };
     const frame = () => {
-      if (o.alive && !o.alive()) { settle('replaced'); return; }
+      if (replaced()) { settle('replaced'); return; }
       const now = performance.now();
       const was = state;
       state = rt.play_load_frame(now);
@@ -130,7 +132,7 @@
       await painted();
       let hold = HOLD_MS, longest = 0;
       for (const step of o.steps) {
-        if (o.alive && !o.alive()) break;
+        if (replaced()) break;
         rt.play_load_hold_audio(hold);
         const t0 = performance.now();
         const wait = step();
@@ -143,16 +145,20 @@
       }
       /* The queue plays back down before the fade: a fade mixed behind half
        * a second of sound would be heard after the picture has gone. */
-      rt.play_load_hold_audio(0);
+      if (!replaced()) rt.play_load_hold_audio(0);
       const t0 = performance.now();
-      while (rt.play_load_audio_lag_ms() > LAG_MS && performance.now() - t0 < LAG_WAIT_MS
-        && (!o.alive || o.alive())) await painted();
-      rt.play_load_done();
+      while (!replaced() && rt.play_load_audio_lag_ms() > LAG_MS
+        && performance.now() - t0 < LAG_WAIT_MS) await painted();
+      if (replaced()) settle('replaced');
+      else rt.play_load_done();
     } catch (err) {
       console.warn('load', err);
-      if (o.onError) o.onError(err);
-      try { rt.play_load_hold_audio(0); rt.play_load_fail(o.reason || 'The scene did not load.'); }
-      catch (e) { settle('failed'); /* a trapped engine draws nothing more */ }
+      if (replaced()) settle('replaced');
+      else {
+        if (o.onError) o.onError(err);
+        try { rt.play_load_hold_audio(0); rt.play_load_fail(o.reason || 'The scene did not load.'); }
+        catch (e) { settle('failed'); /* a trapped engine draws nothing more */ }
+      }
     }
     try {
       result = await finished;
