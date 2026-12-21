@@ -10415,6 +10415,8 @@ description = "The same round, the first frame of Gala's action (action state 0x
 topics = ["battle", "party strike"]
 phase = "battle"
 expected_game_mode = 0x15
+
+[[scenarios]]
 label = "battle_map01_party_noa_1243_vs_4"
 backup_fingerprint = "49853f37fcac92b9a7e4c11a470bc0a57871d6cbf447aef0d2ef4cf2d4416a51"
 description = "map01 battle, formation [4], party strike: Noa's swings (arrows 1 2 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0C 0D 0F 0E) on seat 3's monster 4, six vsyncs into the strike loop. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS after 1 Spirit round (the gauge), formation row picked by LEGAIA_WANT. Saved 2340 vsyncs in."
