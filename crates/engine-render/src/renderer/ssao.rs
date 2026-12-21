@@ -143,7 +143,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
         discard;
     }
     if ((u.flags.z % 2.0) > 0.75
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     let tsb = in.cba_tsb.y;
@@ -184,7 +184,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) front_facing: bool) -> @loc
         discard;
     }
     if ((u.flags.z % 2.0) > 0.75
-        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)) {
+        && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
     return g;
@@ -1107,7 +1107,7 @@ mod tests {
         let vram_tests = [
             "effect_clipped(in.world_pos)",
             "(in.cba_tsb.x & 0x8000u) != 0u && front_facing",
-            "occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w)",
+            "occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)",
             "((tsb & 0x8000u) != 0u || u.flags.y >= 1.5)\n        && ((word >> 15u) & 1u) == 1u",
         ];
         for t in vram_tests {

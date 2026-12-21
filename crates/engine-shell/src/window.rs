@@ -133,7 +133,7 @@ pub(crate) use geometry::{
 // the browser play page) rather than forking the kernel per host.
 pub use entry_bench::cmd_entry_bench;
 pub use gamepad::{GamepadHost, GamepadPoll};
-pub use headless::HeadlessPlayWindow;
+pub use headless::{HeadlessPlayWindow, OcclusionView};
 pub(crate) use legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane as build_battle_ground_grid;
 pub use run::cmd_play_window;
 use run::{PlayWindowLaunch, assemble_play_window};

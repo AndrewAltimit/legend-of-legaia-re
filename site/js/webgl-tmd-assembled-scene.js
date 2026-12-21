@@ -1468,7 +1468,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           /* Actor draws (the player, NPCs - `noOccl` on the placement) must
            * never dissolve; environment placements may, unless this frame's
            * fade leaves them solid (`occlSolid`: they hide nothing). */
-          const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
+          const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : p.occlBody ? 3 : 1;
           if (wantOccl !== occlAllow) { gl.uniform1i(this.locOcclAllow, wantOccl); occlAllow = wantOccl; }
           nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
           const wantMean = this._meanWord(p);
@@ -1584,7 +1584,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         this._setHazeDraw(p.hazeDeco ? 2 : 0, model[12], model[14]);
         hazeOn = !!p.hazeDeco;
       }
-      const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
+      const wantOccl = p.noOccl ? 0 : p.occlSolid ? 2 : p.occlBody ? 3 : 1;
       if (wantOccl !== blendOccl) { gl.uniform1i(this.locOcclAllow, wantOccl); blendOccl = wantOccl; }
       nclipOn = this._setPlacementNclip(p.nclip, nclipOn);
       const wantMean = this._meanWord(p);
@@ -2107,7 +2107,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * uniform of their own). */
   _runKey(p) {
     if (p.lift || p.hazeDeco || p.effectClip || p.model) return null;
-    const occl = p.noOccl ? 0 : p.occlSolid ? 2 : 1;
+    const occl = p.noOccl ? 0 : p.occlSolid ? 2 : p.occlBody ? 3 : 1;
     const nclip = (p.nclip === undefined || p.nclip === null) ? this.nclipCull : (p.nclip | 0);
     /* The order word, not `_meanWord`: a frame drawn by entry gives each
      * placement a link base of its own, which an instance carries in its

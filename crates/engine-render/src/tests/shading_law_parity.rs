@@ -274,6 +274,9 @@ struct Occl {
     /// nothing (`Renderer::set_occlusion_fade_draws`): native
     /// `OCCL_WORD_ENV_SOLID` on `flags.z`, the page's `u_occl_allow == 2`.
     solid: bool,
+    /// The draw has ground or a roof in it (`FadeHole::Body`): native
+    /// `OCCL_WORD_ENV_FADE_BODY`, the page's `u_occl_allow == 3`.
+    body: bool,
 }
 
 /// The textured CLUT rows the grid draws through: 480 is inside the rect
@@ -529,6 +532,8 @@ fn stage_native_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
         Some(o) => {
             let word = if o.solid {
                 crate::occlusion_fade::OCCL_WORD_ENV_SOLID
+            } else if o.body {
+                crate::occlusion_fade::OCCL_WORD_ENV_FADE_BODY
             } else {
                 crate::occlusion_fade::OCCL_WORD_ENV_FADE
             };
@@ -642,7 +647,16 @@ fn stage_page_enhancements(m: &mut Machine<'_>, enh: Option<&Enhance>) {
     }
     match e.occl {
         Some(o) => {
-            m.set_uniform("u_occl_allow", Val::I(vec![if o.solid { 2 } else { 1 }]));
+            m.set_uniform(
+                "u_occl_allow",
+                Val::I(vec![if o.solid {
+                    2
+                } else if o.body {
+                    3
+                } else {
+                    1
+                }]),
+            );
             m.set_uniform(
                 "u_occl_focus",
                 Val::f(&[o.focus[0], STAGE_H - o.focus[1], o.focus_z, o.strength]),
@@ -1230,6 +1244,7 @@ static ENH_FADE_FULL: Enhance = Enhance {
         radius: 60.0,
         feet: Some([160.0, 165.0]),
         solid: false,
+        body: false,
     }),
     ..ENH_LIGHT
 };
@@ -1243,6 +1258,21 @@ static ENH_FADE_SOLID: Enhance = Enhance {
         radius: 60.0,
         feet: Some([160.0, 165.0]),
         solid: true,
+        body: false,
+    }),
+    ..ENH_LIGHT
+};
+/// [`ENH_FADE_FULL`] on a draw with ground in it: the hole is
+/// `OCCL_BODY_FRAC` of the circle.
+static ENH_FADE_BODY: Enhance = Enhance {
+    occl: Some(Occl {
+        focus: [160.0, 120.0],
+        focus_z: 800.0,
+        strength: 1.0,
+        radius: 60.0,
+        feet: Some([160.0, 165.0]),
+        solid: false,
+        body: true,
     }),
     ..ENH_LIGHT
 };
@@ -1254,6 +1284,7 @@ static ENH_FADE_HALF: Enhance = Enhance {
         radius: 60.0,
         feet: None,
         solid: false,
+        body: false,
     }),
     ..ENH_LIGHT
 };
@@ -1714,6 +1745,7 @@ fn the_occlusion_fade_discards_the_same_fragments_on_both_hosts() {
         enh_scene(&ENH_FADE_FULL, false),
         enh_scene(&ENH_FADE_HALF, false),
         enh_scene(&ENH_FADE_SOLID, false),
+        enh_scene(&ENH_FADE_BODY, false),
     ];
     report(&compare_against(&frags, &page_fragment_glsl(), &scenes));
 }
@@ -1763,6 +1795,9 @@ fn environment_the_fade_leaves_solid_keeps_every_fragment_on_both_hosts() {
         "a fading draw dissolves: native {n}, page {p}"
     );
     assert_eq!(discarded(&ENH_FADE_SOLID), (0, 0));
+    // The small hole is there, and small.
+    let (body, wide) = (discarded(&ENH_FADE_BODY).0, discarded(&ENH_FADE_FULL).0);
+    assert!(body > 0 && body * 4 < wide, "{body} of {wide}");
 }
 
 /// The object-effect clip on both families: mesh points either side of and

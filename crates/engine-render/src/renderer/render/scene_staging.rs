@@ -424,15 +424,10 @@ impl Renderer {
             if i >= env {
                 return OCCL_WORD_ACTOR;
             }
-            let fades = occl_fade.as_ref().is_none_or(|(t, c)| {
+            occl_fade.as_ref().map_or(OCCL_WORD_ENV_FADE, |(t, c)| {
                 let list = if color { c } else { t };
-                list.get(i).copied().unwrap_or(false)
-            });
-            if fades {
-                OCCL_WORD_ENV_FADE
-            } else {
-                OCCL_WORD_ENV_SOLID
-            }
+                list.get(i).copied().unwrap_or(OCCL_WORD_ENV_SOLID)
+            })
         };
         let light_dir = self.dyn_light_dir_uniform();
         let light_color = self.dyn_light_color_uniform();

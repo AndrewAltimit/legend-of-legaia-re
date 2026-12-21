@@ -120,9 +120,9 @@ pub(super) struct DrawLists<'m> {
     pub color_order_marks: Vec<(usize, u8)>,
     /// The textured environment draws the occlusion fade may dissolve this
     /// frame (`field_occlusion::FadeDraws`), by draw index.
-    pub occl_fade_marks: Vec<usize>,
+    pub occl_fade_marks: Vec<(usize, legaia_engine_scene::field_occlusion::FadeHole)>,
     /// [`Self::occl_fade_marks`] by colour draw index.
-    pub color_occl_fade_marks: Vec<usize>,
+    pub color_occl_fade_marks: Vec<(usize, legaia_engine_scene::field_occlusion::FadeHole)>,
     /// The battle bodies' draws by textured and colour draw index: the
     /// frame's GPU price takes the census's linked packets for them
     /// (`WorldToggles::battle_gpu_census_bodies`).

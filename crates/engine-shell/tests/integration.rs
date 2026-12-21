@@ -47,6 +47,7 @@ mod native_minigame_ladder;
 mod native_new_game_save_continue;
 mod native_tools_page_parity;
 mod netplay_room_frame_movie_host_parity;
+mod occlusion_fade_sweep_disc;
 mod ocean_anim_real;
 mod opening_hand_on_head;
 mod pack_map_host_vram;

@@ -395,7 +395,7 @@ pub struct Renderer {
     pub(super) occl_env_counts: std::cell::Cell<(usize, usize)>,
     /// [`Self::set_occlusion_fade_draws`]: which environment slots the fade
     /// may dissolve this frame `(textured, colour)`; `None` = every one.
-    pub(super) occl_fade_draws: std::cell::RefCell<Option<(Vec<bool>, Vec<bool>)>>,
+    pub(super) occl_fade_draws: std::cell::RefCell<Option<(Vec<f32>, Vec<f32>)>>,
     /// [`Self::set_field_prim_order`].
     pub(super) field_prim_order: std::cell::Cell<bool>,
     /// [`Self::set_draw_order`]: textured, colour.
@@ -932,8 +932,10 @@ impl Renderer {
     }
 
     /// Stage which **environment** draws the occlusion fade may dissolve this
-    /// frame: `textured[i]` for `Scene::draws[i]`, `color[i]` for
-    /// `Scene::color_draws[i]`; a missing entry is `false`. `None` (the
+    /// frame, by their words
+    /// ([`crate::occlusion_fade::OCCL_WORD_ENV_FADE`] and its siblings):
+    /// `textured[i]` for `Scene::draws[i]`, `color[i]` for
+    /// `Scene::color_draws[i]`; a missing entry is solid. `None` (the
     /// default) lets every environment slot below the
     /// [`Self::set_occlusion_env_draws`] watermark fade.
     ///
@@ -944,7 +946,7 @@ impl Renderer {
     /// left out is still environment to every other pass (SSAO keeps it as
     /// a receiver); it is only exempt from the fade. Held until the next
     /// call.
-    pub fn set_occlusion_fade_draws(&self, draws: Option<(Vec<bool>, Vec<bool>)>) {
+    pub fn set_occlusion_fade_draws(&self, draws: Option<(Vec<f32>, Vec<f32>)>) {
         *self.occl_fade_draws.borrow_mut() = draws;
     }
 

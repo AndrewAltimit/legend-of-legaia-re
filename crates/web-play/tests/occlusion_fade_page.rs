@@ -213,7 +213,7 @@ fn town01_wall_dissolves_on_the_page_and_the_toggle_stands_it_down() {
     let mask = rt.field_occlusion_fade_draws();
     let n = rt.field_terrain_slots().len() + rt.field_placement_slots().len();
     assert_eq!(mask.len(), n, "one byte per static draw");
-    let fading = mask.iter().filter(|&&b| b == 1).count();
+    let fading = mask.iter().filter(|&&b| b != 0).count();
     eprintln!("[occlusion page] {fading} of {n} static draws may fade");
     assert!(fading > 0, "the wall that hides the player fades");
     assert!(fading < n, "not every draw in the scene fades");

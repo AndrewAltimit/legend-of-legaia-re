@@ -228,7 +228,9 @@ impl LegaiaRuntime {
     /// The camera-occlusion fade's **per-draw mask** for this frame, as the
     /// last [`Self::play_occlusion_fade`] left it: one byte per static draw,
     /// the terrain draws ([`Self::field_terrain_slots`]) then the placements
-    /// ([`Self::field_placement_slots`]), `1` = the fade may dissolve it.
+    /// ([`Self::field_placement_slots`]), `0` = solid, else the hole the
+    /// fade opens in it (`field_occlusion::FadeHole`: `1` the wide circle in
+    /// a wall, `2` the character and a rim in a mesh with ground in it).
     /// **Empty** while no fade is staged.
     ///
     /// Only a draw that stands between the eye and the player opens up
@@ -245,14 +247,14 @@ impl LegaiaRuntime {
         let Some(f) = self.field.as_ref().filter(|_| !fade.is_empty()) else {
             return Vec::new();
         };
-        let terrain = f
-            .terrain
-            .iter()
-            .map(|d| u8::from(fade.contains(OCCLUDER_LIST_TERRAIN, d.cell)));
-        let placed = f
-            .placements
-            .iter()
-            .map(|d| u8::from(fade.contains(OCCLUDER_LIST_PLACEMENTS, d.cell)));
+        let terrain = f.terrain.iter().map(|d| {
+            fade.hole(OCCLUDER_LIST_TERRAIN, d.cell)
+                .map_or(0, |h| h as u8)
+        });
+        let placed = f.placements.iter().map(|d| {
+            fade.hole(OCCLUDER_LIST_PLACEMENTS, d.cell)
+                .map_or(0, |h| h as u8)
+        });
         terrain.chain(placed).collect()
     }
 

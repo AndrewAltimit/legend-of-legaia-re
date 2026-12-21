@@ -159,6 +159,11 @@ const OCCL_MIN_KEEP = 0.25;
  * values protected such walls as if they were the player ("only the
  * nearest of several stacked occluders fades"). */
 const OCCL_DEPTH_MARGIN = 16.0;
+/* The share of the circle that opens in a mesh with ground or a roof in it
+ * (u_occl_allow == 3): the character and a rim. The wide circle there
+ * dissolved a cliff's whole grass top around the lip that hid the character,
+ * down to the untextured tiles under it. */
+const OCCL_BODY_FRAC = 0.22;
 
 /* Fade-circle radius in framebuffer pixels: OCCL_RADIUS_WORLD projected at
  * the focus's view depth, clamped to the guard band. A world length L
@@ -1586,7 +1591,7 @@ uniform vec4 u_occl_params;
  * zw = occlLiftAxis. A zero axis (the GL default) switches the rule off. */
 uniform vec4 u_occl_lift;
 /* Per-draw occlusion-fade permission: 1 on environment draws the fade may
- * dissolve, 2 on environment draws it leaves solid this frame (they stand
+ * dissolve, 3 on the ones it opens only OCCL_BODY_FRAC of the circle in, 2 on environment draws it leaves solid this frame (they stand
  * beside or behind the player, not between the lens and them - the engine's
  * field_occluded_draws mask; still environment to SSAO), 0 (the GL default)
  * on actor draws - the player and NPCs must never dissolve - and on every
@@ -2314,7 +2319,8 @@ float occl_keep(vec2 frag_px, float frag_w) {
   float view_z = 1.0 / max(frag_w, 1e-8);
   if (view_z >= u_occl_focus.z - u_occl_params.z) return 1.0;
   float d = distance(frag_px, u_occl_focus.xy);
-  float r = u_occl_params.x;
+  float share = u_occl_allow == 3 ? ${glslFloat(OCCL_BODY_FRAC)} : 1.0;
+  float r = u_occl_params.x * share;
   if (d >= r) return 1.0;
   /* Feet-line rule: at or below the player's feet on screen nothing can be
    * hiding them - same law as the native WGSL. */
@@ -2323,7 +2329,7 @@ float occl_keep(vec2 frag_px, float frag_w) {
     lift = clamp(dot(frag_px - u_occl_lift.xy, u_occl_lift.zw), 0.0, 1.0);
   }
   if (lift <= 0.0) return 1.0;
-  float t = smoothstep(r - u_occl_params.w, r, d);
+  float t = smoothstep(r - u_occl_params.w * share, r, d);
   return mix(1.0, mix(u_occl_params.y, 1.0, t), s * lift);
 }
 
@@ -2490,7 +2496,7 @@ void main() {
   /* The Bayer threshold is authored top-down, as the native renderer reads
    * it off its top-left pixel origin; the keep circle is in gl_FragCoord
    * space, where its focus is staged. */
-  if (u_occl_allow == 1
+  if ((u_occl_allow == 1 || u_occl_allow == 3)
       && occl_bayer(frag_top_px()) >= occl_keep(fragCoord().xy, gl_FragCoord.w)) discard;
   uint u_pix = uint(v_uv.x) & 255u;
   uint v_pix = uint(v_uv.y) & 255u;

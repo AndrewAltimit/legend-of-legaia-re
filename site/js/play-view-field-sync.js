@@ -64,10 +64,13 @@
       this._occlMaskLive = live;
       const nTerrain = live ? rt.field_terrain_slots().length : 0;
       for (const d of this.staticDraws) {
-        if (!live) { d.occlSolid = false; continue; }
+        if (!live) { d.occlSolid = false; d.occlBody = false; continue; }
         const i = d.terrainIdx !== undefined ? d.terrainIdx
           : d.placeIdx !== undefined ? nTerrain + d.placeIdx : -1;
-        d.occlSolid = !(i >= 0 && i < mask.length && mask[i] === 1);
+        const hole = i >= 0 && i < mask.length ? mask[i] : 0;
+        d.occlSolid = hole === 0;
+        /* 2 = ground or a roof in it: a hole the character's size. */
+        d.occlBody = hole === 2;
       }
       this.renderer.occlGroundSolid = live;
     }
