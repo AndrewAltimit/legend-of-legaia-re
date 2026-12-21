@@ -273,6 +273,67 @@ fn wait_for_battle(r: &mut Rig) {
     panic!("the fight opens");
 }
 
+/// The first fight as a new player plays it: Tetsu's instructions followed
+/// from his caption to his sign-off, in the real fight.
+#[test]
+fn the_tutorial_played_right_keeps_its_windows_whole() {
+    use legaia_engine_battle::battle_tutorial::TUTORIAL_ARM_FLAG;
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState;
+    use legaia_scene_formats::encounter_record::RIM_ELM_TRAINING_FORMATION_ID;
+    let Some(mut r) = Rig::open("town01") else {
+        return;
+    };
+    let world = r.world();
+    world.battle.player_driven = true;
+    world.grant_item_id(0x77, 5);
+    world.system_flag_set(TUTORIAL_ARM_FLAG);
+    world.system_flag_clear(1);
+    world.install_man_formation(RIM_ELM_TRAINING_FORMATION_ID);
+    assert!(world.on_field_step(), "the scripted formation triggers");
+    wait_for_battle(&mut r);
+    r.at("caption");
+    r.idle(200);
+    r.press(Cross);
+    let answers: [&[PadButton]; 4] = [
+        &[Left, Left, Left, Cross, Left],
+        &[Left, Up, Cross, Cross, Left],
+        &[Left, Down, Left],
+        // The Spirit lesson left AP over, so a confirm ends the arrows.
+        &[Left, Left, Right, Up, Down, Up, Cross, Cross, Left],
+    ];
+    for (lesson, answer) in answers.iter().enumerate() {
+        for _ in 0..4000 {
+            let b = &r.world().battle;
+            if b.flow == BattleFlowState::TurnPrompt && !b.battle_command_pad_held() {
+                break;
+            }
+            r.frame(0);
+        }
+        let now = r.world().battle.battle_tutorial_lesson().map(|l| l.raw());
+        assert_eq!(now, Some(lesson as u8), "lesson {lesson}");
+        for (n, &b) in answer.iter().enumerate() {
+            r.at(format!("lesson {lesson}, press {n}"));
+            for _ in 0..200 {
+                if !r.world().battle.battle_command_pad_held() {
+                    break;
+                }
+                r.frame(0);
+            }
+            r.idle(10);
+            r.press(b);
+        }
+    }
+    r.at("the last exchange and the sign-off");
+    for _ in 0..4000 {
+        if r.world().mode == SceneMode::Field {
+            break;
+        }
+        r.frame(0);
+    }
+    assert_eq!(r.world().mode, SceneMode::Field, "the fight ends");
+    r.done(20);
+}
+
 /// The first spar, each lesson's refusals and then its answer.
 #[test]
 fn the_sparring_tutorial_keeps_its_windows_whole() {
