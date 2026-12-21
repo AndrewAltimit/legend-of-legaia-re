@@ -183,6 +183,8 @@ def main():
         return 0
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films(a.set) if not only or f[0] in only]
+    if only and (unknown := only - {f[0] for f in todo}):
+        sys.exit(f"--only names no film of {Path(a.set).name}: {', '.join(sorted(unknown))}")
     if a.no_retail and not any((Path(a.cache) / f[0] / RETAIL).is_file() for f in todo):
         print(f"[skip] none of {Path(a.set).name}'s {len(todo)} recordings is on this machine ({a.cache})")
         return 0
