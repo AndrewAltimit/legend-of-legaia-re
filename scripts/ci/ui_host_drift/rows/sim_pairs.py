@@ -15,6 +15,7 @@ from ui_host_drift.rows.host_files import (
     NATIVE_DEV_MENU,
     NATIVE_GEOMETRY,
     NATIVE_KEYBOARD_OPTION,
+    NATIVE_LOAD_SCREEN,
     NATIVE_RUN,
     NATIVE_MINIGAME_SESSIONS,
     NATIVE_REDRAW,
@@ -70,11 +71,23 @@ SIM_PAIRS: list[dict[str, object]] = [
         "asks `start_field_bgm_on_attach`, which leaves a queued event to "
         "the tick's routing",
         "sites": {
-            "native": (NATIVE_BOOT_CUTSCENE, "tick_boot_ui"),
+            "native": (NATIVE_LOAD_SCREEN, "land_continue"),
             "web": ("crates/web-play/src/play_bgm.rs", "start_world_bgm"),
         },
         "mode": "symbols_all",
         "symbols": ["restore_field_bgm"],
+    },
+    {
+        "what": "the loading window's frame, native vs play page - the music "
+        "held under it and the launch ramp it leaves on are the session's, and "
+        "a host that skips either cuts the title theme or waits out retail's "
+        "whole launch after the load is done",
+        "sites": {
+            "native": (NATIVE_LOAD_SCREEN, "service_load_screen"),
+            "web": ("crates/web-play/src/play_loading.rs", "play_load_frame"),
+        },
+        "mode": "symbols_all",
+        "symbols": ["step_carried_load", "release_carried_load"],
     },
     {
         "what": "a battle body's blend word, native vs play page - the native "
