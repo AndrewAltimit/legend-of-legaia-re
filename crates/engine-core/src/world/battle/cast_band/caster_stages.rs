@@ -26,6 +26,12 @@ impl World {
         if halted.is_empty() && moved.is_none() {
             return;
         }
+        // A record the passing pass itself seated is on the handle list by then
+        // (Kiss of Death's arm 2 seats ahead of its gate at `0x801F8AB8` and
+        // walks the list behind it at `0x801F8B14`): halted before it steps.
+        self.casting
+            .module_debris
+            .retain(|s| !matches!(s.record, cmc::SpawnRecord::Module(r) if halted.contains(&r)));
         let victim = self
             .casting
             .module_cam
