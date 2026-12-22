@@ -1102,6 +1102,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/expansion-modes-tables.html", "Card and poker games", "subsystems/expansion-modes-tables", "subsystems/expansion-modes-tables.html"),
     ("subsystems/run-rules.html",  "Run rules",                     "subsystems/run-rules",       "subsystems/run-rules.html"),
     ("subsystems/netplay.html",    "Netplay",                       "subsystems/netplay",         "subsystems/netplay.html"),
+    ("subsystems/netplay-protocol.html", "Netplay protocol", "subsystems/netplay-protocol", "subsystems/netplay-protocol.html"),
     ("formats/index.html",         "Formats",                       "formats/index",              "formats/index.html"),
     # Per-format pages (mirrored from docs/formats/)
     ("formats/disc.html",          "PSX disc geometry",             "formats/disc",               "formats/disc.html"),
