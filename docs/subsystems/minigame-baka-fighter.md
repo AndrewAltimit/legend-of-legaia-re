@@ -54,7 +54,7 @@ All six `koin1` cabinet records (P1[51..=53] here, P1[54..=56] the [slot machine
 | `+0x65` | `34 01 FF FF FF 1E 00` | op `0x34`: a white wash on blend `2` (subtractive), held at full - the screen goes black |
 | `+0x72` | `3E 68 ..` | the door warp |
 
-`FUN_8003C83C` resolves the `0xF8` target byte to the player, so the walk and the turn move the **player**, and only a player target parks the calling record (`0x801DF034..0x801DF044` for the walk, `0x801DEEFC` for the turn). The walk target is the `0x47` arm's decode (`0x80037B84..0x80037C04` in `FUN_8003774C`): `tile * 0x80 + 0x40`, or `+ 0x80` when the operand's high bit is set. The `baka_fighter_entry_pretransition` capture (Vahn taking the P1[52] seat) holds the player at `(2752, 5952)`, P1[52]'s `C7 F8 15 2E 33` tile.
+`FUN_8003C83C` resolves the `0xF8` target byte to the player, so the walk and the turn move the **player**, and the record's next op aimed at the player waits for each to land ([halt-acquire](script-vm-menuctrl.md)). The walk target is the `0x47` arm's decode (`0x80037B84..0x80037C04` in `FUN_8003774C`): `tile * 0x80 + 0x40`, or `+ 0x80` when the operand's high bit is set. The `baka_fighter_entry_pretransition` capture (Vahn taking the P1[52] seat) holds the player at `(2752, 5952)`, P1[52]'s `C7 F8 15 2E 33` tile.
 
 The pass after the `0x21` (`+0x79`) fades the wash out (`34 01 FF FF FF 00 00`), clears it (`34 01 00 00 00 1E 00`), makes the player stand up and moves them off the stool (`C1 F8 04 C2`). The scene's system script starts it: `P1[0]` loops on the six seat flags (`+0x12D..+0x175`), clears the one it finds and raises bit 8 on that cabinet's actor (`B1 3F..44 08`), which re-engages the record from its parked cursor once the field is back.
 

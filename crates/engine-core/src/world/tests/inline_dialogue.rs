@@ -681,6 +681,44 @@ fn a_wait_under_the_talkers_own_turn_speeds_it_and_restarts() {
     assert_eq!(box_at, Some(22));
 }
 
+/// A budgeted turn on the player (`B8 F8 85 0F`) advances the record for
+/// every target (`0x801DEF00`): plain ops behind it run in the same frame,
+/// and only an op aimed at the player waits for the leg to land
+/// (`0x801DE90C..0x801DE944`). `doman` `P1[15]` seats its helpers behind
+/// this turn.
+#[test]
+fn a_record_runs_on_under_a_player_turn_until_an_op_aimed_at_the_player() {
+    let mut world = World::new();
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    world.clock.display_frame_step = 1;
+    let body = vec![
+        0xB8, 0xF8, 0x85, 0x0F, // turn the player over 15 vsyncs
+        0x50, 0x20, // set a flag: plain, runs at once
+        0xB8, 0xF8, 0x82, 0x00, // aimed at the player: waits
+        0x50, 0x21, 0x1F, b'K', 0x00,
+    ];
+    world.start_inline_dialogue_with_prologue(body, 0, 10);
+    world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+    world.clock.game_tick_fired = true;
+    world.step_inline_dialogue(false, false, false);
+    let id = world.dialog.inline.as_ref().unwrap();
+    assert!(id.player_turn.is_some(), "the turn is in flight");
+    assert_eq!(id.pc, 6, "the record stands on the op aimed at the player");
+    let mut frames = 0;
+    while world.dialog.inline.as_ref().unwrap().panel.is_none() {
+        world.frame += 1;
+        world.clock.game_tick_fired = true;
+        world.step_inline_dialogue(false, false, false);
+        frames += 1;
+        assert!(frames < 40, "the box never opened");
+    }
+    // Eight visits of two vsyncs cover the budget; the next slice runs on.
+    assert_eq!(frames, 8);
+}
+
 /// An op-`0x49` park that opens a screen under a held `0x24` box takes the
 /// box down: the subsystem actor's installer `FUN_801F1278` rewinds the
 /// pager from its idle `4` to `1` (`0x801F1434..0x801F144C`), and state `1`

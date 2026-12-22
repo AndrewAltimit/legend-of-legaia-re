@@ -52,10 +52,28 @@ Three exits recur on this page:
   halted or the scene busy) the arm writes the target's `+0x94` payload
   pointer, clears `wait_accum`, sets the halt bit `0x400`, then advances the
   caller; on failure it halts the caller at PC (`LAB_801dee50`). When the
-  target is the player `_DAT_8007C364`, the arm parks the caller the same way
-  (`bne s5,v0` at `0x801E1C2C` for `4C 61`, `0x801E1F38` for `4C 80`,
-  `0x801E21B4` for `4C 85` / `8E` / `8F`), so the record waits for the
-  player; port `legaia_engine_vm::field::step_with_caller`.
+  target is the player `_DAT_8007C364`, the arm raises the caller's own halt
+  bit as well (`bne s5,v0` at `0x801E1C2C` for `4C 61`, `0x801E1F38` for
+  `4C 80`, `0x801E21B4` for `4C 85` / `8E` / `8F`); port
+  `legaia_engine_vm::field::step_with_caller`.
+
+A halt bit does not stop a record. The dispatcher tests it on the extended-op
+path only (`0x801DE88C` branches a plain op past `0x801DE90C..0x801DE944`), so
+while a leg runs on the player the record goes on through its plain ops, its
+text and its ops on other actors. What waits is an op aimed at the player or at
+the caller by its own id, the caller's own next halt-acquire, and `33 0A`. The
+leg's terminal frame zeroes the caller's `+0x54` (`0x80038020`), so a `4A` the
+record ran on into starts counting again there. The talk runner
+(`World::step_inline_dialogue`) and the spawned-record runner step it this way;
+the prop runner (`World::step_prop_interaction`) runs on under a compass walk
+but still holds the record through a player turn or walk-to-tile.
+
+A record that turns its own actor, plain (`38 ..`, `4C 85 ..`) or by its own id
+(`B8 18 82 14` from flat `0x18`), shares one `+0x54` between the turn and a
+`4A` behind it, so the turn runs at twice its rate. The actor tick runs the
+dialog SM before the walk kernel (`0x8003BD34..0x8003BD50`), so each step
+follows that frame's count. `doman` `P1[15]` turns Dr. Usha five times this
+way: a 20-vsync budget lands on the fifth game frame at frame step 2.
 
 | Outer nibble | Range | Theme |
 |---|---|---|

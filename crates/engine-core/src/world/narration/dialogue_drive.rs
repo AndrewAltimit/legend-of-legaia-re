@@ -49,6 +49,63 @@ impl World {
     //      decisions; the helper's own port is
     //      `inline_dialogue::run_to_next_text`)
     pub fn step_inline_dialogue(&mut self, confirm: bool, up: bool, down: bool) {
+        self.step_talk_frame(confirm, up, down);
+        self.step_own_talk_turn();
+    }
+
+    /// The walk-kernel visit of the talker's own turn
+    /// ([`InlineDialogue::own_turn`]). The talker's actor tick runs the dialog
+    /// SM and then the kernel, so the step follows the slice and whatever a
+    /// `4A` there added to the `+0x54` the two share. While the talk holds
+    /// the turn the field tick leaves the leg to this visit.
+    ///
+    /// [`InlineDialogue::own_turn`]: legaia_engine_field::inline_dialogue::InlineDialogue::own_turn
+    // REF: FUN_8003BC08 (0x8003BD34..0x8003BD50), FUN_8003774C (cases 0x38 / 0x4C)
+    fn step_own_talk_turn(&mut self) {
+        let grid = self.clock.script_frame_delta();
+        let Some(slot) = self.own_talk_turn_slot().filter(|_| grid > 0) else {
+            return;
+        };
+        let landed = if let Some(mut leg) = self.npcs.rotate_legs.remove(&slot) {
+            leg.state.speed = grid;
+            let done = self.step_npc_rotate_leg(&mut leg);
+            if !done {
+                self.npcs.rotate_legs.insert(slot, leg);
+            }
+            done
+        } else if let Some(mut ramp) = self.npcs.face_legs.remove(&slot) {
+            let done = self.step_npc_face_leg_by(slot, &mut ramp, grid);
+            if !done {
+                self.npcs.face_legs.insert(slot, ramp);
+            }
+            done
+        } else {
+            false
+        };
+        if landed {
+            self.land_npc_leg(slot);
+            if let Some(c) = self
+                .field_vm
+                .channels
+                .iter_mut()
+                .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+            {
+                c.ctx.flags &= !0x400;
+            }
+        }
+    }
+
+    /// The placement whose own turn a running talk steps
+    /// ([`Self::step_own_talk_turn`]).
+    fn own_talk_turn_slot(&self) -> Option<u8> {
+        self.dialog
+            .inline
+            .as_ref()
+            .filter(|id| !id.done && id.prop_anchor.is_none())
+            .and_then(|id| id.own_turn)
+    }
+
+    fn step_talk_frame(&mut self, confirm: bool, up: bool, down: bool) {
         use legaia_engine_field::inline_dialogue::INLINE_DIALOGUE_STEP_BUDGET;
         let Some(mut id) = self.dialog.inline.take() else {
             return;
@@ -73,15 +130,18 @@ impl World {
         // dialog SM and then, same visit, the walk kernel).
         self.step_talk_face_ramp(&mut id);
         // A player leg the record armed (`C7 F8 <tx> <tz> <mode>` walk,
-        // `B8 F8 <op0> <op1>` budgeted turn): the walk kernel plays it on the
-        // player one frame per visit, and the record stays parked on the op
-        // until the leg lands. Only a player target parks the caller
-        // (`0x801DF034..0x801DF044` for the walk, `0x801DEEFC` for the turn).
-        // REF: FUN_801DE840 (0x801DEFC0..0x801DF054), FUN_8003774C (cases 0x38 / 0x47)
-        if self.step_talk_player_legs(&mut id) {
-            self.dialog.inline = Some(id);
-            return;
-        }
+        // `C1 F8 ..` glide, `B8 F8 <op0> <op1>` budgeted turn): the walk
+        // kernel plays it on the player one frame per visit while the record
+        // runs on. The arms advance the caller for every target
+        // (`li s7,3` at `0x801DEF00`, `li s7,4` at `0x801DF030`); a player
+        // target raises the caller's `0x400` as well, which refuses only the
+        // ops that test it (`player_leg` in the loop below).
+        // REF: FUN_801DE840 (0x801DEE90..0x801DEF24, 0x801DEFC0..0x801DF054), FUN_8003774C (cases 0x38 / 0x47)
+        let had_player_leg = id.player_leg_in_flight();
+        let mut player_leg = self.step_talk_player_legs(&mut id);
+        // The kernel runs after the slice, so a landing zeroes the caller's
+        // `+0x54` behind whatever wait the slice counted (`0x80038020`).
+        let mut player_leg_landed = had_player_leg && !id.player_leg_in_flight();
         // A box held for its press's own frame only (`HeldBox`) is gone by
         // the next pager call: the idle state after the dispatch clears it.
         if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
@@ -344,6 +404,41 @@ impl World {
                     id.ctx.wait_accum = 0;
                 }
             }
+            // A player leg in flight holds the player's `0x400` and the
+            // talker's own. The dispatcher refuses an extended op aimed at
+            // either, the halt-acquire arms refuse the talker's own next leg,
+            // and `33 0A` spins on the bit; plain ops, text and ops aimed at
+            // anyone else run on. `doman` `P1[15]` turns Vahn
+            // (`B8 F8 85 0F`) and seats its two helpers in the same frame,
+            // and walks all three at once. The record's end waits for the
+            // landing, since the runner carries the leg.
+            // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944, 0x801DEEB0..0x801DEED8)
+            if player_leg {
+                let refused = b & 0x80 != 0
+                    && vm::field::peek_extended(&id.bytecode, id.pc).is_some_and(|t| {
+                        t == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET
+                            || (id.npc_slot.is_some()
+                                && id.prop_anchor.is_none()
+                                && host.world.placement_slot_for_target(t) == id.npc_slot)
+                    })
+                    && !(b == 0xB2 && id.bytecode.get(id.pc + 2) == Some(&0x0A));
+                let own_leg = matches!(b, 0x37 | 0x41 | 0x47)
+                    || (b == 0x38
+                        && id
+                            .bytecode
+                            .get(id.pc + 2)
+                            .is_some_and(|&op1| op1 & 0x7F != 0))
+                    || legaia_engine_field::inline_dialogue::TalkFaceRamp::from_own_acquire(
+                        &id.bytecode,
+                        id.pc,
+                    )
+                    .is_some();
+                let spins = b == 0x33 && id.bytecode.get(id.pc + 1) == Some(&0x0A);
+                let ends = b == 0x21 || (b & 0x7F < 0x20 && b != 0x1F);
+                if refused || own_leg || spins || ends {
+                    break;
+                }
+            }
             // A crawl in the talk (`4C 80 N` on the talker, `CC <tt> 80 N` on
             // another context): the op's arm halt-acquires its target and
             // allocates the roller `FUN_80037174` over the `N` pages that
@@ -495,11 +590,17 @@ impl World {
             // `0xF8` to the live player (`_DAT_8007C364`), anything else by an
             // actor-list walk on `ctx[+0x50]` - and then runs the op against
             // that record's words, not the dispatching one's.
-            let ext_target = if b & 0x80 != 0 {
-                vm::field::peek_extended(&id.bytecode, id.pc)
-            } else {
-                None
-            };
+            // The talker naming itself on a clip or clip-word op (`A2 18 10`,
+            // `AD 18 08` from flat `0x18`) resolves to the record's own actor,
+            // so it is the plain op: the clip binds on the placement's own
+            // cursor and the end latch is that clip's.
+            let named = (b & 0x80 != 0)
+                .then(|| vm::field::peek_extended(&id.bytecode, id.pc))
+                .flatten();
+            let own_named_clip = npc_clip_bound
+                && matches!(b, 0xA2 | 0xAB..=0xAD)
+                && named.and_then(|t| host.world.placement_slot_for_target(t)) == npc_flag_slot;
+            let ext_target = named.filter(|_| !own_named_clip);
             // A record spawn (`44`) or a mode-24 door warp (`3E` with
             // `op0 >= 100`) is the pass's effect: the raw `0x21` after it is
             // the real end, never a prologue that failed to reach its box.
@@ -544,7 +645,9 @@ impl World {
                         id.pc,
                     )
             {
-                host.world.face_leg_npc(slot, ramp);
+                host.world.npcs.rotate_legs.remove(&slot);
+                host.world.npcs.face_legs.insert(slot, ramp);
+                id.ctx.wait_accum = 0;
                 id.own_turn = Some(slot);
             }
             // The talker's own budgeted turn (`38 <op0> <op1>`, no target
@@ -566,10 +669,10 @@ impl World {
             {
                 id.pc += 3;
                 id.park_frames = 0;
-                if host.world.face_npc_by_cam_cfg(slot, op0, op1) {
-                    id.ctx.flags |= 0x400;
-                    id.own_turn = Some(slot);
-                }
+                host.world.arm_npc_rotate_leg(slot, op0, op1);
+                id.ctx.flags |= 0x400;
+                id.ctx.wait_accum = 0;
+                id.own_turn = Some(slot);
                 continue;
             }
             // A halt-acquire of a placement (`CC <id> 85|8E|8F <lo> <hi>
@@ -582,8 +685,8 @@ impl World {
             // stepped on the talk's context it turned the talker instead.
             // The player's own legs (`C7 F8 ..` walk-to-tile, `B8 F8 ..`
             // turn): `FUN_8003C83C` resolves `0xF8` to the player, so the
-            // walk kernel moves and turns the player, and the record parks
-            // on the leg. Stepped on the talker's context instead, the
+            // walk kernel moves and turns the player while the record runs
+            // on. Stepped on the talker's context instead, the
             // player stayed wherever the touch found them and the casino
             // seats (`koin1` P1[51..=56]: walk to the stool tile, turn to
             // the cabinet, `A2 F8 05` sit) played the sit clip off the
@@ -597,15 +700,17 @@ impl World {
                 }
                 id.pc = next_pc;
                 id.park_frames = 0;
-                if id.player_walk.is_some() || id.player_turn.is_some() || id.player_glide.is_some()
-                {
+                if id.player_leg_in_flight() {
+                    // The arm zeroes the caller's `+0x54` (`0x801DEF0C`).
+                    id.ctx.wait_accum = 0;
+                    player_leg = true;
                     // The kernel takes the leg's first step in the arming
-                    // frame, after the talk's slice.
+                    // frame.
                     if host.world.clock.game_tick_live && host.world.clock.script_frame_delta() > 0
                     {
                         host.world.step_talk_player_legs(&mut id);
+                        player_leg_landed |= !id.player_leg_in_flight();
                     }
-                    break;
                 }
                 continue;
             }
@@ -627,6 +732,50 @@ impl World {
             if walking_target.is_some() {
                 break;
             }
+            // The talker naming itself (`B8 18 82 14` from flat `0x18`) turns
+            // on its own `+0x54`, which a `4A` behind it shares.
+            if b == 0xB8
+                && let Some(slot) = host.world.dialog.stepping_inline_npc
+                && ext_target.and_then(|t| host.world.placement_slot_for_target(t)) == Some(slot)
+                && let (Some(&op0), Some(&op1)) =
+                    (id.bytecode.get(id.pc + 2), id.bytecode.get(id.pc + 3))
+                && op1 & 0x7F != 0
+            {
+                if id.pc < id.visited.len() {
+                    id.visited[id.pc] = true;
+                }
+                id.pc += 4;
+                id.park_frames = 0;
+                host.world.arm_npc_rotate_leg(slot, op0, op1);
+                id.ctx.flags |= 0x400;
+                id.ctx.wait_accum = 0;
+                id.own_turn = Some(slot);
+                continue;
+            }
+            // So does its own-id face-at: `jiji` `P1[1]` (flat `0xC`) runs
+            // `CC 0C 85 1E 00 F8` / `4A 2D 00`, and retail opens the box 60
+            // vsyncs after the acquire, not 76.
+            if b == 0xCC
+                && let Some(slot) = host.world.dialog.stepping_inline_npc
+                && ext_target.and_then(|t| host.world.placement_slot_for_target(t)) == Some(slot)
+                && let Some((_, ramp)) =
+                    legaia_engine_field::inline_dialogue::TalkFaceRamp::from_npc_acquire(
+                        &id.bytecode,
+                        id.pc,
+                    )
+            {
+                if id.pc < id.visited.len() {
+                    id.visited[id.pc] = true;
+                }
+                id.pc += 6;
+                id.park_frames = 0;
+                host.world.npcs.rotate_legs.remove(&slot);
+                host.world.npcs.face_legs.insert(slot, ramp);
+                id.ctx.flags |= 0x400;
+                id.ctx.wait_accum = 0;
+                id.own_turn = Some(slot);
+                continue;
+            }
             if let Some(next_pc) = host.world.run_placement_facing_op(&id.bytecode, id.pc) {
                 if id.pc < id.visited.len() {
                     id.visited[id.pc] = true;
@@ -638,7 +787,7 @@ impl World {
             // A compass walk aimed at a placement (`B7` / `C1 <id> b0 b1`):
             // the arm seats the op on the target's `+0x94`, raises its
             // `0x400` and advances the record past the op (`s7 = 3` plus the
-            // target byte) - only a player target parks the caller. Run on
+            // target byte). Run on
             // the talk's stand-in context it walked nobody.
             // REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003774C (the 0x37 / 0x41 arm)
             if matches!(b, 0xB7 | 0xC1)
@@ -647,6 +796,11 @@ impl World {
                     super::field_channels::compass_walk_operands(&id.bytecode, id.pc)
             {
                 host.world.arm_npc_compass_leg(slot, body0, body1, rate);
+                if host.world.dialog.stepping_inline_npc == Some(slot) {
+                    id.ctx.flags |= 0x400;
+                    id.ctx.wait_accum = 0;
+                    id.own_turn = Some(slot);
+                }
                 if id.pc < id.visited.len() {
                     id.visited[id.pc] = true;
                 }
@@ -657,7 +811,7 @@ impl World {
             // A walk-to-tile aimed at a placement (`C7 <id> <tx> <tz> <mode>`):
             // the walk kernel moves the TARGET toward the tile and the record
             // runs on past the op (`s7 = 4` in the delay slot at `0x801DF030`;
-            // only a player target parks the caller). On the talk's stand-in
+            // as for every target). On the talk's stand-in
             // context it walked nobody: `rayman`'s and `doman`'s talks stage
             // their helpers this way.
             // REF: FUN_801DE840 (0x801DEFC0..0x801DF054), FUN_8003774C (case 0x47)
@@ -1166,6 +1320,7 @@ impl World {
                 // `A2 <own id> <clip>` is the same op behind the talker's id.
                 let own_clip = id.prop_anchor.is_none()
                     && (b == 0x22
+                        || (b == 0xA2 && own_named_clip)
                         || (b == 0xA2
                             && talker_channel.is_some()
                             && ext_target.and_then(|t| {
@@ -1502,7 +1657,8 @@ impl World {
                             || morph_target.is_some()
                             || (npc_clip_bound
                                 && ext_target.is_none()
-                                && id.bytecode.get(final_pc + 1) == Some(&8))) =>
+                                && id.bytecode.get(final_pc + 1 + usize::from(b >> 7))
+                                    == Some(&8))) =>
                 {
                     id.park_frames = id.park_frames.saturating_add(1);
                     id.pc = final_pc;
@@ -1648,6 +1804,9 @@ impl World {
         }
         self.dialog.stepping_inline_npc = None;
         self.dialog.stepping_inline = false;
+        if player_leg_landed {
+            id.ctx.wait_accum = 0;
+        }
         if let Some(slot) = npc_flag_slot
             && let Some(ch) = self
                 .field_vm
@@ -1905,7 +2064,7 @@ impl World {
     /// walk-to-tile (`C7 <id> <tx> <tz> <mode>`, the walk kernel's `0x47`
     /// leg at the mode's speed and approach; the hide tile `(127, 127)`
     /// seats at once). Each raises the target's halt and advances the
-    /// caller past the op - only a player target parks the caller. Returns
+    /// caller past the op. Returns
     /// the PC past the op, or `None` when the op is none of these or the
     /// target is not a placement.
     ///
@@ -2306,8 +2465,8 @@ impl World {
             }
             // A compass walk on the player (`B7` / `C1 F8 <b0> <b1>`): the arm
             // seats the op on the player's `+0x94` and raises its `0x400`,
-            // and the player target parks the caller as well, so the talk
-            // waits until the walk kernel lands the glide. Stepped on the
+            // and the talk's next op aimed at the player waits until the walk
+            // kernel lands the glide. Stepped on the
             // talk's stand-in, the player never moved and the talk ran on:
             // `bubu1` `P1[7]` / `P1[22]` and `doman` `P1[15]` step Vahn
             // aside this way.
@@ -2335,8 +2494,8 @@ impl World {
 
     /// One walk-kernel visit of the player legs a talk record armed
     /// ([`Self::arm_talk_player_leg`]): the walk first, then the turn the
-    /// record reaches after it. `true` while a leg is still in flight - the
-    /// record stays parked this frame.
+    /// record reaches after it. `true` while a leg holds the player: in
+    /// flight, and through the rest of the game frame it lands on.
     // REF: FUN_8003774C (cases 0x38 / 0x47)
     pub(super) fn step_talk_player_legs(
         &mut self,
@@ -2478,7 +2637,12 @@ impl World {
         // A turn lands as a face leg does: the kernel's shared epilogue
         // clears the context's halt bit.
         // REF: FUN_8003774C (case 0x38)
+        let own = self.own_talk_turn_slot();
         for (slot, mut leg) in std::mem::take(&mut self.npcs.rotate_legs) {
+            if own == Some(slot) {
+                self.npcs.rotate_legs.insert(slot, leg);
+                continue;
+            }
             leg.state.speed = grid;
             if !self.step_npc_rotate_leg(&mut leg) {
                 self.npcs.rotate_legs.insert(slot, leg);
@@ -2520,6 +2684,10 @@ impl World {
                 let Some(mut ramp) = faces.remove(&slot) else {
                     continue;
                 };
+                if own == Some(slot) {
+                    self.npcs.face_legs.insert(slot, ramp);
+                    continue;
+                }
                 // The `0x4C` arm's terminal frame clears the turning actor's
                 // halt bit `0x400` (`0x80038004`), which the acquire raised on
                 // its context, so the placement's record can run again.
