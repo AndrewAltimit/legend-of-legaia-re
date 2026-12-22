@@ -825,3 +825,40 @@ fn a_cue_due_on_the_cut_pass_sounds_before_the_cut() {
     assert_eq!(cut(true), 1, "the outgoing clip's cue");
     assert_eq!(cut(false), 0, "its walk was made already");
 }
+
+/// A module's stage-and-bump installs the next clip ahead of the seat's
+/// slice, and the clip it leaves still makes the walks of the pass
+/// (`0x800478B8` / `0x800478E4` ahead of `0x80047A3C`): a cue the pass's
+/// advance reaches sounds, one past it does not.
+#[test]
+fn a_bumped_clip_sounds_the_cue_its_last_advance_reaches() {
+    use crate::world::SfxRingOp;
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let bump = |cue_frame: u8| {
+        let mut w = duel();
+        w.toggles.battle_sm_frame_cadence = true;
+        play_clip_with_beat(&mut w, 1, 8);
+        w.battle.anim_pass_vsyncs = 4;
+        let a = &mut w.actors[1];
+        let head = a.battle_effect_script.as_mut().unwrap();
+        head[0x54..0x58].copy_from_slice(&[cue_frame, 0, 0x30, 0]);
+        a.battle_animation.as_mut().unwrap().seat_cursor(3 * 16);
+        a.battle_staged_anim = Some(7);
+        a.battle.queued_anim = 7;
+        a.battle.flag_bits.set(ActorFlags::WINDUP_DONE);
+        let p = a.battle_animation.as_ref().unwrap();
+        let reached = p.frame_after_vsyncs(a.battle.anim_rate, false, 4);
+        assert!(reached > 3);
+        let _ = w.take_sfx_ring_ops();
+        w.commit_bumped_clip(1);
+        let cues = w
+            .take_sfx_ring_ops()
+            .iter()
+            .filter(|op| !matches!(op, SfxRingOp::ReleaseSustained))
+            .count();
+        (cues, reached)
+    };
+    let (cues, reached) = bump(4);
+    assert_eq!(cues, 1, "due on the pass");
+    assert_eq!(bump(reached as u8 + 1).0, 0, "past the cut");
+}
