@@ -4,6 +4,9 @@
 # baseline, so never with --check.
 #   cutscene-films.py --set scripts/ci/film-sets/cutscene-story.txt \
 #     --cache captures/film-retail/cutscene-story --seat step,rand
+# op_opstati and zeto_post are not scored: their states stand in a load, with no settled frame to
+# land on. izumi_revisit and doman_korb2 are arrivals that play no cutscene, so their ops read 0.
+# The headless walk plays no music: the films say nothing about when a track changes.
 # Each line: the film's name, its state, its length in vsyncs, the seat's world X and Z, the
 # record's flat index, and an optional pad schedule (`A-B:BTN`, comma-separated). Retail states only.
 attack_house town0b_field_door_hop 9000 2240 3392 102 40-160:UP

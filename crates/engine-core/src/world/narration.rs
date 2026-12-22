@@ -1531,7 +1531,9 @@ impl World {
     /// walk kernel runs from the actor tick (`FUN_8003BC08`) whether or not
     /// the record sits on a line. A landing holds its actor for the script as
     /// in the slice, and a landing on the player clears the caller's halt and
-    /// `+0x54`. `npc_walks` needs nothing: the motion VM steps those.
+    /// `+0x54`. The motion VM steps the walks of `npc_walks`; a walk it has
+    /// landed leaves the list here, or its actor would still read as held on
+    /// the slice after the box.
     ///
     /// REF: FUN_8003BC08, FUN_8003774C
     fn step_legs_under_box(
@@ -1548,6 +1550,13 @@ impl World {
         // REF: FUN_8003BC08
         tl.player_landed_hold = false;
         tl.npc_landed_hold.clear();
+        for slot in std::mem::take(&mut tl.npc_walks) {
+            if self.npcs.motions.contains_key(&slot) {
+                tl.npc_walks.push(slot);
+            } else {
+                tl.npc_landed_hold.push(slot);
+            }
+        }
         if let Some((mut ramp, frames)) = tl.player_face.take() {
             if self.step_player_face_leg_by(&mut ramp, grid) {
                 tl.player_landed_hold = true;
