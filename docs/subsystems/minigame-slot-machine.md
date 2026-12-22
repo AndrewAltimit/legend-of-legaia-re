@@ -221,9 +221,11 @@ Exactly `1000` or `2000` falls in **no** bracket; only the mode-3 roll runs. A *
 
 `DAT_801d3790` is an **input** latch, not a machine setting. State `2` raises it on any face-button edge (`_DAT_8007b874 & 0xF0`) while the spin timer `DAT_801d3c90` is non-zero (`0x801CF6D4..0x801CF704`, `li v0,1` / `sw v0,0x3790(v1)` in the jump's delay slot). State `1` clears it as soon as the next spin's roll has read it (`sw zero,0x3790(v0)` at `0x801CF56C`, straight after `jal 0x801D258C`).
 
-The roll **widens** every feature-entry denominator by `rand % 100 + 200`. Pressing buttons while the reels spin up makes the next spin's reach and hot modes rarer: the mode-1 odds in the lowest bracket go from `1/700` to `1/900..=1/999`. **Confirmed** (disassembly).
+The bet zeroes the timer (`0x801CF58C`) and raises it to `0x18` only for the spins of a bonus round and the first spin after one (`0x801CF594`, `0x801CF5AC`). It stays at `0` while the reels ramp, so on a normal spin only the last frame of the spin-up, the one that takes it below zero, can raise the latch. On a long spin every frame can, except the one where the timer passes through `0`.
 
-Port: `SlotMachine::latch_spin_up`, called by the per-frame kernel `SlotMachine::frame`, which every host runs (`World::tick_slot_machine` on the native window and the play page, `slot_step` on the standalone page). The port's tick leaves the spin-up one frame before retail's test runs on the expiring frame, so an edge on exactly that frame does not latch.
+The roll **widens** every feature-entry denominator by `rand % 100 + 200`. A press that latches makes the next spin's reach and hot modes rarer: the mode-1 odds in the lowest bracket go from `1/700` to `1/900..=1/999`. **Confirmed** (disassembly).
+
+Port: `SlotMachine::latch_spin_up`, called by the per-frame kernel `SlotMachine::frame`, which every host runs (`World::tick_slot_machine` on the native window and the play page, `slot_step` on the standalone page). The expiring frame latches in the port too (`a_spin_up_press_latches_for_exactly_one_roll`).
 
 ### Reel landing - `FUN_801d2114` / `FUN_801d2440`
 

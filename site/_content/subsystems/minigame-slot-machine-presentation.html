@@ -1,0 +1,171 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; slot machine: presentation and code</div>
+  <h1>Slot machine: presentation and code</h1>
+  <p class="lede">How the <a href="minigame-slot-machine.html">casino slot machine</a> is drawn as a 3D scene, where its art and sounds come from, and how the port&rsquo;s machine compares with captures of the original.</p>
+</header>
+
+<section class="doc-section" id="render">
+  <h2>Rendering</h2>
+  <p>Every element on the machine&rsquo;s face is a quad in a 3D scene, projected through the geometry coprocessor and depth-sorted. The overlay contains no coprocessor instruction of its own because it calls shared wrappers in the executable.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Element</th><th>Kind</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>cabinet body</td><td>untextured mesh</td><td>1 object, 65 vertices, 76 primitives; grey body, dark-red reel face, navy marquee backing</td></tr>
+      <tr><td>reels</td><td>8 textured quads per reel</td><td>an ellipse of radius 585 in height and 512 in depth: a cylinder, so symbols curl away from the payline</td></tr>
+      <tr><td>paylines</td><td>5 flat semi-transparent lines</td><td>neutral grey idle; the winning line is recoloured and stays semi-transparent</td></tr>
+      <tr><td>medallions, lamps, pedestals, marquee panel, mascots</td><td>billboards</td><td>a reel&rsquo;s pedestal shows its &ldquo;press now&rdquo; button while that stop is still open</td></tr>
+      <tr><td>marquee</td><td>78 &times; 13 dot matrix</td><td>1014 projected 2&times;2 sprites, blinking between two palettes every frame</td></tr>
+      <tr><td>paytable board, COIN label, cursor, coin digits</td><td>screen space</td><td>the only parts not projected</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The reel faces are depth-cued off their distance: the shade peaks (a 1.41&times; brighten) on the payline face and falls to black within about 48 degrees either side, which caps each reel window top and bottom. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
+  <details class="disclosure">
+    <summary>Projection, reel geometry and the marquee</summary>
+    <div class="disclosure-body">
+      <p>From the captured camera state, every element uses one mapping onto the 640&times;240 framebuffer:</p>
+<pre><code>view   = (6x - 1440, 3y + 20, 3z + 24480)
+screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
+      <p><code>-z</code> is toward the viewer: the glass (paylines, medallions, lamps, pedestals, marquee) sits at <code>z = -768</code> / <code>-800</code>, the reel cylinders are centred on <code>z = 0</code> with the payline symbol at <code>z = -512</code>, behind the glass.</p>
+      <p>The payline face is the fifth of a reel&rsquo;s eight faces. A renderer that takes the strip row directly from the face index shows the wrong three symbols on the payline. A strip value of <code>0x10</code> or more selects the numeral page for that row, so one strip can hold both kinds while it turns.</p>
+      <p>The marquee is rebuilt each frame from a 21-record message bank. It shows one item at a time, in priority order: the payout caption (sliding down into place over 13 frames, leading zeros suppressed against the whole figure), then the bonus tally or round pips, then the attract legend.</p>
+      <p class="provenance">Reel renderer <code>FUN_801D0FA8</code>, paylines <code>FUN_801D3380</code>, billboards <code>FUN_801D08E4</code>, marquee <code>FUN_801D0E1C</code>, HUD widgets <code>FUN_801D2CC0</code>; camera matrix and offsets read from the <code>minigame_slot_machine</code> capture&rsquo;s coprocessor registers. That the cabinet&rsquo;s per-frame draw is the shared mesh renderer is inferred, not traced to a GPU word.</p>
+    </div>
+  </details>
+  <h3 id="the-display-is-640-wide">Display mode</h3>
+  <p>The machine&rsquo;s init sets the display to 640 wide (<code>FUN_8001DAF8(0x280)</code>), the rules pages switch it back to 320, and their fade out restores 640; each switch runs before the frame&rsquo;s draws, so only the two rules pages are 320 wide. In PSX mode both hosts of the port use the same display: the native window&rsquo;s frame becomes <code>640 &times; 240</code>, shown at 4:3 with its pixels half as wide, and the play page&rsquo;s canvas takes the same backing store. The machine is drawn in the framebuffer&rsquo;s own pixels, and every other layer is scaled to it. The default clean picture keeps the 320-wide stage. Retail&rsquo;s only other displays not 320 wide are the boot logos&rsquo; and the game-over screen&rsquo;s 640&times;480 interlaced mode.</p>
+  <p>The dot matrix&rsquo;s draw-mode packet (<code>FUN_80059010(p, 0, 0, 0x1D, 0)</code> in bucket 10) turns dithering off for every bucket drawn after it, so the paytable board and the &ldquo;COIN&rdquo; label draw undithered; the port links both into one of the HUD buckets, where screen primitives are drawn without dither.</p>
+  <p>The port places every corner with the same integer projection as the hardware. The details and the comparison with captures are under <a href="#case-notes">case notes</a>.</p>
+</section>
+
+<section class="doc-section" id="art">
+  <h2>Art pack</h2>
+  <p>The init loads extraction PROT 1200: a container of five textures, the cabinet mesh and a two-record animation bundle. Each texture is uploaded to the texture page that the renderers sample, and every image block is byte-identical to a retail VRAM dump at the machine.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th class="num">Texture</th><th>Framebuffer</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td><code>(768, 0)</code></td><td>reel symbols, coin digit font, payline medallion</td></tr>
+      <tr><td class="num">1</td><td><code>(832, 0)</code></td><td>bonus numerals 1..10</td></tr>
+      <tr><td class="num">2</td><td><code>(768, 256)</code></td><td>marquee panel, mascots, reel-stop pedestals, payline lamps</td></tr>
+      <tr><td class="num">3</td><td><code>(832, 256)</code></td><td>dot-matrix message bank, lamp swatches, cursor</td></tr>
+      <tr><td class="num">4</td><td><code>(640, 0)</code></td><td>the paytable / coin board, sampled 8bpp although its header declares 4bpp</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The two jackpot symbols differ in their artwork: mostly blue for the kick (8), mostly red for the punch (9). The neighbouring PROT 1198 / 1199 entries are the machine&rsquo;s sound bank.</p>
+</section>
+
+<section class="doc-section" id="sound">
+  <h2>Sound and music</h2>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Event</th><th>Cue</th></tr></thead>
+    <tbody>
+      <tr><td>reel stop, once per stop taken</td><td><code>0x20A</code></td></tr>
+      <tr><td>payout tally, once per transfer</td><td><code>0x209</code></td></tr>
+      <tr><td>spin start in reach mode 1 / 2</td><td><code>0x201</code> / <code>0x202</code></td></tr>
+      <tr><td>two landed bonus symbols, once per spin</td><td><code>0x200</code></td></tr>
+      <tr><td>cash-out menu confirm / cursor / cancel</td><td><code>0x20</code> / <code>0x21</code> / <code>0x37</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The reel motor sound does not use a cue. The bet starts a voice directly, the reach scanner restarts it with a second tone for the reach loop, and the evaluation releases it. The machine&rsquo;s cues resolve through its own effect bank (PROT 1199) against its VAB (PROT 1198).</p>
+  <p>The machine starts no music of its own, so the scene&rsquo;s track keeps playing: in Sol, the casino floor&rsquo;s <em>Sub-game</em> theme (sound-test slot 18; the Baka Fighter cabinet and the Muscle Dome load tracks of their own); in Vidna, the town theme, or the mist theme during the mist story state. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
+</section>
+
+<section class="doc-section" id="port">
+  <h2>In the port</h2>
+  <p>The rules engine (<code>engine-minigames::slot_machine</code>) runs on all three hosts: the native play window, the browser play page and the standalone <a href="../minigames.html#play">minigames page</a>, where you can play it with your own disc. Walking up to a cabinet in either play host (the native window or the browser play page) runs the record&rsquo;s script through the field VM, including the coin-bank compare that refuses an empty bank. The standalone page starts with 60 coins of its own.</p>
+  <ul class="bullets">
+    <li>These follow retail: strip construction in retail&rsquo;s draw order, the feature roll with its draw order and bracket edges, the bet charge and net-take accrual, the spin-up&rsquo;s one-reel-at-a-time ramp to its top speed, each stopped reel&rsquo;s roll-in to its landing row (which can stop it short), the stop plan and landing search including the bonus round&rsquo;s free stop, the five-line evaluation and bonus product, the claimed-column tally and marquee, the cash-out picker and the bank commit on exit.</li>
+    <li>Both play hosts build the frame with one primitive builder that samples the art pack from VRAM. The standalone page rasterises the same primitive list on the CPU.</li>
+  </ul>
+  <div class="callout callout-warn">
+    <p class="callout-title">Where the port differs</p>
+    <ul class="bullets">
+      <li>The BIOS <code>rand</code> stream is a deterministic generator, so replays stay bit-identical.</li>
+      <li>A Cross press collects the rest of a payout tally at once. Retail reads no input while it counts a win, and neither does the port&rsquo;s retail-faithful mode (<code>--retail</code>).</li>
+      <li>The picker&rsquo;s cancel + confirm collision is not reproduced.</li>
+    </ul>
+  </div>
+  <p>For testing, <code>play-window</code>&rsquo;s <kbd>Ctrl</kbd>+<kbd>O</kbd> chord starts the same door warp without the door gate, and <code>--cheat-coins N</code> (or the play page&rsquo;s Cheats panel) sets the bank.</p>
+</section>
+
+<section class="doc-section" id="internals">
+  <h2>Internals</h2>
+  <p>This section lists the machine&rsquo;s RAM words, its key functions and the open questions.</p>
+  <details class="disclosure">
+    <summary>Key RAM words</summary>
+    <div class="disclosure-body">
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Global</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td class="hex">DAT_801d3c80</td><td>slot generator state, seeded <code>0x6C0A2AF0</code></td></tr>
+          <tr><td class="hex">DAT_801d3c84</td><td>state word</td></tr>
+          <tr><td class="hex">DAT_801d3c8c</td><td>winning payline index</td></tr>
+          <tr><td class="hex">DAT_801d3c90</td><td>spin timer / guaranteed-hit countdown</td></tr>
+          <tr><td class="hex">DAT_801d3cac</td><td>feature mode (0 normal .. 6 bonus round)</td></tr>
+          <tr><td class="hex">DAT_801d3cb0</td><td>bonus rounds owed</td></tr>
+          <tr><td class="hex">DAT_801d3cc0</td><td>live reel positions (fixed point, three reels)</td></tr>
+          <tr><td class="hex">DAT_801d3d40</td><td>net-take counter, the feature-odds bracket input</td></tr>
+          <tr><td class="hex">DAT_801d3d50</td><td>display strip (3 &times; 20)</td></tr>
+          <tr><td class="hex">DAT_801d3790</td><td>spin-up press latch</td></tr>
+          <tr><td class="hex">DAT_801d4114</td><td>the machine&rsquo;s coin balance</td></tr>
+          <tr><td class="hex">DAT_801d4134</td><td>this spin&rsquo;s landing line (<code>rand % 5</code>)</td></tr>
+          <tr><td class="hex">_DAT_800845A4</td><td>the global casino coin bank</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Key functions</summary>
+    <div class="disclosure-body">
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Address</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td class="hex">FUN_801cec94</td><td>init: generator seed, balance from the bank, asset load, cabinet actor</td></tr>
+          <tr><td class="hex">FUN_801cf0d8</td><td>per-frame reel state machine (an actor tick, no direct caller)</td></tr>
+          <tr><td class="hex">FUN_801d258c</td><td>per-spin feature roll</td></tr>
+          <tr><td class="hex">FUN_801d2114</td><td>per-reel stop plan by feature mode</td></tr>
+          <tr><td class="hex">FUN_801d2440</td><td>landing search</td></tr>
+          <tr><td class="hex">FUN_801d13e8</td><td>win evaluation, payout and bonus trigger</td></tr>
+          <tr><td class="hex">FUN_801d1af4</td><td>reach scanner (presentation only)</td></tr>
+          <tr><td class="hex">FUN_801d0554</td><td>reel integrator: snaps a stopping reel, latches its claimed value</td></tr>
+          <tr><td class="hex">FUN_801cfff0</td><td>HUD and marquee composer</td></tr>
+          <tr><td class="hex">FUN_801d30cc</td><td>slot generator</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </details>
+  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced; the meaning of a cheat-database pointer into this state block; and retail&rsquo;s spin-up timer and velocity values.</p>
+</section>
+
+<section class="doc-section" id="case-notes">
+  <h2>Case notes</h2>
+  <p>These are measurements of the port against captures of the original.</p>
+  <h3>Corner placement</h3>
+  <p>In the 640-wide display the port computes each corner as the GTE (the geometry coprocessor) does: <code>H / SZ</code> through the hardware reciprocal, with the fraction of the screen coordinate dropped, and each billboard corner projected separately. Rounding a floating-point result instead puts most reel-face corners one pixel away from the packets in retail&rsquo;s ordering table. Taking its floor still misses a medallion&rsquo;s edge, where the reciprocal is slightly below <code>H / SZ</code>.</p>
+  <p>The five paylines are drawn with the GPU&rsquo;s line algorithm between their truncated endpoints (<a href="renderer-port.html#the-native-target">the renderer</a>). They are linked by their depth behind the glass, so their ends are drawn under the medallion and the lamp.</p>
+  <h3>Still comparisons</h3>
+  <p>The three machine stills differ from the PCSX-Redux captures at 15 pixels each. The pixels lie along the split diagonal of the cabinet&rsquo;s two side-strip Gouraud quads, which that emulator draws one half at a time. The marquee&rsquo;s dot palette follows the low bit of the overlay&rsquo;s frame counter, which the comparison still takes from the capture.</p>
+  <p>Retail captures of the picker and both rules pages score the port&rsquo;s frames at 0.997 to 1.000.</p>
+  <h3>Comparison with a recorded spin</h3>
+  <p>The engine was started from a retail state at rest with that state&rsquo;s two generator words and given the recorded presses. It decides the spin on the same frame, with the same three reels, claims, net take and balance, and both generators hold retail&rsquo;s next words.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="minigame-slot-machine.html">Casino slot machine</a>
+    <a href="renderer-port.html#the-native-target">The native target</a>
+    <a href="../formats/sfx-table.html">SFX table</a>
+    <a href="../reference/music-tracks.html">Music tracks</a>
+  </div>
+</section>

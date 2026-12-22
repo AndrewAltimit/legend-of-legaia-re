@@ -701,7 +701,7 @@
   <a id="mg-unseeded"></a>
   <h3 id="not-seeded">Not seeded</h3>
   <ul class="bullets">
-    <li><strong>A decided spin</strong> (<code>minigame_slot_machine_retail_spin_decided</code>, state <code>4</code>): the reel stops and feature rolls depend on <code>rand()</code> after entry. The spin itself replays. From the at-rest state's generator and <code>rand</code> words and the recording's press train, the engine reaches every one of the capture's words on its vsync (<a href="../subsystems/minigame-slot-machine.html#port">slot machine</a>). Seeding the image would need those two words and the train in the image child, or the reel positions <code>DAT_801D3CC0..</code> and the stopped-reel count written over the engine machine's.</li>
+    <li><strong>A decided spin</strong> (<code>minigame_slot_machine_retail_spin_decided</code>, state <code>4</code>): the reel stops and feature rolls depend on <code>rand()</code> after entry. The spin itself replays. From the at-rest state's generator and <code>rand</code> words and the recording's press train, the engine reaches every one of the capture's words on its vsync (<a href="../subsystems/minigame-slot-machine-presentation.html#port">slot machine</a>). Seeding the image would need those two words and the train in the image child, or the reel positions <code>DAT_801D3CC0..</code> and the stopped-reel count written over the engine machine's.</li>
     <li><strong>A phase that was played</strong>: a Baka Fighter round (pad input and the AI's <code>rand()</code> picks), a cast's flight and bite rolls, the human's chart presses, the hub's legs.</li>
   </ul>
 </section>
