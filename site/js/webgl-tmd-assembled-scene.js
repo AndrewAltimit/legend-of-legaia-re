@@ -743,7 +743,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * over. */
     const last = m.lastPositions;
     if (last && last.length === positions.length && m.cpuPositions && sameFloats(last, positions)) {
-      m.cpuPositions = positions;
+      m.cpuPositions = last;
       return;
     }
     if (!last || last.length !== positions.length) m.lastPositions = new Float32Array(positions.length);
@@ -759,7 +759,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     /* A posed mesh re-derives its normals, as native's posed VRAM mesh
      * build does - lazily, and only while dynamic lighting is on. */
-    m.cpuPositions = positions;
+    /* The copy, not the caller's array: a battle body and its after-images are
+     * posed one after another into one array, and the blend order and the
+     * normals are worked out once all of them are up. */
+    m.cpuPositions = m.lastPositions;
     m.normalsDirty = true;
   }
 

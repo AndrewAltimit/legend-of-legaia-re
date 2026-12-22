@@ -92,28 +92,39 @@ impl LegaiaRuntime {
     /// its first corner's colour
     /// (`battle_body_blend::apply_flat_bank_colours`, the native window's
     /// `build_battle_ghost_uploads`).
+    ///
+    /// A light-source row's shade holds the ghost's own colour word, which the
+    /// stream uploaded once a fight cannot: it takes a neutral body's ghost's,
+    /// and [`Self::play_battle_actor_ghost_lit_rgba`] replaces it for a drawn
+    /// ghost.
     pub fn play_battle_actor_ghost_rgba(&self, i: u32) -> Vec<u8> {
-        let mut out = self
-            .battle_render
-            .as_ref()
-            .and_then(|b| b.actors.get(i as usize))
-            .map(|a| {
-                let mut out = a.mesh.flat.clone();
-                legaia_engine_battle::battle_body_blend::apply_flat_bank_colours(
-                    out.as_chunks_mut::<4>().0,
-                    &a.mesh.mesh.indices,
-                );
-                out
-            })
-            .unwrap_or_default();
-        // The stream is uploaded once a fight, so a ghost's light-source rows
-        // take the word of a neutral body's ghost.
-        self.shade_lit_rows(
+        self.ghost_rgba(
             i,
             [0x80 - legaia_engine_battle::battle_afterimage::GHOST_COLOR_DECAY; 3],
-            &mut out,
-        );
-        out
+        )
+    }
+
+    /// Ghost `g` of battle actor `i`'s packet colours with its light-source
+    /// rows shaded under that ghost's own word, as the native window's
+    /// `build_battle_ghost_uploads` shades them. Empty for a body without such
+    /// a row, a ghost that is not active and one the shatter renderer draws.
+    pub fn play_battle_actor_ghost_lit_rgba(&self, i: u32, g: u32) -> Vec<u8> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some((actor_idx, src)) = br.actor_color_src(i as usize) else {
+            return Vec::new();
+        };
+        if !legaia_tmd::mesh::has_lit_rows(&src.0, &src.1) {
+            return Vec::new();
+        }
+        legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world)
+            .into_iter()
+            .filter(|d| d.actor_slot as usize == actor_idx)
+            .nth(g as usize)
+            .filter(|d| d.shatter.is_none())
+            .map(|d| self.ghost_rgba(i, d.color))
+            .unwrap_or_default()
     }
 
     /// Per-vertex TMD object ids (the pose rig); empty = the upload is
@@ -872,5 +883,27 @@ impl LegaiaRuntime {
             scale,
             &pose.bone_outputs,
         ))
+    }
+}
+
+impl LegaiaRuntime {
+    /// Battle mesh `i`'s packet colours on the flat handler bank, its
+    /// light-source rows shaded under `word`.
+    fn ghost_rgba(&self, i: u32, word: [u8; 3]) -> Vec<u8> {
+        let mut out = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+            .map(|a| {
+                let mut out = a.mesh.flat.clone();
+                legaia_engine_battle::battle_body_blend::apply_flat_bank_colours(
+                    out.as_chunks_mut::<4>().0,
+                    &a.mesh.mesh.indices,
+                );
+                out
+            })
+            .unwrap_or_default();
+        self.shade_lit_rows(i, word, &mut out);
+        out
     }
 }

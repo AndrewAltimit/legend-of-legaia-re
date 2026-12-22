@@ -728,6 +728,19 @@
               }
               hideObjects(a.out, a.objectIds, hiddenOf(rt, i, g));
               this.renderer.updateSceneMeshPositions(a.ghostMeshIds[g], a.out);
+              /* Its light-source rows shade under the ghost's own word (and a
+               * dimmed limb's), so their colours are sent again when either
+               * changes. Guarded against a cached WASM without the export. */
+              if (typeof rt.play_battle_actor_ghost_lit_rgba === 'function') {
+                const j = g * STRIDE;
+                const litKey = `${gh[j + 3]},${gh[j + 4]},${gh[j + 5]},${a.limbKey || 0}`;
+                a.ghostLitKeys = a.ghostLitKeys || [];
+                if (a.ghostLitKeys[g] !== litKey) {
+                  const lit = rt.play_battle_actor_ghost_lit_rgba(i, g);
+                  if (lit.length) this.renderer.updateSceneMeshFlat(a.ghostMeshIds[g], lit);
+                  a.ghostLitKeys[g] = litKey;
+                }
+              }
             }
             const j = g * STRIDE;
             /* Drawn by link (PSX mode), a ghost stands at its own pose and
