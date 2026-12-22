@@ -1472,6 +1472,22 @@ Moves run at once: Hyper Elbow's two-ghost frames link `35_300..35_600` words, t
 where the third seat's calls land, and the interpreter and the recording run both of its moves at
 once where the table queues one.
 
+### Films that fall with the table
+
+The films past `.01`, plain, against the fitted price, and a pass that parts each from retail's steps (retail's entry and the table's, hblanks). The ring clamps an entry of `720` or more, so retail's side of `0x2D1` is read off the step that follows:
+
+| Film | Fitted | Grounded | Retail | Table | Threshold |
+|---|---:|---:|---|---|---|
+| Tough Love | `1.0000` | `.9598` | `512` | `509` | `0x1FF` |
+| Rolling Combo | `.9971` | `.9577` | over `720` | `718` | `0x2D1` |
+| Maximum Blow | `.9356` | `.9090` | `720` | `725` | `0x2D1` |
+| Side Kick | `.9990` | `.9791` | over `720` | `718` | `0x2D1` |
+| Pyro Pummel | `.9972` | `.9795` | over `720` | `720` | `0x2D1` |
+| Green Slime's strike | `.9511` | `.9234` | `500` | `513` | `0x1FF` |
+| Frog's strike | `.9962` | `.9826` | `513` | `510` | `0x1FF` |
+
+On Frog's strike the table stands within `4` hblanks of retail on `57` of the `62` passes ahead of that one. Its larger misses, and Green Slime's, are frames of about `500` to `510` hblanks, where the second vertical blank falls: one side's frame reaches the blank and pays its handler, and the other's ends just short. Grade `capture`.
+
 ### Grounded table on the film sets
 
 On retail's own trajectory (`--retail-steps`, each pass priced beside the recording; the unloaded
@@ -1491,8 +1507,9 @@ mean stands under retail's on that reading by the party's morphs and their parts
 which this reading does not hold and the table now counts; the enemy casts' frame rms is their
 capture modules' own work, which no table counts.
 
-Filmed plain, one build on the same recordings, the fitted line against the grounded table (image
-mean; "exact" is the share of pixels identical). The arts are the whole set; the rest are every
+Filmed plain, one build on the same recordings, with the score seated on the first row of every film
+(the later seat of a film that opens on a whole frame lifts the strikes further, [score
+bursts](#score-bursts)), the fitted line against the grounded table (image mean; "exact" is the share of pixels identical). The arts are the whole set; the rest are every
 third strike and enemy cast and every other item, with every film named in this section added, so
 the strikes' and the enemy casts' falls are over-represented:
 
