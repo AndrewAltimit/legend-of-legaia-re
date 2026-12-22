@@ -94,7 +94,7 @@
   </table>
   </div>
   <p>The strip starts at <code>1</code>, so digit <code>d</code>'s cell is at <code>((d + 9) % 10) * 24</code>.</p>
-  <p>This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle-hud.html#chrome">battle HUD: screen chrome</a>).</p>
+  <p>This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle-hud.html#chrome">battle HUD: plates and chips</a>).</p>
   <h3 id="the-four-arts-banners-are-composed-not-stored">Arts banners</h3>
   <p>Only one <code>ARTS!!</code> exists on the sheet. The banner emitter <code>FUN_801E2650</code> draws a pair of quads per call: the first takes the position-selected word row, the second always takes <code>u 112..=215, v 176..=199</code>. The four positions render <code>NEW ARTS!!</code> / <code>HYPER ARTS!!</code> / <code>MIRACLE ARTS!!</code> / <code>SUPER ARTS!!</code>, the halves sliding in from opposite sides to a per-position seam.</p>
   <p><code>ctx[+0x28B]</code> selects the banner and <code>ctx[+0x28C]</code> clocks it. It is the Arts announcement banner, not a full-screen flash (<a href="../reference/functions.html#fn-audio">function reference: audio</a>).</p>
