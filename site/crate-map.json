@@ -413,6 +413,7 @@
    "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share, the file a crash leaves (<code>crash_report</code>), and the X11 start-up crash guard (<code>startup_guard</code>) every desktop program opens its event loop under. Only <code>libc</code>.",
    "dependents": [
     "asset-viewer",
+    "engine-menus",
     "engine-render",
     "engine-shell",
     "explorer",
@@ -1651,6 +1652,7 @@
     "effect_ribbon",
     "effect_sprite_arm",
     "object_effect",
+    "part_cost",
     "part_motion",
     "part_shatter",
     "screen_fx",
@@ -2003,6 +2005,7 @@
    "package": "legaia-engine-menus",
    "deps": [
     "actor-formats",
+    "app-theme",
     "art",
     "engine-battle",
     "engine-battle-vm",
@@ -2805,6 +2808,7 @@
    "dependents": [
     "engine-shell",
     "mod-sdk",
+    "page-film",
     "parity",
     "web-minigames",
     "web-party",
@@ -3973,8 +3977,10 @@
   "page-film": {
    "package": "legaia-page-film",
    "deps": [
+    "engine-session",
     "engine-shell",
     "parity",
+    "render-kernels",
     "tim",
     "web-play"
    ],
@@ -4485,6 +4491,7 @@
     "engine-shell",
     "engine-ui",
     "engine-world-views",
+    "page-film",
     "parity",
     "web-minigames",
     "web-play",

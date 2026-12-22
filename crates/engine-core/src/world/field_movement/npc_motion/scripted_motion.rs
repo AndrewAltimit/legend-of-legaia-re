@@ -113,7 +113,7 @@ impl World {
     /// `+0x5E = -2`, `+0x5C = 0`, and the consumer returns at once
     /// (`blez a0,0x80020730` at `0x8002052C`). The clip pointer `+0x4C` and
     /// the cursor `+0x68` keep what they held, so the actor stands on that
-    /// one frame until something writes a move. `town0d`'s shopkeeper
+    /// one frame until something writes a move. `town0d`'s shop-counter mat
     /// (`P1[38]`, `4C 51 77 4D 00 00` in her spawn prologue) stands on the
     /// header clip `81` at the frame the spawner's `rand()` picked: a save
     /// state there reads `+0x5C = 0`, `+0x5E = -2` and `+0x68 = 0x40`.
