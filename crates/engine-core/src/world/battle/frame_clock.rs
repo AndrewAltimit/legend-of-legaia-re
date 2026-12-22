@@ -3464,6 +3464,10 @@ impl World {
         self.tick_arts_banner(self.battle.anim_pass_vsyncs);
         // ... and Slippery's rain behind it (`jal 0x801F7B88` at `0x800481A0`).
         self.run_due_module_rain();
+        // The bodies' decode, behind every hit the pass stages.
+        for i in 0..self.actors.len() {
+            self.lean_into_staged_reaction(i);
+        }
         // The draw: every drawn body's pair from the pose the pass left, for
         // the next pass's SM and camera to read - a seat the root-motion pass
         // has not seeded yet included; a body the frame does not draw keeps

@@ -1911,7 +1911,16 @@ impl World {
         use legaia_engine_battle_vm::battle_action::ActorFlags;
         let a = self.actors.get(slot)?;
         let player = a.battle_animation.as_ref()?;
-        let queued: u8 = if a.battle_reaction.is_some() {
+        let queued: u8 = if let Some((entry, bits)) = a.battle_reaction_stage {
+            // A hit staged this one and the seat's next tick commits it: the
+            // byte is in `+0x1DA` already, and bit 2 of `+0x1DC` names idle
+            // over it (`0x80049AC4..0x80049AF0`, `0x80049B24..0x80049B50`).
+            if bits & ActorFlags::EXIT != 0 {
+                0
+            } else {
+                entry
+            }
+        } else if a.battle_reaction.is_some() {
             // A knockdown whose ladder row stages a next entry also clears
             // `+0x1DC` on the same commit (`sb zero,0x1dc`, the tag-`4` rows),
             // so a bit 2 the engine still holds from before the knockdown is

@@ -1080,6 +1080,34 @@ impl World {
             .collect()
     }
 
+    /// The draw's decode of a body struck on this pass behind its own tick, by
+    /// a later seat's slice or by the cast tick at the head of the draw: the
+    /// decode reads the live `+0x1DA`, so a cursor past the clip's last keyframe
+    /// leans into the reaction's first one, not the idle's. A retail RAM image
+    /// of `garmel_zeto_pre_poisonous_bubbles`'s hit pass holds Vahn on clip
+    /// `0`, cursor `132`, with `4` queued behind it.
+    // REF: FUN_8004998C (`0x80049A98..0x80049BD0`, the queue byte read at the decode)
+    pub(in crate::world) fn lean_into_staged_reaction(&mut self, i: usize) {
+        if self.actors[i].battle_reaction_stage.is_none() {
+            return;
+        }
+        let Some(key) = self.actors[i]
+            .battle_animation
+            .as_ref()
+            .and_then(|p| p.last_key())
+        else {
+            return;
+        };
+        let Some(target) = self.battle_tween_target(i) else {
+            return;
+        };
+        if let Some(pose) = self.actors[i].pose_frame.as_mut() {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(key.blend(&target)) {
+                *out = bone;
+            }
+        }
+    }
+
     /// The render half of the pass for each battle body's node colour word:
     /// the dispatcher `FUN_8001ADA4` calls the draw tick `FUN_800480D8` only
     /// for a node at view depth `0xA1` or deeper (`slti v0,v0,0xa1` at

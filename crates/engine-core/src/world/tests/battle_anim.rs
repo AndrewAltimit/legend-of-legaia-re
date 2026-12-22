@@ -1726,6 +1726,30 @@ fn a_swing_tweens_into_the_idle_it_falls_back_to_and_steps_the_actor() {
     assert_eq!(world.actors[0].move_state.world_z, z0.wrapping_add(64));
 }
 
+/// A hit staged behind the body's own tick: the draw reads the queue byte live,
+/// so a cursor past the last keyframe leans into the reaction's first one. Bit
+/// 2 of `+0x1DC` names the idle over it.
+#[test]
+fn a_body_struck_behind_its_tick_leans_into_the_reaction() {
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    for (bits, drawn) in [(0, 164), (ActorFlags::EXIT, 64)] {
+        let mut world = end_step_world(64);
+        let mut clips = (*world.actors[0].battle_action_clips.clone().unwrap()).clone();
+        clips[5] = Some(end_step_clip(5, 200, 200, 0));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle_animation.as_mut().unwrap().step = 64;
+        for _ in 0..3 {
+            world.tick_battle_animations();
+        }
+        world.actors[0].battle_reaction_stage = Some((5, bits));
+        world.lean_into_staged_reaction(0);
+        // Half of `64`, half of the target's first keyframe with the committed
+        // entry's step of `64` on it.
+        let z = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[2];
+        assert_eq!(z, drawn);
+    }
+}
+
 #[test]
 fn a_downed_actor_does_not_tween_or_step() {
     let mut world = end_step_world(64);
