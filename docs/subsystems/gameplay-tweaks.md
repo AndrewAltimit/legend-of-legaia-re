@@ -73,6 +73,8 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 | Boss casts respect jewels | `--jewel-fix` | off | off |
 | Battle freeze guard | `--no-hp-readout-guard` | on | off |
 | Stoned foes keep their size | `--no-stone-scale-fix` | on | off |
+| Bio Castle approach | `--no-bio-castle-approach` | on | off |
+| Heal numerals | `--heal-numerals` | off | off |
 | Bonus equipment drops | `--equipment-drops` | off | off |
 | Save anywhere | `--save-anywhere` | off | off |
 | Action movement | `--action-movement` | off | off |
