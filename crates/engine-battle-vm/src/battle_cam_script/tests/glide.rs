@@ -550,6 +550,27 @@ fn a_synced_camera_steps_on_the_tick_that_opens_a_battle_frame() {
     assert_ne!(cam.entry_sweep_counter(), c0, "frame opens: one step");
 }
 
+/// A step-`1` frame that outlasts its step steps the camera once: retail's
+/// `ctx[+0x6DA]` holds over the frame's later vsyncs.
+#[test]
+fn a_step_one_overrun_steps_the_camera_once() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.set_pass_granular(true);
+    cam.set_frame_step(1);
+    let mut seen = Vec::new();
+    // Two one-vsync frames, then one that spans three.
+    for (tick, into) in [(1, 0), (2, 0), (3, 1), (4, 2), (5, 0)] {
+        cam.sync_step_phase(into);
+        cam.advance_to(tick);
+        seen.push(cam.action_yaw);
+    }
+    let first = seen[0];
+    assert_eq!(
+        seen.iter().map(|y| y - first).collect::<Vec<_>>(),
+        [0, 1, 1, 1, 2]
+    );
+}
+
 /// The sweep hands over to the far framing at the flow's `0x14`, not at its
 /// own park: under the battle open's name hold the camera stays on the close-in.
 #[test]

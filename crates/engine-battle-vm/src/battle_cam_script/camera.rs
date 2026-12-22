@@ -262,6 +262,9 @@ pub struct BattleCamera {
     /// Sub-step vsync accumulator (steps fire every [`Self::frame_step`]
     /// frames).
     pub(super) frame_accum: u64,
+    /// The next advance is a tick inside a step-`1` frame that outlasts its
+    /// step: no pass runs on it ([`BattleCamera::sync_step_phase`]).
+    pub(super) inside_frame: bool,
     /// The yaw counter's sub-vsync remainder on the per-vsync cadence: the
     /// pass increment `4 * step / 3` spread over the pass's `step` vsyncs,
     /// in units of `1 / step`.

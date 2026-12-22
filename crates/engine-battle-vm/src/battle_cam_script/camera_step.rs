@@ -83,6 +83,7 @@ impl BattleCamera {
             glides: std::collections::VecDeque::new(),
             last_frames: frames_now,
             frame_accum: 0,
+            inside_frame: false,
             yaw_frac: 0,
             frame_step: DEFAULT_CAMERA_FRAME_STEP,
             pass_granular: false,
@@ -1663,6 +1664,10 @@ impl BattleCamera {
         if self.pass_granular {
             // Retail's cadence: the counters move on the pass, a frame's
             // worth at once, and hold between passes.
+            if std::mem::take(&mut self.inside_frame) {
+                self.land_yaw_seed();
+                return;
+            }
             self.frame_accum += elapsed;
             while self.frame_accum >= step {
                 self.frame_accum -= step;
@@ -1790,9 +1795,11 @@ impl BattleCamera {
     /// phase framed every pass's arm one step late. A frame can run past its
     /// step (an overrun, the frame clock's span): the walker still steps
     /// once, on the frame's first tick, so the walker scales by the step, not
-    /// the span.
+    /// the span. At step `1` the accumulator has no value that holds a tick,
+    /// so an overrun's later ticks are marked instead.
     pub fn sync_step_phase(&mut self, ticks_into_frame: u64) {
         let step = u64::from(self.frame_step.max(1));
+        self.inside_frame = step == 1 && ticks_into_frame > 0;
         self.frame_accum = (ticks_into_frame.min(step - 1) + step - 1) % step;
     }
 
