@@ -257,3 +257,11 @@ cull widening, the screen-reject margin and the tile framing equal for every
 aspect. One framing differs by design: a fixed shape wider than the window
 stops at the window's edges natively and is letterboxed on the page.
 *Match window* stops at 32:9 on both.
+
+## When the view is 4:3
+
+`OptionsState::pin_retail` (`--retail`, the page's No enhancements box) pins 4:3. A scripted run (`--screenshot`, and every retail-compare, film and capture child) draws 4:3 unless `--aspect` names a ratio, and an automated browser holds the page at 4:3 unless its URL names `?aspect=`. The simulation never reads the view: the same pad script yields the same world traces at 4:3 and 21:9.
+
+## Cost
+
+The view is one wider viewport: more fragments, and the widened culls draw the geometry that falls in the margins. Per frame on the host, the rect and the widening are a few float operations, and the screen-primitive pass divides each vertex's `x` once. The battle intro ticks up to 384 margin tiles beside the retail grid's 256 and lands the two margin pages once. The fog pool steps its margin sheets (at most 80) after its own walk.

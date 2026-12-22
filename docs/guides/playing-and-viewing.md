@@ -337,7 +337,7 @@ In the desktop version the arrow keys are the D-pad, and the other keys are:
 | Right `Shift` | Select |
 
 The browser version uses other keys: `X` is Circle, `C` is Triangle, `V` is
-Square, and `W` `A` `S` `D` walk like the arrows.
+Square, `E` is R1, and `W` `A` `S` `D` walk like the arrows.
 
 - Start or Triangle opens the pause menu.
 - Holding Select skips the New Game opening, as on the PlayStation. Cross and

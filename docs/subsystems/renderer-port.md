@@ -75,7 +75,8 @@ See [Port renderer: display filter, texture filtering and SSAO](renderer-port/en
 ## Widescreen (enhancement)
 
 - [Port renderer: widescreen](renderer-port/widescreen.md) - horizontal-plus widescreen, the cull widening and the window framing.
-- [Port renderer: UI layout presets](renderer-port/ui-layout-presets.md) - the data-driven presets that place the HUD, windows and menus.
+- [Port renderer: UI layout presets](renderer-port/ui-layout-presets.md) - the data-driven presets that place the HUD, windows and menus in a widescreen picture, and the `ui_layout.toml` a modder can write.
+- [Port renderer: UI layout internals](renderer-port/ui-layout-internals.md) - how the presets follow windows, slides and glides.
 
 ## Screen-space overlay pass
 
