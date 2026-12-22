@@ -327,6 +327,18 @@ actor it belongs to.
   loop-back to his greeting; his other branches lead back to a picker, so
   this branch is the only way out of the conversation.
 
+A touched placement turns to the player when its record lands on text, not when
+it is touched (`0x80039F38..0x80039F80`), and a `31 16` in the record keeps the
+new heading at the end (`0x80039EAC..0x80039EB4`). `cave01` `P1[3..=7]`, the
+enemies who start a fight when touched, have no text at all: `31 16`, then
+`4C 85 14 00 F8`, an eased turn on their own actor, then `4A 1E`. The turn and
+the wait share the actor's `+0x54`, so each frame takes two steps off the turn,
+and its landing zeroes the word (`0x80038020`), which starts the wait over.
+
+A talk proxy (`B1 <id> 08`) raises its speaker's `+0x10 & 0x100`. The placements
+tick in list order, so a speaker linked ahead of its proxy has had that frame's
+tick and starts its record on the next game frame (`World::note_talk_hand_off`).
+
 A spawned cutscene record keeps running past its boxes: it is not a touched
 context, and its boxes are followed by `0x48` or `0x24`.
 

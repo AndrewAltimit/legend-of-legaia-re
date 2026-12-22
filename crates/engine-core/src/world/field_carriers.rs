@@ -43,6 +43,7 @@ impl World {
         self.npcs.glide_legs_handed.clear();
         self.npcs.landed_ticks.clear();
         self.npcs.talk_player_landed = None;
+        self.npcs.talk_handed_at = None;
         self.props.walk_touch.clear();
         self.props.boss_stagers.clear();
         self.props.active_walk_touch = None;
@@ -426,9 +427,12 @@ impl World {
         // before the Queen Bee ambush).
         // The script runner snaps the talker when its record lands on a text
         // byte, after any prologue ops ([`Self::snap_talker_to_player`]); the
-        // inline runner makes that snap. Without it (the simplified
-        // dialogue) or for a boss stager, the touch snaps.
-        if self.toggles.use_vm_dialogue && !self.props.boss_stagers.contains_key(&slot) {
+        // inline runner makes that snap, and the interaction timeline a boss
+        // stager's record runs as does too. A stager whose record turns its
+        // own actor instead of speaking is never snapped: `cave01`
+        // `P1[3..=7]` ease round with `4C 85 14 00 F8` before the fight.
+        // Without a script runner (the simplified dialogue) the touch snaps.
+        if self.toggles.use_vm_dialogue || self.props.boss_stagers.contains_key(&slot) {
             self.save_talk_facing(slot);
         } else {
             self.face_field_npc_at_player(slot);
@@ -698,6 +702,7 @@ impl World {
             Some(crate::world::FieldInteractTarget::Placement { slot, at }) => {
                 self.dialog.input_consumed = true;
                 self.trigger_field_interact(0, slot);
+                self.note_talk_hand_off(slot, at);
                 // Toward the actor the probe landed in (the `+0x98`
                 // partner): a talk proxy's own spot, not its speaker's.
                 // `casino`'s ticket counter talk runs a speaker a thousand
@@ -723,6 +728,25 @@ impl World {
         if self.expansion_press_triggers() {
             self.dialog.input_consumed = true;
         }
+    }
+
+    /// Note a touch on a talk proxy whose speaker ticks ahead of it. The
+    /// proxy's record raises the speaker's run bit (`B1 <id> 08`) on the
+    /// touch's frame; placements tick in list order, so a speaker spawned
+    /// before its proxy has had its visit and starts talking on the next game
+    /// frame. `bubu1`'s Genesis Tree (`P1[33..=36]` hand to flat `55`) and
+    /// `conc`'s shop counters (`P1[43]`..`P1[46]`) open their boxes a frame
+    /// behind a direct touch.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38)
+    pub(crate) fn note_talk_hand_off(&mut self, speaker: u8, at: (i16, i16)) {
+        let passed = self.clock.game_tick_live
+            && self.npcs.talk_proxies.iter().any(|(&proxy, &(to, seat))| {
+                to == speaker
+                    && seat == at
+                    && self.actor_list_key(speaker) < self.actor_list_key(proxy)
+            });
+        self.npcs.talk_handed_at = passed.then_some(self.frame);
     }
 
     /// Host signal that the player engaged field carrier `idx` (accepted the

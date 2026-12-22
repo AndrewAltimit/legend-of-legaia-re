@@ -235,6 +235,12 @@ pub struct FieldNpcState {
     /// The same for the player's walk or turn a talk parked on
     /// ([`legaia_engine_field::inline_dialogue::InlineDialogue::player_walk`]).
     pub(crate) talk_player_landed: Option<u64>,
+    /// The frame a talk proxy handed its touch to a speaker the actor walk
+    /// had already passed: the speaker's record starts on the next game
+    /// frame ([`World::drive_inline_dialogue`]).
+    ///
+    /// [`World::drive_inline_dialogue`]: crate::world::World::drive_inline_dialogue
+    pub(crate) talk_handed_at: Option<u64>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
     /// Slots of [`Self::glide_legs`] a record that ended this tick handed
@@ -530,6 +536,7 @@ impl FieldNpcState {
             rotate_legs: std::collections::BTreeMap::new(),
             landed_ticks: std::collections::BTreeMap::new(),
             talk_player_landed: None,
+            talk_handed_at: None,
             glide_legs: std::collections::BTreeMap::new(),
             glide_legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),

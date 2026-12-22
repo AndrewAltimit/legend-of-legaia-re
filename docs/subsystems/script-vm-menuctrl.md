@@ -590,6 +590,18 @@ pre-run leaves the bind to the hosts' header clip; a re-seat mid-scene
 cannot, or the two run on the spot for the rest of the visit
 (`engine-scene-host/tests/rayman_bridge_collapse_disc.rs`).
 
+A section can also turn its actor, and the re-run arms that turn:
+`bubu1` `P1[2]` and `P1[3]`, a couple who look at each other, open on
+`CC 19 85 00 00 1A` / `CC 1A 85 00 00 19`, and the shop records send both back
+to their spot with `CC 19 C3` / `CC 1A C3`. The turn lands on the actor's next
+tick, once the seat is written.
+
+The arm's last store is `sb zero,0x8b(s5)` (`0x801E2874`), the low byte of the
+actor's ambient-stream wait cursor; the two seat ops do the same
+(`0x801DECC0` for `0x23`, `0x801E1A80` for `4C 51`). A wanderer that is
+re-seated therefore starts the wait it was standing in over again
+(`World::restart_ambient_wait`).
+
 The header read does not follow the record's partition. `FUN_8003D0BC`
 skips the `[u8 N][N*2]` name field and the arm takes the next four bytes as
 `[model, anim, bx, bz]`, rebasing `+0x9E` to the byte after them

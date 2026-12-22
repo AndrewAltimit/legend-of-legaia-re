@@ -790,6 +790,7 @@ impl World {
                     }
                     let continuation = panel.picker().map(|pk| pk.continuation);
                     let held = HeldBox::after_picker_commit(panel, continuation);
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }
@@ -1998,6 +1999,24 @@ impl World {
             .map(|a| a.cursor)
     }
 
+    /// Step the bank's player cursor at the player's own rate `+0x6A`
+    /// ([`crate::world::FieldLocomotion::player_clip_rate`]): retail has one
+    /// clip on one actor, and the port's end-latch spin reads this copy.
+    /// `bylon` `P1[47]` doubles the rate (`CC F8 41 20 ..`), bows Vahn with
+    /// `A2 F8 2D` and waits on `AD F8 08`.
+    ///
+    /// REF: FUN_800204F8
+    pub(crate) fn sync_player_script_clip_rate(&mut self) {
+        let rate = self.locomotion.player_clip_rate.max(1);
+        if let Some(clip) = self
+            .props
+            .bank
+            .actor_clip_mut(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET)
+        {
+            clip.rate = rate;
+        }
+    }
+
     pub(crate) fn bind_player_script_clip(&mut self, move_id: u8) {
         use legaia_engine_field::field_player_clip::ClipBank;
         let fallback = self.player_clip_frames_hint();
@@ -2020,6 +2039,7 @@ impl World {
             meta,
             fallback,
         );
+        self.sync_player_script_clip_rate();
         if let Some(id) = self.player_move_cue(&pick) {
             self.locomotion.player_move_cues.push(id);
         }

@@ -141,6 +141,7 @@ pub(in crate::world) fn field_step_routed(
     {
         let rate = i16::from_le_bytes([b[0], b[1]]);
         host.world.locomotion.player_clip_rate = (rate >> 1).max(1);
+        host.world.sync_player_script_clip_rate();
     }
     // `B4 F8 3x <arg>`: the ambient-tree install staged at `s5 + 0x14` /
     // `s5 + 0x24` (`0x801E00B0`), which `0xF8` makes the player's position

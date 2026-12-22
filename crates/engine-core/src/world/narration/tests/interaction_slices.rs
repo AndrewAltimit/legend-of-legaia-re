@@ -932,3 +932,38 @@ fn a_system_script_actor_op_leaves_a_walked_placement_where_it_stands() {
         "the context took the live seat"
     );
 }
+
+/// A touched placement's record that turns its own actor
+/// (`4C 85 14 00 F8`) and then waits (`4A 1E`): the turn steps behind the
+/// slice on the `+0x54` the wait counts on, so it takes two frame steps a
+/// visit, and its landing starts the wait over (`0x80038020`). `cave01`
+/// `P1[3]` turns in five visits and fights fifteen visits later.
+#[test]
+fn a_touched_records_own_turn_shares_its_wait_counter() {
+    let bc = vec![
+        0x4C, 0x85, 0x14, 0x00, 0xF8, 0x4A, 0x1E, 0x00, 0x50, 0x05, 0x21,
+    ];
+    let mut w = interaction_timeline(bc, 3);
+    w.spawn_actor(0);
+    w.player_actor_slot = Some(0);
+    w.actors[0].move_state.world_x = 1000;
+    w.npcs.positions.insert(3, (0, 0));
+    w.npcs.headings.insert(3, 0);
+    w.clock.game_tick_live = true;
+    w.clock.frame_step = 2;
+    w.clock.display_frame_step = 1;
+    let (mut turned, mut raised) = (None, None);
+    for visit in 1..60 {
+        w.frame += 1;
+        w.clock.game_tick_fired = true;
+        w.step_cutscene_timeline();
+        if turned.is_none() && w.npcs.headings[&3] == 0x400 {
+            turned = Some(visit);
+        }
+        if raised.is_none() && w.system_flag_test(5) {
+            raised = Some(visit);
+        }
+    }
+    assert_eq!(turned, Some(5));
+    assert_eq!(raised, Some(20));
+}

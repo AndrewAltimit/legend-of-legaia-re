@@ -343,6 +343,16 @@ impl World {
                         tl.npc_faces.push(face);
                         continue;
                     }
+                    // The record's own actor steps behind its slice, in one
+                    // tick (runner `0x8003BD34`, kernel `0x8003BD50`), so a
+                    // `4A` in the slice counts on the leg's `+0x54` first.
+                    // REF: FUN_8003BC08, FUN_8003774C
+                    if tl.interaction_slot == Some(face.slot) {
+                        face.frames += 1;
+                        armed_faces.push(face.slot);
+                        tl.npc_faces.push(face);
+                        continue;
+                    }
                     face.frames += 1;
                     if face.ramp.program[4] == 0xF8
                         && let Some(at) = self.player_field_position()
@@ -637,6 +647,14 @@ impl World {
                         panel.substitutions = host.world.dialog_substitutions(&tl.bytecode);
                         host.world.apply_dialog_window_format(&mut panel);
                         host.world.seat_opening_pager_call(&mut panel);
+                        // A touched placement's own record is the dialog SM's
+                        // context: landing on text snaps it to the player.
+                        // REF: FUN_80039B7C (`0x80039F38..0x80039F80`)
+                        if let Some(slot) = tl.interaction_slot {
+                            host.world.field_vm.channels = std::mem::take(&mut channels);
+                            host.world.snap_talker_to_player(slot);
+                            channels = std::mem::take(&mut host.world.field_vm.channels);
+                        }
                         host.world.cutscene.card = None;
                         tl.dialog = Some(panel);
                         host.world.field_vm.dialog_claims += 1;
@@ -805,14 +823,22 @@ impl World {
                 // holds. A `4A` counts on the leg's `+0x54` as well, so the
                 // leg runs twice as fast under it.
                 // REF: FUN_801DE840 (0x801DE88C, 0x801DEE2C), FUN_8003774C
+                let own_acquire = tl.interaction_slot.and_then(|_| {
+                    legaia_engine_field::inline_dialogue::TalkFaceRamp::from_own_acquire(
+                        &tl.bytecode,
+                        pc,
+                    )
+                });
                 let engaged_leg = tl.interaction_slot.filter(|slot| {
                     npc_glide_hold.contains(slot)
                         || tl.npc_glides.iter().any(|g| g.slot == *slot)
                         || tl.npc_walks.contains(slot)
                         || tl.npc_facings.iter().any(|f| f.slot == Some(*slot))
+                        || tl.npc_faces.iter().any(|f| f.slot == *slot)
                 });
                 if engaged_leg.is_some() {
                     if matches!(opcode_byte, 0x37 | 0x38 | 0x41 | 0x43 | 0x47)
+                        || own_acquire.is_some()
                         || (opcode_byte == 0x33 && tl.bytecode.get(pc + 1) == Some(&0x0A))
                     {
                         tl.frames = tl.frames.saturating_sub(1);
@@ -829,6 +855,13 @@ impl World {
                         }
                         for leg in tl.npc_facings.iter_mut().filter(|f| f.slot == engaged_leg) {
                             leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
+                        }
+                        for leg in tl
+                            .npc_faces
+                            .iter_mut()
+                            .filter(|f| Some(f.slot) == engaged_leg)
+                        {
+                            leg.ramp.accum = leg.ramp.accum.saturating_add(delta);
                         }
                     }
                 }
@@ -870,7 +903,10 @@ impl World {
                 // REF: FUN_8003BC08, FUN_80039B7C, FUN_801DE840 (0x23, 0x22, 0x37 arms)
                 let own_engaged = tl
                     .interaction_slot
-                    .filter(|_| matches!(opcode_byte, 0x22 | 0x23 | 0x37 | 0x38 | 0x41 | 0x47))
+                    .filter(|_| {
+                        matches!(opcode_byte, 0x22 | 0x23 | 0x37 | 0x38 | 0x41 | 0x47)
+                            || own_acquire.is_some()
+                    })
                     .and_then(|slot| {
                         channels
                             .iter()
@@ -1326,11 +1362,13 @@ impl World {
                 // REF: FUN_801DE840 (0x801E2148..0x801E21DC)
                 if let Some((_, ci)) = target
                     && !channels[ci].object_bind
-                    && let Some((_, ramp)) =
+                    && let Some(ramp) = own_acquire.or_else(|| {
                         legaia_engine_field::inline_dialogue::TalkFaceRamp::from_npc_acquire(
                             &tl.bytecode,
                             pc,
                         )
+                        .map(|(_, ramp)| ramp)
+                    })
                 {
                     if pc < tl.visited.len() {
                         tl.visited[pc] = true;
@@ -1362,7 +1400,8 @@ impl World {
                         armed_faces.push(slot);
                     }
                     npc_glide_hold.push(slot);
-                    tl.pc = pc + 6;
+                    // The plain form carries no target byte.
+                    tl.pc = pc + if own_acquire.is_some() { 5 } else { 6 };
                     continue;
                 }
                 if vm::field::peek_extended(&tl.bytecode, pc) == Some(0xF8) {
@@ -1835,6 +1874,23 @@ impl World {
                         &tl.bytecode,
                         pc,
                     );
+                    // The touched placement's class bit `0x400000` (`31 16` /
+                    // `32 16`) decides the dialog SM's heading restore, which
+                    // reads the placement's own word.
+                    // REF: FUN_80039B7C (0x80039EAC..0x80039EB4)
+                    if matches!(opcode_byte, 0x31 | 0x32)
+                        && tl.bytecode.get(pc + 1).is_some_and(|b| b & 0x1F == 0x16)
+                        && let Some(slot) = tl.interaction_slot
+                        && let Some(c) = channels
+                            .iter_mut()
+                            .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                    {
+                        if opcode_byte == 0x31 {
+                            c.ctx.flags |= 0x0040_0000;
+                        } else {
+                            c.ctx.flags &= !0x0040_0000;
+                        }
+                    }
                     field_step_routed(&mut host, &mut tl.ctx, &tl.bytecode, pc)
                 };
                 let (mut next_pc, kind, mut stop) = match result {
@@ -2340,6 +2396,13 @@ impl World {
                     && self.step_npc_face_leg_toward(face.slot, &mut face.ramp, arm_step, behind)
                 {
                     tl.npc_landed_hold.push(face.slot);
+                    // The kernel's terminal stores run on its own caller:
+                    // the record's `+0x54` is this leg's, so a `4A` under
+                    // the turn starts over once it lands.
+                    // REF: FUN_8003774C (`0x80038020`)
+                    if tl.interaction_slot == Some(face.slot) {
+                        tl.ctx.wait_accum = 0;
+                    }
                 } else {
                     tl.npc_faces.push(face);
                 }

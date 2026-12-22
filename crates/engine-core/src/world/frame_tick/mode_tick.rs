@@ -1141,6 +1141,15 @@ impl World {
                 // carrier tick so a dialogue-accept engage launches the battle
                 // the same frame.
                 self.tick_field_interaction_probe();
+                // A stager the touch resumed takes its first slice on the
+                // touch's own frame, as a talk does: the placements tick
+                // behind the player's node.
+                // REF: FUN_8002519C, FUN_8003BC08
+                if std::mem::take(&mut self.cutscene.touch_slice_owed)
+                    && self.clock.script_slice_due()
+                {
+                    self.step_walk_on_first_slice();
+                }
                 self.tick_field_carriers();
                 // Faithful dialogue path (opt-in): drive a just-opened field
                 // dialogue through the field VM so branch handlers execute.

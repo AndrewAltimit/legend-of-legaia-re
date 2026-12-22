@@ -50,7 +50,29 @@ impl World {
     //      `inline_dialogue::run_to_next_text`)
     pub fn step_inline_dialogue(&mut self, confirm: bool, up: bool, down: bool) {
         self.step_talk_frame(confirm, up, down);
-        self.step_own_talk_turn();
+        // The record's `0x21` writes the saved heading back inside the SM,
+        // and the kernel behind it takes a turn the record left in flight on
+        // from there: `bubu1` `P1[2]` ends on `CC 19 85 00 00 1A`, and its
+        // jogger looks at her partner on the frame the talk closes.
+        // REF: FUN_80039B7C (0x80039EBC), FUN_8003BC08 (0x8003BD34..0x8003BD50)
+        if let Some(slot) = self
+            .dialog
+            .inline
+            .as_ref()
+            .filter(|id| id.done && id.prop_anchor.is_none())
+            .and_then(|id| id.own_turn)
+            && self
+                .npcs
+                .facing_save
+                .is_some_and(|(saved, _)| saved == slot)
+        {
+            self.release_talk_facing();
+            self.step_talker_turn(slot);
+            return;
+        }
+        if let Some(slot) = self.own_talk_turn_slot() {
+            self.step_talker_turn(slot);
+        }
     }
 
     /// The walk-kernel visit of the talker's own turn
@@ -61,11 +83,11 @@ impl World {
     ///
     /// [`InlineDialogue::own_turn`]: legaia_engine_field::inline_dialogue::InlineDialogue::own_turn
     // REF: FUN_8003BC08 (0x8003BD34..0x8003BD50), FUN_8003774C (cases 0x38 / 0x4C)
-    fn step_own_talk_turn(&mut self) {
+    fn step_talker_turn(&mut self, slot: u8) {
         let grid = self.clock.script_frame_delta();
-        let Some(slot) = self.own_talk_turn_slot().filter(|_| grid > 0) else {
+        if grid == 0 {
             return;
-        };
+        }
         let landed = if let Some(mut leg) = self.npcs.rotate_legs.remove(&slot) {
             leg.state.speed = grid;
             let done = self.step_npc_rotate_leg(&mut leg);
@@ -96,7 +118,7 @@ impl World {
     }
 
     /// The placement whose own turn a running talk steps
-    /// ([`Self::step_own_talk_turn`]).
+    /// ([`Self::step_talker_turn`]).
     fn own_talk_turn_slot(&self) -> Option<u8> {
         self.dialog
             .inline
@@ -128,7 +150,12 @@ impl World {
         // window on its terminal frame. The acquire's own frame took its
         // first visit inside the slice below (retail's actor tick runs the
         // dialog SM and then, same visit, the walk kernel).
+        let had_face_ramp = id.face_ramp.is_some();
         self.step_talk_face_ramp(&mut id);
+        let face_ramp_landed = had_face_ramp && id.face_ramp.is_none();
+        if face_ramp_landed && self.clock.game_tick_live {
+            self.npcs.talk_player_landed = Some(self.frame);
+        }
         // A player leg the record armed (`C7 F8 <tx> <tz> <mode>` walk,
         // `C1 F8 ..` glide, `B8 F8 <op0> <op1>` budgeted turn): the walk
         // kernel plays it on the player one frame per visit while the record
@@ -141,7 +168,8 @@ impl World {
         let mut player_leg = self.step_talk_player_legs(&mut id);
         // The kernel runs after the slice, so a landing zeroes the caller's
         // `+0x54` behind whatever wait the slice counted (`0x80038020`).
-        let mut player_leg_landed = had_player_leg && !id.player_leg_in_flight();
+        let mut player_leg_landed =
+            face_ramp_landed || (had_player_leg && !id.player_leg_in_flight());
         // A box held for its press's own frame only (`HeldBox`) is gone by
         // the next pager call: the idle state after the dispatch clears it.
         if id.held_box.as_ref().is_some_and(|h| !h.until_next_line) {
@@ -232,6 +260,7 @@ impl World {
                     // REF: FUN_801D84D0 (0x801D9530..0x801D95A4)
                     let continuation = panel.picker().map(|pk| pk.continuation);
                     let held = HeldBox::after_picker_commit(panel, continuation);
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     if held.collapses {
                         self.dialog.pager_rest.collapse();
                     }
@@ -2847,6 +2876,14 @@ impl World {
             .is_some_and(|id| id.prop_anchor.is_some())
         {
             return;
+        }
+        // A speaker its proxy handed the talk to behind its own visit waits
+        // for the next game frame.
+        if let Some(t) = self.npcs.talk_handed_at {
+            if t == self.frame || self.clock.script_frame_delta() == 0 {
+                return;
+            }
+            self.npcs.talk_handed_at = None;
         }
         // Start the runner the frame a dialogue request appears. When the opened
         // NPC carries a prologue record, run it from the entry PC so the

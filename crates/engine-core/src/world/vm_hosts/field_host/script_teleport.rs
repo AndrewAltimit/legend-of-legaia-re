@@ -97,6 +97,14 @@ pub(in crate::world) fn apply_script_table_teleport(
     Some(1 + n * 2 + 4)
 }
 
+/// The placement slot (partition-1 index) a context's flat MAN index names.
+fn placement_slot(man_file: &legaia_scene_formats::man_section::ManFile, flat: u16) -> Option<u8> {
+    usize::from(flat)
+        .checked_sub(man_file.partitions[0].len())
+        .filter(|&s| s < man_file.partitions[1].len())
+        .and_then(|s| u8::try_from(s).ok())
+}
+
 impl FieldHostImpl<'_> {
     /// The second half of op `4C C3`: re-run the re-seated context's spawn
     /// section.
@@ -156,6 +164,28 @@ impl FieldHostImpl<'_> {
             if op & 0x7F < 0x20 {
                 break;
             }
+            // A face-at the section aims at its own actor (`CC <own id> 85 ..`,
+            // or the plain form) turns the placement: `bubu1` `P1[2]` and
+            // `P1[3]` look at each other this way, and the shopkeepers'
+            // records re-seat them with `CC 19 C3` / `CC 1A C3`. Its walk
+            // kernel runs on the actor's own tick, once the seat has landed.
+            // REF: FUN_801DE840 (0x801E2148..0x801E21DC), FUN_8003774C (the 0x4C arm)
+            let own_face =
+                legaia_engine_field::inline_dialogue::TalkFaceRamp::from_own_acquire(bc, pc)
+                    .map(|ramp| (ramp, 5))
+                    .or_else(|| {
+                        legaia_engine_field::inline_dialogue::TalkFaceRamp::from_npc_acquire(bc, pc)
+                            .filter(|&(id, _)| u16::from(id) == own)
+                            .map(|(_, ramp)| (ramp, 6))
+                    });
+            if let Some((ramp, width)) = own_face
+                && let Some(slot) = placement_slot(man_file, own)
+            {
+                self.world.npcs.rotate_legs.remove(&slot);
+                self.world.npcs.face_legs.insert(slot, ramp);
+                pc += width;
+                continue;
+            }
             let foreign = vm::field::peek_extended(bc, pc).is_some_and(|t| u16::from(t) != own);
             let next = if foreign {
                 match legaia_scene_formats::field_disasm::decode(bc, pc) {
@@ -202,5 +232,9 @@ impl FieldHostImpl<'_> {
             return;
         };
         self.rerun_spawn_section(&man_file, &man, ctx, pc0);
+        // `sb zero,0x8b(s5)` in the arm's tail (`0x801E2874`).
+        if let Some(slot) = placement_slot(&man_file, ctx.script_id) {
+            self.world.restart_ambient_wait(slot);
+        }
     }
 }

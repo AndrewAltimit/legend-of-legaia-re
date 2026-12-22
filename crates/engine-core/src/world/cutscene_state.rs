@@ -167,6 +167,9 @@ pub struct CutsceneState {
     /// load frame already ran through the spawning one, stays parked as
     /// retail's is behind the record.
     pub record_deferred: bool,
+    /// A touch installed a boss stager's record this tick: its first slice
+    /// runs behind the interaction probe, on the touch's own game frame.
+    pub touch_slice_owed: bool,
 }
 
 /// One script context the engine's anti-hang frame cap ended.
@@ -211,6 +214,7 @@ impl CutsceneState {
             capped: Vec::new(),
             record_frames_owed: 0,
             record_deferred: false,
+            touch_slice_owed: false,
         }
     }
 }

@@ -334,6 +334,7 @@ impl World {
             }
             self.props.boss_stagers.remove(&slot);
             self.props.walk_touch.remove(&slot);
+            self.cutscene.touch_slice_owed = true;
             log::info!("field: boss stager P1[{record}] launched as the beat timeline");
         }
         installed

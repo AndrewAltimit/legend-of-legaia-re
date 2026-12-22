@@ -933,3 +933,39 @@ fn a_talks_second_turn_on_a_placement_waits_for_the_first() {
         "the second turn takes over once the first has landed"
     );
 }
+
+/// A talk proxy raises its speaker's run bit on the touch's frame. A speaker
+/// spawned ahead of the proxy has had that frame's visit, so its record
+/// starts on the next game frame; one behind it starts at once
+/// (`FUN_8002519C`).
+#[test]
+fn a_speaker_ahead_of_its_talk_proxy_starts_a_game_frame_later() {
+    let start_frame = |proxy: u8| {
+        let mut world = World::new();
+        world.clock.game_tick_live = true;
+        world.clock.frame_step = 2;
+        world.clock.display_frame_step = 1;
+        world.clock.game_tick_fired = true;
+        world.toggles.use_vm_dialogue = true;
+        world.frame = 10;
+        world.npcs.talk_proxies.insert(proxy, (5, (64, 64)));
+        world.dialog.current = Some(DialogRequest {
+            text_id: 0,
+            inline: vec![0x1F, b'H', 0x00],
+            world_x: 0,
+            world_z: 0,
+            depth_id: 0,
+        });
+        world.note_talk_hand_off(5, (64, 64));
+        while world.dialog.inline.is_none() && world.frame < 20 {
+            world.drive_inline_dialogue();
+            if world.dialog.inline.is_none() {
+                world.frame += 1;
+                world.clock.game_tick_fired = world.frame.is_multiple_of(2);
+            }
+        }
+        world.frame
+    };
+    assert_eq!(start_frame(7), 12, "the speaker's visit had passed");
+    assert_eq!(start_frame(3), 10, "the speaker's visit was still to come");
+}

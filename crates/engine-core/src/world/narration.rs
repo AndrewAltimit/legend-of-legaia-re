@@ -1786,6 +1786,7 @@ impl World {
                 }
                 let continuation = panel.picker().map(|pk| pk.continuation);
                 let held = HeldBox::after_picker_commit(panel, continuation);
+                self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                 if held.collapses {
                     self.dialog.pager_rest.collapse();
                 }

@@ -216,7 +216,7 @@
     <tbody>
       <tr id="4c-c0-seats-the-clip-at-a-random-phase"><td><code>4C C0</code></td><td>seats the actor's clip at a random frame - not a cancel. The festival crowd in <code>town0d</code> issues it for every dancer, so each starts its loop at its own phase rather than in lockstep</td></tr>
       <tr><td><code>4C C1</code></td><td>fog-region enable reset</td></tr>
-      <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run</td></tr>
+      <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run; restarts the actor's ambient wait</td></tr>
       <tr><td><code>4C C4 x z</code></td><td>camera-zone query at an explicit tile: frames a shot from a region the player is not standing in</td></tr>
       <tr id="the-system-flag-waits"><td><code>4C C5</code> / <code>C6</code></td><td>wait until a system flag is set / cleared. The flag is flipped by a move-VM part the record itself just spawned (ext sub-op <code>0x1C</code> / <code>0x1D</code> in the scene's stager record), so the wait lasts as long as that part takes to reach it. Those parts tick in the frame tail, not in the scene tick, so a headless driver that skips the tail leaves the wait to the cutscene timeline&rsquo;s anti-hang cap, and the record&rsquo;s tail never runs</td></tr>
       <tr><td><code>4C C7 char art</code></td><td><strong>teach a Hyper Art</strong>: inserts <code>art</code> into roster slot <code>char</code>'s learned list - the masters' lessons</td></tr>

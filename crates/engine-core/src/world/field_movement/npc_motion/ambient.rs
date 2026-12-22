@@ -344,6 +344,16 @@ impl World {
         }
     }
 
+    /// Start placement `slot`'s parked ambient wait over, as every seat op
+    /// does (`AmbientMotion::restart_wait`). `bubu1`'s shopkeepers re-seat
+    /// the villagers around the shop with `CC <id> C3`, and retail leaves
+    /// each standing there for its whole wait.
+    pub(crate) fn restart_ambient_wait(&mut self, slot: u8) {
+        if let Some(chan) = self.npcs.ambient.get_mut(&slot) {
+            chan.vm.restart_wait();
+        }
+    }
+
     /// The `0x23` / `4C 51` NPC arm's list relink: `FUN_801D81E0` unlinks the
     /// actor (`FUN_800204A4`) and links it back at the tail of the placement
     /// list (`FUN_80020454`, the head `_DAT_8007C354`), at `0x801DECD0` and
@@ -354,6 +364,7 @@ impl World {
     ///
     /// PORT: FUN_801D81E0
     pub fn relink_placement_for_seat(&mut self, slot: u8) {
+        self.restart_ambient_wait(slot);
         let Some(running) = self.field_vm.prerun_running_slot else {
             self.relink_ambient_at_tail(slot);
             return;
