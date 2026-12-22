@@ -47,6 +47,8 @@ Big Wave shows the difference. It enters arm 6 on `alpha += step` (`0x801F70EC..
 
 **Wash scroll.** The dispatchers' tail draws the wash on the pass that arms it and steps its scroll by `step * rate` (`0x801F2444..0x801F24DC`). A wash armed by such a pass therefore takes the whole step's scroll on its first tick too (`CastFxState::finish_cast_wash_tick`). Folded at one vsync, Big Wave's bands would run `(4 - 1) * 2` lines under retail's for the rest of the cast (the state holds scroll `8`, seven passes of `8` wrapped into the `0x18`-line band).
 
+The same holds where a plain store arms the wash behind the arm's countdown gate, as in Gilium's module (PROT 0923, `sb v0,0x27a(v1)` at `0x801F7CCC`, behind the `bgtz` at `0x801F7C10`). The pass that leaves the arm scrolls by its whole frame step, including the vsyncs the engine ticked before the store. Counted from the store alone, the backdrop's wave stood three lines from retail's at step `4`.
+
 <a id="a-word-an-arm-does-not-store-is-the-last-writers"></a>
 
 ### Shared fade template

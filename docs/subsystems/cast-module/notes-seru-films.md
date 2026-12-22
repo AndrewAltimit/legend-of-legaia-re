@@ -121,6 +121,16 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 - Landing Theeder's camera shots a pass later in the engine. Tried on every shot of `0x82`, it lowered the film from `.998` to `.988`, because every other frame of the film pairs on the cut as the engine lands it. Grade `disassembly` + `capture`.
 - Giving a module arm's own spawn on the body point (`SpawnAnchor::CreatureBody`, `CreatureBodyFacing`) the one-pass delay that Zenoir's ray groups need. Placed on the position the previous pass drew with, Mule's arms 14 and 15 (PROT 0929) fall `.13` and `.37` a pair and Viguro's arm-7 spawns `.017`, while Gizam's arm 7 and Kemaro's films do not move. Those anchors keep the live position. Grade `capture`.
 
-## Next step
+<a id="next-step"></a>
 
-The seated films hold no missing element. What differs is scattered: at most about `120` pixels a frame on texel and polygon edges, most of it in `s9C`, `s95`, `s9F` and `s9B`. Pair one such frame's ordering table with the port's packets corner for corner. If every corner agrees, the difference is in the rasteriser; if not, in the pose.
+## Scattered pixels
+
+The seated films hold no missing element. What differs is a few pixels a frame on texel and polygon edges. Three frames were paired corner for corner, retail's ordering table against the port's packets of the same pass. In each the pose is retail's, and the difference has a cause of its own:
+
+| Film | What differed | Cause |
+|---|---|---|
+| `s95` | The backdrop's wave, three lines off | [The wash scroll of the pass that arms it](port-presentation.md#firing-order) |
+| `s9F` | A blended sheet drawn once where retail draws it twice | [A `GT4` with an edge-on half is always linked](../renderer/dispatch.md#winding-test) (packets `608` and `609`) |
+| `s9C` | Pixels along the thin rays of Horn's summon | The comparison's rasteriser: [a sharp corner's margin](../renderer-port/native-target.md) |
+
+The first two are corrected in the port. The third is a fault of the comparison and not of the picture a player sees, and is not corrected: the margin that closes it costs single pixels on slivers in other films. Grade `disassembly` + `capture`.

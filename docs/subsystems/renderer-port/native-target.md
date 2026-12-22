@@ -204,6 +204,14 @@ host never offered the far half of the walk's top row, nor the pixels the walks 
 slices both fill on their shared edge: `battle_item_target_gaza2_retail` lost `58` shadow
 pixels that way.
 
+A sharp corner has to move much further than the margin for its two edges to move by the
+margin, and `pcsx_edge_margin` holds it to half a pixel. The thin rays of Horn's summon
+(`s9C`) therefore lose some of the pixels the stepped edge adds along their length. Moved
+the whole way (up to 8 pixels, except for the two corners on the cut between a quad's
+halves), the film's difference falls by nearly half and `s9F` gains about `160` identical
+frames, but other films lose a pixel, often of one colour step, in frames that were
+identical. The limit stays until those pixels are explained.
+
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
 `(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's

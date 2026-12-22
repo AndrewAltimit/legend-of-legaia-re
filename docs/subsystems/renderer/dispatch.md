@@ -1,6 +1,6 @@
 # Renderer: the TMD dispatch tables
 
-Part of [the renderer](../renderer.md): the per-mode descriptor table, the per-prim dispatch table and the per-primitive helpers.
+Part of [the renderer](../renderer.md): the per-mode descriptor table, the per-prim dispatch table with its winding test, and the per-primitive helpers.
 
 ## Per-mode descriptor table
 
@@ -34,21 +34,32 @@ The full per-mode record layout is in [`formats/tmd.md`](../../formats/tmd.md).
 
 ## Per-prim dispatch table (`FUN_80043390`)
 
-`FUN_80043390` is the per-prim dispatcher, and the leaf retail geometry comes
-out of. It decodes a primitive kind (`0..19`, `flags >> 1` - `srl s5,s7,0x11`
-at `0x800435A4`) and a count, then tail-calls a **20-slot x 4 alpha-bank jump
-table**: `0x8007657C` on the SCUS path, `0x801F8968` when the world-map overlay
-is paged in (`_DAT_1F800394 & 1`). Each handler runs `RTPT` / `RTPS`, an
-`NCLIP` back-face cull, `AVSZ3` / `AVSZ4` for depth, and writes a packet into
-the ordering table (deferred `DrawOTag`; no direct GPU DMA).
+`FUN_80043390` draws the primitives of a TMD group. It works out what kind of primitive the group holds and calls the routine that draws that kind. The routine is called a *leaf* on these pages. For each primitive a leaf does the same five things:
 
-The alpha bank is the `_DAT_1F800028` offset the dispatcher itself writes:
-`0x00` with no blend argument, else `0x50`, raised to `0xA0` by tint bit
-`0x04000000` and to `0xF0` by bit `0x20000000` (`0x800434D8..0x80043500`). The
-bank is not the blend equation: that is `((a1 >> 24) & 3) << 21`, stored
-separately to `0x1F800030`.
+1. Project the corners (`RTPT`, and `RTPS` for a quad's fourth).
+2. Drop the primitive if it faces away ([winding test](#winding-test)).
+3. Work out its depth (`AVSZ3` / `AVSZ4`).
+4. Compute its colours, if the kind has a colour operation.
+5. Write a GPU packet and link it into the ordering table. The table is drawn later by `DrawOTag`; a leaf sends nothing to the GPU itself.
 
-| kind | bank 0 (opaque) | banks 1-3 (depth-cued) | topo | colour op |
+The leaf is looked up in a table of 20 kinds by 4 banks. The table is at `0x8007657C`, or at `0x801F8968` when the world-map overlay is loaded (`_DAT_1F800394 & 1`).
+
+**Kind** (`0..19`) is `flags >> 1` of the TMD group (`srl s5,s7,0x11` at `0x800435A4`). Even kinds are triangles and odd kinds quads.
+
+**Bank** selects a variant of the leaf. The dispatcher computes it from its colour argument and stores it as an offset in `_DAT_1F800028` (`0x800434D8..0x80043500`):
+
+| Bank | Offset | Selected by |
+|---:|---|---|
+| 0 | `0x00` | no blend argument |
+| 1 | `0x50` | a blend argument |
+| 2 | `0xA0` | bit `0x04000000` |
+| 3 | `0xF0` | bit `0x20000000` (`0x800434EC`) |
+
+A bank is not a blend equation. The equation is `((a1 >> 24) & 3) << 21`, stored separately in `0x1F800030`.
+
+### The leaves
+
+| Kind | Bank 0 (opaque) | Banks 1-3 (depth-cued) | Shape | Colour operation |
 |---:|---|---|---|---|
 | 0-7 | - | - | - | none (NULL in every bank) |
 | 8 | `0x8004409C` | (shared) | tri | **NCCS** (lit) |
@@ -64,148 +75,58 @@ separately to `0x1F800030`.
 | 18 | `0x80043DD4` | `0x800453BC` (b2 `0x800457C4`) | tri | DPCT/DPCS |
 | 19 | `0x80043F10` | `0x80045584` (b2 `0x80045988`, b3 `0x80045BB4`) | quad | DPCT/DPCS |
 
-Structural facts, read from the raw table:
+- **Kinds 8 to 11** are the only ones with a light source, and are the same in every bank. The field's [light-source rows](lighting.md#the-light-source-rows) use them.
+- **Kinds 12 to 19** draw almost everything else. Bank 0 writes the colours as they are stored; banks 1 to 3 add the depth cue (`DPCS` / `DPCT`). GTE sampling of a summon or a battle finds kinds 16 (bank 1, `0x80044C14`) and 18 and 19 (bank 2, `0x800457C4` / `0x80045988`).
+- **Kind 19 in bank 3** is the one leaf that writes more than one packet a primitive. It splits a quad into sixteen triangles, which reduces the texture warp ([the tessellating quad leaf](tessellating-quad.md)).
 
-- **Kinds 8-11 are bank-invariant** and the only handlers carrying a light
-  source. Their consumer is the field's
-  [light-source rows](lighting.md#the-light-source-rows).
-- **Kinds 12-19 are bank-dependent**: bank 0 is opaque with no colour op,
-  banks 1/2/3 add the `DPCS` / `DPCT` depth cue. These are the hot path:
-  runtime GTE sampling of a summon / battle catches kinds 16 (bank 1,
-  `0x80044C14`) and 18/19 (bank 2, `0x800457C4` / `0x80045988`).
-- **Topology is parity-based** (from `AVSZ3` vs `AVSZ4`): even kinds are
-  triangles, odd kinds quads.
-- **Bank 3** (offset `0xF0`) is a depth-cued handler set like banks 1 and 2,
-  not a blend mode. It is the only bank that selects `0x80045BB4` for kind
-  19, a tessellating quad leaf: it averages the four corners into a centre,
-  fans four triangles from it over the rim and splits each at its edge
-  midpoints, emitting sixteen `POLY_GT3` (code `0x34`, `0x80045DE4`) per
-  quad, each vertex depth-cued by `DPCT`. The colours are the corners'
-  interpolation; what changes on screen is the affine texture map, which
-  follows the perspective far more closely over sixteen small triangles.
-  The mode-word bit `0x20000000` selects the bank (`0x800434EC`). No
-  world-map capture sets it
-  ([`world-map-overlay.md`](../../formats/world-map-overlay.md) has the per-bank
-  counts); PROT 0903's fire tunnel does (mode byte `0xE9`), and
-  `gimard_burning_attack`'s ordering table holds its rings as `GT3`s only.
-  Port: `render_kernels::sprite_arm::subdivide_quad`, which the draw-kind-4
-  default emitter (`effect_default_arm::vram_mesh`) applies when the colour
-  word carries the bit; both hosts draw that emitter's mesh. A mesh part's
-  model draw takes the same bank, so `World::part_draw_vram_mesh` splits the
-  part's kind-19 quads (group flags `>> 1`) on such a word and leaves its other
-  kinds whole (`summon::split_bank3_quads`). Each `GT3` is then its own
-  primitive to the near reject and the size limit, and maps its texels affinely
-  on its own: V-Windhash's trail (`0x801F79B8` / `0x801F79DC`, word `0xE9`) is
-  four quads that run from the blade's edge to tips past the screen, and drawn
-  as two triangles each its texture smeared across the frame (the pairs seat on the
-  pass's drained focus,
-  [cast module](../cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). Against a
-  retail table of the arm, the split's sub-triangle corners and colours (corners `0` /
-  `0x80` cued by the level) match packet for packet.
-  The leaf lists each `GT3`'s corners in the reverse of the port's order
-  (staged index bytes `0x50 0x30 0x00` and siblings at `0x80045BB4..0x80045BE0`),
-  and in that order the rim triangles `(1, 3, 4)` / `(2, 4, 5)` of every edge wind
-  against the quad. The port turns each such triangle to the parent quad's winding
-  (`sprite_arm::subdivide_quad_quad_wound`) for the host's face cull, and a `GT3`
-  rasterises the same either way: culled per triangle in the leaf's order, a
-  single-sided split quad drew as its inner diamond (PROT 0922's card on Puera's
-  arms 4 and 5, colour word `0x60000000`). **A back-facing quad derails it.** The
-  winding reject (`bltz` at `0x80045C54`) loops back without the `addiu a1,a1,0x24`
-  the drawn path takes at `0x80045C5C`, so every remaining prim of the group
-  re-reads the culled one and the group walk resumes `0x24` bytes past it, off
-  its next header. Only a single-sided word reaches the reject. PROT 0903's fire
-  tunnel (`0xE9`) carries the double-sided bit `0x08`; PROT 0922's card
-  (`0x60000000`) does not. The differential `quad_split` runs the leaf through the
-  dispatcher against the port with the GTE seeded.
-  The leaf rejects whole quads before it splits. `RTPT` over corners
-  `0..=2` and `NCLIP`, masked by the dispatcher's word (`0x7FFFFFFF` for a word
-  carrying `0x08`, so a double-sided word never culls), drops a back-facing
-  quad (`0x80045C30..0x80045C54`); `RTPS` over corner `3` and `FUN_80044798`
-  then drop a quad whose four `SXY` all lie off one edge of the frame (every
-  `SY < 0`, every `SY >= 240`, every `SX <= 0` or every `SX >= 320`). The sixteen
-  `GT3`s of a kept quad take no winding test of their own, only the near reject.
-  Port: `prim_near_reject::bank3_quad_rejected` over the corners' GTE
-  projection (`gte_sxy`, `QuadView`), applied ahead of the split by
-  `effect_draws::part_seen_mesh` on both hosts; the group derail on a culled
-  quad is not ported, since no shipped word reaches it. The same differential
-  holds the reject against the leaf on quads scattered round and past the
-  frame. For a quad wholly in front of the eye the edge test drops only what
-  lies off screen, so it moves nothing a projection draws: on V-Windhash's
-  films it drops the trail quads that sweep above the frame and every film
-  scores as it did.
-  Each `GT3` links on its own `AVSZ3` (`cop2 0x158002D` at `0x80046000`,
-  `andi v0,v0,0xFFFC` at `0x80046020`), so a sheet at one depth links a shade
-  nearer through this leaf than through a quad's `AVSZ4`: `ZSF3 = 0x555` is
-  under a third. On a retail table of PROT 0921's arm 5, two discs on one plane
-  at `SZ 0x2000` hold the opaque quads in bucket `2048` and the additive `GT3`s
-  in `2046`, and the additive disc paints over the opaque one everywhere. The
-  port's depth buffer has no bucket to tie on, and two model matrices round
-  apart, so the sheets would cross along a line. A kernel keeps the links' order
-  instead: `effect_draws` scales a node on this bank about the eye by
-  `1 - TESSELLATED_LINK_NEARER_SHARE`, on both hosts, so each vertex comes a
-  `256`th of its depth nearer along its own view ray and lands on the pixel it
-  had. The share is the port's, not retail's. The port's depth is a 32-bit
-  float `1 - near / z`, whose step grows with the depth, and those two discs
-  stand `0x2000` draw units out, where two model matrices a turn about the view
-  axis apart round further apart than a two-unit offset: on whole passes the
-  additive disc failed the depth test against the opaque disc's texels and
-  showed only through that disc's holes, hard-edged patches where retail's
-  frame holds a smooth sheet. Hiding the opaque record with
-  `LEGAIA_DIAG_CAST_HIDE` is what showed the sheet whole. An offset along the
-  view axis large enough to clear the rounding moves a far sheet across the
-  screen, which the Juggernaut film reads.
-- `0x80044798` is not a table entry. It sits between the lit set and the
-  cued banks and is the leaves' off-screen reject: a transform-free read of
-  the four projected corners (`SXY0..2` plus the first corner saved in
-  `s3`) that returns `1` only when all four sit past one screen edge - every
-  `y < 0`, every `y >= 0xF0`, every `x <= 0` or every `x >= 0x140`. A quad
-  that straddles an edge is kept, so Horn's arm-9 fan spikes run off every
-  side of retail's frame. The quad leaves call it only when the colour
-  word's top byte carries `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`, kind 19
-  bank 1 at `0x800456EC..0x80045704`). The cued bodies for kinds 12..19 are
-  full per-kind handlers past it, running to about `0x80045BB4`.
-- A double-sided word culls nothing by winding, not even a degenerate
-  quad. The quad leaves `and` the `NCLIP` area with the dispatcher's mask
-  and branch on its sign (kind 19 bank 1: `bltz` at `0x80045634` for the
-  first triangle, `bgtz` at `0x80045668` for the second, run only when the
-  first is negative). With the double-sided bit `0x08000000` the mask is
-  `0x7FFFFFFF`, the first area is never negative and the second test never
-  runs, so a zero-area quad is drawn (and rasterises nothing). The
-  draw-kind-4 nodes' word `0xC9000000` carries both that bit and the `0x40`
-  off-screen test: of a crown's thirty-two extrapolated sliver quads retail
-  links the few that reach the screen, and the port, which draws all of
-  them, shows the same pixels. A flat group's `FT4` leaf `FUN_80044DC8`
-  branches the other way on a tie: `blez` on the masked first area
-  (`0x80044E78`), then `bgez` on the masked second (`0x80044EAC`). Under the
-  double-sided mask the second can never pass, so a quad whose first half has
-  no area is dropped whole. The backdrop's mirrored copy is drawn under that
-  mask. In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3)
-  two of its far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and
-  its neighbour, are missing from retail's table. The port keeps the half that
-  faces the eye and fills one row, some `80` pixels a frame. Not ported.
-  Which quads go depends on whole screen units, so the set moves with the
-  camera and cannot be cut at mesh build. No new vertex field is needed: the
-  corner-count word both hosts' vertex stages already read (`prim_c0.w`) holds
-  `0`, `3` or `4` over its ordinal fraction, and `5` keeps every `> 3.5` test
-  and the fraction's precision. The shared record builder
-  (`prim_near_reject::prim_corner_refs`) can set it from the positions, since
-  `backdrop_shell_mesh` writes each mirrored quad beside its reversed twin. The
-  stages then reject such a primitive when its first half's area on the snapped
-  corners is zero, and the boxed-quad test's `< 4.5` widens to `< 5.5`.
-- The world map swaps the handlers. The bulk-terrain path uses eight
-  overlay-resident replacements for kinds 12..19 (`0x801F7644..0x801F8690`,
-  PROT 0901), so a sweep bounded to the SCUS span misses them, and on a
-  kingdom overworld the SCUS family is not entered at all.
+On the world map, the terrain path uses eight replacements for kinds 12 to 19 from the overlay (`0x801F7644..0x801F8690`, PROT 0901). The kingdom overworlds never enter the SCUS leaves, so a search limited to SCUS misses them.
 
-Provenance: the table's computed `jr` is not statically resolvable, so the
-map is read from the SCUS PSX-EXE directly (`t_addr = 0x80010000`, file
-offset = `VA - 0x80010000 + 0x800`).
+### Winding test
 
-Port: `legaia_render_kernels::prim_dispatch` models the table - `slot_to_kind`
-(topology-correct `PolyKind`), `slot_lit` (`NccMode` for slots 8-11) and
-`RenderMode::applies_depth_cue` (the cued banks). The `NCCS` / `NCCT` kernels
-are `legaia_render_kernels::gte::lighting`, exercised by the `gte_trace` parity
-oracle.
+`NCLIP` gives twice the signed area of a projected triangle: positive when it faces the camera, negative when it faces away, and `0` when it is seen edge-on. A leaf first masks the area with the dispatcher's word. The mask is `0xFFFFFFFF`, or `0x7FFFFFFF` for a double-sided colour word (bit `0x08000000`), which makes every area non-negative.
+
+A quad has two halves, and the leaves differ in how many they test and in what they do with an area of `0`:
+
+| Leaves | First half | Second half | A quad with an edge-on half |
+|---|---|---|---|
+| Triangles | drop if `< 0` (`bltz`) | - | an edge-on triangle is linked |
+| Lit quads (kinds 9, 11) | drop if `< 0` (`bltz` at `0x8004430C`, `0x80044668`) | not tested | linked when the first half is edge-on |
+| Quads of kinds 13, 15, 17 | keep if `> 0` (`blez`) | keep if `< 0` (`bgez`) | linked only when the other half faces the camera |
+| Kind 19, banks 0 to 2 | keep if `>= 0` (`bltz`) | keep if `<= 0` (`bgtz`) | always linked |
+| Kind 19, bank 3 | drop if `< 0` (`0x80045C54`) | not tested | linked when the first half is edge-on |
+
+The second half's corners run the other way round, so its facing sign is reversed. Its test only runs when the first half did not decide. The branch pairs are at `0x80045634` / `0x80045668` (kind 19, bank 1), `0x80045A38` / `0x80045A6C` (bank 2) and `0x80044E78` / `0x80044EAC` (kind 17, `FUN_80044DC8`).
+
+Two consequences are visible on screen:
+
+- **Both sides of a two-faced sheet.** A mesh that needs two sides holds each quad twice, wound both ways. When one half of a kind-19 quad projects to a line, both copies pass and the sheet is drawn twice, which shows on a blended surface. The port does the same in PSX mode (`gt4_half_edge_on`).
+- **Flat quads under the double-sided mask.** For kinds 13, 15 and 17 the masked second half can never be negative, so a double-sided quad whose first half is edge-on is dropped whole. For kind 19 the first test always passes, and a quad with no area at all is linked and fills nothing.
+
+### Off-screen reject
+
+`FUN_80044798` is not in the table. It is a helper between the lit and the cued leaves that reads the four projected corners (`SXY0..2` and the first corner, saved in `s3`) and returns `1` when all four are past the same edge of the screen: every `y < 0`, every `y >= 0xF0`, every `x <= 0` or every `x >= 0x140`. A quad that crosses an edge is kept.
+
+The quad leaves call it only when the colour word's top byte has bit `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`; kind 19 bank 1 at `0x800456EC..0x80045704`).
+
+### Port
+
+`legaia_render_kernels::prim_dispatch` models the table: `slot_to_kind` (the shape, as `PolyKind`), `slot_lit` (`NccMode` for kinds 8 to 11) and `RenderMode::applies_depth_cue` (the cued banks). The `NCCS` / `NCCT` kernels are `legaia_render_kernels::gte::lighting`, checked by the `gte_trace` parity oracle.
+
+The table's computed `jr` cannot be resolved statically. The map above was read from the SCUS PSX-EXE (`t_addr = 0x80010000`, file offset = `VA - 0x80010000 + 0x800`).
+
+### Case notes
+
+<a id="the-backdrops-mirrored-copy"></a>
+
+**The backdrop's mirrored copy.** It is drawn under the double-sided mask, so retail links each of its quads once, whichever way it faces. The port draws the copy as a pair of opposite windings and marks both with the pair bit of the `CBA` word (`0x8000`, `CBA_DOUBLE_SIDED_BIT`); the shaders keep one of the two. Without the mark, a kind-19 quad with an edge-on half drew both, one blended row too many (`noaru_slippery_v2_pre_big_wave`, 59 pixels of row 90, where retail's table holds one packet for `(87, 90)`, `(52, 90)`, `(111, 90)`, `(79, 91)`).
+
+The draw's NCLIP word carries `NCLIP_MASKED_PAIRS` as well, which tells the shaders that these pairs are masked and the authored pairs of a field scene are not. A flat textured quad of the copy whose first half is edge-on is then dropped (`masked_flat_quad_edge_on`). In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3) two of the far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and its neighbour, are missing from retail's table for this reason. Two parts of the backdrop are outside the rule: its untextured quads, and the slot that spins, which the port draws without a winding test.
+
+**Slivers of a crown.** The draw-kind-4 nodes' word `0xC9000000` carries the double-sided bit and the `0x40` off-screen test. Of a crown's thirty-two extrapolated sliver quads retail links the few that reach the screen. The port draws all of them and shows the same pixels.
+
+**Quads that cross the screen edge.** Horn's arm-9 fan spikes run off every side of retail's frame, because a quad that straddles an edge is kept.
+
+**Terra's sheet.** In Terra's summon (`0x9F`) two copies of one quad, `(248, 81)`, `(248, 81)`, `(205, 118)`, `(209, 109)`, are both in retail's table with the first half edge-on. Culling the copy whose other half faces away left about a hundred pixels of the blended sheet dark.
 
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)
 

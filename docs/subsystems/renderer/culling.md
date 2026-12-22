@@ -117,7 +117,8 @@ Retail rejects the back faces of every field mesh. Each per-prim handler
 behind `FUN_80043390` runs `NCLIP` after the `RTPT` and ANDs the signed area
 with a mask before the sign test - in the quad handler `FUN_80043768`,
 `mfc2 s2,$24` / `and s2,s2,s3` / `blez s2` at `0x80043808..0x80043818` - and
-a quad is kept when either of its two triangles faces the eye. The dispatcher
+a quad is kept when either of its two triangles faces the eye (the leaves
+differ on an [edge-on half](dispatch.md#winding-test)). The dispatcher
 loads the mask as `0xFFFFFFFF` and lowers it to `0x7FFFFFFF` (every area
 non-negative, so both sides draw) only when its colour argument carries bit
 `0x08000000` (`0x80043520..0x80043540`).
