@@ -2094,6 +2094,14 @@ impl World {
                             {
                                 fx.deal_prong_cells(|| self.next_rand());
                             }
+                            // Arm 7's exit puts the attack name up on its own
+                            // pass (`FUN_8003541C` at `0x801F7218`, behind the
+                            // `+0x21B` test at `0x801F71CC`).
+                            if phase_in == ticks_a::THEEDER_ATTACK_ARM && ctx.phase != phase_in {
+                                self.casting.module_caption = Some(
+                                    legaia_engine_cast::cast_module_camera::ModuleCaption::AttackName,
+                                );
+                            }
                             // The retract's last pass clears the attack name
                             // (`FUN_800319A8(0)` at `0x801F7FC4`).
                             if phase_in == ticks_a::THEEDER_RETRACT_ARM && ctx.phase != phase_in {
