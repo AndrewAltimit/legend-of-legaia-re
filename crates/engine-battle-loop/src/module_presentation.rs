@@ -107,6 +107,13 @@ impl CastFxState {
     /// wash so; folded at one, its bands ran `(step - 1) * rate` lines behind
     /// retail's for the rest of the cast.
     ///
+    /// The same holds for a wash that a plain store arms behind the arm's
+    /// countdown gate, as PROT 0923's Gilium does (`sb v0,0x27a(v1)` at
+    /// `0x801F7CCC`, behind the `bgtz` at `0x801F7C10`): the pass that leaves
+    /// the arm steps the scroll by the whole frame step, of which the engine
+    /// ticked `ticked` vsyncs before the wash was armed. Without them the
+    /// backdrop's wave stood three lines from retail's at step `4`.
+    ///
     /// So does any pass that leaves an arm: `rest` is the vsyncs of it the
     /// engine does not tick. Folded at one, Mule's (PROT 0929) scanline wave
     /// fell one or two lines further behind on every arm.
@@ -121,9 +128,54 @@ impl CastFxState {
         let w = &mut self.module_pres.wash;
         self.module_pres.wash_live = w.armed();
         if w.armed() {
-            w.step_scroll(if entered && pass > 0 { pass } else { 1 + rest });
+            let owed = if entered {
+                pass.max(ticked + 1 + rest)
+            } else {
+                1 + rest
+            };
+            w.step_scroll(owed);
         } else if !entered {
             w.unstep_scroll(ticked);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn armed_wash(casting: &mut CastFxState) {
+        let w = &mut casting.module_pres.wash;
+        w.store(0x27A, 0x80);
+        w.store(0x27C, 224);
+        w.store(0x32C, 1);
+        w.store(0x32A, 10);
+    }
+
+    /// The pass that arms the wash behind its arm's countdown scrolls by the
+    /// whole frame step: the vsyncs ticked before the store, the tick itself
+    /// and the ones the engine does not tick.
+    #[test]
+    fn arming_pass_scrolls_by_the_whole_frame_step() {
+        let mut casting = CastFxState::default();
+        armed_wash(&mut casting);
+        casting.finish_cast_wash_tick(1, 2);
+        assert_eq!(casting.module_pres.wash.scroll, 14);
+        // Armed already: the ticks ahead of this one have scrolled their own.
+        casting.finish_cast_wash_tick(1, 2);
+        assert_eq!(casting.module_pres.wash.scroll, 16);
+        casting.finish_cast_wash_tick(0, 0);
+        assert_eq!(casting.module_pres.wash.scroll, 17);
+    }
+
+    /// A pass armed by the add on the arm's way out carries its own span, and
+    /// the two counts of one pass are not added.
+    #[test]
+    fn an_arming_pass_with_its_own_span_is_counted_once() {
+        let mut casting = CastFxState::default();
+        armed_wash(&mut casting);
+        casting.module_pres.wash_pass_vsyncs = 4;
+        casting.finish_cast_wash_tick(0, 3);
+        assert_eq!(casting.module_pres.wash.scroll, 14);
     }
 }
