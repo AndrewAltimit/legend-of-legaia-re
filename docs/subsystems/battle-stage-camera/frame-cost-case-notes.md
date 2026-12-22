@@ -1385,8 +1385,13 @@ there reads `542` against `504..509`: sixteen frames later the ring still holds 
 where a price that stands on `505..509` falls to `2`.
 
 A cast film seats the calcs on its state's own score (`LEGAIA_DIAG_FILM_SCORE_STATE`,
-`retail_compare::score_blank_cycles_after`), one frame step past its first row. Seven recordings'
-lone bursts land there on retail's own frames:
+`retail_compare::score_blank_cycles_after`). Where that score stands depends on how the recording
+opens. A save taken inside a frame shows the port's own next pass, and the score starts on the first
+row. A recording that opens on a whole frame shows the pass the port opens a frame step after its
+gate, so the score starts a step later (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT` with the whole step left).
+The `rand()` words date both cases. Of `235` films, `117` of the `130` that open on a whole frame
+price nearest with the step and `102` of the `105` others without it. Seven recordings' lone bursts
+land there on retail's own frames:
 
 | Recording | Step | Retail's frame, over its neighbours | The table's |
 |---|---:|---|---:|

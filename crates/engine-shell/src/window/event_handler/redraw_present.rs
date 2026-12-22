@@ -2938,8 +2938,18 @@ impl PlayWindowApp {
         // `20.3` and `13.8` hblanks over two quiet ones' `11.6`. A film on
         // the recording's own steps stands a pass further on: its gate frame
         // runs out on the recording's step before the track's first frame
-        // (`World::seat_retail_gate_step`).
-        let lead = if world.battle.retail_step_track.is_some() {
+        // (`World::seat_retail_gate_step`). So does one whose recording opens
+        // on a frame's first vsync (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT` with the
+        // whole step left): its first row holds the pass this side opens
+        // behind the gate's, the same `rand()` word on both.
+        let whole_frame = std::env::var("LEGAIA_DIAG_CAST_SEQ_PASS_LEFT")
+            .ok()
+            .and_then(|v| {
+                let (left, step) = v.split_once(',')?;
+                Some(left.trim().parse::<u8>().ok()? >= step.trim().parse::<u8>().ok()?)
+            })
+            .unwrap_or(false);
+        let lead = if world.battle.retail_step_track.is_some() || whole_frame {
             i64::from(world.battle.frame_clock.step.max(1))
         } else {
             0
