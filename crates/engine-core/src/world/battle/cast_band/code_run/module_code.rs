@@ -101,10 +101,7 @@ impl World {
         // so a store a seat arm makes behind its installer call reads as a
         // change whatever it stores (PROT 0906's arm 4 hides with a colour
         // word of `0`, which a stale slot may already hold).
-        if self.casting.summon_actor_slot.is_none() {
-            seat.present_04 = u32::MAX;
-            seat.render_flag = 0;
-        }
+        self.stand_unseated_creature(std::slice::from_mut(&mut seat), 0);
         let (mut caster_orig, mut victim_orig, mut seat_orig) = (caster, victim, seat);
         let mut run = CastModuleCodeRun {
             prot_entry: entry,
@@ -2346,6 +2343,7 @@ impl World {
                 909..=913 => {
                     let stager_stepped = ctx.phase != self.casting.module_phase;
                     let mut seats: Vec<ticks::CastActorState> = self.cast_seat_row();
+                    self.stand_unseated_creature(&mut seats, r_seat);
                     // Swordie's slashes roll inside the tick: the write-back
                     // keeps their finisher's spirit fill and status strip.
                     let row_orig = seats.clone();
