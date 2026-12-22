@@ -1052,6 +1052,17 @@ impl World {
             // acquire succeeding.
             let caller_halt =
                 ext_target.map(|_| (id.ctx.flags & 0x400, id.ctx.saved_pc, id.ctx.wait_accum));
+            // The bit that refuses an extended op is the resolved target's
+            // (`lw v0,0x10(s5)` at `0x801DE90C`), so the talker's own halt
+            // does not stop an op that names someone else: `town0c`'s Mei
+            // turns to Vahn (`CC 3C 85`) and poses Noa (`AC 26 07`) while she
+            // turns.
+            let own_halt = caller_halt
+                .filter(|_| {
+                    ext_target.and_then(|t| host.world.placement_slot_for_target(t)) != id.npc_slot
+                })
+                .map_or(0, |(halt, ..)| halt);
+            id.ctx.flags &= !own_halt;
             // A player seat (`A3 F8 x z` MOVE_TO, `CC F8 51 x z ..` run) or a
             // player box test (`CD F8 ..` BBOX_TEST): `FUN_8003C83C` resolves
             // `0xF8` to the player object, so the op runs with the PLAYER as
@@ -1454,7 +1465,7 @@ impl World {
                 }
             }
             if let Some((halt, saved_pc, wait_accum)) = caller_halt
-                && halt == 0
+                && halt == own_halt
                 && id.ctx.flags & 0x400 != 0
             {
                 id.ctx.flags &= !0x400;
@@ -1473,6 +1484,7 @@ impl World {
                     host.world.step_talk_face_ramp(&mut id);
                 }
             }
+            id.ctx.flags |= own_halt;
             if let Some(target) = bound
                 && let Some(actor) = host.world.props.bank.actor_clip_mut(target)
             {
