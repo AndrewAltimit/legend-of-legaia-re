@@ -11743,6 +11743,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_m064_displayed"
+backup_fingerprint = "a5b365af4d620160598179cdd8fb8e97711c8207a1db6924db1236a0c15d06cf"
+description = "battle_garmel_approach_m064's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m064 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_garmel_approach_noa_vs_55"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "07bcd7f92c47cff2d6a2316ec900fa59dfce50082d2f50c6717aa77a482430fb"
@@ -11752,6 +11762,16 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_noa_vs_55_displayed"
+backup_fingerprint = "a3d0adbf9694552e3c9dd1fd6d979601cbb125a710590b317aef8c5d8f4f984e"
+description = "battle_garmel_approach_noa_vs_55's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_noa_vs_55 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
 
 [[scenarios]]
 label = "battle_garmel_approach_vahn_vs_55"
@@ -11765,6 +11785,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_vahn_vs_55_displayed"
+backup_fingerprint = "4db6def2acce6edaca4c6014cedd483a55fa654b3ad2c68586d71805634990a6"
+description = "battle_garmel_approach_vahn_vs_55's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_vahn_vs_55 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_garmel_approach_gala_vs_55"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "58f490d6fa4064a1d16d5a44b21dc7bdf08cb843e597512d42ee68f3311fd57d"
@@ -11774,6 +11804,16 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_gala_vs_55_displayed"
+backup_fingerprint = "7ac9bad52c2d824da2f8cbf1745cbaba2f3eab46144a92ee3d46a66715ba84fb"
+description = "battle_garmel_approach_gala_vs_55's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_gala_vs_55 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
 
 [[scenarios]]
 label = "battle_garmel_approach_noa_vs_64"
@@ -11787,6 +11827,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_noa_vs_64_displayed"
+backup_fingerprint = "4651b3afca38a99ab6b525873a11256f4ebcfbf0dc6bf466cd3628411b13f890"
+description = "battle_garmel_approach_noa_vs_64's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_noa_vs_64 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_garmel_approach_vahn_vs_64"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "ad635802bff9deb8b3f520ba1fd60bd870b539844cdabaeed7d0c6d31f585140"
@@ -11796,6 +11846,16 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_vahn_vs_64_displayed"
+backup_fingerprint = "1a3148cf9f7bd3105410de9b6e5b68db7199518083bf0bae4b87f1bcb28429a3"
+description = "battle_garmel_approach_vahn_vs_64's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_vahn_vs_64 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
 
 [[scenarios]]
 label = "battle_garmel_approach_gala_vs_64"
@@ -11809,6 +11869,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_gala_vs_64_displayed"
+backup_fingerprint = "f86bfeac07485955cc18b238b11c4965e0460b4f60d0d0eb8f2c851ac3e4f627"
+description = "battle_garmel_approach_gala_vs_64's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_gala_vs_64 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_garmel_approach_m026"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "7b7e2d01ffd482e8d1766eb917d63d11c5ba389a0a3370611b3a83d072c8bced"
@@ -11818,6 +11888,16 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m026_displayed"
+backup_fingerprint = "46d6e4259000b4819da96d9749b21882163962881c2fe62fcee174289df9be20"
+description = "battle_garmel_approach_m026's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m026 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
 
 [[scenarios]]
 label = "battle_garmel_approach_m011"
@@ -11831,6 +11911,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_m011_displayed"
+backup_fingerprint = "9c0e3aff1d2c7ac3b5d6c14e346959d04ce0da22534f4a5ea044c34410c0a2d2"
+description = "battle_garmel_approach_m011's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m011 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_garmel_approach_m029"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "90128e2a8e599b77bcaeebd91403257470e317d68da031c370e99967c1731406"
@@ -11840,6 +11930,16 @@ expected_game_mode = 0x15
 expected_active_scene = "garmel"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_approach_m029_displayed"
+backup_fingerprint = "617b87d729ec2f6e3f10a683b3e5cbc643bde1232460f2b2522171df16dceb70"
+description = "battle_garmel_approach_m029's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m029 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
 
 [[scenarios]]
 label = "battle_garmel_approach_m049"
@@ -11853,6 +11953,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_m049_displayed"
+backup_fingerprint = "1898e94091144a2598b1cab76ac35b0232f6c8c8f065d373df7bce155b2ba752"
+description = "battle_garmel_approach_m049's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m049 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_chitei2_approach_m170_090708090606"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "323b780e4a252a416c21c0518a84f6d126c01effea3f8399e43638512ad41932"
@@ -11862,6 +11972,16 @@ expected_game_mode = 0x15
 expected_active_scene = "chitei2"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "chitei2", "harvest"]
+
+[[scenarios]]
+label = "battle_chitei2_approach_m170_090708090606_displayed"
+backup_fingerprint = "f2d11cca82232b732cb9fac922f253f31f72dd8be322b5ce69cbb1f2fd665081"
+description = "battle_chitei2_approach_m170_090708090606's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_chitei2_approach_m170_090708090606 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "chitei2", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "chitei2"
 
 [[scenarios]]
 label = "battle_taiku_approach_m112_06"
@@ -11875,6 +11995,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
+label = "battle_taiku_approach_m112_06_displayed"
+backup_fingerprint = "8174df8d0b9513d45767ad9ced7061736ef111f74ee92c5987318eedab3fc1a3"
+description = "battle_taiku_approach_m112_06's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_taiku_approach_m112_06 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "taiku", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+
+[[scenarios]]
 label = "battle_tunnelb_approach_m024_07"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "35c1d7fd9fce8b5a66ef036385643fa743d470ebab5b3600440e4e76f24576a5"
@@ -11884,6 +12014,16 @@ expected_game_mode = 0x15
 expected_active_scene = "tunnelb"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_approach_m024_07_displayed"
+backup_fingerprint = "48a5224131af94388c03e6a83a7aec6fdbda06d70bf4f0fddbb6d2cb75f2dc90"
+description = "battle_tunnelb_approach_m024_07's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_tunnelb_approach_m024_07 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "tunnelb", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
 
 [[scenarios]]
 label = "battle_tower_approach_m086_09"
@@ -11908,6 +12048,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_m075_0806_displayed"
+backup_fingerprint = "69e31a8b6c430306dc03b0097d659cf4f7991621a4d0eacbe5d150b1cdca6e9d"
+description = "battle_garmel_approach_m075_0806's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m075_0806 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_retona_approach_m101_06"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d7c97c1ed4f5d31707ef3e4ed244bcdf360509bbfd76c28b236db25dc875ad5c"
@@ -11917,6 +12067,16 @@ expected_game_mode = 0x15
 expected_active_scene = "retona"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "retona", "harvest"]
+
+[[scenarios]]
+label = "battle_retona_approach_m101_06_displayed"
+backup_fingerprint = "7e27bea3f792891e783525d85cee882742180d34302a6e2f335bde6ac7c4cfa9"
+description = "battle_retona_approach_m101_06's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_retona_approach_m101_06 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "retona", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
 
 [[scenarios]]
 label = "battle_deene_approach_m059_08"
@@ -11930,6 +12090,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "deene", "harvest"]
 
 [[scenarios]]
+label = "battle_deene_approach_m059_08_displayed"
+backup_fingerprint = "f8b8383f2e51daf19ad604a90d60664ffb3edf13a813efb59e1bc1cc40a26667"
+description = "battle_deene_approach_m059_08's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_deene_approach_m059_08 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "deene", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+
+[[scenarios]]
 label = "battle_map02_approach_m003_05"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "02c6a748b849d6a20017f182828cceb3b9c307515b4a23ade019dd625cd7cb29"
@@ -11939,6 +12109,16 @@ expected_game_mode = 0x15
 expected_active_scene = "map02"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_approach_m003_05_displayed"
+backup_fingerprint = "64fbf744b68dace5a4ea0a5c043a540f3d7307c115269fc4990c570a9b6f43c9"
+description = "battle_map02_approach_m003_05's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map02_approach_m003_05 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "map02", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
 
 [[scenarios]]
 label = "battle_cave01_approach_m021_09"
@@ -11952,6 +12132,16 @@ ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
 topics = ["battle", "approach", "cave01", "harvest"]
 
 [[scenarios]]
+label = "battle_cave01_approach_m021_09_displayed"
+backup_fingerprint = "470b5493b44cc27215a3fe127771a5d7402640abd64986460909409bdfb9cbe3"
+description = "battle_cave01_approach_m021_09's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_cave01_approach_m021_09 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "approach", "cave01", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "cave01"
+
+[[scenarios]]
 label = "battle_kor_approach_m165_07070909"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "27c9770c0ccab0d50ca4b0147bca88e0df579f1800b425c337d6187de7251e0e"
@@ -11961,6 +12151,16 @@ expected_game_mode = 0x15
 expected_active_scene = "kor"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_approach_m165_07070909_displayed"
+backup_fingerprint = "479f6f2df3170da40b515b6f724eb8d54fc7b83f6426290d72edfd76b68a1fd3"
+description = "battle_kor_approach_m165_07070909's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_kor_approach_m165_07070909 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "kor", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
 
 [[scenarios]]
 label = "battle_retona_approach_m136_0a070708"
@@ -11974,6 +12174,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "approach", "retona", "harvest"]
 
 [[scenarios]]
+label = "battle_retona_approach_m136_0a070708_displayed"
+backup_fingerprint = "eed249ca1e65e2761b8484e2cc9cda810cd8865d48c3f2a5a518f7c9b18d285c"
+description = "battle_retona_approach_m136_0a070708's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_retona_approach_m136_0a070708 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "retona", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+
+[[scenarios]]
 label = "battle_noaru_approach_m179_06040405"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "44958d0e5ae57f3b39e2e70d03175cb34f122ea6ac909aabb633cffc3234942e"
@@ -11983,6 +12193,16 @@ expected_game_mode = 0x15
 expected_active_scene = "noaru"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "noaru", "harvest"]
+
+[[scenarios]]
+label = "battle_noaru_approach_m179_06040405_displayed"
+backup_fingerprint = "d9ece2793a2048fd8f7c18d4495ac5e12ad645b0a2268a63d6708814e92ef78e"
+description = "battle_noaru_approach_m179_06040405's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_noaru_approach_m179_06040405 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "noaru", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "noaru"
 
 [[scenarios]]
 label = "battle_rikuroa_approach_m046_06"
@@ -11996,6 +12216,16 @@ ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
 topics = ["battle", "approach", "rikuroa", "harvest"]
 
 [[scenarios]]
+label = "battle_rikuroa_approach_m046_06_displayed"
+backup_fingerprint = "23f4e21515193feb029fcf35ff4d333da30dd949811065c47c9aa7fa4bdcd947"
+description = "battle_rikuroa_approach_m046_06's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_rikuroa_approach_m046_06 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "approach", "rikuroa", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+
+[[scenarios]]
 label = "battle_dolk_approach_m013_0709"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "4f3c6a8306c31d9dfbee5713c8948a92b2a80437e0621b81b68424e1b196d556"
@@ -12005,6 +12235,16 @@ expected_game_mode = 0x15
 expected_active_scene = "dolk"
 ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
 topics = ["battle", "approach", "dolk", "harvest"]
+
+[[scenarios]]
+label = "battle_dolk_approach_m013_0709_displayed"
+backup_fingerprint = "b0a0b544292382e73a49e31a893946729df121c9ca748c69f65d41a795c17dc6"
+description = "battle_dolk_approach_m013_0709's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_dolk_approach_m013_0709 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "approach", "dolk", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dolk"
 
 [[scenarios]]
 label = "battle_rugi_approach_m148_07080807"
@@ -12018,6 +12258,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "rugi", "harvest"]
 
 [[scenarios]]
+label = "battle_rugi_approach_m148_07080807_displayed"
+backup_fingerprint = "0e41363018d1aae7e4035b3357fe254ebc4a8dc3a7b0e4a80e472a4918aa2246"
+description = "battle_rugi_approach_m148_07080807's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_rugi_approach_m148_07080807 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "rugi", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+
+[[scenarios]]
 label = "battle_dohaty_approach_m080_080808"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "81f7997d23d1afc42212d8fde3b239b74c79be44bd6e7fbcf6343087dd707d82"
@@ -12027,6 +12277,16 @@ expected_game_mode = 0x15
 expected_active_scene = "dohaty"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_approach_m080_080808_displayed"
+backup_fingerprint = "17a0de6a7e4c7154c47a7c1838c5a93b95dfae81a277cd34ebdb8862e24fa1b2"
+description = "battle_dohaty_approach_m080_080808's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_dohaty_approach_m080_080808 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "dohaty", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
 
 [[scenarios]]
 label = "battle_map01_approach_m031_05"
@@ -12040,6 +12300,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "map01", "harvest"]
 
 [[scenarios]]
+label = "battle_map01_approach_m031_05_displayed"
+backup_fingerprint = "19616d874f9c6fdfe4086f003d4ceb8012b09444eca4557d2c3a599099238458"
+description = "battle_map01_approach_m031_05's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map01_approach_m031_05 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "map01", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+
+[[scenarios]]
 label = "battle_kor_approach_m114_09"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1aa8447cb351549bf2b113329700ea8f9a916e3043884bfa4977c9f4824dac4e"
@@ -12049,6 +12319,16 @@ expected_game_mode = 0x15
 expected_active_scene = "kor"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_approach_m114_09_displayed"
+backup_fingerprint = "dbded5883c4364a5ca92d9ab49a2b46ab10a713dddd5905e0ef1251c12d00e3b"
+description = "battle_kor_approach_m114_09's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_kor_approach_m114_09 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "kor", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
 
 [[scenarios]]
 label = "battle_kor_approach_m120_080808"
@@ -12062,6 +12342,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
+label = "battle_kor_approach_m120_080808_displayed"
+backup_fingerprint = "4dbd624d50efd1e03ca2de534341043e71206b1e868d1325b951f2a657d54c44"
+description = "battle_kor_approach_m120_080808's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_kor_approach_m120_080808 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "kor", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+
+[[scenarios]]
 label = "battle_rugi_approach_m150_0807070707"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d96cf0b6c81ed897d5ce5cef375c55594db8eac4644fdf170cd4c5cdbe061009"
@@ -12071,6 +12361,16 @@ expected_game_mode = 0x15
 expected_active_scene = "rugi"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "rugi", "harvest"]
+
+[[scenarios]]
+label = "battle_rugi_approach_m150_0807070707_displayed"
+backup_fingerprint = "c8d89d1779753f00d496c35276ded395cab68d2fe66be52400607daee40e911b"
+description = "battle_rugi_approach_m150_0807070707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_rugi_approach_m150_0807070707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "rugi", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
 
 [[scenarios]]
 label = "battle_kor_approach_m089_070807"
@@ -12084,6 +12384,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "kor", "harvest"]
 
 [[scenarios]]
+label = "battle_kor_approach_m089_070807_displayed"
+backup_fingerprint = "a908c07ab179dbfe89c7a1b388e6b2ece1d0230364b3f9c2fc35f8c6310b551b"
+description = "battle_kor_approach_m089_070807's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_kor_approach_m089_070807 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "kor", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+
+[[scenarios]]
 label = "battle_dohaty_approach_m092_070808"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d37f2252835efd656a2502eb7e54aa4609195e192276189516612bc7d25a5b29"
@@ -12093,6 +12403,16 @@ expected_game_mode = 0x15
 expected_active_scene = "dohaty"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_approach_m092_070808_displayed"
+backup_fingerprint = "d4a412c6f4faca07ef98d652a5c9786f0ba8c3a1d536c1fed845544b71e993d3"
+description = "battle_dohaty_approach_m092_070808's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_dohaty_approach_m092_070808 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "dohaty", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
 
 [[scenarios]]
 label = "battle_taiku_approach_m141_0707"
@@ -12106,6 +12426,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
+label = "battle_taiku_approach_m141_0707_displayed"
+backup_fingerprint = "36d73791776e00e5ad6e59f5b1acff6f041550c5943b8990432fc4af77477a2a"
+description = "battle_taiku_approach_m141_0707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_taiku_approach_m141_0707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "taiku", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+
+[[scenarios]]
 label = "battle_nilboa2_approach_m105_0908080809"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "3c97103db958bc9eb142cac6075a04f0d49b9253ec6f11628373b5ee1f9235d3"
@@ -12115,6 +12445,16 @@ expected_game_mode = 0x15
 expected_active_scene = "nilboa2"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "nilboa2", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa2_approach_m105_0908080809_displayed"
+backup_fingerprint = "d60d9eda168d29bed66e8c58ea2f356ac1e3d8d4cf1cfb88ebe0f006a6c95079"
+description = "battle_nilboa2_approach_m105_0908080809's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_nilboa2_approach_m105_0908080809 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "nilboa2", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa2"
 
 [[scenarios]]
 label = "battle_map01_approach_m061_06"
@@ -12128,6 +12468,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "map01", "harvest"]
 
 [[scenarios]]
+label = "battle_map01_approach_m061_06_displayed"
+backup_fingerprint = "15b4aa2890c4beacf42d158d1afcce5db36e962ea447181d9116419aa3be1e74"
+description = "battle_map01_approach_m061_06's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map01_approach_m061_06 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "map01", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+
+[[scenarios]]
 label = "battle_tunnelb_approach_m122_05"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "3e95dfbab0be4996a491a3a69ec1f80d0a839b486a2305dbdcd02f78bae53d7b"
@@ -12137,6 +12487,16 @@ expected_game_mode = 0x15
 expected_active_scene = "tunnelb"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_approach_m122_05_displayed"
+backup_fingerprint = "69e9cb4fdf1b6afd219cd41f218a7939c6a77f9254a5757688af8d24666a6fd9"
+description = "battle_tunnelb_approach_m122_05's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_tunnelb_approach_m122_05 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "tunnelb", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
 
 [[scenarios]]
 label = "battle_taiku_approach_m127_0605"
@@ -12150,6 +12510,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "taiku", "harvest"]
 
 [[scenarios]]
+label = "battle_taiku_approach_m127_0605_displayed"
+backup_fingerprint = "27c0c8a9e615fe04ab6c165fc467a0a9870bf619a0e06fa6fc534aedf18e9ce7"
+description = "battle_taiku_approach_m127_0605's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_taiku_approach_m127_0605 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "taiku", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+
+[[scenarios]]
 label = "battle_ropeway_approach_m083_070707"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "c8480a2e3aee14a020b918916bc04581dd68a6515642d04b5fddebdb713ccdc2"
@@ -12159,6 +12529,16 @@ expected_game_mode = 0x15
 expected_active_scene = "ropeway"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_approach_m083_070707_displayed"
+backup_fingerprint = "2f8e6c95eeb4f321f3ca030cb97503047a0d2f741fe52c3a216bed5de00e4fd8"
+description = "battle_ropeway_approach_m083_070707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_ropeway_approach_m083_070707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "ropeway", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
 
 [[scenarios]]
 label = "battle_rugi_approach_m153_0708070909"
@@ -12172,6 +12552,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "rugi", "harvest"]
 
 [[scenarios]]
+label = "battle_rugi_approach_m153_0708070909_displayed"
+backup_fingerprint = "ba3d2c96ca76d945cfb655c3936da90699cfb6342a11a694f7cc6dd9b6dcf481"
+description = "battle_rugi_approach_m153_0708070909's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_rugi_approach_m153_0708070909 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "rugi", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rugi"
+
+[[scenarios]]
 label = "battle_vozz_approach_m074_080907"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "5270545b2544dd47c1ef5d167fa7a9b26ef885cda788ba96019b414c4c9dc39f"
@@ -12181,6 +12571,16 @@ expected_game_mode = 0x15
 expected_active_scene = "vozz"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_approach_m074_080907_displayed"
+backup_fingerprint = "dc1c9d37072b69743d6093a02d128aa5b61a9cb5bae3438b729f09a04a500632"
+description = "battle_vozz_approach_m074_080907's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_vozz_approach_m074_080907 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "vozz", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
 
 [[scenarios]]
 label = "battle_jou_approach_m158_07080707"
@@ -12194,6 +12594,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "jou", "harvest"]
 
 [[scenarios]]
+label = "battle_jou_approach_m158_07080707_displayed"
+backup_fingerprint = "6003d4480a3486c53549dee935a62531be320dbed2b00b7240870a04dd29b1ec"
+description = "battle_jou_approach_m158_07080707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_jou_approach_m158_07080707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "jou", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+
+[[scenarios]]
 label = "battle_tunnelb_approach_m113_09"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1268cd156a2b5fb3fc4d06169d6f537e92027ab508f59005cb9fbfe878653310"
@@ -12203,6 +12613,16 @@ expected_game_mode = 0x15
 expected_active_scene = "tunnelb"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_approach_m113_09_displayed"
+backup_fingerprint = "4f0506f0918052ce08dc86d97bdfa9eb6e3fef4d207c7f72c1a3b5195f84d195"
+description = "battle_tunnelb_approach_m113_09's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_tunnelb_approach_m113_09 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "tunnelb", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
 
 [[scenarios]]
 label = "battle_vozz_approach_m055_060505"
@@ -12216,6 +12636,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "vozz", "harvest"]
 
 [[scenarios]]
+label = "battle_vozz_approach_m055_060505_displayed"
+backup_fingerprint = "28be373f754fffbebd4b51bc26d776c54b1840049f0bbc922c86f16e26cb6e67"
+description = "battle_vozz_approach_m055_060505's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_vozz_approach_m055_060505 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "vozz", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+
+[[scenarios]]
 label = "battle_tower_approach_m070_07"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "b495ef1a6042105f14127c5accfb87270fbff7f3c2baa751bc7ba31c89af7323"
@@ -12225,6 +12655,16 @@ expected_game_mode = 0x15
 expected_active_scene = "tower"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_approach_m070_07_displayed"
+backup_fingerprint = "71e3d2c951d045e43b8e43a9aa75340a2b4e08579d5fc4630b46a5238f4fabf0"
+description = "battle_tower_approach_m070_07's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_tower_approach_m070_07 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "tower", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
 
 [[scenarios]]
 label = "battle_map02_approach_m040_0807"
@@ -12238,6 +12678,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "map02", "harvest"]
 
 [[scenarios]]
+label = "battle_map02_approach_m040_0807_displayed"
+backup_fingerprint = "d17e78faedb06ac3144fadf7d88be519488a03035d1219a6e606611c1165d5dd"
+description = "battle_map02_approach_m040_0807's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map02_approach_m040_0807 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "map02", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+
+[[scenarios]]
 label = "battle_map01_approach_m037_0505"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "0b861e7dbf1a3d2438d92f2c288fc8211e5d36b70baac4adab780d6494b1e612"
@@ -12247,6 +12697,16 @@ expected_game_mode = 0x15
 expected_active_scene = "map01"
 ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
 topics = ["battle", "approach", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_approach_m037_0505_displayed"
+backup_fingerprint = "696706840aeee3adcec7d43e5a7639bae8b864ce18e6311763d0b0e744808cfb"
+description = "battle_map01_approach_m037_0505's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map01_approach_m037_0505 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party HP at round prompts"]
+topics = ["battle", "approach", "map01", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
 
 [[scenarios]]
 label = "battle_tower_approach_m050_08"
@@ -12260,6 +12720,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "tower", "harvest"]
 
 [[scenarios]]
+label = "battle_tower_approach_m050_08_displayed"
+backup_fingerprint = "4a0a3272c4a8fcd4a5c7861e520eda22fe762125e86d3b5dd0ad1939cb704a6e"
+description = "battle_tower_approach_m050_08's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_tower_approach_m050_08 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "tower", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+
+[[scenarios]]
 label = "battle_deene_approach_m129_06060706"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "1832ab675dacb7041abae540c83870b384974bc89731ce3e900fe2431afef635"
@@ -12269,6 +12739,16 @@ expected_game_mode = 0x15
 expected_active_scene = "deene"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_approach_m129_06060706_displayed"
+backup_fingerprint = "6e201f65e82c3fa772b131bf17fa8e1219fa5606c3f8ae02c342a18cc2270ac5"
+description = "battle_deene_approach_m129_06060706's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_deene_approach_m129_06060706 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "deene", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
 
 [[scenarios]]
 label = "battle_map02_approach_m035_04"
@@ -12282,6 +12762,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "map02", "harvest"]
 
 [[scenarios]]
+label = "battle_map02_approach_m035_04_displayed"
+backup_fingerprint = "0a1654916e02048720b5bc361a5a6038c92909df5f8c4580e5f611bbb5e3fd63"
+description = "battle_map02_approach_m035_04's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_map02_approach_m035_04 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "map02", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+
+[[scenarios]]
 label = "battle_vozz_approach_m023_07"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "9b4d3fa02a632aefd682ebfe935cea30c327373d3b83820339a42eab12d3efd4"
@@ -12291,6 +12781,16 @@ expected_game_mode = 0x15
 expected_active_scene = "vozz"
 ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_approach_m023_07_displayed"
+backup_fingerprint = "9d8f962885c6f2618ac8cd25c4f6848f3c29acc7527b3a6a057cf06006067e88"
+description = "battle_vozz_approach_m023_07's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_vozz_approach_m023_07 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "vozz", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
 
 [[scenarios]]
 label = "battle_retona_approach_m045_0607060607"
@@ -12304,6 +12804,16 @@ ram_poked = ["MAN region rows (formation pick)"]
 topics = ["battle", "approach", "retona", "harvest"]
 
 [[scenarios]]
+label = "battle_retona_approach_m045_0607060607_displayed"
+backup_fingerprint = "9ce53eadea21d6eaa9302793ba3298b2f0e0a351c1e3ae6b9289f110cc10a0c8"
+description = "battle_retona_approach_m045_0607060607's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_retona_approach_m045_0607060607 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick)"]
+topics = ["battle", "approach", "retona", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "retona"
+
+[[scenarios]]
 label = "battle_teien_approach_m077_0808"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "63cb319e966edc49a45979566ebd65aecb1012c92bba4281e3c5aadfdbdc3160"
@@ -12313,6 +12823,16 @@ expected_game_mode = 0x15
 expected_active_scene = "teien"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "teien", "harvest"]
+
+[[scenarios]]
+label = "battle_teien_approach_m077_0808_displayed"
+backup_fingerprint = "b2111d09759e0f644d3b638ea5d16facb75290a6c3f7213d67d02146c6786843"
+description = "battle_teien_approach_m077_0808's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_teien_approach_m077_0808 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "teien", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "teien"
 
 [[scenarios]]
 label = "battle_rikuroa_approach_m073_080606"
@@ -12326,6 +12846,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "approach", "rikuroa", "harvest"]
 
 [[scenarios]]
+label = "battle_rikuroa_approach_m073_080606_displayed"
+backup_fingerprint = "0f96119219d303ee5684033815a36cf024e59ae18e3cdf367687ce3a9128e3f9"
+description = "battle_rikuroa_approach_m073_080606's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_rikuroa_approach_m073_080606 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "rikuroa", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+
+[[scenarios]]
 label = "battle_taiku_approach_m169_0706060707"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "6b0abfef7dd8d5bb5076fe7561a0a1bc2b1fb11527eb4106732659d23a0f411f"
@@ -12335,6 +12865,16 @@ expected_game_mode = 0x15
 expected_active_scene = "taiku"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_approach_m169_0706060707_displayed"
+backup_fingerprint = "be862a227216e8f911ecb40e33d44364e0c9661abc3ab80ea414e9737336514e"
+description = "battle_taiku_approach_m169_0706060707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_taiku_approach_m169_0706060707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "taiku", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
 
 [[scenarios]]
 label = "battle_garmel_approach_m075_0706"
@@ -12348,6 +12888,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "approach", "garmel", "harvest"]
 
 [[scenarios]]
+label = "battle_garmel_approach_m075_0706_displayed"
+backup_fingerprint = "3be1a9531b94485cf97eb530be1f6564be089be6d8e9d5606c587a5bf0a10824"
+description = "battle_garmel_approach_m075_0706's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_garmel_approach_m075_0706 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "garmel", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+
+[[scenarios]]
 label = "battle_jagaroom_approach_m137_060608"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "d9dc7659124fadb5bd988a0af703827087abc37220e417928f864a33797cb5f0"
@@ -12357,6 +12907,16 @@ expected_game_mode = 0x15
 expected_active_scene = "jagaroom"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "jagaroom", "harvest"]
+
+[[scenarios]]
+label = "battle_jagaroom_approach_m137_060608_displayed"
+backup_fingerprint = "789bb6cf3b7537b135bfce33884531849d73f3e1489d95b94c83940f9790bfb4"
+description = "battle_jagaroom_approach_m137_060608's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_jagaroom_approach_m137_060608 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "jagaroom", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jagaroom"
 
 [[scenarios]]
 label = "battle_dohaty_approach_m138_060707"
@@ -12370,6 +12930,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "approach", "dohaty", "harvest"]
 
 [[scenarios]]
+label = "battle_dohaty_approach_m138_060707_displayed"
+backup_fingerprint = "6ea9e4d066013bb5700328d4120f46d1644b183630a0f77f63c6e8612f5381cb"
+description = "battle_dohaty_approach_m138_060707's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_dohaty_approach_m138_060707 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "dohaty", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+
+[[scenarios]]
 label = "battle_deene_approach_m167_07070607060606"
 film_only = "Saved a pass or two into the action, so the screen shows the frame before it: the still harness applies neither the recorded near-camera ghost words nor the camera of that frame."
 backup_fingerprint = "33fa7ef8b3f356bb23980b316d7ed4435c79315a0790eb28d0a92aeb5ddf55fc"
@@ -12379,6 +12949,16 @@ expected_game_mode = 0x15
 expected_active_scene = "deene"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "approach", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_approach_m167_07070607060606_displayed"
+backup_fingerprint = "5c66791f3491f99e9cb586ae3946c5d03948e7dbdfc7af19f9b1131d6fa9c907"
+description = "battle_deene_approach_m167_07070607060606's approach, saved again a few vsyncs further along the same walk with its displayed-frame sidecar, whose tint and body rows hold the camera, ghosted bodies, pairs and clip cursors the screen shows. RETAIL disc, no input: battle_deene_approach_m167_07070607060606 run on by autorun_battle_harvest.lua (LEGAIA_DISPLAYED_SIDECAR=1 LEGAIA_APPROACH=8)."
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "approach", "deene", "harvest", "displayed sidecar"]
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
 
 [[scenarios]]
 label = "battle_conc_party_noa_1243_vs_145_145_m145"

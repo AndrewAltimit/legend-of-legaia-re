@@ -594,6 +594,9 @@ pub struct RetailObs {
     /// sidecar with `tint` rows: a blend the RAM's pass holds spent, in place
     /// of `ram_read::displayed_tint_blend`'s reading of the RAM.
     pub displayed_tints: Vec<super::displayed_sidecar::TintRow>,
+    /// Where that pass drew each battle seat's body, from a sidecar with
+    /// `body` rows, in place of the walk-backs off the RAM's rings.
+    pub displayed_bodies: Vec<super::displayed_sidecar::BodyRow>,
 }
 
 /// One field actor's heading as a retail state holds it.
@@ -1136,6 +1139,7 @@ impl RetailObs {
             displayed: None,
             displayed_actors: Vec::new(),
             displayed_tints: Vec::new(),
+            displayed_bodies: Vec::new(),
         };
         // A walking capture's frame is two passes old ([`super::walk_rewind`]);
         // a focus off the player is a poked or script-carried seat, which
@@ -2140,6 +2144,7 @@ impl RetailObs {
         if self.class == StateClass::Battle {
             self.displayed = Some(d);
             self.displayed_tints = sidecar.displayed_tints(&d);
+            self.displayed_bodies = sidecar.displayed_bodies(&d);
             return;
         }
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {

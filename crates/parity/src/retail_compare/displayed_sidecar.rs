@@ -251,6 +251,25 @@ pub struct TintRow {
     pub weight: u16,
 }
 
+/// Where a battle pass drew one seat's body, read beside its [`TintRow`]: the
+/// node tick has advanced the clip and the root motion by then, so the words
+/// are the ones the pass posed and placed the body with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BodyRow {
+    pub pass: u32,
+    /// The pool seat (`0..8`, the actor table `0x801C9370`).
+    pub seat: u8,
+    /// The live pair `+0x34` / `+0x38`.
+    pub x: i16,
+    pub z: i16,
+    /// The heading `+0x46`.
+    pub heading: u16,
+    /// The playing clip `+0x1D9`.
+    pub clip: u8,
+    /// The anim node's cursor `+0x68`.
+    pub cursor: u16,
+}
+
 /// A parsed sidecar.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sidecar {
@@ -264,6 +283,7 @@ pub struct Sidecar {
     pub cells: Vec<CellUpload>,
     pub actors: Vec<ActorRow>,
     pub tints: Vec<TintRow>,
+    pub bodies: Vec<BodyRow>,
 }
 
 /// The sidecar path of a state file.
@@ -304,6 +324,8 @@ impl Sidecar {
                 out.actors.push(parse_actor(rest)?);
             } else if let Some(rest) = line.strip_prefix("tint,") {
                 out.tints.push(parse_tint(rest)?);
+            } else if let Some(rest) = line.strip_prefix("body,") {
+                out.bodies.push(parse_body(rest)?);
             } else if let Some(rest) = line.strip_prefix("ppose,") {
                 out.poses.push(parse_pose(rest)?);
             } else {
@@ -395,6 +417,16 @@ impl Sidecar {
         self.tints
             .iter()
             .filter(|t| t.pass == d.pass)
+            .copied()
+            .collect()
+    }
+
+    /// Where the displayed pass drew the battle seats' bodies, in a sidecar
+    /// with `body` rows (empty otherwise).
+    pub fn displayed_bodies(&self, d: &DisplayedFrame) -> Vec<BodyRow> {
+        self.bodies
+            .iter()
+            .filter(|b| b.pass == d.pass)
             .copied()
             .collect()
     }
@@ -582,6 +614,19 @@ fn parse_tint(rest: &str) -> Option<TintRow> {
         arm: f[5].parse().ok()?,
         colour: w(6)?,
         weight: f[7].parse().ok()?,
+    })
+}
+
+fn parse_body(rest: &str) -> Option<BodyRow> {
+    let mut f = rest.split(',').map(str::trim);
+    Some(BodyRow {
+        pass: f.next()?.parse().ok()?,
+        seat: f.next()?.parse().ok()?,
+        x: f.next()?.parse().ok()?,
+        z: f.next()?.parse().ok()?,
+        heading: f.next()?.parse().ok()?,
+        clip: f.next()?.parse().ok()?,
+        cursor: f.next()?.parse().ok()?,
     })
 }
 
@@ -823,6 +868,21 @@ save,438,0x00000000,0,1375,0,256,0,1283,4777,213,0,-500,0,0,0,0,0,0,0,0
         assert_eq!(t[0].lanes, 0x2008_0200);
         assert_eq!((t[1].seat, t[1].arm, t[1].mode), (7, 255, 0x8100_0000));
         assert!(Sidecar::parse(TEXT).unwrap().displayed_tints(&d).is_empty());
+    }
+
+    #[test]
+    fn body_rows_belong_to_their_pass() {
+        let text = TEXT.replace(
+            "fog,212,",
+            "body,211,3,-400,900,1820,1,264\n\
+             body,212,3,-380,843,1820,1,288\n\
+             fog,212,",
+        );
+        let s = Sidecar::parse(&text).unwrap();
+        let b = s.displayed_bodies(&s.displayed().unwrap());
+        assert_eq!(b.len(), 1);
+        assert_eq!((b[0].seat, b[0].x, b[0].z), (3, -380, 843));
+        assert_eq!((b[0].heading, b[0].clip, b[0].cursor), (1820, 1, 288));
     }
 
     #[test]

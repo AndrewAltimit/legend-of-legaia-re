@@ -34,8 +34,8 @@
 -- see fog_records() and parts() below; and the field actors (`actor` rows,
 -- each placement's and placed object's position, angles and clip words; see
 -- actors()).
--- At the pacer's DrawOTag of a battle pass, the seats' tint words (`tint`
--- rows; see tints()).
+-- At the pacer's DrawOTag of a battle pass, the seats' tint words and poses
+-- (`tint` and `body` rows; see tints()).
 -- Every row also carries the shake (amplitude _DAT_8007B630, the pair at the
 -- scene control block *(0x801C6EA4) +0x18 / +0x1C, FUN_801D9D30) and the
 -- player node *(0x8007C364)'s +0x14 / +0x16 / +0x18 and heading +0x26 (the
@@ -236,6 +236,9 @@ end
 -- drains 0x20 a vsync in the decay arm of FUN_80050120 and a later pass
 -- holds it spent. One `tint` row a seated actor: seat, lanes +0x04, mode
 -- word +0x08, blend +0x0C, arm +0x21C, node colour +0x74, node weight +0x78.
+-- One `body` row beside it: seat, live pair +0x34 / +0x38, heading +0x46,
+-- clip +0x1D9 and the node's cursor +0x68. The node tick has run by the
+-- pacer, so these are the words the pass posed and placed the body with.
 local function tints()
     local mode = mem.read_u8(0x8007B83C) or 0
     if mode ~= 0x14 and mode ~= 0x15 then return end
@@ -251,6 +254,15 @@ local function tints()
             rows[#rows + 1] = string.format("tint,%d,%d,%d,%d,%d,%d,%d,%d",
                 pass, seat, mem.read_u32(a + 0x04) or 0, mem.read_u32(a + 0x08) or 0,
                 mem.read_u32(a + 0x0C) or 0, mem.read_u8(a + 0x21C) or 0, colour, weight)
+            if ok_ptr(node) then
+                local function s16(at)
+                    local v = mem.read_u16(at) or 0
+                    return v >= 0x8000 and v - 0x10000 or v
+                end
+                rows[#rows + 1] = string.format("body,%d,%d,%d,%d,%d,%d,%d",
+                    pass, seat, s16(a + 0x34), s16(a + 0x38), mem.read_u16(a + 0x46) or 0,
+                    mem.read_u8(a + 0x1D9) or 0, mem.read_u16(node + 0x68) or 0)
+            end
         end
     end
 end

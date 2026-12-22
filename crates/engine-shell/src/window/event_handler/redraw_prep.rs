@@ -1478,6 +1478,8 @@ impl PlayWindowApp {
             }
         }
         self.seat_drawn_capture_camera();
+        self.seat_drawn_capture_bodies();
+        self.seat_drawn_capture_ghosts();
         self.seat_drawn_capture_rand();
         self.nudge_capture_camera();
     }
@@ -1518,6 +1520,88 @@ impl PlayWindowApp {
         if let Some(cam) = self.session.host.world.battle.camera.as_mut() {
             cam.stand_on_pose(p);
         }
+    }
+
+    /// `LEGAIA_SEAT_BATTLE_DRAWN_BODIES=seat:x:z:heading:clip:cursor,..`: where
+    /// a battle capture's frame draws each retail seat's body, stood on after
+    /// every other seat. The retail-compare image channel sets it from a
+    /// state's displayed-frame sidecar (its `body` rows): an approach carries
+    /// the attacker's pair, clip and cursor on every pass, so the RAM's words
+    /// are two or three passes past the ones on screen. HARNESS.
+    fn seat_drawn_capture_bodies(&mut self) {
+        static BODIES: std::sync::OnceLock<Vec<[i32; 6]>> = std::sync::OnceLock::new();
+        let bodies = BODIES.get_or_init(|| {
+            std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_BODIES")
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|e| {
+                    let f: Vec<i32> = e.split(':').filter_map(|t| t.trim().parse().ok()).collect();
+                    f.try_into().ok()
+                })
+                .collect()
+        });
+        if bodies.is_empty()
+            || self.session.host.world.mode != SceneMode::Battle
+            || !self.capture_phase_met()
+        {
+            return;
+        }
+        let bars = self
+            .screenshot
+            .as_ref()
+            .map(|sc| sc.battle_bars.clone())
+            .unwrap_or_default();
+        let world = &mut self.session.host.world;
+        // A monster the replay's lead-in felled stands up first: its defeat
+        // fade draws no body for the pose to land on.
+        legaia_engine_capture::bar_seeds::revive_felled_seats(world, &bars);
+        let map = world.battle_seat_map();
+        for &[seat, x, z, heading, clip, cursor] in bodies {
+            let Some(slot) = map.engine(seat as u8) else {
+                continue;
+            };
+            let slot = usize::from(slot);
+            if world.seat_battle_clip_cursor(slot, clip as u8, cursor)
+                || world.seat_displayed_battle_clip(slot, clip as u8, cursor)
+            {
+                world.settle_seated_clips();
+            }
+            let snap = legaia_engine_capture::ground_snap::GroundSnap {
+                slot: slot as u8,
+                x: x as i16,
+                z: z as i16,
+                facing: Some(heading as u16),
+                body: None,
+            };
+            let _ = legaia_engine_capture::ground_snap::snap_battle_ground(world, &[snap]);
+        }
+    }
+
+    /// `LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS=seat,..` (`none` for an empty list):
+    /// the retail seats a battle capture's frame draws as near-camera ghosts,
+    /// every other body solid. The retail-compare image channel sets it from
+    /// a state's displayed-frame sidecar, whose tint rows hold each node's
+    /// mode word `+0x08` on the displayed pass; the RAM's word is a later
+    /// pass's. HARNESS.
+    fn seat_drawn_capture_ghosts(&mut self) {
+        static SEATS: std::sync::OnceLock<Option<Vec<u8>>> = std::sync::OnceLock::new();
+        let Some(retail) = SEATS.get_or_init(|| {
+            let v = std::env::var("LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS").ok()?;
+            Some(v.split(',').filter_map(|t| t.trim().parse().ok()).collect())
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        let world = &mut self.session.host.world;
+        let map = world.battle_seat_map();
+        let slots: Vec<u8> = retail
+            .iter()
+            .filter_map(|&r| map.engine(r))
+            .map(|e| usize::from(e) as u8)
+            .collect();
+        world.seat_battle_ghosts(&slots);
     }
 
     /// `LEGAIA_DIAG_BATTLE_CAM_NUDGE=pitch,yaw,tx,ty,tz,fx,fy,fz`: the pose a

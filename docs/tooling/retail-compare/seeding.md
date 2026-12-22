@@ -138,6 +138,7 @@ it sets breakpoints). It taps six addresses in `SCUS_942.54`:
 | `flip` | `0x80017254`, the pacer's `PutDrawEnv` call (`jal 0x80058778`), just after its `PutDispEnv` at `0x80017230` (`jal 0x800589D0`) | the display moving onto the page the previous pass drew |
 | `draw` | `0x80017288`, the pacer's `DrawOTag` | the pass's table complete; this row closes the pass |
 | `tint` (battle) | at the same `DrawOTag`, in mode `0x14` / `0x15` | one row a seated actor: its lanes `+0x04`, mode word `+0x08`, blend `+0x0C` and arm `+0x21C`, and its render node's colour `+0x74` and weight `+0x78` |
+| `body` (battle) | beside each `tint` row | the seat's live pair `+0x34` / `+0x38`, heading `+0x46`, clip `+0x1D9` and its node's cursor `+0x68` |
 
 Every row carries pitch / yaw / roll, `H`, the eye and focus trios, the shake amplitude
 `_DAT_8007B630` and pair (`*(0x801C6EA4)` `+0x18` / `+0x1C`, `FUN_801D9D30`), the eased offset,
@@ -330,6 +331,16 @@ the seat draws it:
 | `battle_jou_mad_golem_forced_earthcrush_mid_cast_displayed` | `1.0000` | `1.0000` |
 | `battle_geremi_kabuki_rat_strike_displayed` | `.9997` | `.9314` |
 | `cort_evolved_ultra_charge_displayed` | `.9999` | `.9999` |
+
+A battle state saved a pass or two into an approach shows the frame before it: the camera has
+stepped, the near-camera ghost bits have been derived again and the attacker has moved, turned and
+often changed clip. The RAM's position rings do not say which of those the screen drew. The
+sidecar does, and three seats read it on the image child's frame, after every seat taken from RAM:
+the camera (`LEGAIA_SEAT_BATTLE_DRAWN_CAM`), the bodies' pairs, headings, clips and cursors
+(`LEGAIA_SEAT_BATTLE_DRAWN_BODIES`, `body` rows) and the ghosted seats
+(`LEGAIA_SEAT_BATTLE_DRAWN_GHOSTS`, the `tint` rows whose mode word carries `0x83000000`). A
+sidecar without `body` rows keeps the RAM's walk-back for the bodies.
+The body seat first stands up a monster the replay's lead-in felled and the state holds alive.
 
 A battle sidecar also holds each seat's tint words on every pass (`tint` rows). The tint pass
 `FUN_8004A908` hands a non-zero blend `+0x0C` to the node's weight in place of the distance fade
