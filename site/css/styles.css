@@ -4856,6 +4856,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 @media (max-width: 720px) {
   /* The lane's name moves above its ticks. */
   .timing-strip { --ts-name: 0px; }
+  .timing-strip.ts-wide > :not(figcaption) { min-width: 34rem; } /* bars that hold names: scroll, do not break the words */
   .timing-strip .ts-lane { padding-top: 1.7rem; }
   .timing-strip .ts-lane .ts-name { position: absolute; grid-area: auto; top: 0.25rem; left: 0; padding: 0; white-space: nowrap; }
   .timing-strip .ts-axis .ts-name { display: none; }
