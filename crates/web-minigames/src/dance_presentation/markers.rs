@@ -212,6 +212,7 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
             first_vertex: start as u32,
             vertex_count: rest.positions.len() as u32,
             place: vd.placement(),
+            cue_raised: dance_venue::venue_draw_cue_raised(&vd.draw),
         });
         super::push_normals(&mut out.normals, &rest);
         for uv in &rest.uvs {
@@ -311,6 +312,8 @@ fn bake_dance_marker_tiles(
         });
         let rest = cell_draw.and_then(|m| i16::try_from(m.venue_draw.draw.env_slot).ok());
         out.rest.push(rest);
+        let cue_raised =
+            cell_draw.is_some_and(|m| dance_venue::venue_draw_cue_raised(&m.venue_draw.draw));
         let place = cell_draw
             .map(|m| m.venue_draw.placement())
             .unwrap_or_else(|| {
@@ -396,6 +399,7 @@ fn bake_dance_marker_tiles(
                 first_vertex: start as u32,
                 vertex_count: vm.positions.len() as u32,
                 place,
+                cue_raised,
             });
             super::push_normals(&mut out.normals, vm);
             for uv in &vm.uvs {
@@ -530,6 +534,15 @@ impl LegaiaMinigames {
         self.dance_bodies
             .as_ref()
             .map(|b| b.markers.flat.clone())
+            .unwrap_or_default()
+    }
+
+    /// [`Self::dance_marker_flat_rgba`] under PSX mode
+    /// ([`super::cued_flat`]).
+    pub fn dance_marker_flat_rgba_cued(&self) -> Vec<u8> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| super::cued_flat(&b.markers.flat, &b.markers.records))
             .unwrap_or_default()
     }
 

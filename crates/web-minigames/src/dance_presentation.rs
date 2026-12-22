@@ -111,6 +111,10 @@ pub(crate) struct DanceRecord {
     first_vertex: u32,
     vertex_count: u32,
     place: dance_venue::VenuePlacement,
+    /// Whether retail raises this record's colour word through the weight-1
+    /// cue ([`dance_venue::venue_draw_cue_raised`]), a step PSX mode takes
+    /// ([`cued_flat`]).
+    cue_raised: bool,
 }
 
 /// The identity placement: the walk ground, already in raw world space,
@@ -251,8 +255,9 @@ pub(crate) fn dance_venue_vp_in_frame(
 /// One hall draw's packet colours as the native window stages them
 /// (`dance_venue::venue_draw_flat_rgba`): its light-source rows through
 /// `NCCS` under the mode initialiser's field light
-/// (`FieldLight::MODE_INIT`). The weight-1 raised cue is a PSX-mode step on
-/// the native window, as it is for the field, and the pages bake without it.
+/// (`FieldLight::MODE_INIT`). The weight-1 raised cue is a PSX-mode step, as
+/// it is for the field: the bake holds the clean colours and [`cued_flat`]
+/// takes them through it.
 pub(super) fn venue_shade_flat(
     flat: &mut [u8],
     lit: &[Option<legaia_tmd::mesh::LitVertex>],
@@ -265,6 +270,29 @@ pub(super) fn venue_shade_flat(
         &legaia_render_kernels::field_light::FieldLight::MODE_INIT,
         false,
     );
+}
+
+/// A block's `[r, g, b, textured_flag]` stream as a PSX-mode frame stages it:
+/// each record whose colour word retail raises through
+/// [`dance_venue::venue_cue_colour`], what the native window bakes under
+/// `VenueShade::psx`.
+pub(super) fn cued_flat(flat: &[u8], records: &[DanceRecord]) -> Vec<u8> {
+    let mut out = flat.to_vec();
+    for r in records.iter().filter(|r| r.cue_raised) {
+        let first = r.first_vertex as usize;
+        let run = first..first + r.vertex_count as usize;
+        for px in out
+            .as_chunks_mut::<4>()
+            .0
+            .get_mut(run)
+            .into_iter()
+            .flatten()
+        {
+            let [cr, cg, cb] = dance_venue::venue_cue_colour([px[0], px[1], px[2]]);
+            *px = [cr, cg, cb, px[3]];
+        }
+    }
+    out
 }
 
 /// Bake the venue's full static map into one [`DanceEnv`] mesh: the
@@ -321,6 +349,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
                 first_vertex: first,
                 vertex_count: (out.positions.len() / 3) as u32 - first,
                 place: vd.placement(),
+                cue_raised: dance_venue::venue_draw_cue_raised(&vd.draw),
             });
         }
     };
@@ -371,6 +400,7 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
             first_vertex: base,
             vertex_count: (out.positions.len() / 3) as u32 - base,
             place: IDENTITY_PLACEMENT,
+            cue_raised: false,
         });
     }
     out.far_vertex_start = (out.positions.len() / 3) as u32;

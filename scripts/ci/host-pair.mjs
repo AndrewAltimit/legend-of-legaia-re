@@ -769,9 +769,10 @@ async function pageRun(cfg) {
       pc.drawImage(canvas, 0, 0, page.width, page.height);
       /* Every layer stacked over it, in stacking order: the menu overlay and a minigame's hub layer. */
       for (const c of canvas.parentNode.querySelectorAll('canvas')) {
-        /* A frame that composites its layers into GL hides their canvases by visibility, and the
-         * display filter's canvas goes by `display`, keeping the last frame it drew. */
-        if (c !== canvas && !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none') pc.drawImage(c, 0, 0, page.width, page.height);
+        /* A frame that composites its layers into GL hides their canvases by visibility. The display
+         * filter's canvas is the frame as shown, not a layer of it: a PSX frame between two whole
+         * scales is magnified through it, which mixed neighbouring columns of a 640-wide one. */
+        if (c !== canvas && !c.dataset.displayFilter && !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none') pc.drawImage(c, 0, 0, page.width, page.height);
       }
       const trace = rt.debug_host_trace_text();
       const nativeB64 = await window.__pairNative(at + 1);

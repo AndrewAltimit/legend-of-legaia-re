@@ -139,6 +139,14 @@ impl LegaiaMinigames {
             .unwrap_or_default()
     }
 
+    /// [`Self::dance_env_flat_rgba`] under PSX mode ([`super::cued_flat`]).
+    pub fn dance_env_flat_rgba_cued(&self) -> Vec<u8> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| super::cued_flat(&b.env.flat, &b.env.records))
+            .unwrap_or_default()
+    }
+
     /// Per-vertex normals for the baked hall, parallel to
     /// [`Self::dance_env_local_positions`]: the meshes' own, which the native
     /// window lights the hall by under enhanced lighting.

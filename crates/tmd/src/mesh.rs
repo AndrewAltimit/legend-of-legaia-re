@@ -282,8 +282,15 @@ pub(crate) fn compute_smooth_normals(positions: &[[f32; 3]], indices: &[u32]) ->
 }
 
 /// The position bins [`smooth_normals_into`] reuses between calls.
+///
+/// Summed in `f64`: the two faces of a sheet drawn from both sides cancel, and
+/// a posed sheet's corners are not whole numbers, so in `f32` the two sums
+/// leave a rounding residue that normalises to a direction of its own (a
+/// windmill's sails lit as if they faced elsewhere). In `f64` the residue is
+/// far below the zero test, and the sheet lights by its facet. The browser's
+/// twin (`computeSmoothNormals`) sums the same way.
 #[derive(Debug, Clone, Default)]
-pub struct NormalBins(FastMap<(i32, i32, i32), [f32; 3]>);
+pub struct NormalBins(FastMap<(i32, i32, i32), [f64; 3]>);
 
 /// [`compute_smooth_normals`] into a caller's buffers: `out` is cleared and
 /// refilled, and a caller that keeps `out` and `bins` between frames
@@ -308,9 +315,9 @@ pub(crate) fn smooth_normals_into(
         if a >= positions.len() || b >= positions.len() || c >= positions.len() {
             continue;
         }
-        let pa = positions[a];
-        let pb = positions[b];
-        let pc = positions[c];
+        let pa = positions[a].map(f64::from);
+        let pb = positions[b].map(f64::from);
+        let pc = positions[c].map(f64::from);
         let ab = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
         let ac = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
         let n = [
@@ -334,7 +341,11 @@ pub(crate) fn smooth_normals_into(
         let v = bins.get(&key_of(p)).copied().unwrap_or([0.0; 3]);
         let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
         if len > 1e-6 {
-            [v[0] / len, v[1] / len, v[2] / len]
+            [
+                (v[0] / len) as f32,
+                (v[1] / len) as f32,
+                (v[2] / len) as f32,
+            ]
         } else {
             [0.0, 0.0, 0.0]
         }

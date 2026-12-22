@@ -1588,11 +1588,16 @@ class TmdRenderer {
     if (flipped && this.cullBackfaces) gl.cullFace(gl.FRONT);
 
     gl.bindVertexArray(this.vao);
+    /* The opaque pass tests strictly, as renderAssembled's does: on an exact
+     * tie the primitive drawn first keeps the pixel, so a venue body's two
+     * coplanar faces (a Baka fighter's crest) resolve as on the window. */
+    gl.depthFunc(gl.LESS);
     if (this.semiTwoPass) {
       /* Pass 0: opaque prims only. */
       gl.uniform1i(this.locSemiPass, 0);
       gl.disable(gl.BLEND);
       this._drawSingleOpaque();
+      gl.depthFunc(gl.LEQUAL);
       /* Pass 1: each ABR mode's run of ABE prims under that mode's blend
        * equation, depth-tested but not depth-written - engine-render's
        * per-mode blend pipelines (`psx_blend::blend_state`). */
@@ -1658,6 +1663,7 @@ class TmdRenderer {
     } else {
       gl.uniform1i(this.locSemiPass, -1);
       this._drawSingleOpaque();
+      gl.depthFunc(gl.LEQUAL);
     }
 
     /* After-image trail: re-draw the mesh at each delayed pose, tinted and

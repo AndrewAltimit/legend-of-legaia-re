@@ -532,14 +532,14 @@
     const ep = rt.play_mg_dance_env_positions();
     if (ep.length) {
       env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
-        idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba(), nrm: danceNormals(rt, 'env') };
+        idx: rt.play_mg_dance_env_indices(), flat: danceFlat(rt, view, 'env'), nrm: danceNormals(rt, 'env') };
     }
     let markers = null;
     if (rt.play_mg_dance_marker_tiles() > 0) {
       const mp = rt.play_mg_dance_marker_positions();
       if (mp.length) {
         markers = { pos: mp, uvs: rt.play_mg_dance_marker_uvs(), ct: rt.play_mg_dance_marker_cba_tsb(),
-          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba(), nrm: danceNormals(rt, 'marker') };
+          idx: rt.play_mg_dance_marker_indices(), flat: danceFlat(rt, view, 'marker'), nrm: danceNormals(rt, 'marker') };
       }
     }
     const parts = [cast];
@@ -609,6 +609,16 @@
     return out;
   }
 
+  /* The hall's packet colours (`which`: env or marker). PSX mode takes a raised
+   * record's through retail's weight-1 cue, as the native window's venue bake
+   * does (`VenueShade::psx`); a cached WASM without the export keeps the clean
+   * colours. */
+  function danceFlat(rt, view, which) {
+    const psx = !!(view.renderer && view.renderer.psxMode);
+    const cued = `play_mg_dance_${which}_flat_rgba_cued`;
+    return psx && typeof rt[cued] === 'function' ? rt[cued]() : rt[`play_mg_dance_${which}_flat_rgba`]();
+  }
+
   /* The hall's own normals (`which`: env or marker); none on a cached WASM
    * without the export, and the faces light it. */
   function danceNormals(rt, which) {
@@ -629,7 +639,7 @@
     const ew = rt.play_mg_dance_env_positions();
     if (!ep.length || ep.length !== ew.length) return null;
     const env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
-      idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba(), nrm: danceNormals(rt, 'env') };
+      idx: rt.play_mg_dance_env_indices(), flat: danceFlat(rt, view, 'env'), nrm: danceNormals(rt, 'env') };
     let markers = null;
     let markerWorld = null;
     if (rt.play_mg_dance_marker_tiles() > 0) {
@@ -637,7 +647,7 @@
       const mp = rt.play_mg_dance_marker_local_positions();
       if (mp.length && mp.length === markerWorld.length) {
         markers = { pos: mp, uvs: rt.play_mg_dance_marker_uvs(), ct: rt.play_mg_dance_marker_cba_tsb(),
-          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba(), nrm: danceNormals(rt, 'marker') };
+          idx: rt.play_mg_dance_marker_indices(), flat: danceFlat(rt, view, 'marker'), nrm: danceNormals(rt, 'marker') };
       }
     }
     const parts = [cast, env];
@@ -870,9 +880,12 @@
   function danceFrame(rt, view, skipDraw) {
     let sc = S.scene;
     const gen = danceSceneFrame(rt, view);
-    /* A new generation is a new cast (another mode's floor): rebuild. */
-    if (gen >= 0 && (!sc || sc.gen !== gen)) {
+    /* A new generation is a new cast (another mode's floor), and PSX mode
+     * stages the hall's colours its own way (danceFlat): rebuild. */
+    const psx = !!(view.renderer && view.renderer.psxMode);
+    if (gen >= 0 && (!sc || sc.gen !== gen || sc.psxFlat !== psx)) {
       sc = danceBuild(rt, view, gen);
+      if (sc) sc.psxFlat = psx;
       S.scene = sc;
     }
     if (sc && gen >= 0) {

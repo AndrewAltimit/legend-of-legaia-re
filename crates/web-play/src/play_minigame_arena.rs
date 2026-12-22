@@ -1544,6 +1544,13 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// `LegaiaMinigames::dance_env_flat_rgba_cued`: the PSX-mode colours.
+    pub fn play_mg_dance_env_flat_rgba_cued(&self) -> Vec<u8> {
+        self.minigame_art()
+            .map(|a| a.dance_env_flat_rgba_cued())
+            .unwrap_or_default()
+    }
+
     /// `LegaiaMinigames::dance_env_normals`.
     pub fn play_mg_dance_env_normals(&self) -> Vec<f32> {
         self.minigame_art()
@@ -1578,6 +1585,13 @@ impl LegaiaRuntime {
     pub fn play_mg_dance_marker_flat_rgba(&self) -> Vec<u8> {
         self.minigame_art()
             .map(|a| a.dance_marker_flat_rgba())
+            .unwrap_or_default()
+    }
+
+    /// `LegaiaMinigames::dance_marker_flat_rgba_cued`: the PSX-mode colours.
+    pub fn play_mg_dance_marker_flat_rgba_cued(&self) -> Vec<u8> {
+        self.minigame_art()
+            .map(|a| a.dance_marker_flat_rgba_cued())
             .unwrap_or_default()
     }
 

@@ -441,23 +441,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     this.lightFrame = { mood, count: Math.min(n, 8), pr, col, glow, glowCount: nv, eye: eyeOfViewProj(vp), vp };
   }
 
-  /* A placement's model where the lamps see it, its drawn model first (the
-   * coplanar lift out of it): a lifted draw of a clean frame then stands off
-   * its surface (`u_light_eye` in the mesh shader). */
-  _lightModel(p, mm, f) {
-    if (!p.lift || p.psxPlaced) return mm;
-    const out = new Float32Array(this._liftedModel(p, mm));
-    const lift = this._linkTotal ? 0 : (p.liftDepth || 0);
-    const vp = f.vp;
-    const w = vp[3] * out[12] + vp[7] * out[13] + vp[11] * out[14] + vp[15];
-    const e = w > 0 ? lift / w : 0;
-    if (!(e > 0 && e < 0.5)) return out;
-    for (let k = 0; k < 3; k++) out[12 + k] += f.eye[k] * (e / (1 - e));
-    /* The shadow map divides by w, so the body stands nearer the eye there. */
-    out[15] += e / (1 - e);
-    return out;
-  }
-
   /* Render one shadow-map layer per staged point light over this frame's
    * geometry (the ground + every placement, full index range) - the twin of
    * engine-render's stage_scene_lights_and_shadows. Each light looks
@@ -527,7 +510,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (const p of placements) {
       const mesh = this.sceneMeshes.get(p.meshId);
       if (!mesh || mesh.indexCount === 0) continue;
-      const mm = this._lightModel(p, this._placementModel(p, mesh), f);
+      /* Where the body stands, its coplanar lift out of it: the lift settles
+       * which of two sheets on one plane is seen, and a decal cast from its
+       * lifted place shaded the floor tile under it (a room's window light on
+       * the carpet, dark on some frames and lit on others). The lifted sheet
+       * itself is shaded off its surface (`u_light_eye`), so it stays clear of
+       * its own depth. */
+      const pm = this._placementModel(p, mesh);
+      const mm = p.lift && !p.psxPlaced ? new Float32Array(this._liftedModel(p, pm)) : pm;
       const b = mesh.aabb;
       const o = bodies * 6;
       if (b) {

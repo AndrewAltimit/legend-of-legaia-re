@@ -619,3 +619,27 @@ fn the_hybrid_walk_places_each_half_in_one_count() {
     assert_eq!(total, 1);
     assert_eq!(tmd_to_color_mesh(&tri, &g3).indices.len(), 3 * c.len());
 }
+
+/// A sheet drawn from both sides has no smoothed normal, posed or not: its two
+/// faces cancel, and the shader falls back to the facet.
+#[test]
+fn a_posed_two_sided_sheet_has_no_smooth_normal() {
+    let corners = [[0.0, 0.0, 0.0], [371.0, 12.0, 5.0], [40.0, 533.0, 90.0f32]];
+    for step in 0..64 {
+        let (sin, cos) = (step as f32 * 0.37).sin_cos();
+        let posed = corners.map(|[x, y, z]| {
+            [
+                x * cos - y * sin + 1234.5,
+                x * sin + y * cos - 77.25,
+                z + 3.3,
+            ]
+        });
+        let positions: Vec<[f32; 3]> = posed.iter().chain(&posed).copied().collect();
+        // The far side starts at another corner, as a retail pair's does.
+        let normals = compute_smooth_normals(&positions, &[0, 1, 2, 4, 3, 5]);
+        assert!(
+            normals.iter().all(|n| *n == [0.0; 3]),
+            "{step}: {normals:?}"
+        );
+    }
+}
