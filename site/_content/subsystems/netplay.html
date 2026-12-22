@@ -117,7 +117,7 @@
 <section class="doc-section" id="host-a-world" data-doc="host-a-world">
   <h2>Where the relay runs: hosting a world</h2>
   <p>A relay has to run somewhere every player can reach. There are three arrangements.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 700 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three topologies. A: a native play window hosting with --host runs an in-process RelayServer on 0.0.0.0:7462 and joins it over 127.0.0.1; guests join from native play windows over TCP or WebSocket and from the browser play page over ws://. B: a standalone legaia-relay on a dedicated machine serves the same clients. C: a page from the published https site may only open wss://, so it reaches the relay through a TLS-terminating reverse proxy that forwards the WebSocket upgrade">
       <defs><marker id="np-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="6" y="6" width="688" height="160" rx="6"/>
@@ -155,6 +155,14 @@
     </svg>
     <figcaption>Where the relay runs. A page cannot listen on a socket, so a browser always joins; a native window or <code>legaia-relay</code> hosts.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv stack">
+      <dt>A. A play window hosts</dt><dd><code>play-window --host</code> runs a <code>RelayServer</code> on <code>0.0.0.0:7462</code> and joins it over <code>127.0.0.1</code>. Guests join with <code>play-window --join</code> on the LAN (TCP or WebSocket), or from the browser play page's Online panel (<code>ws://host:7462/</code>).</dd>
+      <dt>B. A dedicated relay</dt><dd><code>legaia-relay --bind 0.0.0.0:7462</code> runs on its own machine. Every player joins it, windows and pages alike.</dd>
+      <dt>C. From the published https site</dt><dd>A page over <code>https://</code> may only open <code>wss://</code>. It connects to a TLS proxy, which forwards the upgrade to the relay as plain <code>ws://</code>.</dd>
+    </dl>
+    <p>A page cannot listen on a socket, so a browser always joins; a native window or <code>legaia-relay</code> hosts.</p>
+  </div>
   <ul class="bullets">
     <li><strong>Standalone:</strong> <code>legaia-relay --bind 0.0.0.0:7462</code> (the default port), for a dedicated machine on a LAN or a small server. Its <code>--version</code> and its start-up line name the release it was built for.</li>
     <li><strong>In-process:</strong> the hosting game calls <code>RelayServer::spawn(addr)</code> and gets a <code>RelayHandle</code> with the bound address; it then connects to <code>127.0.0.1:&lt;port&gt;</code> like any other client, creates the room and shows the room code and its address. Dropping the handle (or <code>shutdown()</code>) closes every room, tells each client <code>RoomClosed(ServerShutdown)</code>, and joins every thread; nothing is left listening.</li>
@@ -327,7 +335,7 @@
   <h2>Party night: a chain of rounds on one scoreboard</h2>
   <p>A party night chains short rounds of the modes - a few poker hands, a golf hole, a lap, a prop hunt round, a Grid Duel ladder - into one points-based evening with a scoreboard between rounds and prizes at the end.</p>
   <p>The night's rules are a <code>World</code>-free kernel, <code>legaia_engine_modes::party</code> (<a href="expansion-modes.html#party-night">expansion game modes</a>); this section is how a room plays one (<code>engine-netplay</code> <code>party</code>, driven from <code>room::NetPlay</code>).</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 720 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The round cycle. The host's night shows an intro card, guests ready up, the host sends a party start order and every peer builds the round from its own copy of the night. The round plays under lockstep or the view stream. Its results stand three seconds, the host ends the session and sends the placements with the night's hash; every guest applies them and compares hashes. The scoreboard follows, then the next intro or the podium.">
       <defs><marker id="pn-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="20" width="150" height="56" rx="4"/>
@@ -350,6 +358,16 @@
       <path class="dg-edge" d="M190,132 L85,132 L85,78" marker-end="url(#pn-arrow)"/>
     </svg>
   </figure>
+  <div class="dg-alt-narrow">
+  <ol class="steps steps-vertical">
+    <li><b>Intro card</b><span>Guests ready up.</span></li>
+    <li><b>Round</b><span>Every peer builds it from its own copy of the night, under the id <code>party:&lt;night&gt;:...</code></span></li>
+    <li><b>Results</b><span>They stand for 3 s, then the host ends the session.</span></li>
+    <li><b>PartyEvent</b><span>The host sends the placements and the night's hash.</span></li>
+    <li><b>Scoreboard</b><span>Guests verify the hash.</span></li>
+    <li><b>Pick or podium</b><span>Last place picks the next round, which starts again at the intro card. After the last round come the podium and the prizes.</span></li>
+  </ol>
+  </div>
   <table>
     <thead><tr><th>Question</th><th>Answer</th></tr></thead>
     <tbody>

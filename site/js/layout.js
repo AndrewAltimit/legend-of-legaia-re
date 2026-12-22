@@ -1066,7 +1066,11 @@ function wrapWideTables() {
  * phone; `data-no-stack` on the table opts it out.
  * The widths live in styles.css ("Phone tables"). A table that cannot give
  * its columns those widths scrolls inside its `.table-wrap`. Docs zone only,
- * static markup only, and never the register cards (`.reg-table`). */
+ * static markup only, and never the register cards (`.reg-table`).
+ *
+ * A table of two to six columns with one of sentences is marked
+ * `data-may-stack`; fitTables() gives it `.stack` when it does not fit a
+ * phone. Byte layouts and `data-no-stack` tables keep scrolling. */
 const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28, TC_CMD = 24;
 function classifyTableColumns() {
   document.querySelectorAll('.zone-docs .content .table-wrap > table:not(.reg-table)').forEach(table => {
@@ -1109,10 +1113,13 @@ function classifyTableColumns() {
       });
       if (cmd) table.classList.add('cmd');
     }
+    if (cellsByCol.length >= 2 && cellsByCol.length <= 6 && longest.some(n => n >= TC_PROSE) &&
+        !table.matches('.layout, .byte-layout, .keys, .cmd, .stack, .dg-has-alt, [data-no-stack]') &&
+        !table.querySelector('[rowspan]')) table.dataset.mayStack = '';
     /* `table.stack`: each body cell past the first is labelled with its
        column's header, which the phone layout prints above it. A two-column
        table needs none: the second cell reads as the first one's text. */
-    if (table.classList.contains('stack') && cellsByCol.length > 2 && table.tHead && table.tHead.rows.length) {
+    if (table.matches('.stack, [data-may-stack]') && cellsByCol.length > 2 && table.tHead && table.tHead.rows.length) {
       const heads = [...table.tHead.rows[0].cells].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
       for (const body of table.tBodies) {
         for (const row of body.rows) {
@@ -1136,9 +1143,11 @@ function classifyTableColumns() {
  * table changes size (a ResizeObserver in injectLayout). */
 function fitTables() {
   const wraps = document.querySelectorAll('.zone-docs .content .table-wrap');
+  const phone = window.matchMedia('(max-width: 560px)').matches;
   wraps.forEach(wrap => {
     const table = wrap.querySelector(':scope > table');
     if (!table) return;
+    if (phone && 'mayStack' in table.dataset && wrap.clientWidth > 0 && table.scrollWidth > wrap.clientWidth + 1) table.classList.add('stack');
     wrap.classList.toggle('fits', table.scrollWidth <= wrap.clientWidth + 1);
   });
 }

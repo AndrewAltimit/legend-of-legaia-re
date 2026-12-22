@@ -130,7 +130,7 @@
 
 <section class="doc-section" id="catalog">
   <h2>Mod catalog</h2>
-  <p>Every current mod grouped by technique, plus the roadmap. The table is <strong>generated</strong> from <code>site/_content/writeups/disc-patching/mods.toml</code> at build time. <strong>Gap</strong> flags mods that share the executable's reclaimed rodata region - a finite resource, and the contention that <a href="f-overlay-dead-region.html">tier F</a> exists to escape. <strong>Edit</strong> is in-place (same-size), relocate (footprint-bounded) or, for tier G, annex sectors plus in-place word edits.</p>
+  <p>Every current mod grouped by technique, plus the roadmap. The table is <strong>generated</strong> from <code>site/_content/writeups/disc-patching/mods.toml</code> at build time. <strong>Edit</strong> is in-place (same size), relocate (bounded by the entry's footprint) or, for tier G, annex sectors plus in-place word edits. <strong>Shared gap</strong> marks the mods that share the executable's reclaimed rodata region, which has limited room; <a href="f-overlay-dead-region.html">tier F</a> avoids it.</p>
   <!--DISC_PATCHING_TABLE-->
   <p class="hint">Most of the planned mods need the higher tiers, because they add whole systems.</p>
 </section>

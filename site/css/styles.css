@@ -1057,17 +1057,23 @@ td.col-status { white-space: nowrap; }
 td.col-crate { font-family: var(--font-mono); color: var(--text-muted); font-size: 0.82rem; white-space: nowrap; }
 
 /* Disc-patching catalog: tier group rows */
-tr.dp-tier td {
+tr.dp-tier th {
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-weight: 400;
   background: var(--bg-raised);
   color: var(--text-muted);
   font-size: 0.86rem;
   border-bottom: 1px solid var(--border-hi);
 }
-tr.dp-tier td strong { color: var(--text); }
-tr.dp-tier:hover td { background: var(--bg-raised); }
+tr.dp-tier th strong { color: var(--text); }
+tr.dp-tier:hover th { background: var(--bg-raised); }
 
 /* Secondary note under a catalog Target cell: a plain dim sub-line, not the
  * block .hint callout (whose padding/background would paint over other rows). */
+.dp-note code { white-space: normal; overflow-wrap: anywhere; }
 .dp-note {
   display: block;
   margin-top: 0.3rem;
@@ -5720,8 +5726,10 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
    a block: the first cell is its title, and every other cell sits beneath
    under its column's header, which layout.js copies into `data-label`
    (write `data-label` by hand to say something else, or `data-label=""`
-   for none). From 560px up it is an ordinary table. Opt-in: an offset
-   table, or one a reader compares down a column, should keep scrolling. */
+   for none). From 560px up it is an ordinary table. layout.js adds the class
+   on a phone to a table of two to six columns that does not fit and holds a
+   column of sentences; a byte layout keeps scrolling, and so does a table
+   with `data-no-stack` (one a reader compares down a column). */
 @media (max-width: 560px) {
   .content .table-wrap > table.stack,
   .content .table-wrap > table.stack > tbody,

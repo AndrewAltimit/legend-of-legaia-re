@@ -152,7 +152,7 @@
 <section class="doc-section" id="fork">
   <h2>Where the render path forks</h2>
   <p>Putting on a headset does not load a different renderer; it asks the existing one to draw the same scene twice, once per eye, through matrices the device supplies. <code>TmdRenderer</code> (the pages' mesh renderer) is untouched: VR uploads no mesh, compiles no shader, reorders no draw. A browser with no VR device runs exactly the flat code it always ran.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame VR fork: each XR frame binds the XRWebGLLayer framebuffer, then for each eye scissors to that eye's viewport and swaps the view-projection builder for the eye's projection times inverse view times the world transform W, and calls the page's unchanged draw closure.">
       <defs><marker id="vr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-accent" x="10" y="60" width="160" height="58" rx="5"/>
@@ -180,6 +180,14 @@
     </svg>
     <figcaption>The fork lives <em>around</em> the page's draw, not inside it: per eye, scissor the clear, hand the renderer the device's matrices, call the same closure the flat page calls.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+  <ol class="steps steps-vertical">
+    <li><b>XR frame</b><span>Bind the headset's framebuffer.</span></li>
+    <li><b>Each eye, left then right</b><span>Set the scissor and the viewport to that eye's part of it.</span></li>
+    <li><b>vp = P &#183; V&#8315;&#185; &#183; W</b><span>The page's view-projection builder is shadowed and returns the device's matrices.</span></li>
+    <li><b>Page draw</b><span>Call the same closure that the flat page calls.</span></li>
+  </ol>
+  </div>
   <p>Two things fork, both <em>around</em> the page's draw closure:</p>
   <ul class="bullets">
     <li><strong>Framebuffer + viewport.</strong> The XR loop binds the <code>XRWebGLLayer</code> framebuffer and draws once per eye, scissored to that eye's viewport rect - the scissor is what confines the page's unconditional clear, so the second eye does not wipe the first. The viewport is shadowed on the context for the duration of the call; both shadows are removed in a <code>finally</code>.</li>

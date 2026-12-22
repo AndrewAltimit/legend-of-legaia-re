@@ -2532,10 +2532,10 @@ def build_disc_patching_table() -> str:
 
     out = [
         '<div class="table-wrap">',
-        "<table>",
+        '<table class="stack">',
         "<thead><tr>"
         "<th>Mod</th><th>Flag</th><th>Target</th>"
-        "<th>Edit</th><th>Gap</th><th>Status</th><th>Test</th>"
+        "<th>Edit</th><th>Status</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -2545,8 +2545,8 @@ def build_disc_patching_table() -> str:
         if t.get("published"):
             title = f'<a href="{t["page"]}">{title}</a>'
         out.append(
-            f'<tr class="dp-tier"><td colspan="7"><strong>{title}</strong> '
-            f'- {_esc(t.get("summary", ""))}</td></tr>'
+            f'<tr class="dp-tier"><th colspan="5"><strong>{title}</strong> '
+            f'- {_esc(t.get("summary", ""))}</th></tr>'
         )
         for m in by_tier.get(tid, []):
             name = f'<strong>{_esc(m["name"])}</strong>'
@@ -2563,19 +2563,18 @@ def build_disc_patching_table() -> str:
                     if more else ""
                 )
                 target += f'<span class="dp-note">{_esc(notes)}{link}</span>'
-            gap = "shared gap" if m.get("gap") else "-"
+            gap = ", shared gap" if m.get("gap") else ""
             status = m.get("status", "")
             status_cls = "tag-done" if status == "shipped" else "tag-planned"
             test = m.get("test")
-            test_html = f"<code>{_esc(test)}</code>" if test else "-"
+            if test:
+                target += f'<span class="dp-note">Test: <code>{_esc(test)}</code></span>'
             out.append(
                 f"<tr><td>{name}</td>"
                 f'<td><code>{_esc(m.get("flag", ""))}</code></td>'
                 f"<td>{target}</td>"
-                f'<td>{_esc(m.get("edit", ""))}</td>'
-                f"<td>{gap}</td>"
-                f'<td class="col-status"><span class="tag {status_cls}">{status}</span></td>'
-                f"<td>{test_html}</td></tr>"
+                f'<td>{_esc(m.get("edit", ""))}{gap}</td>'
+                f'<td class="col-status"><span class="tag {status_cls}">{status}</span></td></tr>'
             )
     out += ["</tbody>", "</table>", "</div>"]
     return "\n".join(out)

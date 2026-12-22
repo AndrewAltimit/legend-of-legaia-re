@@ -170,7 +170,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
-| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
+| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. `layout.js` adds the class to a table with a column of sentences that does not fit a phone; `data-no-stack` opts out. |
 | Case | `p.case-line`, `dl.case` (`dt` the question, `dd` its answer in any blocks), then one `details.disclosure` | One glitch of the write-ups: what you see, how to make it happen, why, useful or harmful, the port; the evidence in the fold. The questions are `dt`, so they stay out of the page rail and the search index. |
 | Setting entry | `details.knob` (`summary` with `h4`, `.knob-what`, `.knob-facts`; `.knob-body`, `.knob-code`), `.knob-find` with `js/knob-filter.js` | A list of settings, or of findings, a reader scans by name and one line; an entry too short to fold is a `div.knob`; opening one shows the text, then the code names. |
 | Row filter | `.knob-find[data-rows]` with `js/table-filter.js` | A box that filters the rows of the tables below it. With `data-regions` it also names the region of a typed address (RAM map). |
