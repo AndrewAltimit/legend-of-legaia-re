@@ -1876,9 +1876,15 @@ impl PlayWindowApp {
                 for s in seeds {
                     let seated =
                         world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
-                    if seated && let Some(&(_, effect, cue)) = walks.iter().find(|w| w.0 == s.slot)
-                    {
-                        world.seat_battle_walk_cursors(usize::from(s.slot), effect, cue);
+                    if !seated {
+                        continue;
+                    }
+                    let slot = usize::from(s.slot);
+                    match walks.iter().find(|w| w.0 == s.slot) {
+                        Some(&(_, effect, cue)) => {
+                            world.seat_battle_walk_cursors(slot, effect, cue);
+                        }
+                        None => world.seat_battle_walk_cursors_on_loop(slot),
                     }
                 }
                 // The body pairs `+0x3C` / `+0x40` the state's RAM holds are

@@ -203,6 +203,49 @@ impl World {
         }
     }
 
+    /// Seat battle slot `slot`'s walk cursors where its looping clip's own
+    /// cursor implies they stand: past every effect-script record and cue the
+    /// walks reach by that keyframe since the loop's start (the frame gate
+    /// `frame + 1 < rec.frame` of `FUN_801DEA50`, `frame < cue.frame` of
+    /// `FUN_800508DC`). For a film whose recording names the clip cursors
+    /// alone: seated from keyframe `4` onto `25`, `deene_garnet_pre_heal`'s
+    /// Neo Bison shed on the film's first pass the two puffs its loop had shed
+    /// already. A harness seat.
+    // REF: FUN_801DEA50, FUN_800508DC
+    pub fn seat_battle_walk_cursors_on_loop(&mut self, slot: usize) {
+        use legaia_engine_battle::anim_cue::{ANIM_CUE_TRACK_LEN, ANIM_CUE_TRACK_OFFSET};
+        use legaia_engine_effects::action_effect_script as fx;
+        let Some(a) = self.actors.get(slot) else {
+            return;
+        };
+        let (Some(player), Some(head)) = (
+            a.battle_animation.as_ref().filter(|p| p.is_looping()),
+            a.battle_effect_script.as_ref(),
+        ) else {
+            return;
+        };
+        let frame = player.cursor_sixteenths() >> 4;
+        let effect = (0..fx::MAX_CURSOR)
+            .take_while(|&k| {
+                fx::EffectRecord::at(head, k)
+                    .is_some_and(|r| r.frame != 0 && frame + 1 >= u16::from(r.frame))
+            })
+            .count() as u8;
+        let cue = (0..usize::from(ANIM_CUE_TRACK_LEN))
+            .take_while(|k| {
+                let o = ANIM_CUE_TRACK_OFFSET + k * 4;
+                head.get(o..o + 4).is_some_and(|b| {
+                    let (at, id) = (
+                        u16::from_le_bytes([b[0], b[1]]),
+                        u16::from_le_bytes([b[2], b[3]]),
+                    );
+                    id != 0 && frame >= at
+                })
+            })
+            .count() as u8;
+        self.seat_battle_walk_cursors(slot, effect, cue);
+    }
+
     /// The inverse of [`Self::seat_downed_kneel`]: a living party member on
     /// the downed loop goes back to its idle. A film's gate stands up a
     /// member the replay's lead-in felled and the capture holds alive by
