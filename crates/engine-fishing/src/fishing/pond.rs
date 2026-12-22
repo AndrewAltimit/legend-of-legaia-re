@@ -954,18 +954,18 @@ impl PondSession {
                     fs,
                 );
                 if struck {
-                    let mut band = self.band.band;
+                    // The gate writes the band word itself (`0x801D35CC`).
                     if band4_gate(
                         self.venue,
                         self.lure,
                         self.rod,
-                        band,
+                        self.band.band,
                         self.casts,
                         &mut self.rng,
                     ) {
-                        band = 4;
+                        self.band.band = 4;
                     }
-                    if let Some(id) = spawn_species(&self.spawn, self.lure, band) {
+                    if let Some(id) = spawn_species(&self.spawn, self.lure, self.band.band) {
                         self.fight_species = Some(id);
                         self.fish = FishAi::hooked();
                         self.fish.facing = self.lure_facing;
