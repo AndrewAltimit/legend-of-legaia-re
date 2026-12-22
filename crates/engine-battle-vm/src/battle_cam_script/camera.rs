@@ -359,6 +359,10 @@ pub struct BattleCamera {
     /// `FUN_8002149C` runs in the frame the builder armed it, so a pass that
     /// also leaves the module's states still takes that step.
     pub(super) module_end_frame_fresh: bool,
+    /// The pose the walker left on the pass before, while a cut a module arm
+    /// built this pass already stands on its endpoint
+    /// ([`BattleCamera::pose_before_walker`]).
+    pub(super) pre_walk_pose: Option<BattleCamPose>,
     /// The release walked that frame on this pass: the pass is the module's,
     /// and the next state's framing arms from the walked pose on the pass
     /// after.

@@ -62,6 +62,10 @@ impl BattleCamera {
             // it is armed, before the next arm can rebuild from it. The
             // camera's step cadence would otherwise let a following shot
             // start from the pose the cut replaced.
+            if frames != 0 {
+                let before = self.pose();
+                self.pre_walk_pose.get_or_insert(before);
+            }
             let mut g = Glide::linear(&mut from, target, raw_tr_z, 1, true);
             self.pose = from;
             // A builder cut over one frame on a step-`1` pass spends an angle

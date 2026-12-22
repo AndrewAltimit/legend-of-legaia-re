@@ -115,6 +115,7 @@ impl BattleCamera {
             rand_state: STANDALONE_RAND_SEED,
             module_glide: None,
             module_end_frame_fresh: false,
+            pre_walk_pose: None,
             end_frame_owns_pass: false,
             escape_shot: false,
             framing_held: false,
@@ -1355,6 +1356,20 @@ impl BattleCamera {
         p.tr[0] += self.shake.accum[0] as f32;
         p.tr[1] += self.shake.accum[1] as f32;
         p
+    }
+
+    /// The pose the frame driver reads ahead of the walker task. The builder
+    /// `FUN_801D829C` only arms a cut, and the walker `FUN_8002149C` lands it
+    /// later in the same frame; the port lands it on the arm, so until this
+    /// pass's camera step the globals retail still holds are kept beside the
+    /// pose. The near-camera ghost pass `FUN_8004DC68` reads them there.
+    pub fn pose_before_walker(&self) -> BattleCamPose {
+        self.pre_walk_pose.unwrap_or_else(|| self.pose())
+    }
+
+    /// The walker has run: the cut it landed is the live pose.
+    pub fn settle_walker(&mut self) {
+        self.pre_walk_pose = None;
     }
 
     /// The framing pose without the shake - the value the phase script's
