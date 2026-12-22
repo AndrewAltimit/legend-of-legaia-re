@@ -4,6 +4,7 @@
 # them on the GitHub Pages deploy. This manifest file is itself tracked.
 
 /404.html
+/address-index.json
 /architecture.html
 /arts.html
 /arts.json

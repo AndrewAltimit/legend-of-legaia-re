@@ -2645,9 +2645,7 @@ class _IndexParser(HTMLParser):
         elif tag in ("h2", "h3") or (tag == "h4" and attrs_d.get("id")):
             # close any prior heading: store accumulated snippet
             if self._current_heading is not None:
-                self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-                self.headings.append(self._current_heading)
-                self._current_heading = None
+                self._finish_heading()
             self._h_open = True
             self._h_level = int(tag[1])
             self._h_attrs = attrs_d
@@ -2674,9 +2672,7 @@ class _IndexParser(HTMLParser):
             self._snippet_buf = []
         elif tag == "section" and self._current_heading is not None:
             # finalize last heading on section close
-            self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-            self.headings.append(self._current_heading)
-            self._current_heading = None
+            self._finish_heading()
             self._snippet_buf = []
             self._section_id = None
 
@@ -2686,12 +2682,28 @@ class _IndexParser(HTMLParser):
         elif self._current_heading is not None:
             self._snippet_buf.append(data)
 
+    def _finish_heading(self) -> None:
+        """Store the open heading with the start of its text as the snippet and
+        every RAM address of the text for the address index."""
+        text = " ".join(self._snippet_buf).strip()
+        self._current_heading["snippet"] = text[:200]
+        self._current_heading["addresses"] = _addresses(self._current_heading["text"] + " " + text)
+        self.headings.append(self._current_heading)
+        self._current_heading = None
+
     def close(self) -> None:
         if self._current_heading is not None:
-            self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
-            self.headings.append(self._current_heading)
-            self._current_heading = None
+            self._finish_heading()
         super().close()
+
+
+_ADDRESS_RE = re.compile(r"(?<![0-9A-Za-z])(?:0x|(?:FUN|DAT|PTR|LAB|_DAT|_FUN)_)(80[0-9A-Fa-f]{6}|1[Ff]80[0-9A-Fa-f]{4})(?![0-9A-Za-z])")
+
+
+def _addresses(text: str) -> list[str]:
+    """The RAM addresses a text names, as eight lower-case hex digits: `FUN_801E295C`,
+    `DAT_8007326c` and `0x801E295C` are all one form."""
+    return sorted({a.lower() for a in _ADDRESS_RE.findall(text)})
 
 
 def _slugify(s: str) -> str:
@@ -2699,21 +2711,68 @@ def _slugify(s: str) -> str:
     return out or "section"
 
 
-def build_search_entries(out_path: str, title: str, body: str, section_label: str) -> list[dict]:
+def nav_rows() -> dict[str, dict[str, str]]:
+    """The sidebar's page rows out of layout.js's NAV, by page key: the row's text,
+    its section's reader-facing title and label, and its `kind`. The search index
+    names a page the way the sidebar does."""
+    js = (ROOT / "js" / "layout.js").read_text(encoding="utf-8")
+    start = js.index("const NAV = [")
+    block = js[start:js.index("\n];", start)]
+    rows: dict[str, dict[str, str]] = {}
+    label = title = ""
+    for line in block.splitlines():
+        if m := re.search(r"^\s*label: '((?:[^'\\]|\\.)*)'", line):
+            label = title = m.group(1)
+        elif m := re.search(r"^\s*title: '((?:[^'\\]|\\.)*)'", line):
+            title = m.group(1)
+        elif m := re.search(r"text: '((?:[^'\\]|\\.)*)',\s+key: '([^']+)'", line):
+            kind = re.search(r"kind: '(\w+)'", line)
+            rows[m.group(2)] = {
+                "text": m.group(1).replace("\\'", "'"),
+                "section": title.replace("\\'", "'"),
+                "label": label,
+                "kind": kind.group(1) if kind else "",
+            }
+    return rows
+
+
+# How a search result ranks among equals, by the page it is on (`site/js/main.js`):
+# 1 for a page a player opens, 0 (left out) for a technical page, -0.5 for a
+# companion page, -1 for one that holds single cases or lists of findings.
+_SEARCH_PLAYER_SECTIONS = {"guides", "using the tools", "mods", "packs", "write-ups", "explore"}
+_SEARCH_CASE_PAGES = {"reference/re-settled-threads", "reference/re-do-not-re-walk"}
+
+
+def build_search_entries(out_path: str, title: str, body: str, nav: dict[str, str] | None, key: str = "") -> list[dict]:
+    """A page's search entries: the page itself, then one per heading. `title` is the
+    page's title and `nav` its sidebar row (`nav_rows`)."""
     parser = _IndexParser()
     parser.feed(body)
     parser.close()
 
     lede_text = re.sub(r"\s+", " ", "".join(parser.lede)).strip()
-    entries: list[dict] = []
+    page_name = nav["text"] if nav else title
+    rank: float = 0
+    if nav and nav["label"] in _SEARCH_PLAYER_SECTIONS:
+        rank = 1
+    elif key in _SEARCH_CASE_PAGES or (nav and nav["kind"] == "notes"):
+        rank = -1
+    elif nav and nav["kind"]:
+        rank = -0.5
+    extra = {"rank": rank} if rank else {}
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
+    alt = _plain_text(re.sub(r'<span class="status-badge.*?</span>', "", h1.group(1), flags=re.S)) if h1 else title
 
-    # Page-root entry
-    entries.append({
+    # Page-root entry. The heading of the page is searched too when it is worded
+    # differently from the sidebar.
+    entries: list[dict] = [{
         "href": out_path,
-        "title": title,
-        "section": section_label,
+        "title": page_name,
+        "section": nav["section"] if nav else "",
         "snippet": lede_text[:240],
-    })
+        **({"alt": alt} if alt and alt != page_name else {}),
+        **extra,
+    }]
 
     # Per-heading entries
     for h in parser.headings:
@@ -2723,17 +2782,17 @@ def build_search_entries(out_path: str, title: str, body: str, section_label: st
             "href": out_path,
             "anchor": h["id"],
             "title": h["text"],
-            "section": title,
+            "section": page_name,
             "snippet": (h.get("snippet") or "")[:200],
+            "addresses": h["addresses"],
+            **extra,
         })
 
     return entries
 
 
-def section_label_for(out_path: str) -> str:
-    if "/" not in out_path:
-        return "overview"
-    return out_path.split("/", 1)[0]
+def _plain_text(fragment: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", fragment))).strip()
 
 
 def write_gitignore(generated: list[str]) -> None:
@@ -2794,6 +2853,8 @@ def main() -> int:
     # deploy and by `python3 site/_gen.py` for local preview).
     generated: list[str] = []
 
+    nav = nav_rows()
+
     # Index the committed Markdown files once, so a bare `<code>...md</code>` in
     # any page links to the real file in the repo.
     md_paths, md_by_basename = _committed_md_index()
@@ -2845,7 +2906,7 @@ def main() -> int:
 
         # Build search index entries from body fragment (first entry carries
         # the page's lede paragraph, which doubles as the meta description).
-        entries = build_search_entries(out_path, title, body, section_label_for(out_path))
+        entries = build_search_entries(out_path, title, body, nav.get(active), active)
         search_index.extend(entries)
 
         lede = entries[0]["snippet"] if entries else ""
@@ -2866,6 +2927,15 @@ def main() -> int:
     # document the page loads like a picked folder. The packs are the
     # project's own content, not disc data.
     generated.extend(build_example_packs())
+
+    # Write address-index.json: RAM address -> the search entries whose section names
+    # it. The search box loads it only when a query looks like an address.
+    by_address: dict[str, list[int]] = {}
+    for i, entry in enumerate(search_index):
+        for address in entry.pop("addresses", []):
+            by_address.setdefault(address, []).append(i)
+    (ROOT / "address-index.json").write_text(json.dumps(by_address, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    generated.append("address-index.json")
 
     # Write search-index.json
     idx_path = ROOT / "search-index.json"

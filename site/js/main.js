@@ -77,6 +77,118 @@
   }
 
   /* ---------- Search ---------- */
+
+  /* Words that say nothing about the subject of a question. */
+  const SEARCH_STOP = new Set(('a an and are be but by can cannot cant do does doesnt doing dont for from get go '
+    + 'have how i if in into is isnt it its me my no not of on or so that the there this to use using was what when '
+    + 'where which who why will with wont work working you your').split(' '));
+
+  /* Words that help when they match and cost little when they do not. */
+  const SEARCH_WEAK = new Set(['game', 'legaia', 'make', 'create', 'build', 'add', 'change', 'play', 'page', 'port']);
+
+  /* A question with one of these is about something that does not work. */
+  const SEARCH_PROBLEM = /\b(not|wont|cant|cannot|doesnt|isnt|crash\w*|errors?|problems?|stuck|broken|fails?|black screen|no sound)\b/;
+
+  /* A player's word and the word the pages use for it. */
+  const SEARCH_ALIASES = {
+    infinite: ['endless'], stuck: ['softlock', 'freeze'], hang: ['softlock', 'freeze'], hangs: ['softlock', 'freeze'],
+    freezes: ['softlock'], frozen: ['freeze', 'softlock'], bug: ['glitch', 'problem'], fps: ['frame'], slow: ['frame', 'performance'],
+    gamepad: ['controller'], joystick: ['controller'], keyboard: ['keys'], mute: ['sound'], silent: ['sound'],
+    silence: ['sound'], opening: ['intro'], fmv: ['movie'], video: ['movie'], iso: ['disc', 'image'], rom: ['disc'], cd: ['disc'],
+    song: ['music'], soundtrack: ['music'], subtitle: ['translation'], language: ['translation'], enemy: ['monster'],
+    battle: ['fight'], make: ['packs'], create: ['make', 'packs'], build: ['make', 'packs'], level: ['levels'], texture: ['tim'], model: ['tmd'], camera: ['orbit'],
+    fail: ['error'], fails: ['error'], turn: ['round'], turns: ['rounds'],
+    accurate: ['accuracy', 'measuring', 'verification'], faithful: ['accuracy', 'measuring'], measured: ['measuring', 'verification'],
+  };
+
+  const searchWords = (text) => (text || '').toLowerCase().replace(/[\u2018\u2019']/g, '')
+    .split(/[^\p{L}\p{N}_.+-]+/u).flatMap(w => {
+      const bare = w.replace(/^[.+-]+|[.+-]+$/g, '').replace(/^0+(?=\d+$)/, '');
+      const parts = bare.split(/[.\-]/).filter(Boolean);
+      return parts.length > 1 ? [bare, ...parts] : bare ? [bare] : [];
+    });
+
+  /* "makes", "making" and "make" meet at their stem. */
+  const searchStems = new Map();
+  const searchStem = (w) => {
+    let s = searchStems.get(w);
+    if (s === undefined) searchStems.set(w, s = cutStem(w));
+    return s;
+  };
+  function cutStem(w) {
+    if (w.length < 5 || /[0-9_.]/.test(w)) return w.length > 3 ? w.replace(/[se]$/, '') : w;
+    return w.replace(/(ations?|ating|ators?|ated?|ings?|ed|e?s|e)$/, (m) => (w.length - m.length >= 4 || m.length < 3 ? '' : m));
+  }
+
+  /* How well one query word is met by a list of words: the same word, the same
+     stem, or the start of a longer word. */
+  const searchHit = (word, stem, words) => {
+    let best = 0;
+    for (const w of words) {
+      if (w === word) return 1;
+      if (searchStem(w) === stem) best = Math.max(best, 0.97);
+      else if (word.length >= 3 && w.startsWith(word)) best = Math.max(best, 0.55);
+      else if (word.length >= 5 && w.includes(word)) best = Math.max(best, 0.35);
+    }
+    return best;
+  };
+
+  /* `0x801E295C`, `FUN_801e295c`, `801E295C` -> `801e295c`; null for anything else. */
+  const searchAddress = (q) => {
+    const m = /^(?:0x|_?(?:fun|dat|ptr|lab)_)?((?:80|1f)[0-9a-f]{6})$/i.exec(q.trim());
+    return m ? m[1].toLowerCase() : null;
+  };
+
+  function rankSearch(index, query) {
+    const all = searchWords(query);
+    const kept = all.filter(w => !SEARCH_STOP.has(w));
+    const words = [...new Set(kept.length ? kept : all)].filter((w, _, a) => !a.some(o => o !== w && o.includes('.') && o.split('.').includes(w)));
+    if (!words.length) return [];
+    const terms = words.map(w => ({ w, stem: searchStem(w), also: (SEARCH_ALIASES[w] || []).map(a => ({ w: a, stem: searchStem(a) })) }));
+    const phrase = query.toLowerCase().trim();
+    const problem = SEARCH_PROBLEM.test(phrase.replace(/[\u2018\u2019']/g, ''));
+    const scored = [];
+    for (const e of index) {
+      /* The words of an entry are cut once and kept with it. */
+      const f = e._words || (e._words = {
+        title: searchWords(e.title + ' ' + (e.alt || '')), section: searchWords(e.section), snippet: searchWords(e.snippet),
+      });
+      let sum = 0;
+      let met = 0;
+      let titled = 0;
+      let weight = 0;
+      for (const t of terms) {
+        const field = (words) => {
+          let h = searchHit(t.w, t.stem, words);
+          for (const a of t.also) h = Math.max(h, 0.7 * searchHit(a.w, a.stem, words));
+          return h;
+        };
+        const title = field(f.title);
+        const best = Math.max(10 * title, 5 * field(f.section), 3 * field(f.snippet));
+        const w = SEARCH_WEAK.has(t.w) ? 0.4 : 1;
+        if (best > 0) met += w;
+        if (title > 0.5) titled++;
+        weight += w;
+        sum += best * w;
+      }
+      if (met < 0.6 * weight) continue;
+      let s = sum / weight * Math.pow(met / weight, 2);
+      const title = (e.title || '').toLowerCase();
+      if (title === phrase || (e.alt || '').toLowerCase() === phrase) s += e.anchor ? 5 : 12;
+      else if (phrase.length > 3 && title.includes(phrase)) s += 4;
+      else if (phrase.length > 3 && (e.snippet || '').toLowerCase().includes(phrase)) s += 1.5;
+      if (titled === terms.length) s += 4 * Math.min(1, terms.length / Math.max(1, searchWords(e.title).length));
+      if (!e.anchor) s += titled ? 4 : 0.5; /* the page before a section of it */
+      s += 2 * (e.rank || 0);
+      if (problem && /^guides\/(troubleshooting|faq)/.test(e.href)) s += 5;
+      scored.push({ e, s });
+    }
+    scored.sort((a, b) => b.s - a.s);
+    /* One page's sections do not fill the list. */
+    const perPage = {};
+    return scored.filter(({ e }) => (perPage[e.href] = (perPage[e.href] || 0) + 1) <= 4).slice(0, 30).map(x => x.e);
+  }
+
   function setupSearch() {
     const overlay = document.getElementById('search-overlay');
     const input = document.getElementById('search-input');
@@ -88,6 +200,7 @@
     let index = null;
     let activeIdx = 0;
     let currentMatches = [];
+    let addresses = null; /* RAM address -> entry numbers, fetched on the first address query */
 
     const fetchIndex = () => {
       if (index) return Promise.resolve(index);
@@ -102,40 +215,35 @@
     const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
     const highlight = (text, query) => {
-      if (!query) return escapeHtml(text);
-      const re = new RegExp('(' + escapeRe(query) + ')', 'ig');
-      return escapeHtml(text).replace(/&lt;.*?&gt;/g, '').replace(re, '<mark>$1</mark>');
-    };
-
-    const score = (entry, q) => {
-      const ql = q.toLowerCase();
-      const t = (entry.title || '').toLowerCase();
-      const sec = (entry.section || '').toLowerCase();
-      const sn = (entry.snippet || '').toLowerCase();
-      let s = 0;
-      if (t === ql) s += 100;
-      if (t.startsWith(ql)) s += 50;
-      if (t.includes(ql)) s += 30;
-      if (sec.includes(ql)) s += 20;
-      if (sn.includes(ql)) s += 10;
-      return s;
+      const words = searchWords(query).filter(w => !SEARCH_STOP.has(w) && w.length > 1);
+      if (!words.length) return escapeHtml(text);
+      /* Matched on the plain text, so a query cannot land inside an escape. */
+      const re = new RegExp('(' + words.sort((x, y) => y.length - x.length).map(escapeRe).join('|') + ')', 'ig');
+      return String(text).split(re).map((part, i) => (i % 2 ? '<mark>' + escapeHtml(part) + '</mark>' : escapeHtml(part))).join('');
     };
 
     const render = (q) => {
       results.innerHTML = '';
       const all = index || [];
+      const address = searchAddress(q);
+      if (address && !addresses) {
+        fetch('../'.repeat(depth) + 'address-index.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}))
+          .then(data => { addresses = data; if (input.value.trim() === q) render(q); });
+        return;
+      }
       if (!q) {
-        currentMatches = all.slice(0, 30);
+        currentMatches = all.filter(e => !e.anchor).slice(0, 30);
+      } else if (address) {
+        /* The function and memory directories, then the pages that explain the
+           address, the companion pages, the write-ups, and the records of cases. */
+        const order = (e) => (/^reference\/(functions|memory-map)/.test(e.href) ? 0 : { 0: 1, '-0.5': 2, 1: 3, '-1': 4 }[e.rank || 0]);
+        currentMatches = (addresses[address] || []).map(i => all[i]).filter(Boolean)
+          .sort((x, y) => order(x) - order(y)).slice(0, 60);
       } else {
-        currentMatches = all
-          .map(e => ({ e, s: score(e, q) }))
-          .filter(x => x.s > 0)
-          .sort((a, b) => b.s - a.s)
-          .slice(0, 30)
-          .map(x => x.e);
+        currentMatches = rankSearch(all, q);
       }
       if (!currentMatches.length) {
-        results.innerHTML = '<li class="search-empty">No matches.</li>';
+        results.innerHTML = '<li class="search-empty">No matches. Try fewer words.</li>';
         return;
       }
       currentMatches.forEach((e, i) => {

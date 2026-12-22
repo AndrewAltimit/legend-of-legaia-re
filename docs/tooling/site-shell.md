@@ -264,7 +264,26 @@ each has a way to steer it.
   one a reader compares down a column, should keep its columns and scroll.
 - **Search and the page rail.** The search index holds a page's `h2` and `h3`
   headings, and an `h4` only when it carries an `id`. The "On this page" rail
-  lists `h2` and `h3`.
+  lists `h2` and `h3`. A page is named in the results as it is in the sidebar,
+  and its `h1` is searched too.
+
+### How the search box ranks
+
+`rankSearch()` in `main.js` scores every entry against the words of the query.
+Words that carry no subject ("how", "the", "won't") are dropped, a word matches
+its other forms ("translate", "translating") and the start of a longer word, and
+`SEARCH_ALIASES` holds the words a player uses where the pages say another
+("infinite" for "endless"). A match in the title counts most, then the page's
+name, then the first 200 characters of the section. An entry needs six tenths of
+the words. Among equals, the page comes before its sections, a page a player
+opens before a technical one, and a companion page after its subject; the last
+two are the entry's `rank`, set by `_gen.py` from `NAV`. A query about something
+that does not work prefers the troubleshooting page and the FAQ.
+
+A query that is a RAM address in any spelling (`0x801E295C`, `FUN_801e295c`,
+`801E295C`) lists every section that names it, from `address-index.json`, which
+`_gen.py` builds from the whole text of the sections and the box loads on the
+first such query. The function directory and the memory map come first.
 
 ### Looking at a doc page
 
