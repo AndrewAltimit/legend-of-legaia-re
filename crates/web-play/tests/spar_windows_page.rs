@@ -263,6 +263,10 @@ fn walk(astray: bool, least_prompts: usize) {
     for i in 0..4 {
         p.until(BattleFlowState::TurnPrompt);
         assert_eq!(p.lesson().map(|l| l.raw()), Some(i as u8), "lesson {i}");
+        // Two of the stand-in's blows can fell a level-one Vahn, and a lost
+        // fight teaches no further lesson.
+        let lead = &mut p.rt.world_mut().actors[0].battle;
+        lead.hp = lead.max_hp;
         if astray {
             for r in refused[i] {
                 p.play(r);
