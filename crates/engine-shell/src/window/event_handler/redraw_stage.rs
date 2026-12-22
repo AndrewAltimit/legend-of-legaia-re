@@ -39,6 +39,9 @@ pub(super) struct BattleGhostUpload {
     /// The mesh stands where the GTE puts it (PSX mode, as the live body's):
     /// world space already, drawn through the camera alone.
     pub exact: bool,
+    /// Broken by the shatter renderer (`BattleGhostDraw::shatter`), whose
+    /// cue takes the walk's weight as stored (`battle_afterimage::ghost_ir0`).
+    pub shattered: bool,
 }
 
 /// The frame's skinned and re-posed meshes, owned by the frame.

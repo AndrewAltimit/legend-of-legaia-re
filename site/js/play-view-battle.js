@@ -752,8 +752,10 @@
               cue: {
                 far: [gh[j + 3], gh[j + 4], gh[j + 5]],
                 /* PSX mode cues at the dispatcher's 0x1001
-                 * (battle_afterimage::ghost_ir0). */
-                nearZ: -1, farZ: 0, maxIr0: this.psxRender ? 4097 / 4096 : 1,
+                 * (battle_afterimage::ghost_ir0); the shatter renderer
+                 * takes the weight as stored. */
+                nearZ: -1, farZ: 0,
+                maxIr0: this.psxRender && !(gsp && gsp.length) ? 4097 / 4096 : 1,
               },
             });
             /* Placed corners are the world-scaled render frame already. */

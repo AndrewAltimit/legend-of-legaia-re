@@ -1913,15 +1913,46 @@ impl PlayWindowApp {
                     let (local, object_ids) =
                         legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
                     let bones = g.pose.bone_outputs.as_slice();
-                    let view = self.body_shatter_view(i);
-                    legaia_render_kernels::shatter::shatter_vram_mesh(
-                        &local,
-                        &object_ids,
-                        input,
-                        bones,
-                        true,
-                        |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, true, &view),
-                    )
+                    // PSX mode places a ghost's shards as the body's
+                    // (`shattered_battle_mesh`), about the ghost's own
+                    // position.
+                    let node_t = place.as_ref().and_then(|place| {
+                        let (_, angles, scale) =
+                            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                                world, i,
+                            )?;
+                        let pos = g.pos.map(|c| c as f32);
+                        place.bones_at_into(pos, angles, scale, bones, &mut gte);
+                        object_ids
+                            .iter()
+                            .all(|&o| (o as usize) < gte.len())
+                            .then(|| (place, place.eye_translation(pos)))
+                    });
+                    use legaia_render_kernels::shatter;
+                    match node_t {
+                        Some((place, t)) => {
+                            exact = true;
+                            shatter::shatter_vram_mesh_placed(
+                                &local,
+                                &object_ids,
+                                input,
+                                |o| shatter::gte_sweep_frame(&gte[o as usize], t),
+                                |o, v, off| shatter::shard_eye_point(&gte[o as usize], v, off),
+                                |e| place.world_of_eye(e),
+                            )
+                        }
+                        None => {
+                            let view = self.body_shatter_view(i);
+                            shatter::shatter_vram_mesh(
+                                &local,
+                                &object_ids,
+                                input,
+                                bones,
+                                true,
+                                |o| shatter::bone_sweep_frame(bones, o, true, &view),
+                            )
+                        }
+                    }
                 }
                 None => match (
                     place.as_ref(),
@@ -2083,6 +2114,7 @@ impl PlayWindowApp {
                         color: g.color,
                         nclip: g.nclip_mode(),
                         exact,
+                        shattered: g.shatter.is_some(),
                     });
                 }
                 Err(e) => log::warn!("ghost mesh upload: {e:#}"),

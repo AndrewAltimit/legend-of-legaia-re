@@ -156,7 +156,10 @@ each object's GTE state for the drawn pose, measures the sweep through it
 corner on `shatter::shard_eye_point` (`shatter::shatter_vram_mesh_placed`);
 the body then draws through the camera alone, as a placed body does. An
 `f32` pose over the local shard stands corners a pixel off the packets:
-A shattering body's ghosts and the browser page keep the `f32` pose.
+A shattering body's ghosts are placed the same way about their own ring
+position, and cue at the walk's stored weight `0x1000`: the low bit
+`FUN_80043390` raises under a mode byte is not in `FUN_80029888`. The browser
+page keeps the `f32` pose for its ghosts.
 
 The render scale `+0x72` goes over the shards, not under them: the shatter
 renderer moves the halfwords of the mesh and the node's matrix carries the
