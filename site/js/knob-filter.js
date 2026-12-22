@@ -1,5 +1,6 @@
 /* Filter box over a list of details.knob entries (engine settings pages, the
- * field VM opcode reference).
+ * field VM opcode reference, the kernel differential's findings). An entry too
+ * short to fold is a div.knob.
  *
  * A page includes this script and an empty `.knob-find[hidden]` box. Typing
  * keeps the entries whose text holds every word typed, and hides a group with
@@ -8,17 +9,17 @@
  * by default). A link to a heading inside a closed entry opens the entry: browsers do that only for an id in the folded part, and
  * the heading is in the summary. */
 (function () {
-  const knobs = [...document.querySelectorAll('details.knob')];
+  const knobs = [...document.querySelectorAll('.knob')];
 
   function openHash() {
     const id = decodeURIComponent(location.hash.slice(1));
     const el = id && document.getElementById(id);
-    const knob = el && el.closest('details.knob');
+    const knob = el && el.closest('.knob');
     if (!knob) return;
     knob.hidden = false;
     const section = knob.closest('.doc-section');
     if (section) section.hidden = false;
-    knob.open = true;
+    if (knob.matches('details')) knob.open = true;
     el.scrollIntoView();
   }
   window.addEventListener('hashchange', openHash);
@@ -30,6 +31,7 @@
   const input = box.querySelector('input');
   const count = box.querySelector('output');
   const all = box.querySelector('button');
+  const folds = knobs.filter((k) => k.matches('details'));
   const text = new Map(knobs.map((k) => [k, k.textContent.toLowerCase()]));
   const noun = ' ' + (box.dataset.noun || 'settings');
   const groups = new Map();
@@ -53,7 +55,7 @@
       const empty = words.length > 0 && list.every((k) => k.hidden);
       let n = h;
       while (n && !(n !== h && n.tagName === 'H3')) {
-        if (!n.matches('details.knob')) n.hidden = empty;
+        if (!n.matches('.knob')) n.hidden = empty;
         n = n.nextElementSibling;
       }
     }
@@ -62,8 +64,8 @@
   }
   input.addEventListener('input', apply);
   all.addEventListener('click', () => {
-    const open = knobs.some((k) => !k.open);
-    for (const k of knobs) k.open = open;
+    const open = folds.some((k) => !k.open);
+    for (const k of folds) k.open = open;
     all.textContent = open ? 'Close all' : 'Open all';
   });
   apply();

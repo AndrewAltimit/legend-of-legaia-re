@@ -277,34 +277,7 @@
   <h2><code>0x4C</code> MENU_CTRL</h2>
   <p>Despite the name, <code>0x4C</code> is not a menu op. The high nibble of <code>op0</code> indexes a 16-entry jump table, most arms index a second table on the low nibble, and every sub-op has its own width, so a linear disassembler has to know all of them.</p>
   <p>Sub-ops are written as the two hex digits of <code>op0</code>: <code>4C 52</code> is nibble <code>5</code>, sub-op <code>2</code>.</p>
-  <details class="disclosure">
-    <summary>The sixteen nibbles</summary>
-    <div class="disclosure-body">
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Nibble</th><th>Theme</th></tr></thead>
-    <tbody>
-      <tr><td><code>0</code></td><td>Party-leader change</td></tr>
-      <tr><td><code>1</code></td><td>Five sub-ops only (<code>10</code>..<code>14</code>): a global write, the screen tint, the field clear colour (<code>13</code> - the colour where no polygon lands, such as the garden's sea), and the actor clone (<code>14</code>, an after-image trail)</td></tr>
-      <tr><td><code>2</code></td><td>Camera octant / pad-rotation setter (<code>gp+0x2D8 = sub &amp; 7</code>)</td></tr>
-      <tr><td><code>3</code></td><td>The ambient-particle master gate (<code>30</code> / <code>31</code>, not an input lock), the camera-zone query arms (<code>38</code>..<code>3E</code>), player resync, party-state clear</td></tr>
-      <tr><td><code>4</code></td><td>Write-or-ramp: render scale (<code>40</code>), a scalar, mirrored Y</td></tr>
-      <tr><td><code>5</code></td><td>Model set, NPC move-to-tile (<code>51</code>, which also sets facing), <strong>TAKE_ITEM</strong> (<code>52</code>), two dialog polls</td></tr>
-      <tr><td><code>6</code></td><td>VRAM <code>MoveImage</code> (face-frame stamps) and a CLUT-cell halt-acquire</td></tr>
-      <tr><td><code>7</code></td><td>Rectangular wall paint into the walkability grid: <code>col &isin; [col0, col1+1)</code>, <code>row &isin; [row0+1, row1+2)</code> - story-conditional collision (<a href="field-locomotion.html#grid-source">locomotion</a>)</td></tr>
-      <tr><td><code>8</code></td><td>Party heal, actor tint (<code>81</code>), screen shake (<code>84</code>, the only source of camera shake), the reflection controller (<code>86</code> install, <code>87</code> retire), actor-search jumps</td></tr>
-      <tr><td><code>9</code></td><td>Floor-height ladder: <code>9E</code> installs all sixteen elevation rungs, <code>90</code>..<code>92</code> set one oscillating, <code>9F</code> retires the oscillators. Not a fade</td></tr>
-      <tr><td><code>A</code></td><td>Jump on a context / local / global flag bit</td></tr>
-      <tr><td><code>B</code></td><td>Error printer - no valid sub-op</td></tr>
-      <tr><td><code>C</code></td><td>Move cancel, fog-region reset, script teleport, camera-zone query at a tile, story-flag waits (<code>C5</code> until set, <code>C6</code> until clear), camera focus override and glide wait, script counters (<code>CA</code> set, <code>CB</code> add, <code>CC</code> subtract)</td></tr>
-      <tr><td><code>D</code></td><td>Press-a-button prompt (<code>D0</code>), skip while a camera glide runs (<code>D1</code>), synchronous spawn, timed flags (<code>D3</code>), VRAM STP bits (<code>D4</code> / <code>D5</code>), retire camera movers, morph-actor spawn (<code>D8</code>), party search</td></tr>
-      <tr><td><code>E</code></td><td>Text balloon, <strong>FMV trigger</strong> (<code>4C E2 lo hi</code>), AABB branch, camera animate / zoom, casino coin delta</td></tr>
-      <tr><td><code>F</code></td><td>Error printer; only <code>4C FF</code> passes through</td></tr>
-    </tbody>
-  </table>
-  </div>
-    </div>
-  </details>
+  <p>What each of the sixteen nibbles is for is in the <a href="script-vm-opcodes-2.html#0x4c-menu_ctrl---outer-nibble-dispatch">opcode reference</a>.</p>
   <details class="disclosure">
     <summary><code>4C D3</code> timed flags and <code>4C D4 / D5</code> STP bits</summary>
     <div class="disclosure-body">

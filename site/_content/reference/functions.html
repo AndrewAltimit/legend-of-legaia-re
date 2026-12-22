@@ -53,10 +53,14 @@
 
 <section class="doc-section" id="by-subsystem">
   <h2>Main functions by subsystem</h2>
+  <div class="knob-find" data-rows data-noun="rows" hidden>
+    <input type="search" placeholder="Filter: 8003E8A8, camera, dialog" aria-label="Filter the functions" autocomplete="off">
+    <output aria-live="polite"></output>
+  </div>
 
   <h3 id="fn-boot">Boot + asset loader</h3>
   <p>These routines find the disc's main archive (<code>PROT.DAT</code>), index it and stream its entries into RAM.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_8003E4E8</td><td>Boot-time TOC loader: first 3 sectors of PROT.DAT into <code>0x801C70F0</code></td></tr>
@@ -82,7 +86,7 @@
 
   <h3 id="fn-vms">Game VMs</h3>
   <p>The bytecode interpreters that run scenes, menus, moves and actor motion. Most of the game's logic is written as script for these interpreters.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_801DE840</td><td>Field VM (43 ops, switch at <code>0x801E00F4</code>)</td></tr>
@@ -113,7 +117,7 @@
 
   <h3 id="fn-cutscene">Cutscene, FMV and camera</h3>
   <p>The movie player, the CD-XA voice streamer, and the field camera the story scenes drive.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_801CEA3C</td><td>STR / MDEC master dispatch (cutscene overlay 0970, modes 26 / 27): decoder select, letterbox, play loop, return-scene hand-off</td></tr>
@@ -146,7 +150,7 @@
 
   <h3 id="fn-renderer">Renderer + GTE</h3>
   <p>From an actor's mesh chain to GPU primitives: the per-actor render dispatcher, the TMD emit leaves and the animated-mesh poser.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_8001ADA4</td><td>Per-actor render dispatcher (switch on <code>actor[+0x56]</code>); case 5 walks the mesh chain, case <code>0xB</code> is the ocean CLUT-walk emitter</td></tr>
@@ -182,7 +186,7 @@
 
   <h3 id="fn-battle">Battle</h3>
   <p>The battle overlay's action state machine, HUD, loaders and the resident stat kernels.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_801E295C</td><td>Battle action state machine (16 KB)</td></tr>
@@ -217,7 +221,7 @@
 
   <h3 id="fn-menu">Menu + title overlay</h3>
   <p>The pause menu's window table and panel renderers, and the title screen's attract timer.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_801DD35C</td><td>Title-overlay per-frame tick; attract countdown underflow starts <code>MV1.STR</code></td></tr>
@@ -242,7 +246,7 @@
 
   <h3 id="fn-audio">Audio (PsyQ)</h3>
   <p>Sony's libsnd / libspu stack as linked into the executable, plus the game's own bank loaders.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_8001FA88</td><td>Sound init / <code>.dpk</code> loader</td></tr>
@@ -260,7 +264,7 @@
 
   <h3 id="fn-worldmap">World map + field debug tools</h3>
   <p>The overworld controller, its developer menu, and the field overlay's debug editors the menu reaches into.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>FUN_801E76D4</td><td>World-map controller: top-view debug toggle, camera scroll / azimuth / zoom</td></tr>
@@ -292,7 +296,7 @@
 
   <h3 id="fn-bios">BIOS + libapi</h3>
   <p>PlayStation kernel entry points and C-library routines the executable links in - PsyQ infrastructure, not game logic.</p>
-  <table class="layout">
+  <table class="layout cmd">
     <thead><tr><th>Address</th><th>Routine</th></tr></thead>
     <tbody>
       <tr><td>0x80056678 / 0x80056688</td><td><code>EnterCriticalSection</code> / <code>ExitCriticalSection</code></td></tr>
@@ -336,3 +340,5 @@
     <a href="../tooling/ghidra.html">Ghidra tooling</a>
   </div>
 </section>
+
+<script src="../js/table-filter.js"></script>

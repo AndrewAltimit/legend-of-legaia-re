@@ -1380,8 +1380,9 @@ dl.case > dd > :last-child { margin-bottom: 0; }
    the list (js/knob-filter.js), hidden while scripts are off.
      details.knob > summary > h3 or h4 + p.knob-what + ul.knob-facts
                   + .knob-body > p ... + .knob-code */
-details.knob { border: 1px solid var(--border); border-bottom: 0; background: var(--bg-card); }
-details.knob:has(+ :not(details.knob)), details.knob:last-child { border-bottom: 1px solid var(--border); }
+div.knob { padding: 0.55rem 1rem 0.6rem 2.1rem; }
+.knob { border: 1px solid var(--border); background: var(--bg-card); }
+.knob + .knob { margin-top: -1px; }
 details.knob > summary {
   list-style: none;
   cursor: pointer;
@@ -1392,8 +1393,8 @@ details.knob > summary::-webkit-details-marker { display: none; }
 details.knob > summary::before { content: "+"; position: absolute; left: 0.85rem; top: 0.6rem; color: var(--accent); font-weight: 700; }
 details.knob[open] > summary::before { content: "\2212"; }
 details.knob > summary:hover { background: var(--bg-raised); }
-.doc-section details.knob > summary > :is(h3, h4) { margin: 0; padding: 0; border: 0; font-size: 1rem; color: var(--text-bright); }
-details.knob .knob-what { margin: 0.1rem 0 0.35rem; font-size: 0.92rem; line-height: 1.45; color: var(--text); max-width: none; }
+.doc-section details.knob > summary > :is(h3, h4), .doc-section div.knob > h3 { margin: 0; padding: 0; border: 0; font-size: 1rem; color: var(--text-bright); }
+.knob .knob-what { margin: 0.1rem 0 0.35rem; font-size: 0.92rem; line-height: 1.45; color: var(--text); max-width: none; }
 .knob-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0; padding: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-muted); }
 .knob-facts > li { margin: 0; padding: 0; }
 .knob-facts > li::before { content: none; }
@@ -1413,11 +1414,13 @@ details.knob .knob-what { margin: 0.1rem 0 0.35rem; font-size: 0.92rem; line-hei
 .knob-code p.provenance { margin: 0; }
 .knob-find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 1rem 0; }
 .knob-find[hidden] { display: none; }
+.doc-section [hidden] { display: none !important; } /* the filters hide rows and tables that a phone rule makes blocks */
 .knob-find input { flex: 1 1 16rem; min-width: 0; padding: 0.55rem 0.75rem; font: inherit; color: var(--text-bright); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; }
 .knob-find button { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
 .knob-find output { font-size: 0.85rem; color: var(--text-muted); }
 @media (max-width: 720px) {
-  details.knob > summary { padding-left: 1.7rem; }
+  details.knob > summary, div.knob { padding-left: 1.7rem; }
+  details.knob > summary::before { left: 0.6rem; }
   .knob-op > summary { display: block; }
   .knob-body { padding-left: 1rem; }
 }
@@ -5122,6 +5125,10 @@ td .tag, th .tag { white-space: nowrap; }
    .reg-label is the small caption inside a cell. The markup stays a
    table because the mirror gate and the page filter both address <tr>.
    =================================================================== */
+/* One area of a register, closed until its heading's bar is pressed or the filter finds a row in it. */
+.reg-fold > summary { cursor: pointer; padding: 0.55rem 0.85rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--accent); font-size: 0.92rem; }
+.reg-fold > summary:hover { background: var(--bg-raised); }
+.reg-fold[open] > summary { margin-bottom: 0.9rem; }
 .table-wrap.reg-wrap { border: 0; border-radius: 0; background: none; overflow: visible; }
 table.reg-table, .reg-table > tbody { display: block; width: 100%; }
 .reg-table > tbody > tr {

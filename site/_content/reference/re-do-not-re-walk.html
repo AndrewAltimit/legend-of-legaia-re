@@ -61,6 +61,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
   var rows = Array.prototype.slice.call(document.querySelectorAll('.reg-table tbody tr'));
   var areas = Array.prototype.slice.call(document.querySelectorAll('.reg-area'));
   rows.forEach(function (r) { r._t = r.textContent.toLowerCase(); });
+  var byFilter = [];
   function apply() {
     var terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     var shown = 0;
@@ -69,9 +70,12 @@ details.reg-writeup > summary { font-size: 0.9rem; }
       r.classList.toggle('reg-hide', !ok);
       if (ok) shown++;
     });
+    byFilter.splice(0).forEach(function (f) { f.open = false; });
     areas.forEach(function (a) {
       var any = !terms.length || a.querySelector('.reg-table tbody tr:not(.reg-hide)');
       a.classList.toggle('reg-empty', !any);
+      var fold = a.querySelector('.reg-fold');
+      if (fold && terms.length && any && !fold.open) { fold.open = true; byFilter.push(fold); }
     });
     count.textContent = terms.length ? shown + ' of ' + rows.length + ' threads' : rows.length + ' threads';
   }
@@ -79,3 +83,4 @@ details.reg-writeup > summary { font-size: 0.9rem; }
   apply();
 })();
 </script>
+<script src="../js/moved-ids.js"></script>

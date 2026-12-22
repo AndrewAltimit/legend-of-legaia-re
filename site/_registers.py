@@ -881,6 +881,7 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str, str]:
         """One area section; `parts` is [(ctx, body lines, ### write-ups, source doc)]."""
         aid = AREA_IDS[kind].get(area_slug, area_slug)
         nonlocal counter_src
+        first = counter.rendered
         body = ""
         for ctx, body_md, writeups, src_doc in parts:
             hook = _thread_table_hook(kind, ctx, ids, counter, index if kind == "open" else None,
@@ -889,7 +890,15 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str, str]:
             body += render_blocks(parse_blocks(body_md), ctx, hook) + "\n" + _writeups(writeups, ctx, anchors, src_doc)
         cls = "doc-section reg-area" if kind != "open" else "doc-section"
         ctx0 = parts[0][0]
-        nav.append(f'<a href="#{aid}">{html.escape(plain(title_md))}</a>')
+        n = counter.rendered - first
+        chip = html.escape(plain(title_md))
+        if kind != "open":
+            chip += f" ({n})"
+            noun = "readings" if kind == "falsified" else "threads"
+            body = (f'<details class="reg-fold"><summary>{noun.capitalize()} in this area ({n})</summary>\n'
+                    + body + extra + "\n</details>")
+            extra = ""
+        nav.append(f'<a href="#{aid}">{chip}</a>')
         sections.append(
             f'<section class="{cls}" id="{aid}" data-doc="{area_slug}">\n'
             f"  <h2>{inline(title_md, ctx0)}</h2>\n"
@@ -949,7 +958,6 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str, str]:
     nav_html = ('<nav class="see-also reg-nav" aria-label="Areas on this page">\n'
                 '    <span class="see-also-label">Jump to</span>\n    '
                 + "\n    ".join(nav)
-                + ('\n    <a href="#find">Filter threads</a>' if kind != "open" else "")
                 + "\n  </nav>")
     return nav_html, stamp(kind) + "\n" + "\n\n".join(sections), render_index(index)
 
