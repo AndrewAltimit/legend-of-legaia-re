@@ -167,8 +167,17 @@ impl ScreenFxFrame {
                 ot,
             })
         };
-        // Mask borders - farthest.
-        out.extend(self.solid_quads.iter().filter_map(|q| flat(q, OT_MASK)));
+        // Mask borders - farthest. Retail ends them at `height - 1`, a line
+        // its draw area never reaches; the port's stage shows that line, so
+        // a border that ends there runs on over it.
+        let last = Screen::default().height - 1;
+        out.extend(self.solid_quads.iter().filter_map(|q| {
+            let mut q = *q;
+            if q.bottom == last && q.top < last {
+                q.bottom += 1;
+            }
+            flat(&q, OT_MASK)
+        }));
         // Image panels.
         for p in &self.panels {
             if p.right <= p.left || p.bottom <= p.top {
