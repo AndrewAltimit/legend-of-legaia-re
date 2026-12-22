@@ -70,6 +70,7 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
             decode_steps: decode(scene),
             overlay_swap: swap,
             player_pack_read: false,
+            field_overlay_read: false,
             seeking: false,
         });
         assert_eq!(got, measured, "{scene}");

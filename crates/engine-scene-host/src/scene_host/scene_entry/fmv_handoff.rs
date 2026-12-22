@@ -107,18 +107,27 @@ impl SceneHost {
         let fmv_id = self.world.take_finished_fmv()?;
         let handoff = legaia_engine_system::movie::cutscene::fmv_post_play_handoff(fmv_id);
         Some(match handoff {
-            FmvHandoff::Field { scene, door } => match self.enter_field_scene(scene, 0) {
-                Ok(()) => FmvHandoffOutcome::Entered {
-                    fmv_id,
-                    scene,
-                    door,
-                },
-                Err(e) => FmvHandoffOutcome::Failed {
-                    fmv_id,
-                    scene,
-                    error: format!("{e:#}"),
-                },
-            },
+            FmvHandoff::Field { scene, door } => {
+                // The movie overlay leaves through mode `2`, a door's field
+                // init, which loads the scene under a black frame.
+                let mut departure = self.door_departure();
+                departure.movie = true;
+                match self.enter_field_scene(scene, 0) {
+                    Ok(()) => {
+                        self.arm_door_field_init_hold(departure);
+                        FmvHandoffOutcome::Entered {
+                            fmv_id,
+                            scene,
+                            door,
+                        }
+                    }
+                    Err(e) => FmvHandoffOutcome::Failed {
+                        fmv_id,
+                        scene,
+                        error: format!("{e:#}"),
+                    },
+                }
+            }
             FmvHandoff::ResumeField => {
                 // The resume arm (`0x801CEF18`) leaves the field-entry word
                 // at 2, so the field comes back through MAIN INIT's warp arm,

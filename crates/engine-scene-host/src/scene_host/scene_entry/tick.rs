@@ -157,7 +157,7 @@ impl SceneHost {
     /// streams.
     ///
     /// REF: FUN_801D6704 (the floor `0x801D7110..0x801D713C`, the BGM poll `0x801D72D4..0x801D731C`)
-    fn arm_door_field_init_hold(&mut self, departure: DoorDeparture) {
+    pub(super) fn arm_door_field_init_hold(&mut self, departure: DoorDeparture) {
         let door = legaia_engine_system::mode_entry_init::DoorFieldInit {
             keeps_music: departure.keeps_music,
             source_open: departure.source_open,
@@ -170,6 +170,7 @@ impl SceneHost {
             // REF: FUN_80025BA0
             overlay_swap: departure.world_map != self.world.party.scene_save_allowed,
             player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
+            field_overlay_read: departure.movie,
             seeking: self.field_drive_seeks(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
@@ -221,7 +222,11 @@ impl SceneHost {
         // steps the volume on the vsync after: `korout` -> `kor` stores
         // mode `2` on vsync 105 behind a step-`2` frame, raises the flag
         // on 108 and reads `106` on 109.
-        let zero = u16::from(departure.step.max(1)) + init::DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
+        let zero = if departure.movie {
+            init::DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS
+        } else {
+            u16::from(departure.step.max(1)) + init::DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS
+        };
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
@@ -246,12 +251,13 @@ impl SceneHost {
 
     /// What a door's field init is timed from, read off the outgoing scene
     /// before the destination loads over it.
-    fn door_departure(&self) -> DoorDeparture {
+    pub(super) fn door_departure(&self) -> DoorDeparture {
         DoorDeparture {
             keeps_music: self.world.keeps_audio_across_field_init(),
             source_open: self.world.field_bgm_source_open(),
             step: self.world.clock.frame_step,
             world_map: self.world.party.scene_save_allowed,
+            movie: false,
         }
     }
 
@@ -1252,11 +1258,13 @@ pub(crate) struct BattleReturnBgm {
 /// The outgoing scene's state a door's field init is timed from
 /// ([`legaia_engine_system::mode_entry_init::DoorFieldInit`]).
 #[derive(Debug, Clone, Copy)]
-struct DoorDeparture {
+pub(super) struct DoorDeparture {
     keeps_music: bool,
     source_open: bool,
     step: u8,
     /// The outgoing scene's world-map byte (`_DAT_8007B6A8`, the save
     /// permission bit): which field-menu overlay loader B holds.
     world_map: bool,
+    /// The scene change comes out of a movie.
+    pub(super) movie: bool,
 }
