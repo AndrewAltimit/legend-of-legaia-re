@@ -736,6 +736,18 @@ bool primNearRejected(mat4 m, bool clean) {
   return true;
 }
 
+/* Whether retail's flat-textured quad leaf drops this primitive under the
+ * double-sided NCLIP mask - the twin of engine-render's
+ * masked_flat_quad_dropped (prim_near_reject::MASKED_QUAD: a_prim_c0.w holds 5
+ * on such a quad). PSX mode only. */
+bool maskedFlatQuadDropped(mat4 m, uint tsb, bool clean) {
+  if (a_prim_c0.w < 4.5 || clean || (tsb & 0x4400u) != 0x0400u || u_prim_near.x < 1.5) return false;
+  vec2 a = packetSxy(m, a_prim_c0.xyz);
+  vec2 e = packetSxy(m, a_prim_c1) - a;
+  vec2 f = packetSxy(m, a_prim_c2) - a;
+  return e.x * f.y == e.y * f.x;
+}
+
 /* 1 while the scene pass draws upside down into a copy of the frame that is
  * flipped back after (TmdRenderer.sceneFlip, the play page's PSX native
  * target): the rasteriser's tie rule then reads the window's way on every
@@ -1242,7 +1254,7 @@ bool overworldGroundDropped(mat4 m, vec4 fa, vec4 fb) {
  * four off its flat reference (whose far-bucket mark swaps one pair). */
 void primCornerStage(mat4 m, bool ground) {
   v_prim_n = 0;
-  int n = int(a_prim_c0.w + 0.25);
+  int n = min(int(a_prim_c0.w + 0.25), 4);
   vec3 c0 = a_prim_c0.xyz, c1 = a_prim_c1, c2 = a_prim_c2, c3 = a_prim_c3;
   if (ground) {
     vec2 lo = min(a_ground_ref_xz.xy, a_ground_ref_xz.zw);
@@ -1433,7 +1445,8 @@ void main() {
   }
   /* A rejected primitive parks every corner on one point outside the clip
    * volume: no area, nothing rasterised. */
-  if (primNearRejected(drawMvp, u_psx.z < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (primNearRejected(drawMvp, u_psx.z < 0.5) || maskedFlatQuadDropped(drawMvp, a_uv_cba_tsb.w, u_psx.z < 0.5))
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   v_wound = overworldUnbentWinding(drawMvp, groundCell);
   if (v_wound == 2 || (groundCell && overworldGroundDropped(drawMvp, a_ground_ref_xz, a_ground_ref_y)))
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

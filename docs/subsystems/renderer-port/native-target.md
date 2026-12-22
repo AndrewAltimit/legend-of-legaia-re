@@ -231,6 +231,15 @@ outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragmen
 its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
 `battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
 
+A fragment exactly on the shared edge weighs neither lone corner, so its host triangle
+is unknown and it takes the packet's corners too. The packet's values are used only where
+the two shared corners read back from the fragment's plane as the packet holds them, and
+the host snaps a corner to `1/256` of a pixel. On a sliver one pixel wide the plane runs
+tens of texels a pixel, so those corners read back a texel or two off. The guard allows
+that error in proportion to the gradient (`PCSX_EDGE_MARGIN`). Without it, the edge
+of a body's sliver quad takes a texel from outside the quad: a red pixel on a black
+edge in `noaru_songi_genocidal_cannon`.
+
 The packet colour has the same tip. A crossed fragment's own colour plane, extrapolated
 to the corner its host triangle lacks, can land a step off the packet's corner, so a
 split quad also stages its four corner colours (in the flat-ref lane's second half,
@@ -238,7 +247,7 @@ which nothing reads on a mesh with no flat refs) and the vertex stage cues each 
 own corner as it cues its vertex's (`split_quad_corner_colours`). The fragment packs them
 beside its winding verdict, the stage having no free location left, and a crossed
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
-guard the UVs take: the two corners both halves share must read back the packet's.
+guard the UVs take.
 
 A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
 the other three. PCSX-Redux walks a flat quad's left and right chains

@@ -546,8 +546,36 @@ function placeLinkOrdinals(ordinals, places) {
   }
 }
 
+/* `prim_near_reject::mark_masked_quads`: 1 per vertex of a quad that is
+ * followed by its own reversed twin, and of the twin (the mirrored battle
+ * backdrop, drawn both sides); null for a mesh with none. */
+function maskedQuads(plan, indices, positions) {
+  const same = (v, w) => positions[v * 3] === positions[w * 3]
+    && positions[v * 3 + 1] === positions[w * 3 + 1] && positions[v * 3 + 2] === positions[w * 3 + 2];
+  let masked = null;
+  let i = 0;
+  while (i + 12 <= indices.length) {
+    const q = indices[i] * 5;
+    if (plan[q + 4] !== 4) { i += 3; continue; }
+    const t = indices[i + 6] * 5;
+    const a = plan[q], b = plan[q + 1], c = plan[q + 2], d = plan[q + 3];
+    const step = plan[t] - a;
+    if (plan[t + 4] !== 4 || step === 0 || plan[t + 1] !== c + step || plan[t + 2] !== b + step
+        || plan[t + 3] !== d + step || !same(a, a + step) || !same(b, b + step)
+        || !same(c, c + step) || !same(d, d + step)) {
+      i += 6;
+      continue;
+    }
+    if (!masked) masked = new Uint8Array((plan.length / 5) | 0);
+    for (const v of [a, b, c, d]) masked[v] = masked[v + step] = 1;
+    i += 12;
+  }
+  return masked;
+}
+
 /* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
- * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
+ * holds `count + ordinal / PRIM_ORDINAL_SCALE`, the count `5` on a
+ * maskedQuads one. */
 const PRIM_ORDINAL_SCALE = 2097152;
 
 /* `prim_near_reject::ot_entry` for one primitive's corner view depths (`n`
@@ -564,7 +592,9 @@ function otEntry(w, n, farCorner, szPerW, shift) {
   return Math.floor(((n === 4 ? 0x400 : 0x555) >> shift) * sum / 16384);
 }
 
-function fillPrimRefs(plan, positions, out, ordinals, from, to) {
+function fillPrimRefs(plan, positions, out, links, from, to) {
+  const ordinals = links && links.ordinals;
+  const masked = links && links.masked;
   const n = (plan.length / 5) | 0;
   const end = to === undefined ? n : Math.min(to, n);
   for (let i = from || 0; i < end; i++) {
@@ -576,7 +606,8 @@ function fillPrimRefs(plan, positions, out, ordinals, from, to) {
     }
     const a = plan[c] * 3, b = plan[c + 1] * 3, d = plan[c + 2] * 3, e = plan[c + 3] * 3;
     out[o] = positions[a]; out[o + 1] = positions[a + 1]; out[o + 2] = positions[a + 2];
-    out[o + 3] = ordinals ? count + Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : count;
+    out[o + 3] = (masked ? count + masked[i] : count)
+      + (ordinals ? Math.min(ordinals[i], 0x7FFFF) / PRIM_ORDINAL_SCALE : 0);
     out[o + 4] = positions[b]; out[o + 5] = positions[b + 1]; out[o + 6] = positions[b + 2];
     out[o + 7] = positions[d]; out[o + 8] = positions[d + 1]; out[o + 9] = positions[d + 2];
     out[o + 10] = positions[e]; out[o + 11] = positions[e + 1]; out[o + 12] = positions[e + 2];

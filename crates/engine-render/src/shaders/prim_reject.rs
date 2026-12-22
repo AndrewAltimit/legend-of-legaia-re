@@ -306,6 +306,32 @@ fn prim_near_rejected(
     return true;
 }
 
+// Whether retail's flat-textured quad leaf drops this primitive under the
+// double-sided `NCLIP` mask (`prim_near_reject::masked_flat_quad_dropped`):
+// its first half has no area on the packet's corners. `c0.w` holds `5` on such
+// a quad (`prim_near_reject::MASKED_QUAD`); only an `FT4` (`TSB_FLAT_QUAD_BIT`
+// without `TSB_GOURAUD_BIT`) takes that leaf. PSX mode only: a clean frame has
+// the resolution to show the sliver the console's whole units flatten.
+fn masked_flat_quad_dropped(
+    m: mat4x4<f32>,
+    c0: vec4<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+    tsb: u32,
+) -> bool {
+    if (c0.w < 4.5 || u.psx_params.z < 0.5 || (tsb & 0x4400u) != 0x0400u) {
+        return false;
+    }
+    let p = prim_near_params();
+    if (p.x < 1.5) {
+        return false;
+    }
+    let a = packet_sxy(m, c0.xyz, p.y, p.x);
+    let e = packet_sxy(m, c1, p.y, p.x) - a;
+    let f = packet_sxy(m, c2, p.y, p.x) - a;
+    return e.x * f.y == e.y * f.x;
+}
+
 // The clean frame's span test on one triangle
 // (`prim_near_reject::clean_span_rejected`): past the console's limit and
 // either holding a garbled corner or rejected by PCSX-Redux's limit.

@@ -241,7 +241,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           }
         }
       }
-      fillPrimRefs(plan, positions, m.primRefData, m.primLinks && m.primLinks.ordinals, from, to);
+      fillPrimRefs(plan, positions, m.primRefData, m.primLinks, from, to);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.primRefBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, from * 52, m.primRefData, from * 13, (to - from) * 13);
       return;
@@ -263,11 +263,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           m.primPlanFor = indices;
           m.primLinks = m.primPlan ? primLinkOrdinals(m.primPlan, indices) : null;
           if (m.primLinks && m.linkPlaces) placeLinkOrdinals(m.primLinks.ordinals, m.linkPlaces);
+          if (m.primLinks) m.primLinks.masked = maskedQuads(m.primPlan, indices, positions);
         }
         if (m.primPlan && m.primPlan.length === n * 5) {
           if (!m.primRefData || m.primRefData.length !== n * 13) m.primRefData = new Float32Array(n * 13);
           refs = fillPrimRefs(m.primPlan, positions, m.primRefData,
-            m.primLinks && m.primLinks.ordinals);
+            m.primLinks);
         }
       } else if (this.primRefsFn) {
         try { refs = this.primRefsFn(positions, indices); } catch (_) { refs = null; }

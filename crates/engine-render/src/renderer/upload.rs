@@ -225,6 +225,17 @@ impl MeshRewriteScratch {
             None => count,
         }
     }
+
+    /// Mark the textured mesh's both-sided quads in the ordinals
+    /// [`Self::plan_prims`] placed.
+    fn mark_masked(&mut self, indices: &[u32], positions: &[[f32; 3]]) {
+        legaia_render_kernels::prim_near_reject::mark_masked_quads(
+            &self.plan,
+            indices,
+            positions,
+            &mut self.ordinals,
+        );
+    }
 }
 
 impl Renderer {
@@ -526,6 +537,7 @@ impl Renderer {
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
         let prim_count = sc.plan_prims(positions.len(), indices, walk.as_ref());
+        sc.mark_masked(indices, positions);
         sc.packed.clear();
         sc.packed
             .reserve(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
@@ -855,6 +867,7 @@ impl Renderer {
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
         sc.plan_prims(n, indices, mesh.link_walk.as_ref());
+        sc.mark_masked(indices, positions);
         let at = sc.staged.len() as u64;
         pack_vram_vertices(
             &mut sc.staged,

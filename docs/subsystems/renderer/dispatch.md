@@ -128,6 +128,34 @@ The draw's NCLIP word carries `NCLIP_MASKED_PAIRS` as well, which tells the shad
 
 **Terra's sheet.** In Terra's summon (`0x9F`) two copies of one quad, `(248, 81)`, `(248, 81)`, `(205, 118)`, `(209, 109)`, are both in retail's table with the first half edge-on. Culling the copy whose other half faces away left about a hundred pixels of the blended sheet dark.
 
+## The masked flat quad
+
+The mirrored copy of the battle backdrop is drawn under the double-sided mask
+(colour word `0x48000000`), so `FUN_80044DC8` drops each of its flat textured
+quads whose first half has no area on screen. The area is taken on the packet's
+whole-pixel corners, so the set of dropped quads changes with the camera and
+cannot be cut when the mesh is built. In Cross Beam's close-up
+(`balden_verial_pre_cross_beam`, Capture 3) two far quads of the backdrop, on rows
+`18` and `19`, are missing from retail's ordering table.
+
+The port marks such a quad in the corner-count word that both hosts' vertex stages
+read (`prim_c0.w`): it holds `0`, `3` or `4` over the primitive's ordinal fraction,
+and `5` on a quad drawn both sides. `5` leaves every `> 3.5` test and the
+fraction's precision as they are. `backdrop_shell_mesh` writes each mirrored quad
+beside its own reversed twin, and
+`legaia_render_kernels::prim_near_reject::mark_masked_quads` recognises the pair from
+the indices and positions. The vertex stage then rejects a marked `POLY_FT4`
+(`TSB_FLAT_QUAD_BIT` without `TSB_GOURAUD_BIT`) whose first half has no area on the
+snapped corners (`masked_flat_quad_dropped` in `prim_reject.rs`,
+`maskedFlatQuadDropped` in `webgl-shaders.js`). The parity test
+`a_masked_flat_quad_edge_on_drops_on_both_hosts` runs both.
+
+The rule applies in PSX mode only. A clean frame draws at a resolution where the
+quad still has height, and dropping it would open a gap in the picture. The
+backdrop's spinning slot `1` is not marked: its mirrored copy is a draw of its own
+under a both-sided `NCLIP` word, with no twin beside each quad. No recording shows
+one of its quads edge-on.
+
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)
 
 Three helpers hang off the table-driven renderer `FUN_8002735C`. None is

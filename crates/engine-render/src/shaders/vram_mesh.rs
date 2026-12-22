@@ -430,7 +430,7 @@ fn vs_main(
     // The same emulator's outline-walked quad. Edge-on or folded, its walk fills
     // pixels neither of its triangles holds, so its four vertices cover the
     // packet's box, each pixel once, and the fragment keeps the walk's.
-    if pcsx_quad_boxed(cba_tsb_in.y) && prim_c0.w > 3.5 && prim_c0.w < 4.5 && normal_in.x >= 0.0
+    if pcsx_quad_boxed(cba_tsb_in.y) && prim_c0.w > 3.5 && prim_c0.w < 5.5 && normal_in.x >= 0.0
         && clip.w > 0.0 && !ground {
         let a = quad_corner_stage(prim_c0.xyz, false);
         let b = quad_corner_stage(prim_c1, false);
@@ -456,7 +456,8 @@ fn vs_main(
             );
         }
     }
-    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
+    if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3)
+        || masked_flat_quad_dropped(u.mvp, prim_c0, prim_c1, prim_c2, cba_tsb_in.y) {
         clip = PRIM_REJECTED_CLIP;
     }
     out.wound = vec4<u32>(overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground), 0u, 0u, 0u);
@@ -605,7 +606,7 @@ fn pcsx_widened(
     c2: vec3<f32>,
     c3: vec3<f32>,
 ) -> vec4<f32> {
-    let n = u32(c0.w + 0.5);
+    let n = min(u32(c0.w + 0.5), 4u);
     if !pcsx_exact_spans() || n < 3u || clip.w <= 0.0 {
         return clip;
     }
@@ -763,7 +764,7 @@ fn prim_corner_stage(
     c3: vec3<f32>,
 ) {
     var v = array<vec3<f32>, 4>(c0.xyz, c1, c2, c3);
-    var n = u32(c0.w + 0.5);
+    var n = min(u32(c0.w + 0.5), 4u);
     let ground = any(fa != vec4<f32>(0.0));
     if ground {
         v = ground_cell_corners(fa, fb);

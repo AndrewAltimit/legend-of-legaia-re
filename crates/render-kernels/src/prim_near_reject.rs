@@ -39,7 +39,7 @@ pub const NEAR_OTZ: i32 = 0x10;
 pub const PRIM_REF_FLOATS: usize = 13;
 
 /// One vertex's primitive-corner record. `n` (lane 3) is the corner count -
-/// `3` or `4` - or `0` when the vertex has no single owning primitive, which
+/// `3`, `4`, or `5` for a quad drawn both sides ([`MASKED_QUAD`]) - or `0` when the vertex has no single owning primitive, which
 /// the shaders read as "never reject".
 pub type PrimRef = [f32; PRIM_REF_FLOATS];
 
@@ -501,9 +501,16 @@ pub fn projection_aspect_fix(vp: &[f32; 16], h: f32) -> f32 {
 /// every primitive touching such a vertex is written with `n = 0` and is never
 /// rejected, which keeps a shared edge from tearing.
 pub fn prim_corner_refs(positions: &[[f32; 3]], indices: &[u32]) -> Vec<PrimRef> {
-    prim_corner_plan(positions.len(), indices)
-        .iter()
-        .map(|&entry| prim_corner_ref(entry, positions))
+    let plan = prim_corner_plan(positions.len(), indices);
+    let mut marks = vec![0; plan.len()];
+    mark_masked_quads(&plan, indices, positions, &mut marks);
+    plan.iter()
+        .zip(marks)
+        .map(|(&entry, mark)| {
+            let mut rec = prim_corner_ref(entry, positions);
+            rec[3] = prim_ref_count_lane(rec[3], mark);
+            rec
+        })
         .collect()
 }
 
@@ -649,6 +656,76 @@ pub fn prim_link_ordinals_into(plan: &[[u32; 5]], indices: &[u32], ordinals: &mu
     next
 }
 
+/// The bit of a link ordinal that marks its vertex's quad as one drawn both
+/// sides ([`mark_masked_quads`]); [`prim_ref_count_lane`] reads it.
+pub const MASKED_QUAD: u32 = 1 << 31;
+
+/// Set [`MASKED_QUAD`] on the ordinal of every vertex of a quad that is
+/// followed by its own reversed twin, and of the twin: how a mesh writes a
+/// primitive retail draws under the double-sided `NCLIP` mask
+/// (`engine-scene-host`'s `backdrop_shell_mesh`). The twin's corners are the
+/// quad's, one constant further on in the vertex list, the middle two swapped
+/// by its winding.
+///
+/// A flat textured one drops whole when its first half has no area on screen
+/// ([`masked_flat_quad_dropped`]). A host marks after it places the ordinals.
+pub fn mark_masked_quads(
+    plan: &[[u32; 5]],
+    indices: &[u32],
+    positions: &[[f32; 3]],
+    ordinals: &mut [u32],
+) {
+    let tris = indices.as_chunks::<3>().0;
+    let mut i = 0;
+    while i + 3 < tris.len() {
+        let rec = |t: usize| plan.get(tris[t][0] as usize).copied().unwrap_or([0; 5]);
+        let quad = rec(i);
+        if quad[4] != 4 {
+            i += 1;
+            continue;
+        }
+        let twin = rec(i + 2);
+        let [a, b, c, d, _] = quad;
+        let step = twin[0].wrapping_sub(a);
+        let paired = twin[4] == 4
+            && step != 0
+            && [c, b, d].map(|v| v.wrapping_add(step)) == [twin[1], twin[2], twin[3]]
+            && [a, b, c, d].iter().all(|&v| {
+                let at = |v: u32| positions.get(v as usize);
+                at(v).is_some() && at(v) == at(v.wrapping_add(step))
+            });
+        if !paired {
+            i += 2;
+            continue;
+        }
+        for &v in quad[..4].iter().chain(&twin[..4]) {
+            if let Some(o) = ordinals.get_mut(v as usize) {
+                *o |= MASKED_QUAD;
+            }
+        }
+        i += 4;
+    }
+}
+
+/// Whether the flat-textured quad leaf drops a quad drawn under the
+/// double-sided mask, from its first three corners' packet points: only when
+/// they span no area.
+///
+/// The leaf tests the first half's `NCLIP` area and, unless it is above zero,
+/// the second's, each `and`ed with the dispatcher's mask first: `blez` at
+/// `0x80044E78`, `bgez` to the exit at `0x80044EAC`. Under the double-sided
+/// mask `0x7FFFFFFF` an area is never negative, so one of zero falls through
+/// to a second test that always leaves. The Gouraud leaves branch the other
+/// way on a tie and keep such a quad.
+///
+/// Both hosts' vertex stages hold the same test (`masked_flat_quad_dropped`,
+/// `maskedFlatQuadDropped`) on a PSX-mode frame.
+///
+/// PORT: FUN_80044DC8 (the winding test of a masked quad)
+pub fn masked_flat_quad_dropped(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> bool {
+    nclip(a, b, c) & 0x7FFF_FFFF == 0
+}
+
 /// Ordinals per unit of a [`PrimRef`]'s count lane: the lane holds
 /// `n + ordinal / PRIM_ORDINAL_SCALE` ([`prim_ref_count_lane`]), so the
 /// fraction stays under a half up to a million primitives and every test of
@@ -657,12 +734,14 @@ pub fn prim_link_ordinals_into(plan: &[[u32; 5]], indices: &[u32], ordinals: &mu
 pub const PRIM_ORDINAL_SCALE: f32 = 2_097_152.0;
 
 /// A [`PrimRef`]'s count lane carrying its primitive's link ordinal
-/// ([`prim_link_ordinals`]). `n = 0` stays `0`.
+/// ([`prim_link_ordinals`]), a [`MASKED_QUAD`]'s count one up at `5`. `n = 0`
+/// stays `0`.
 pub fn prim_ref_count_lane(n: f32, ordinal: u32) -> f32 {
     if n < 2.5 {
         return n;
     }
-    n + ordinal.min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
+    let masked = if ordinal & MASKED_QUAD != 0 { 1.0 } else { 0.0 };
+    n + masked + (ordinal & !MASKED_QUAD).min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
 }
 
 /// The ordering-table entry a primitive links at, from its corners' view
@@ -719,6 +798,57 @@ mod tests {
             }
         }
         assert_eq!(prim_ref_count_lane(0.0, 9), 0.0);
+    }
+
+    /// A quad and its reversed twin are marked, whichever primitives stand
+    /// round them; a quad beside another quad, a twin that moved and a
+    /// triangle pair are not. The lane then counts `5` over the same ordinal.
+    #[test]
+    fn a_quad_beside_its_reversed_twin_is_marked() {
+        let quad = [
+            [0.0, 0.0, 0.0],
+            [9.0, 0.0, 0.0],
+            [0.0, 9.0, 0.0],
+            [9.0, 9.0, 1.0],
+        ];
+        // A triangle, a lone quad, then a quad and its twin.
+        let mut pos = vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 0.0]];
+        for _ in 0..3 {
+            pos.extend(quad);
+        }
+        let fwd = |b: u32| [b, b + 1, b + 2, b + 1, b + 3, b + 2];
+        let rev = |b: u32| [b, b + 2, b + 1, b + 1, b + 2, b + 3];
+        let mut idx = vec![0, 1, 2];
+        idx.extend(fwd(3));
+        idx.extend(fwd(7));
+        idx.extend(rev(11));
+        let marked = |pos: &[[f32; 3]], idx: &[u32]| -> Vec<bool> {
+            let refs = prim_corner_refs(pos, idx);
+            refs.iter().map(|r| r[3] == 5.0).collect()
+        };
+        let want: Vec<bool> = (0..15).map(|v| v >= 7).collect();
+        assert_eq!(marked(&pos, &idx), want);
+        let mut moved = pos.clone();
+        moved[14][2] += 1.0;
+        assert!(marked(&moved, &idx).iter().all(|m| !m));
+        assert!(marked(&pos, &idx[..15]).iter().all(|m| !m));
+        // Two triangles, each beside its twin.
+        let tris = [0, 1, 2, 3, 5, 4];
+        let tri_pos = [pos[0], pos[1], pos[2], pos[0], pos[1], pos[2]];
+        assert!(marked(&tri_pos, &tris).iter().all(|m| !m));
+
+        let lane = prim_ref_count_lane(4.0, 0x7_FFFF | MASKED_QUAD);
+        assert_eq!(lane.floor(), 5.0);
+        assert_eq!((lane.fract() * PRIM_ORDINAL_SCALE) as u32, 0x7_FFFF);
+    }
+
+    /// Only a first half of no area drops a masked quad, whichever way it
+    /// winds.
+    #[test]
+    fn a_masked_flat_quad_drops_on_an_edge_on_first_half() {
+        assert!(masked_flat_quad_dropped([199, 18], [177, 18], [231, 18]));
+        assert!(!masked_flat_quad_dropped([199, 18], [177, 18], [231, 19]));
+        assert!(!masked_flat_quad_dropped([199, 18], [231, 19], [177, 18]));
     }
 
     /// A battle entry is sixteen `SZ` of mean depth: a triangle and a quad of
