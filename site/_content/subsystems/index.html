@@ -527,7 +527,11 @@
     </li>
     <li><a href="renderer-port.html">Port renderer (wgpu)</a><p>How the port draws a frame: the PlayStation traits that are always on, two-pass semi-transparency, enhancement passes, the screen overlay.</p>
       <ul>
-        <li><a href="renderer-port-case-notes.html">Pixel rules and cases</a> <span class="subject-kind">Case notes</span> Pixel and texel rules, emulator differences, integer placement of bodies, draw-order cases, and the UI layout rules.</li>
+        <li><a href="renderer-port-enhancements.html">Enhancements</a> What lighting, occlusion, fog, the filters and widescreen draw, and how the UI layout presets place the screens.</li>
+        <li><a href="renderer-port-pixel-rules.html">Pixel rules</a> <span class="subject-kind">Reference</span> The native frame, coverage, texels, colour rounding and dither in PSX mode.</li>
+        <li><a href="renderer-port-pcsx-rules.html">PCSX-Redux rules</a> <span class="subject-kind">Reference</span> Where that emulator&rsquo;s software GPU departs from the console.</li>
+        <li><a href="renderer-port-bodies.html">Placement of bodies</a> <span class="subject-kind">Reference</span> The whole-number placement of characters and effect parts, and the untextured parts of battle bodies.</li>
+        <li><a href="renderer-port-case-notes.html">Draw-order cases</a> <span class="subject-kind">Case notes</span> Scenes where the link order, or a picture left on the screen, decides what is seen.</li>
       </ul>
     </li>
     <li><a href="browser-host.html">Browser host</a><p>What the WebAssembly bundle exports: the play runtime over the native session, the viewer pages, and how two hosts are kept in step.</p>

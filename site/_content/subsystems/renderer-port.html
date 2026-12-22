@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; port renderer</div>
   <h1>The port&rsquo;s renderer</h1>
-  <p class="lede">This page describes how the Rust port draws a frame on a modern GPU: the passes of a frame, the PlayStation behaviour it reproduces, how it handles transparency and draw order, and the optional enhancements. The original game's renderer is on <a href="renderer.html">renderer</a>, and the colour of a single pixel is on <a href="shading.html">shading</a>. Implementation detail, measurements and individual scenes are on <a href="renderer-port-case-notes.html">port renderer details</a>.</p>
+  <p class="lede">This page describes how the Rust port draws a frame on a modern GPU: the passes of a frame, the PlayStation behaviour it reproduces, how it handles transparency and draw order, and the optional enhancements. The original game's renderer is on <a href="renderer.html">renderer</a>, and the colour of a single pixel is on <a href="shading.html">shading</a>. The exact rules and the scenes that test them are on their own pages: <a href="renderer-port-pixel-rules.html">pixel rules</a>, <a href="renderer-port-bodies.html">placement of bodies</a>, <a href="renderer-port-case-notes.html">draw-order cases</a> and <a href="renderer-port-enhancements.html">enhancements</a>.</p>
 </header>
 
   <div class="table-wrap">
@@ -97,8 +97,8 @@
     <li>In widescreen the target keeps 240 lines and widens to the view&rsquo;s ratio (<code>widescreen::psx_target</code>): <code>320 &times; 240</code> at 4:3 and <code>426 &times; 240</code> at 16:9.</li>
     <li>The slot machine uses a 640-wide display, so its target is <code>640 &times; 240</code>, shown as a 4:3 picture (<a href="minigame-slot-machine-presentation.html#the-display-is-640-wide">slot machine</a>).</li>
       </ul>
-  <p>Outside PSX mode the frame is drawn at the window&rsquo;s own size and fills it at every size (<a href="renderer-port-case-notes.html#fitting-the-window">details</a>). The <em>Pixel-exact scaling</em> option holds the picture to a whole multiple of 320x240 in both modes.</p>
-  <p>At the native size the port can follow the GPU&rsquo;s rasterisation rules directly: which pixels a triangle covers, which texel each pixel reads, and how colours are interpolated and dithered. The frame is drawn without multisampling in both hosts. Emulators differ from the console in some of these rules, so the renderer also has a PCSX-Redux rule set, used only when a capture from that emulator is scored. All of these rules are on <a href="renderer-port-case-notes.html#native-target-details">the details page</a>.</p>
+  <p>Outside PSX mode the frame is drawn at the window&rsquo;s own size and fills it at every size (<a href="renderer-port-pixel-rules.html#fitting-the-window">details</a>). The <em>Pixel-exact scaling</em> option holds the picture to a whole multiple of 320x240 in both modes.</p>
+  <p>At the native size the port can follow the GPU&rsquo;s rasterisation rules directly: which pixels a triangle covers, which texel each pixel reads, and how colours are interpolated and dithered. The frame is drawn without multisampling in both hosts. Emulators differ from the console in some of these rules, so the renderer also has a PCSX-Redux rule set, used only when a capture from that emulator is scored. All of these rules are on <a href="renderer-port-pixel-rules.html#native-target-details">the pixel rules page</a>.</p>
   <h3 id="dither-rules">Dither on screen primitives</h3>
   <p>The GPU dithers Gouraud polygons and texture-blended polygons, opaque or not, and does not dither flat untextured quads or sprites. PSX mode applies the same rule to the port's screen pass (<code>screen_prim::psx_rule_flags</code>). 2D chrome is drawn undithered, and the dialogue window's fill is dithered.</p>
 </section>
@@ -122,7 +122,7 @@
   <h3 id="blend-order">Blend order</h3>
   <p>Blended primitives are sorted far to near across the whole frame, regardless of which mesh they belong to. The sort key is the mean depth of the primitive&rsquo;s corners, as in retail&rsquo;s ordering table. A quad uses the mean of its four corners, so its two triangles share one key. Primitives with equal keys are drawn in reverse order of submission, as in one bucket of the retail table.</p>
   <p>Opaque primitives at the same depth keep the first one drawn, on both hosts. In PSX mode, a battle and the overworld also follow the order in which retail links packets within one entry of the table. Because retail adds packets at the front, the first linked is drawn last and covers the others.</p>
-  <p>The link order of each scene type and the scenes used to check it are on <a href="renderer-port-case-notes.html#blend-order-cases">the details page</a>.</p>
+  <p>The link order of each scene type and the scenes used to check it are on <a href="renderer-port-case-notes.html#blend-order-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="carried-mode">
@@ -147,13 +147,13 @@
     <figcaption>Packets in draw order from left to right, with the register below. A textured polygon writes the page and blend fields, and the untextured quad after it reads them.</figcaption>
   </figure>
   <p>This affects few primitives on the disc. A walk of every drawn <a href="../reference/glossary.html#t-ordering-table">ordering table</a> in the retail save-state library finds 65 untextured semi-transparent primitives, out of 1385, whose mode differs from the last <code>E1</code>&rsquo;s. All of them are part of a battle body whose colour word forces blending.</p>
-  <p id="untextured-half">Some battle bodies contain untextured groups as well as textured ones. Both hosts draw those groups as a second mesh of the same body, with the same colour word, depth cue, back-face word and floor clip, and blend it in the mode the body&rsquo;s textured packets leave. The bodies concerned and the parts not modelled are on <a href="renderer-port-case-notes.html#untextured-halves">the details page</a>.</p>
+  <p id="untextured-half">Some battle bodies contain untextured groups as well as textured ones. Both hosts draw those groups as a second mesh of the same body, with the same colour word, depth cue, back-face word and floor clip, and blend it in the mode the body&rsquo;s textured packets leave. The bodies concerned and the parts not modelled are on <a href="renderer-port-bodies.html#untextured-halves">the page on bodies</a>.</p>
 </section>
 
 <section class="doc-section" id="field-link-order">
   <h2 id="posed-body-gte">Vertex positions and draw order in PSX mode</h2>
   <h3 id="posed-bodies">Animated bodies</h3>
-  <p>The GTE works in whole units, and each step of its transform rounds down. A floating-point skin and model matrix therefore places a character up to half a stage pixel away from retail&rsquo;s position in a close-up. In PSX mode both hosts compute the vertices of animated bodies with retail&rsquo;s integer steps instead: NPCs, the player, animated props, dancers, battle bodies, effect parts and shadows (<code>legaia_render_kernels::gte::field_actor_bones</code> and <code>ActorGtePlace</code>). Shattering bodies stay on the floating-point path, and the clean picture does not use any of this. The steps for each kind of body are on <a href="renderer-port-case-notes.html#posed-body-details">the details page</a>.</p>
+  <p>The GTE works in whole units, and each step of its transform rounds down. A floating-point skin and model matrix therefore places a character up to half a stage pixel away from retail&rsquo;s position in a close-up. In PSX mode both hosts compute the vertices of animated bodies with retail&rsquo;s integer steps instead: NPCs, the player, animated props, dancers, battle bodies, effect parts and shadows (<code>legaia_render_kernels::gte::field_actor_bones</code> and <code>ActorGtePlace</code>). Shattering bodies stay on the floating-point path, and the clean picture does not use any of this. The steps for each kind of body are on <a href="renderer-port-bodies.html#posed-body-details">the page on bodies</a>.</p>
   <h3 id="field-order">Draw order on the field</h3>
   <p>Retail has no depth buffer. Each primitive is linked into the ordering table at one depth, and nearer links are drawn later. In <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> the port draws field primitives in that order instead of testing depth per pixel (<code>Renderer::set_field_prim_order</code>). Three rules give the link:</p>
   <figure class="diagram">
@@ -171,7 +171,7 @@
   </figure>
   <p>The floor sampler sets the same bit on NPCs and on overworld landmarks. It draws an actor ten buckets nearer, for example so that a character seated on a throne is in front of the throne&rsquo;s mesh.</p>
   <p>The clean frame uses per-pixel depth, with one exception: an actor that carries this bit tests its depth ten buckets nearer than its position. Both hosts test a vertex that would pass the near plane at the near plane.</p>
-  <p>The dance hall is drawn by the same path. The Baka Fighter arena and the fishing lake are each one mesh, built in the order in which retail links its parts, and PSX mode draws them in runs: the arena's floor behind everything, then its glow, shadows, walls and fighters, for example (<code>engine-minigame-scenes::venue_link</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run" target="_blank" rel="noopener">the runs of each venue</a>). The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the details page</a>.</p>
+  <p>The dance hall is drawn by the same path. The Baka Fighter arena and the fishing lake are each one mesh, built in the order in which retail links its parts, and PSX mode draws them in runs: the arena's floor behind everything, then its glow, shadows, walls and fighters, for example (<code>engine-minigame-scenes::venue_link</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run" target="_blank" rel="noopener">the runs of each venue</a>). The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="overlay">
@@ -208,7 +208,7 @@
   <h2>Frame accumulation during casts</h2>
   <p>A retail battle frame normally begins with an opaque black rectangle in its farthest bucket. Some cast phases replace it with a subtractive wash, so the additive layers of each frame are added to what the earlier frames left. A Super or Miracle Art does the same once it has faded the stage to black, which is why its finisher leaves fading images on screen.</p>
   <p>In PSX mode the port reproduces this on both hosts. While the wash is active, each frame starts from an earlier one instead of being cleared. Retail draws into two display pages in turn, so the earlier frame is the one two game frames back; the renderer keeps a ring of presented frames and reads the matching one. The ring starts to fill when a cast module is loaded. The shared kernel is <code>render_kernels::frame_persist</code>.</p>
-  <p>Bloom turns this off on both hosts, because it reads the frame it adds to. Outside PSX mode the frame is always cleared, and these effects are dimmer than on retail. Timing and examples are on <a href="renderer-port-case-notes.html#frame-persist-cases">the details page</a>.</p>
+  <p>Bloom turns this off on both hosts, because it reads the frame it adds to. Outside PSX mode the frame is always cleared, and these effects are dimmer than on retail. Timing and examples are on <a href="renderer-port-case-notes.html#frame-persist-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="enhancements">
@@ -231,7 +231,7 @@
   <h3 id="enh-widescreen">Widescreen</h3>
   <p>Widens the 3D view beyond 4:3 while keeping its height and pixel scale, so more of the world is visible at the sides (<code>--aspect</code> / <code>--no-widescreen</code>; the default matches the window). Menus stay in the centred 4:3 column unless the UI layout moves them. Full-screen fades and washes cover the whole picture. Tests that only decide what is drawn use the wider view, and tests that affect game state, random numbers or the frame-cost model keep their 4:3 result. Resolution is a separate setting (Window, Native 240 lines, 2x-4x). <em>Pillarbox cutscenes</em>, off by default, returns scripted field shots to 4:3. <code>--retail</code> and the comparison tools draw 4:3.</p>
   <h3 id="ui-layout-presets">UI layout presets</h3>
-  <p>Place the battle HUD, the field party readout, the message windows, the pause menu and the shops in the widened frame (<code>OptionsState::ui_layout</code>, <code>--ui-layout</code>). The presets move finished draw lists and do not change how they are built, so <em>Original</em> is the unmodified layout. <em>Wide</em> spreads the elements toward the frame&rsquo;s edges, and <em>Wide Large</em>, the default, also enlarges them. A modder can replace the rules with a <code>ui_layout.toml</code>. The rules for each kind of screen are on <a href="renderer-port-case-notes.html#ui-layout-details">the details page</a>.</p>
+  <p>Place the battle HUD, the field party readout, the message windows, the pause menu and the shops in the widened frame (<code>OptionsState::ui_layout</code>, <code>--ui-layout</code>). The presets move finished draw lists and do not change how they are built, so <em>Original</em> is the unmodified layout. <em>Wide</em> spreads the elements toward the frame&rsquo;s edges, and <em>Wide Large</em>, the default, also enlarges them. A modder can replace the rules with a <code>ui_layout.toml</code>. The rules for each kind of screen are on <a href="renderer-port-enhancements.html#ui-layout-details">the enhancements page</a>.</p>
 </section>
 
 <section class="doc-section" id="profiler">
@@ -257,7 +257,7 @@
   <p>The blend tails and dither parity, the occlusion tunables, the transition emitters, the battle HUD and menu chrome pipelines and the reference ports of retail&rsquo;s draw-decision kernels are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port.md" target="_blank" rel="noopener"><code>docs/subsystems/renderer-port.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="renderer-port-case-notes.html">Port renderer details</a>
+    <a href="renderer-port-case-notes.html">Port renderer: draw-order cases</a>
     <a href="renderer.html">Renderer</a>
     <a href="renderer-internals.html">Renderer: internals</a>
     <a href="shading.html">Shading</a>

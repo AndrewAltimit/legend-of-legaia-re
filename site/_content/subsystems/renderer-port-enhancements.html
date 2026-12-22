@@ -1,0 +1,124 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="renderer-port.html">port renderer</a> &middot; enhancements</div>
+  <h1>Port renderer: the enhancement passes</h1>
+  <p class="lede">The optional passes change how a frame looks without changing the game under it. This page says what each one draws, what it leaves alone and why, then how the UI layout presets place the screens in a wide frame. The <a href="renderer-port.html#enhancements">table of passes</a> on the port renderer page has the settings.</p>
+</header>
+
+<section class="doc-section" id="enhancement-details">
+  <h2>Lighting, occlusion and fog</h2>
+  <h3 id="enhanced-lighting">Enhanced lighting</h3>
+  <p>Enhanced lighting shades the scene under a time-of-day mood, adds lamp point lights, draws emissive-tagged primitives at a gain and composites glow sprites and light shafts. It follows three rules:</p>
+  <ul class="bullets">
+    <li>A light is as bright as its emitter, so a faint additive sheet gives a faint light and a green glow a green one.</li>
+    <li>An emissive primitive ignores the point lights, so that a glow is not lit by the light derived from it.</li>
+    <li>A lamp whose cell the visible-tile crop leaves out keeps shading the cells that draw but has no halo, which would float over the clear colour.</li>
+  </ul>
+  <p>The derivation is in the shared kernel, so both hosts light from the same values. Per-light shadows exist only in the wgpu renderer.</p>
+  <h3 id="ambient-occlusion">Ambient occlusion</h3>
+  <p>Ambient occlusion (SSAO, on by default; <kbd>Home</kbd> or <code>--no-ssao</code> turns it off) darkens creases and contact points from a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and multiplied in right after the opaque draws, so water, glass, halos, effects and the HUD never darken.</p>
+  <ul class="bullets">
+    <li>Characters are not darkened, because the estimator would treat an arm against a torso as a crevice. They still occlude, so the ground under their feet keeps its contact shadow.</li>
+    <li>In battle the stage counts as environment: the backdrop shell, the ground grid and the backdrop&rsquo;s ribbon take the same AO a field floor does.</li>
+    <li>It runs only where frames are drawn through the scene camera with that actor split: the field, expansion maps, the world map and a battle. A minigame venue (the Baka duel, the Muscle Dome, the fishing pond, the dance hall, the slot machine) has its own frame and camera, and both hosts ask one shared scope test before staging the pass.</li>
+  </ul>
+  <h3 id="occlusion-fade">Camera-occlusion fade</h3>
+  <p>The fade draws scenery between the camera and the player in a 4x4 screen-door pattern, so the player stays visible. It works by discarding fragments, not by culling whole bodies.</p>
+  <p>It is used only when a five-point ray-cast finds the character completely hidden by geometry the frame actually draws. A wall the visible-tile crop or the actor cull dropped does not count, nor does a back face the field culls, such as a sky panel seen from outside. Only the meshes on those rays dissolve; walls beside or behind the character stay solid.</p>
+  <h3 id="ground-fog">Volumetric ground fog</h3>
+  <p>The fog is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a> and does not change it. It lies on the ground the scene draws.</p>
+  <ul class="bullets">
+    <li>A coverage field rasterised once per scene from the static geometry stops the bank over open air (the Sky Gardens' tower top carries no flat sheet across the sky).</li>
+    <li>Past a rim the fog spills over the edge in slow, broken wisps with gaps between them, heavier on some stretches than others. It falls almost straight down the wall face at a third of the bank's weight, above a faint haze far below the rim.</li>
+    <li>Only what is on screen shapes the fog. Objects a script hid, near-invisible cutouts and blended veils do not count as ground, and an invisible marker does not displace the fog.</li>
+    <li>In battle it is a thin, ankle-high haze at a third of the field opacity, so the stage floor stays visible, and it fades in after the cut.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="picture-filters">
+  <h2>Bloom and filters</h2>
+  <p>All three are off by default. The browser draws each from a GLSL twin of the WGSL shader, and a parity test holds the two together.</p>
+  <h3 id="bloom">Bloom</h3>
+  <p>Bloom adds a soft glow around the bright parts of the 3D frame, such as lamp halos, glowing props, lit windows and a sunlit sky. The scene renders offscreen; a quarter-resolution pass keeps only what is already bright (a soft-knee threshold), a two-round Gaussian blurs it, and a composite adds it back under every screen layer, so the HUD never blooms.</p>
+  <p>The threshold and strength follow enhanced lighting&rsquo;s mood from one shared kernel: darker moods have a lower threshold and stronger bloom.</p>
+  <h3 id="texture-filter">Texture filter</h3>
+  <p>The texture filter (<code>--texture-filter</code>, the Texture filter row; Nearest by default) samples the 3D scene's palette-indexed textures with a bilinear blend or a per-fragment xBR instead of the original's single nearest texel. Text, menus and the HUD are never filtered, and PSX mode always samples nearest.</p>
+  <ul class="bullets">
+    <li>Every tap is resolved through its palette before anything blends.</li>
+    <li>Every tap stays inside its polygon's own patch of the texture page, recovered per fragment from the UV and corner-weight gradients, so neighbouring textures never bleed in. A whole repeating ground tile wraps instead.</li>
+    <li>Transparent, opaque and semi-transparent taps are classes. The heaviest class wins and blends only its own taps, so cutout edges follow a smooth contour with no dark fringe, and the opaque and blend passes split a polygon on the same line.</li>
+  </ul>
+  <h3 id="display-filter">Display filter</h3>
+  <p>The display filter (<code>--display-filter</code>, the Display filter row) is the last pass over the whole presented picture, HUD and text included. It has four forms:</p>
+  <ul class="bullets">
+    <li>Sharp-bilinear blocks that stay crisp at any scale.</li>
+    <li>Scanlines.</li>
+    <li>A CRT: a beam that widens with brightness, an aperture-grille mask, a slight curve with rounded corners, a vignette and a glow, in linear light.</li>
+    <li>An LCD grid.</li>
+  </ul>
+  <p>Every filter keys to the display&rsquo;s 240 lines. A 240-line frame is the grid, a sharper one keeps its resolution under a virtual 240-line grid, and the structure fades on a small picture rather than shimmer.</p>
+  <p>Only the window present runs it, so screenshots and every capture stay unfiltered. The browser draws it on a canvas of its own.</p>
+</section>
+
+<section class="doc-section" id="widescreen">
+  <h2>Widescreen</h2>
+  <p>Widescreen (on by default: <em>Match window</em>; <code>--aspect</code> / <code>--no-widescreen</code>, the Aspect row) widens the 3D view about the 4:3 stage. The projection keeps its vertical extent and pixel scale (<em>horizontal-plus</em>), so a world point lands on the same pixel at every aspect and more of the world shows at the sides.</p>
+  <p>Resolution is a separate row (Window, Native 240 lines, 2x-4x). <em>Pillarbox cutscenes</em> (off by default) eases scripted field shots back to 4:3. <code>--retail</code> and every comparison child draw 4:3.</p>
+  <h3 id="widescreen-screen-layers">Screen layers</h3>
+  <p>The menus stay in the centred 4:3 column, and the HUD and message windows follow the <a href="#ui-layout-details">UI layout preset</a>. An untextured fill drawn to the display's edge (a fade, a wash, a tint, a darkness mask's side fill) reaches the widened edge, and the cast wash's repeating scanline backdrop continues its pattern.</p>
+  <p>The battle-entry shatter breaks the whole widened picture. Its 4:3 column lands where retail's capture does, and extra tile columns, seeded by the retail grid's rules from a stream of their own, take the margins.</p>
+  <h3 id="widescreen-culls">Culls, fog and ground at the sides</h3>
+  <p>Culls that only decide what is drawn widen with the view: the visible-tile window's draw copy, the move-FX quad reject, the overworld sky band, the intro's tile and particle rejects, the expansion maps' particle and beam boxes, and the Baka duel floor mask. Culls that feed game state, rand order or the frame-cost model keep their 4:3 answer.</p>
+  <p>Fog sheets the 4:3 test frees carry on draw-only past the old edge, and each sheet the spawner seats gives each side one of its own. The sides therefore hold as much fog as the middle wherever the walk region goes on, while the spawner's live count and random stream keep retail's values.</p>
+  <p>Ground the wider view gains draws only where it joins the 4:3 view's ground without a gap, so a cliff a scene's script hides does not hang in the sky at the side.</p>
+  <h3 id="widescreen-psx-mode">Widescreen in PSX mode</h3>
+  <p>Under PSX mode a widened frame is a wider stage at the same pixel scale (426 pixels at 16:9), on both hosts. The vertex snap, the pixel centre and the primitive corners the fragment stage rebuilds its UVs and colours from all read that width, and a pillarboxed shot's inset.</p>
+  <p>The GTE's own values stay retail's: the eye-space <code>x</code> read back from the narrowed projection, <code>SX</code> around its centre 160, the register limits and the GPU's polygon-size limit. Every corner therefore lands on its 4:3 pixel plus half the widening.</p>
+  <p>The width has to be the real one. With a 320-wide grid stretched over the wider frame, the corners did not match the pixels rebuilt from them, and models were drawn in one saturated colour per primitive with the ground smeared along rows. That affected every phone, since a phone's screen is always wider than 4:3.</p>
+</section>
+
+<section class="doc-section" id="ui-layout-details">
+  <h2>UI layout presets</h2>
+  <p>UI layout presets (<code>OptionsState::ui_layout</code>, <code>--ui-layout</code>, the UI layout row; default <em>Wide Large</em>) place the battle HUD, the field party readout, the message windows, the pause menu and the shops in the widened frame. <code>legaia_engine_ui::ui_layout</code> moves finished draw lists and changes no builder, so Original is the builders' output untouched.</p>
+  <p>A preset is a <code>LayoutSpec</code>: per surface family an ordered list of rules, each claiming the elements whose centre lies in its stage region and placing them by an anchor (a stage edge or row, so rules that share one keep their elements' relative placement), a pull toward the frame's edge, an offset and a scale about the anchor.</p>
+  <p>On a frame less than 16 stage pixels wider than 4:3 every preset is the original; <code>pin_retail</code>, scripted runs and an automated browser pin Original unless asked. The pickers draw <code>preset_thumbnail</code>, the presets' own rules run on stand-in quads.</p>
+  <p>A modder's <code>ui_layout.toml</code> (<code>--ui-layout-file</code>, the page's <code>set_ui_layout_file</code>, or a pack's <code>assets/ui_layout.toml</code>) replaces any group's rules per preset.</p>
+  <p>World-anchored overlays (damage numerals, badges over the player) keep their projected place. So do the overworld map display's place labels and compass letters, which are part of the message layer but are positioned on projected points and on the compass plates.</p>
+  <h3 id="ui-layout-elements">Elements</h3>
+  <p>Draws are grouped into elements, so that a window and its glyphs move together. Two draws join where their rects overlap over half of the smaller quad. In the readout and message windows they also join when they share an edge; in the battle HUD they do not, so the abutting roster panels stay three elements. A backdrop-sized quad joins nothing.</p>
+  <p>The windows of the pause menu and the shops abut exactly, so <code>apply_windows</code> takes their elements from the host instead: the open windows off the menu window table and the gold shop's slide set. Each draw belongs to the smallest window holding all of it (else its centre), and windows that overlap at home move as one.</p>
+  <p>On a screen change, the old screen slides out as one composition while the new one slides in as another. A window parked for a screen not yet dispatched counts only where something is drawn in it. A screen is measured by what its windows draw at rest, before the stage clip and within each window's frame, so its placement does not change from a window's first slide frame to its last, and a bobbing hand moves nothing.</p>
+  <h3 id="ui-layout-scale">Scale and margins</h3>
+  <p>A scale resolves to whole surface pixels where one is within 4 % of the asked scale, so text stays sharp, and to the nearest half otherwise (an eighth larger is 4.5 at stage scale 4, 9 at 8).</p>
+  <p>Each rule's elements are moved back inside the frame, to a safe margin of 4 stage pixels from its edges. Only the part of them inside the stage counts, so a window sliding in or out passes through the placement instead of stopping at the frame's edge and pushing its neighbours.</p>
+  <p>The battle HUD's rules use a fixed rest box instead, since its chips and windows slide in pieces, some already inside the stage while moving. An edge held by this move or by a snap is the rule's reference line: it lands on its pixel exactly, and the rule's draws keep their distances from it as one whole-pixel move.</p>
+  <p>An <code>engine-ui</code> test lays every screen out at 16:9, 21:9 and 16:10 from 720 to 2160 lines and asserts that no window leaves the margin or overlaps another.</p>
+  <h3 id="ui-layout-slides">Moving elements</h3>
+  <p>A tab gliding from one rule's region into another's (the <code>Begin</code> tab, a command's chip or an item name flying up onto the breadcrumb trail) is named by the builder and blended from where its starting rule places it to where its landing rule does.</p>
+  <p>Retail parks the command and direction chips, the target name, the AP plate, the commit log, the item, magic and arts lists, the Yes / No box and the menu windows just past the 320-pixel stage, which lies inside a widened picture. A piece sliding from or to such a seat carries a <code>SideSlide</code>, and the layout stretches its path evenly so that the seat stands past the picture's own edge.</p>
+  <p>The slide keeps its length and lands where it did, and whatever is off the stage is off the picture on the same frame, under every preset and a modder's layout. The hit counter, drawn with the battle's effects, and the save screen widen their slides by the same room.</p>
+  <p>Fishing's <code>HIT!</code>, <code>CATCH!</code> and line-break banners, the dance's <code>READY...</code> pair and the Baka Fighter's round banner start with their centre on the stage's edge or just past it, so part of the art is in view on the first frame. In a widened picture the same part shows at the picture's edge, on the same frame, and the banner lands on its own seat (<code>ui_layout::banner_slide_x</code>).</p>
+  <h3 id="ui-layout-battle">Battle and message windows</h3>
+  <p>The outer roster panels go to the frame's sides, the trail and the acting plaque to the top left, and the target plaque to the top right. The message banner (a Seru absorbed, a magic level up) is named by the builder and kept whole at the top centre. The rest (bar, middle panel, ring, item and magic windows) scales about the stage centre as one composition. Message windows stay centred, grow from the nearer edge and snap to a 6-pixel margin from it.</p>
+  <p>In battle, the item, magic and arts lists and the active-member bar are placed by their own draws, so the command chips crossing them leave them whole. The magic window keeps its <code>Lv</code> / <code>MP</code> tabs on its list, at the original scale on a 720-line frame, and the arts list keeps the original scale between the breadcrumb trail and the command bar.</p>
+  <p>Message windows keep retail's width. Every line break in a dialogue is authored (no retail text wraps), and the pager reveals and pages by those rows, so a wider box would need new line breaks, which the layer does not add.</p>
+  <h3 id="ui-layout-menus">Pause menu and shops</h3>
+  <p>The two columns move apart toward the frame's edges, and a window at least 250 stage pixels wide (the Equip page's main window, the options list) keeps the centre. Wide Large draws them an eighth larger and fully apart where the surface is tall enough for the whole screen at that scale, moving the columns vertically as one, and at the stage's scale otherwise.</p>
+  <p>The pause menu's Save and Load screen (<code>save</code>) is one composition. Wide leaves it unchanged. Wide Large scales it whole about the stage centre where it fits, measured as the whole slot-open screen from its first frame. It therefore does not change scale as a slot's panel comes in or jump as the menu's windows finish sliding out, and its text is drawn under those windows while they cross it.</p>
+  <p>A window drawn over a screen (the shop's Point Card toast, the Items screen's confirms and the two learned notices) is placed whole, apart from the columns under it. The shops' windows, like the menu's, stay whole while any of them is on the stage. The casino's prize counter parts into the same two columns, and the coin counter, the floor picker and the code lock stand about the frame's centre. A window that slides in from the side starts past the picture's edge.</p>
+  <p>Where the frame has room (21:9; not 16:9 or 16:10, which have none beside the left column) the Items and Magic list windows grow a column, each column one of the list kernel's 12-row pages, so a page shows 24 rows; the kernel's navigation is unchanged (Left and Right step a column), and a host widens only when both screens still fit the layout apart (<code>MenuRects::fitting_list_columns</code>).</p>
+</section>
+
+<section class="doc-section" id="disabled-passes">
+  <h2>Disabled passes</h2>
+  <p>Every enhancement pass leaves the picture unchanged when it is disabled: the shader helper returns its input when the uniform enable is zero, so the disabled path is pixel-identical to the faithful render.</p>
+</section>
+
+<section class="doc-section" id="profiler-details">
+  <h2>Profiler results</h2>
+  <p>The benchmark led to three changes:</p>
+  <ul class="bullets">
+  <li>A rebuilt mesh is written over the last frame's buffers. A buffer dropped within two frames of its creation goes back to a pool, from which the next mesh of the same size is drawn.</li>
+  <li>A body that is re-placed every frame keeps its own buffers, with its new vertices staged frame-wide and written once.</li>
+  <li>The shadow stage draws only what each light reaches, since a draw wholly outside a lamp's frustum writes no depth into that lamp's layer.</li>
+  </ul>
+</section>
