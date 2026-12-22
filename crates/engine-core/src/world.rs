@@ -89,6 +89,7 @@ mod field_prop_state;
 mod field_terrain;
 mod field_vm_state;
 mod frame_step_floor;
+pub use frame_step_floor::SeatedFrame;
 mod menu_state;
 pub mod pad_latency;
 mod player_rig;

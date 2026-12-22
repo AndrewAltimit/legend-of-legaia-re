@@ -129,7 +129,12 @@ impl World {
             0
         };
         let step = self.clock.frame_step.max(1);
-        let end = cost + self.field_cost_open_delay + offset;
+        // A recorded frame's own time holds the handlers it ran through: one
+        // of `261` read no press off the next vblank, one of `264` did.
+        let end = match self.seated_frame.and_then(|s| s.cost) {
+            Some(measured) => measured,
+            None => cost + self.field_cost_open_delay + offset,
+        };
         let k = ((end.max(0) / 263) as u8).min(step - 1);
         self.pad_latency.sample_tick = Some(tick.wrapping_sub(1).wrapping_add(u32::from(k)));
     }
@@ -154,7 +159,7 @@ impl World {
         }
         // Whether the tick about to run opens a game frame: the actor pool's
         // accumulator test in `World::tick_modes`.
-        let opens = self.clock.actor_vsync_accum.saturating_add(1) >= self.clock.game_frame_wait();
+        let opens = self.opens_game_frame(self.clock.actor_vsync_accum.saturating_add(1));
         if !opens {
             return (p.game, p.sample_tick);
         }

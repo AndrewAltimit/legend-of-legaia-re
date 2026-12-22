@@ -7,6 +7,7 @@
 //! (`A-B:BTN`, in ticks) and `LEGAIA_RC_WALK_OUT` the CSV.
 
 use super::*;
+use legaia_engine_core::world::SeatedFrame;
 use std::io::Write;
 
 /// A pad schedule and where its trace goes.
@@ -32,6 +33,10 @@ pub(super) struct WalkFilm {
     /// (`0x1F800393`): each game frame opens on retail's, so a difference
     /// that stays is not the frame-cost model's.
     steps: Vec<u32>,
+    /// The game frames of the same recording, by its pacer columns
+    /// ([`recorded_frames`]): a frame that outlasts its step keeps its length.
+    /// A talk recording has no such columns and keeps the step alone.
+    frames: Vec<Option<SeatedFrame>>,
     ticks: u64,
     out: std::path::PathBuf,
 }
@@ -52,6 +57,63 @@ fn retail_column(var: &str, name: &str, radix: u32) -> Vec<u32> {
     lines
         .map_while(|l| u32::from_str_radix(l.split(',').nth(at)?, radix).ok())
         .collect()
+}
+
+/// Per vsync of a recording, whether retail's game frame opens on it and the
+/// step that frame runs at; `None` where the recording cannot say (before its
+/// first whole frame, and across a scene load, where the pacer stands).
+///
+/// `FUN_80016B6C` stores a frame's time, moves the ring cursor and resolves
+/// the next step as the frame's work ends, then waits out the step the frame
+/// ran at. So the step column on the row before a sample is the frame's own,
+/// and a frame opened on row `f` is followed by one on `f + step`, or on the
+/// row after its sample's when the work ran past that. A sample that shows
+/// later than its own `cost / 263` vsyncs past the open is a frame that
+/// waited on a vblank of its own ahead of its measured work: its scripts ran
+/// on `f` and it is that much longer (`dohaty` `P2[10]`, vsync `525`). The
+/// ring clamps a time to `700`, which dates nothing: a stretch that starts on
+/// one (the first frame after a load) is seated from the frame behind it.
+fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<SeatedFrame>> {
+    /// Past the longest field frame a CD read loads.
+    const LONGEST: usize = 12;
+    /// The ring's clamp (`0x2BC`).
+    const CLAMP: u32 = 700;
+    /// Hblanks a vsync, and how far into its first one a frame's work starts:
+    /// any figure from `20` to `40` dates the agreeing cutscene films alike.
+    const VSYNC: u32 = 263;
+    const START: u32 = 25;
+    let rows = ring.len().min(cost.len()).min(step.len());
+    let mut out = vec![None; if rows == 0 { 0 } else { rows + 1 }];
+    let mut open: Option<usize> = None;
+    for i in 1..rows {
+        if ring[i] == ring[i - 1] {
+            continue;
+        }
+        // Row `i` is vsync `i + 1`.
+        let (sample, step) = (i + 1, step[i - 1].clamp(1, 4) as u8);
+        let dated = sample.saturating_sub(((cost[i] + START) / VSYNC) as usize);
+        let from = open.filter(|&f| (f..f + LONGEST).contains(&sample));
+        let f = from.unwrap_or(dated);
+        let waited = if cost[i] == CLAMP {
+            0
+        } else {
+            dated.saturating_sub(f)
+        };
+        let measured = cost[i] != CLAMP;
+        let next = (f + usize::from(step) + waited).max(sample + 1);
+        let span = f.max(1)..next.min(out.len());
+        if from.is_some() || measured {
+            for (k, at) in span.clone().zip(&mut out[span]) {
+                *at = Some(SeatedFrame {
+                    opens: k == f,
+                    step,
+                    cost: measured.then_some(cost[i] as i32),
+                });
+            }
+        }
+        open = Some(next);
+    }
+    out
 }
 
 /// The box-paging hand both sides of a film share: Cross goes down for
@@ -192,6 +254,11 @@ impl WalkFilm {
             page_after,
             rand: retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16),
             steps: retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
+            frames: recorded_frames(
+                &retail_column("LEGAIA_SEAT_WALK_STEP", "ring_cur", 10),
+                &retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
+                &retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
+            ),
             ticks,
             out,
         })
@@ -902,7 +969,12 @@ impl WalkFilm {
             if let Some(&r) = (t as usize).checked_sub(2).and_then(|i| self.rand.get(i)) {
                 session.host.world.rng_state = r;
             }
-            if let Some(&step) = (t as usize).checked_sub(1).and_then(|i| self.steps.get(i)) {
+            session.host.world.seated_frame = self.frames.get(t as usize).copied().flatten();
+            if let Some(&step) = (t as usize)
+                .checked_sub(1)
+                .filter(|_| self.frames.is_empty())
+                .and_then(|i| self.steps.get(i))
+            {
                 let clock = &mut session.host.world.clock;
                 clock.pass_wait = Some(clock.frame_step);
                 clock.next_frame_step = Some(step.clamp(1, 4) as u8);
@@ -1821,6 +1893,23 @@ const ANCHOR_NOTES_RANK: usize = 1;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_recording_dates_its_frames_by_the_pacers_cursor() {
+        // Two light frames at step 2, one that outlasts its step by a vsync,
+        // and a heavy one at step 2; then the cursor stands (a load).
+        let ring = [3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 7, 7, 7];
+        let cost = [90, 90, 90, 90, 90, 90, 90, 90, 600, 600, 300, 300, 300];
+        let step = [2; 13];
+        let got = super::recorded_frames(&ring, &cost, &step);
+        let opens: Vec<usize> = (0..got.len())
+            .filter(|&t| got[t].is_some_and(|s| s.opens && s.step == 2))
+            .collect();
+        assert_eq!(opens, [3, 5, 7, 10]);
+        assert_eq!((got[2], got[12]), (None, None));
+        assert!(got[4].is_some_and(|s| !s.opens && s.cost == Some(90)));
+        assert!(super::recorded_frames(&[], &[], &[2, 2]).is_empty());
+    }
+
     use super::*;
 
     /// The fog walk a state owes: none on an empty pool or a finished walk,

@@ -199,6 +199,10 @@ pub struct World {
     /// (`World::delay_frame_for_opening_score`). Its wall length counts
     /// them; its ring sample does not.
     pub field_cost_open_delay: i32,
+    /// A harness seat, `None` in play. A film running on a recording's own
+    /// frames sets it ahead of every tick, in place of the frame-cost
+    /// model's wait ([`World::opens_game_frame`]).
+    pub seated_frame: Option<SeatedFrame>,
     /// The render dispatcher's scratch block `*(0x8007B85C) + 0x5DC00` as the
     /// last drawn frame's default-arm builds left it
     /// (`World::commit_default_arm_scratch`): a stale-UV texture mode reads
@@ -678,6 +682,7 @@ impl World {
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,
             field_cost_open_delay: 0,
+            seated_frame: None,
             default_arm_scratch: Default::default(),
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),

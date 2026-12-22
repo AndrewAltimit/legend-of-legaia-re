@@ -45,6 +45,18 @@
 
 use super::*;
 
+/// One vsync of a recorded frame ([`World::seated_frame`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SeatedFrame {
+    /// Whether the tick opens the frame.
+    pub opens: bool,
+    /// The step the frame runs at.
+    pub step: u8,
+    /// The frame's measured time in hblanks, which says where in it the pad
+    /// is sampled; `None` leaves the model's price.
+    pub cost: Option<i32>,
+}
+
 impl World {
     /// Install `floor` as the frame-step floor, and - because the engine runs
     /// the deterministic arm of `FUN_80016B6C`'s resolver, whose result is the
@@ -119,6 +131,16 @@ impl World {
     /// REF: FUN_80016B6C
     pub fn seed_frame_step(&mut self, step: u8) {
         self.clock.frame_step = step.max(self.clock.frame_step_floor).max(1);
+    }
+
+    /// Whether a tick that finds `vsyncs` of the running game frame elapsed
+    /// opens the next one: the frame's own wait, or a film's seat
+    /// ([`World::seated_frame`]).
+    pub(in crate::world) fn opens_game_frame(&self, vsyncs: u8) -> bool {
+        match self.seated_frame {
+            Some(seat) => seat.opens,
+            None => vsyncs >= self.clock.game_frame_wait(),
+        }
     }
 
     /// Stand the adaptive resolver on a capture's frame-time ring and run it

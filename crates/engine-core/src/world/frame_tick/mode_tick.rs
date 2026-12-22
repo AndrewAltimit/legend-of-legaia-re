@@ -521,14 +521,23 @@ impl World {
         self.reprice_field_frame_in_flight();
         self.charge_score_vblank();
         self.stretch_frame_for_xa_start();
-        let cadence = self.clock.game_frame_wait();
-        let actor_tick_fired = self.clock.actor_vsync_accum >= cadence && runs_master_driver;
+        let cadence = match self.seated_frame {
+            Some(_) => self.clock.actor_vsync_accum.max(1),
+            None => self.clock.game_frame_wait(),
+        };
+        let actor_tick_fired =
+            self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {
             // The field frame-cost model prices the frame
             // (`World::price_field_frame`); under a frame cost the frame
             // opens on the step the one before resolved
             // (`FrameClock::open_costed_game_frame`).
             self.price_field_frame();
+            if let Some(seat) = self.seated_frame {
+                self.clock.frame_step = seat.step;
+                self.clock.next_frame_step = None;
+                self.clock.frame_cost = seat.cost.or(self.clock.frame_cost);
+            }
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
             self.seat_field_pad_sample();
