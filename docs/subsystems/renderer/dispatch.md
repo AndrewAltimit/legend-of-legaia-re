@@ -174,7 +174,17 @@ Structural facts, read from the raw table:
   draw-kind-4 nodes' word `0xC9000000` carries both that bit and the `0x40`
   off-screen test: of a crown's thirty-two extrapolated sliver quads retail
   links the few that reach the screen, and the port, which draws all of
-  them, shows the same pixels.
+  them, shows the same pixels. A flat group's `FT4` leaf `FUN_80044DC8`
+  branches the other way on a tie: `blez` on the masked first area
+  (`0x80044E78`), then `bgez` on the masked second (`0x80044EAC`). Under the
+  double-sided mask the second can never pass, so a quad whose first half has
+  no area is dropped whole. The backdrop's mirrored copy is drawn under that
+  mask. In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3)
+  two of its far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and
+  its neighbour, are missing from retail's table. The port keeps the half that
+  faces the eye and fills one row, some `80` pixels a frame. Not ported: the
+  mirrored copy's quads carry no mark that tells the shaders the mask, and
+  every tag bit of the vertex's `CBA` / `TSB` words is taken.
 - The world map swaps the handlers. The bulk-terrain path uses eight
   overlay-resident replacements for kinds 12..19 (`0x801F7644..0x801F8690`,
   PROT 0901), so a sweep bounded to the SCUS span misses them, and on a
