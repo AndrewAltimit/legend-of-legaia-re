@@ -256,6 +256,7 @@ CAST_STATES = [
     # Healing Leaf, each from the first frame of the action.
     "party_battle_noa_string_pre",
     "party_battle_vahn_string_pre",
+    "party_battle_gala_string_pre",
     "party_battle_noa_spirit_pre",
     "party_battle_vahn_hyper_elbow_pre",
     "party_battle_vahn_healing_leaf_pre",
@@ -302,6 +303,7 @@ CAST_STEP_STATES = {
     "freed_summon_mid_cast": 2300,
     "party_battle_noa_string_pre": 700,
     "party_battle_vahn_string_pre": 700,
+    "party_battle_gala_string_pre": 700,
     "party_battle_noa_spirit_pre": 900,
     "party_battle_vahn_hyper_elbow_pre": 900,
     "party_battle_vahn_healing_leaf_pre": 900,
@@ -573,17 +575,19 @@ def pending_item(state: Path, drive: str) -> str | None:
 
 
 FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad
-PRE_ACTION_TAIL = 1.0  # vsyncs
+PRE_ACTION_TAIL = 1.72  # vsyncs, the middle of what the recordings bound
 
 
 def pre_action_wait(seek: float, step: int, phase: int) -> int:
     """Vsyncs the replay's `0x0A` is held for `seek` vsyncs of physical seek.
 
     `0x0A` polls the drive once a game frame, and leaves on the first frame that
-    opens `PRE_ACTION_TAIL` past the seek's end. Four frame-stepped recordings
-    bound that tail between `0.94` and `1.98`: seeks of `4.02`, `5.79` and
-    `17.20` vsyncs leave on vsync `6`, `8` and `20` at step `2`, and one of
-    `5.06` on `9` at step `3`. The wait is that frame's opening less a vsync, so
+    opens `PRE_ACTION_TAIL` past the seek's end. Five frame-stepped recordings
+    bound that tail between `1.46` and `1.98`: seeks of `2.54`, `4.02`, `5.79`
+    and `17.20` vsyncs leave on vsync `6`, `6`, `8` and `20` at step `2`, and one
+    of `5.06` on `9` at step `3`. Anywhere inside it they all leave on those
+    frames. A wait a frame short takes one `rand()` draw too few ahead of the
+    action, and every roll of the fight behind it reads another value. The wait is that frame's opening less a vsync, so
     a gate a vsync off the state's own still leaves on the same frame.
     """
     frames = math.ceil((seek + PRE_ACTION_TAIL + phase) / step)

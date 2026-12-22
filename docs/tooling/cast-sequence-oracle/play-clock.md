@@ -82,10 +82,11 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `zenoir_summon_mid_cast` | Seru summon | `.856` | `.856` | `.875` | - | `0` |
 
 Three more films say nothing of pace, because the fights part: `0x20`, the return behind the last
-blow, runs `48` vsyncs on the port against `138`, `132` against `62` and `98` against `48`. Why the
-two sides part there has not been traced. They are `party_battle_gala_string_pre`,
-`overworld_vahn_string_pre` and `tetsu_spar_vahn_string_pre`; every state ahead of that one runs the
-recording's length to six vsyncs. The battle's opening (`v0_1_battle_start_tetsu`) and running away have
+blow, runs `48` vsyncs on the port against `138`, `132` against `62` and `98` against `48`. They are
+`party_battle_gala_string_pre`, `overworld_vahn_string_pre` and `tetsu_spar_vahn_string_pre`. Gala's
+parts on the hit's roll: the port runs one pass fewer ahead of it, so it draws `rand()` once less
+([party actions](../../subsystems/audio/pcm-cast-core.md#party-actions)); the other two are not traced.
+Every state ahead of `0x20` runs the recording's length to six vsyncs. The battle's opening (`v0_1_battle_start_tetsu`) and running away have
 no action state to pair on, so the tool does not score them.
 
 ### What sets a string's pace
