@@ -329,6 +329,7 @@ const NAV = [
       { href: 'formats/world-map-overlay.html', text: 'World-map animation bank', key: 'formats/world-map-overlay' },
       { href: 'formats/str-fmv-table.html', text: 'FMV dispatch table', key: 'formats/str-fmv-table' },
       { href: 'formats/effect.html', text: 'Effect bundles', key: 'formats/effect' },
+      { href: 'formats/effect-textures.html', text: 'Battle effects: textures, numerals and models', key: 'formats/effect-textures', indent: true, kind: 'more' },
       { href: 'formats/summon-readef.html', text: 'Summon and readef slots', key: 'formats/summon-readef' },
       { heading: 'Textures and models' },
       { href: 'formats/tim.html', text: 'PSX TIM', key: 'formats/tim' },

@@ -1126,6 +1126,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/battle-data-pack-items.html", "Player battle files: cutting out an item", "formats/battle-data-pack-items", "formats/battle-data-pack-items.html"),
     ("formats/npc-palette.html",   "Row-479 NPC CLUTs",             "formats/npc-palette",        "formats/npc-palette.html"),
     ("formats/effect.html",        "Effect bundles",                "formats/effect",             "formats/effect.html"),
+    ("formats/effect-textures.html", "Battle effects: textures, numerals and models", "formats/effect-textures", "formats/effect-textures.html"),
     ("formats/scene-bundles.html", "Scene bundles",                 "formats/scene-bundles",      "formats/scene-bundles.html"),
     ("formats/scene-v12-table.html","Walk-on trigger sidecar (.PCH)",              "formats/scene-v12-table",    "formats/scene-v12-table.html"),
     ("formats/slot-b-module-layout.html","Slot-B module layout",     "formats/slot-b-module-layout","formats/slot-b-module-layout.html"),

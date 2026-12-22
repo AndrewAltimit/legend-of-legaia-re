@@ -553,7 +553,7 @@ bit 6 set:    fb_y = 498 + ((b &amp; 0x3F) &gt;&gt; 2)
   </table>
   </div>
   <p>A live frame emits four layers through <code>FUN_801E2650</code>. All share <code>stage - 1</code> as the position selector, but each has its own clock <code>offset</code> (<code>0x30 / 0x20 / 0x10 / 0x00</code>) and brightness percent (<code>5 / 10 / 20 / 50</code>, only the last opaque). The four are the same banner at four points of its travel, which gives a ghost trail behind the sliding word. The trail is switched off at clock <code>0xF0 / 0xE0 / 0xD0</code> as the banner lands.</p>
-  <p><code>FUN_801E2650</code> emits <strong>two</strong> textured <code>POLY_FT4</code>s per layer, both at texpage <code>0x27</code> = <code>(448, 0)</code> under CBA <code>0x7703</code> - the value-readout sheet's page and sub-palette. The second quad's texel rect is fixed (the sheet's single shared <code>ARTS!!</code>); the first is position-selected. The sheet's layout is on <a href="../formats/effect.html#the-battle-value-readouts-glyph-sheet-lives-here-too">the effect format page</a>.</p>
+  <p><code>FUN_801E2650</code> emits <strong>two</strong> textured <code>POLY_FT4</code>s per layer, both at texpage <code>0x27</code> = <code>(448, 0)</code> under CBA <code>0x7703</code> - the value-readout sheet's page and sub-palette. The second quad's texel rect is fixed (the sheet's single shared <code>ARTS!!</code>); the first is position-selected. The sheet's layout is on <a href="../formats/effect-textures.html#the-battle-value-readouts-glyph-sheet-lives-here-too">the effect format page</a>.</p>
   <p>Geometry, per layer:</p>
 <pre class="formula">t = min(ctx[+0x28C] - offset + 0x30, 0xF0) * 2      travel
 quad 1:  x from  t - bias  to  seam
