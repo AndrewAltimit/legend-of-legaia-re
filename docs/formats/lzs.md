@@ -33,6 +33,15 @@ position = b0 | ((b1 & 0xF0) << 4)        length = (b1 & 0x0F) + 3
 
 The position is an index into the ring, not a distance back from the write cursor.
 
+For example, the invented text `tap tap tap tape` packs into the 8 bytes `2F 74 61 70 20 EE F8 65` (the output of `psx_lzs::compress`):
+
+| Bytes | Flag bits (low first) | Meaning |
+|---|---|---|
+| `2F` | - | Flag byte, `1 1 1 1 0 1`: four literals, one back-reference, one literal |
+| `74 61 70 20` | `1 1 1 1` | `tap` and a space, written at ring positions `0xFEE..0xFF1` |
+| `EE F8` | `0` | Copy `8 + 3 = 11` bytes from position `0xFEE`. The copy starts writing at `0xFF2`, so after four bytes it reads its own output |
+| `65` | `1` | The final `e`, at `0xFFD` |
+
 ## Decode loop
 
 ```mermaid
