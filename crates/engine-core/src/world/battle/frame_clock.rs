@@ -255,7 +255,15 @@ impl World {
         // clip (`WorldToggles::battle_summon_opening_census`).
         let opening = state == ActionState::SummonFadeIn.as_byte()
             || state == ActionState::SummonActorFreeze.as_byte();
-        let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
+        // The grounded table holds retail's own cost of both on every pass (the
+        // opening's within `25` hblanks), where the measured rows are one
+        // fight's steps and leave the ring a rung out for sixteen passes.
+        let grounded_open_tail = self.battle_grounded_in_force()
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some();
+        let summon_tail = summon_tail && !grounded_open_tail;
+        let opening_priced = opening
+            && (grounded_open_tail || (console_clock && self.toggles.battle_summon_opening_census));
         // The band's arms priced by their own frames (`Self::summon_band_priced`).
         let band_priced = matches!(
             ActionState::from_byte(state),
@@ -5662,6 +5670,40 @@ mod tests {
             price(CdTiming::PcsxRedux, true),
             price(CdTiming::PcsxRedux, false)
         );
+    }
+
+    /// The grounded table prices a summon's opening and tail states off their
+    /// own census, where the default keeps the states' measured rows.
+    #[test]
+    fn the_grounded_table_prices_a_summons_opening_and_tail() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let price = |state: u8, grounded: bool, path_cycles: u32| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+            w.toggles.battle_grounded_frame_cost = grounded;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = state;
+            w.note_linked_polys(900);
+            w.note_derived_units(DerivedUnits {
+                prims: PrimTally {
+                    tris_linked: 400,
+                    path_cycles,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            w.battle.push_diag.0
+        };
+        for state in [0x33, 0x34, 0x37, 0x38] {
+            assert_eq!(price(state, false, 100_000), price(state, false, 400_000));
+            assert!(
+                price(state, true, 100_000) + 100 < price(state, true, 400_000),
+                "{state:#x}"
+            );
+        }
     }
 
     /// The console twin prices a census frame on the grounded table's console
