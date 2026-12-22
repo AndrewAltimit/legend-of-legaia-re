@@ -130,7 +130,7 @@ A pair of lips fills the screen over black, then one even-odd roll decides betwe
 | 0 | Seats two records on the caster seat (`0x801F9440`, `0x801F94E8`, `a0 = caster + 0x34`, `a1 = caster + 0x44`, scale `0x1000`), the lips of arms 3 and 4. Hides every standing seat (`+0x04 = 0`, `+0x21C = 0xFF` behind the HP test) and shows the caster again | `0x801F87A4..0x801F87C8`, `0x801F887C..0x801F88B0` |
 | 1, 2 | Bump a pass counter (`0x801F9D30`, zeroed by arm 0) ahead of the gate and seat the burst record `0x801F9568` on the caster whenever it read odd, keeping each handle in a list (`0x801F9B28`, count `0x801F9D2C`) | |
 | 1, leaving | Sets the caster's tint state `7`, the soft red | `0x801F8A28..0x801F8A34` |
-| 2, leaving | Halts every listed record | `0x801F8B14..0x801F8B60` |
+| 2, leaving | Halts every listed record, the burst this pass has just seated (`0x801F8AB8`) among them, so that one never shows | `0x801F8B14..0x801F8B60` |
 | 3, leaving | Shows the victim (`+0x04 = 0x20080200`, `+0x21C = 0`) and hides the caster (`+0x04 = 0`, `+0x21C = 0xFF`), so arms 4 and 5 frame the victim alone | `0x801F8C24..0x801F8C50` |
 | 4, leaving | Draws the roll, the body's only `rand()` | `jal 0x80056798` at `0x801F8CBC` |
 | 5 | Waits out its word, then the victim: a standing one back on clip `0`, a fallen one on clip `8` (the hit can down a victim on `1` HP). Then stores `0xFF` | `0x801F8E14..0x801F8E80` |

@@ -284,7 +284,10 @@ accumulator.
 
 Both hosts build the grid with `battle_backdrop::build_ground_grid_rgbc` over
 `World::battle_ambient_base` (`build_battle_ground_grid` in `play-window`) and cue it over the
-unscaled `grid_cue_far_z`. The native window re-uploads the grid mesh when the ambient moves and
+unscaled `grid_cue_far_z`. The ramp ends past the `SZ` FIFO's saturation, because nothing clamps
+retail's `SZ >> 2` weight. The far cull is no substitute for that end: it tests a cell's probe
+point, and the far corners of a kept cell stand up to a cell beyond it. A ramp that stops at the
+cull leaves the horizon row's corners at `0x2A` where the packets hold `0x28`. The native window re-uploads the grid mesh when the ambient moves and
 re-derives the far colour every frame; the play page re-reads the packet colours and the cue on
 the `play_battle_ground_ambient_key` change key.
 

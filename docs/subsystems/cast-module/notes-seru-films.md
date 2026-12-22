@@ -97,7 +97,15 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 | `s85`, `s84` | Raised parts' texels | The table renderer's clip runs in integers |
 | `s87`, `sA0` | Bolt and ribbon segments | [The emulator walks a screen quad whole](../renderer-port/native-target.md) |
 | `s8B` | The whirlwind's texture on its first frame | Nova's rings are spawned on a random yaw (`0x801F7BBC..0x801F7C5C`), not given it a pass later |
+| `s88`, `s89` | The creature's colour as it lands | [The arm's colour word behind the installer](notes-seru-late.md#the-creatures-first-colour) |
+| `s8B` | Nova's creature dark on its first passes | Its arm stores no colour word, so the installer's white eases down |
+| `s8C` | One step of colour on a broken body's after-images | [A ghost's shards take the weight as stored](../renderer/shatter.md) |
+| `s8D` | Paired puffs flipped the other way | [Two spawns of one frame share the walk](../effect-vm.md#a-spawn-ahead-of-the-walk) |
 | `s8E` | The foe's shadow under Aluru's bands | The bands sort among blended primitives at their entry |
+| `s8E` | A white shard at the lens during the assembly | [The shatter's depth window](../renderer/shatter.md) |
+| `s93` | A lit column beside each of Iota's sparkles | The instrument: a fragment on a split quad's shared edge took the other half's plane |
+| `s9C` | One row of the floor's far edge | [The floor's cue past the far cull](../battle-stage-camera/background.md) |
+| `sA0` | A lightning ribbon cut by a face of the creature | [A ribbon sorts at its entry's near edge](../renderer-port/link-order.md) |
 | `s91` | Spoon's sparkles | [A spawn ahead of the pool's walk](../effect-vm.md#a-spawn-ahead-of-the-walk) |
 | `s92` | Rain over the creature | [A streak's entry](../renderer-port/link-order.md) |
 | `s93` | The dying foe | [Iota shrinks its size class](notes-seru.md#struck-seats-facing) |
@@ -112,4 +120,4 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 
 ## Next step
 
-Arms 4 and 7 of the `s9C` film lose about `90` pixels a frame, in one row. On arm 4 that row is the ground grid's far edge: a `POLY_GT4` two scanlines tall whose Gouraud runs `0x2A..0x2C`, one dither step brighter in the port on every fourth pixel. Read the colour the recording emulator's edge walk gives the second scanline of such a quad.
+The seated films hold no missing element. What differs is scattered: at most about `100` pixels a frame on texel and polygon edges, most of it in `s99`, `s86`, `s9C` and `s95`, and one 5-bit step of colour under the white flash of `s83`. Pair one such frame's ordering table with the port's packets corner for corner. If every corner agrees, the difference is in the rasteriser; if not, in the pose.

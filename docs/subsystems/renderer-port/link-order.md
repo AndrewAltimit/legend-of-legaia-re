@@ -190,7 +190,11 @@ ribbons at the old one's depth. Ozma's (`0xA0`) arm-7 exit is the case: a
 ribbons at entries `342..=570`, behind the close-up's shell (`174..=455`), so no
 bolt shows on it. The port keeps each built ribbon's link depth beside its packets
 (`BattleState::cast_ribbon_links`, `flight_ribbon_links`, the view depth through the
-dealing view) and both hosts test the packets there.
+dealing view) and both hosts test the packets there. The depth tested is the near edge of
+the ribbon's entry, `16n`. The ribbons are linked ahead of the walk that links the bodies, and
+an entry paints its first link last, so retail draws the ribbon over a face that shares its
+entry (`FUN_801E1D98` takes the entry from the projector's return, `jal 0x800195A8` at
+`0x801E1E44`).
 
 A part or node whose colour word carries `0x10000000` links at its farthest corner,
 the field's rule for a record flag `0x800`. The dispatcher stages the word's top

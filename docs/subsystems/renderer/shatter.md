@@ -173,13 +173,12 @@ is fourteen such ring nodes at scale `0xE00` falling `0x100` a pass: its
 arm 8 reads `.9997` a pair and arm 9 `.9962`, the film `.9979`. A battle effect part's sweep is
 measured the same way (`effect_draws::part_shatter_sweep`: the camera, the
 node's `Rx * Ry * Rz` and its render scale, from the node's origin), and a
-shattered part or draw-kind-4 node keeps only the shards inside the depth
-window (`shatter::shard_in_depth_window`, through `part_seen_mesh` and the
-kind-4 list both hosts take), drawn both sides. Not modelled: the field's sweep
+shattered part, draw-kind-4 node or battle body keeps only the shards inside the
+depth window (`shatter::shard_in_depth_window`, on both hosts), drawn both sides. Not modelled: the field's sweep
 view frame (the field hosts hand the kernel the object's own axes,
 `SweepFrame::MODEL`, so `jagaroom`'s `0xC` front crosses the body along model
 Y rather than view Y); a draw-kind-4 node's sweep frame (its own axes); the
-depth window on a battle body or field NPC; and the
+depth window on a field NPC; and the
 `DPCS` colour of the lit rows `0x10..0x17`, whose shards keep the mesh's own
 colours. `LEGAIA_DEBUG_SHATTER=<v>` (with `LEGAIA_DEBUG_SHATTER_FLAGS` for the
 field row) stamps a value onto every monster and placed NPC in the native
