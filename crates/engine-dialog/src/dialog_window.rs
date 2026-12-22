@@ -96,6 +96,13 @@ impl PagerRest {
         self.gone = 0;
     }
 
+    /// The collapse ramp the pager draws the closed box under on this frame:
+    /// `Some(0)` on the press's own frame, up to `0x1000` on the last call
+    /// that draws it, `None` once the box is gone.
+    pub fn box_ramp(&self) -> Option<i32> {
+        self.ramp
+    }
+
     /// One pager call at frame step `dt`. `true` while the call is the
     /// collapse's or returns on the rest: no box loads or types on it.
     pub fn call(&mut self, dt: u8) -> bool {

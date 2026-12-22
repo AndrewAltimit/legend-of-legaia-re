@@ -143,6 +143,41 @@ fn the_coin_counter_moves_coins_and_gold_through_a_world_tick() {
     assert!(w.system_flag_test(0x40), "a sale raises the script's flag");
 }
 
+/// The Yes / No list is the shared cursor `FUN_801E9DC8`: a step takes cue
+/// `0x21`, Right takes none, and either action button pushes its own cue
+/// ahead of the panel's. Counts and ids are the `koin1` counter's on retail.
+#[test]
+fn the_coin_counters_confirm_list_sounds_its_cursor() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let press = |w: &mut World, retail: u32| {
+        w.input.set_pad(0);
+        w.settle_submode_slide();
+        w.tick_submode_screen(1);
+        w.audio.sfx_ring_ops.clear();
+        w.input
+            .set_pad(legaia_engine_system::pad::retail_packed(retail as u16));
+        w.tick_submode_screen(1);
+        std::mem::take(&mut w.audio.sfx_ring_ops)
+    };
+    let mut w = world_with_driver();
+    w.party.money = 5_000;
+    w.open_coin_counter();
+    w.tick_submode_screen(1);
+    w.settle_submode_slide();
+    w.field_vm.submode_screen.counter.set_entered(12);
+    press(&mut w, SUBMODE_ACCEPT_MASK);
+    assert_eq!(w.field_vm.submode_screen.actor.sub, 2);
+    let row = w.field_vm.submode_screen.counter.yes_no;
+    assert_eq!(press(&mut w, 0x1000), [SfxRingOp::Push(0x21)]);
+    assert_ne!(w.field_vm.submode_screen.counter.yes_no, row);
+    assert!(press(&mut w, 0x2000).is_empty());
+    assert_eq!(
+        press(&mut w, SUBMODE_BACK_MASK),
+        [SfxRingOp::Push(0x37), SfxRingOp::Push(0x37)]
+    );
+    assert_eq!(w.field_vm.submode_screen.actor.sub, 1, "back on the digits");
+}
+
 #[test]
 fn the_close_tick_default_unparks_instead_of_hanging() {
     let mut w = world_with_driver();

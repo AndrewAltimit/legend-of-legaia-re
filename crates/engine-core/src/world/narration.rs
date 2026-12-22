@@ -1121,6 +1121,7 @@ impl World {
     /// is left alone: the op-`0x49` installer takes that one down
     /// ([`Self::run_submode_installer`]).
     pub fn drop_press_frame_held_boxes(&mut self) {
+        self.dialog.closing_box = None;
         if let Some(id) = self.dialog.inline.as_mut() {
             drop_one_frame_held_box(&mut id.held_box);
         }
@@ -1686,9 +1687,7 @@ impl World {
         if closed {
             let held = HeldBox::after_press(&panel, post_page_byte(&panel));
             self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-            if held.collapses {
-                self.dialog.pager_rest.collapse();
-            }
+            self.dialog.close_box(&held);
             // The card is the pager's box: a `0x24` continuation keeps its
             // rows up for the next line (`map01`'s card, which a blank card
             // then scrolls out), and any other byte closes it on the press.
@@ -1787,18 +1786,14 @@ impl World {
                 let continuation = panel.picker().map(|pk| pk.continuation);
                 let held = HeldBox::after_picker_commit(panel, continuation);
                 self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                if held.collapses {
-                    self.dialog.pager_rest.collapse();
-                }
+                self.dialog.close_box(&held);
                 tl.held_box = Some(held);
                 tl.dialog = None;
             } else if panel.is_done() {
                 tl.pc = panel.pc;
                 let held = HeldBox::after_press(panel, post_page_byte(panel));
                 self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                if held.collapses {
-                    self.dialog.pager_rest.collapse();
-                }
+                self.dialog.close_box(&held);
                 tl.held_box = Some(held);
                 tl.dialog = None;
                 end_interaction_at_post_box_byte(tl);
@@ -1815,9 +1810,7 @@ impl World {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     tl.held_box = Some(held);
                     tl.dialog = None;
                     end_interaction_at_post_box_byte(tl);

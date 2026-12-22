@@ -122,20 +122,24 @@ impl World {
         if self.field_vm.submode_screen.actor.state == hub::slot::COIN_COUNTER
             && self.field_vm.submode_screen.actor.sub == 2
             && self.field_vm.submode_screen.picker_result == 0
+            && !self.field_vm.submode_screen.slide.latched()
         {
+            use legaia_engine_field::world_map_panel::{CursorPad, list_cursor_input};
             let (pad, prev) = self.submode_pad_words();
             let edge = (pad & !prev) | self.field_vm.submode_screen.pad_edge_latch;
-            let toggle = (legaia_engine_system::pad::PACK_UP
-                | legaia_engine_system::pad::PACK_DOWN
-                | legaia_engine_system::pad::PACK_LEFT
-                | legaia_engine_system::pad::PACK_RIGHT) as u32;
-            if edge & toggle != 0 {
-                self.field_vm.submode_screen.counter.yes_no ^= 1;
+            let pad = CursorPad {
+                held: edge,
+                pressed: edge,
+                action_a_mask: SUBMODE_ACCEPT_MASK,
+                action_b_mask: SUBMODE_BACK_MASK,
+            };
+            let screen = &mut self.field_vm.submode_screen;
+            let (outcome, cue) = list_cursor_input(&mut screen.counter.yes_no, 2, true, &pad);
+            if matches!(outcome.code(), hub::PICK_ACCEPT | hub::PICK_CANCEL) {
+                screen.picker_result = outcome.code();
             }
-            if edge & SUBMODE_ACCEPT_MASK != 0 {
-                self.field_vm.submode_screen.picker_result = hub::PICK_ACCEPT;
-            } else if edge & SUBMODE_BACK_MASK != 0 {
-                self.field_vm.submode_screen.picker_result = hub::PICK_CANCEL;
+            if let Some(cue) = cue {
+                self.push_sfx_cue(cue as i16);
             }
         }
         let mut env = self.submode_env(frame_delta);

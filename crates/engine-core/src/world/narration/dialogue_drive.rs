@@ -269,9 +269,7 @@ impl World {
                     let continuation = panel.picker().map(|pk| pk.continuation);
                     let held = HeldBox::after_picker_commit(panel, continuation);
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     // The commit stores `0` / `3` / `6` / `9` like a page's
@@ -290,9 +288,7 @@ impl World {
                     let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
                     let held = HeldBox::after_press(panel, post);
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     end_talk_at_post_box_byte(&mut id);
@@ -313,9 +309,7 @@ impl World {
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
                         let held = HeldBox::after_press(panel, post);
                         self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                        if held.collapses {
-                            self.dialog.pager_rest.collapse();
-                        }
+                        self.dialog.close_box(&held);
                         id.held_box = Some(held);
                         id.panel = None;
                         end_talk_at_post_box_byte(&mut id);

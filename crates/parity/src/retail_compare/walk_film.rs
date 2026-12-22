@@ -1283,7 +1283,10 @@ impl WalkFilm {
                 }
             };
             // The field pager's state as retail's `_DAT_801F2734` names it:
-            // the script box's window phase, `1` with no box up.
+            // the script box's window phase, `0xA` while a closed box folds,
+            // `1` with no box up.
+            let folds = session.host.world.dialog.pager_rest.box_ramp();
+            let at_rest = if folds.is_some() { 0xA } else { 1 };
             pager = session
                 .host
                 .world
@@ -1292,18 +1295,20 @@ impl WalkFilm {
                 .as_ref()
                 .and_then(|i| i.panel.as_ref())
                 .or_else(|| session.host.world.script_dialog_panel())
-                .map_or(1, |d| match (d.menu_active(), d.picker_hand_drawn()) {
-                    // Retail numbers the slide and the menu by the open
-                    // byte: the odd state slides, the even one takes the pad.
-                    (true, open) => {
-                        d.picker().map_or(0x11, |p| match p.open_byte & 0x7F {
-                            0x27 => 0x13,
-                            0x28 => 0x15,
-                            0x29 => 0x17,
-                            _ => 0x11,
-                        }) + u8::from(open)
+                .map_or(at_rest, |d| {
+                    match (d.menu_active(), d.picker_hand_drawn()) {
+                        // Retail numbers the slide and the menu by the open
+                        // byte: the odd state slides, the even one takes the pad.
+                        (true, open) => {
+                            d.picker().map_or(0x11, |p| match p.open_byte & 0x7F {
+                                0x27 => 0x13,
+                                0x28 => 0x15,
+                                0x29 => 0x17,
+                                _ => 0x11,
+                            }) + u8::from(open)
+                        }
+                        _ => d.window().map_or(1, |w| w.phase.retail_state()),
                     }
-                    _ => d.window().map_or(1, |w| w.phase.retail_state()),
                 });
             let levels: Vec<String> = film_audio
                 .iter()

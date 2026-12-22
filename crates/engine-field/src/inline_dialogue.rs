@@ -194,8 +194,10 @@ pub struct HeldBox {
     /// retail's whole box for `0x25` (state `0`, then the idle `1`, which
     /// draws nothing). It is a first frame only for the rest: `0x48` and a
     /// post-page byte outside the table store `9`, whose `0xA` successor
-    /// collapses the box over a few calls, and `0x4C FF`'s idle `7` clears
-    /// the rows but keeps the frame up (`0x801D9770`); neither is modelled.
+    /// collapses the box over a few calls
+    /// ([`crate::dialog_state::DialogState::closing_box`]), and `0x4C FF`'s
+    /// idle `7` clears the rows but keeps the frame up (`0x801D9770`), which
+    /// is not modelled.
     pub until_next_line: bool,
     /// The press stored state `9`: the pager collapses the box and rests
     /// before the next one loads

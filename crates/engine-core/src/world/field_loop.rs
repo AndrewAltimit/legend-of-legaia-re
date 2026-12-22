@@ -674,6 +674,7 @@ impl World {
             self.set_player_engaged(false);
         }
         self.dialog.inline = None;
+        self.dialog.closing_box = None;
         self.dialog.current = None;
         self.carriers.menu = None;
         self.carriers.pending_engage = None;

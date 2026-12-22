@@ -806,9 +806,7 @@ impl World {
                     let continuation = panel.picker().map(|pk| pk.continuation);
                     let held = HeldBox::after_picker_commit(panel, continuation);
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     // The branch runs in the commit's own call, as after a
@@ -825,9 +823,7 @@ impl World {
                     id.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
                     self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                    if held.collapses {
-                        self.dialog.pager_rest.collapse();
-                    }
+                    self.dialog.close_box(&held);
                     id.held_box = Some(held);
                     id.panel = None;
                     end_prop_talk_at_post_box_byte(&mut id);
@@ -843,9 +839,7 @@ impl World {
                         id.pc = panel.pc;
                         let held = HeldBox::after_press(panel, post_page_byte(panel));
                         self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
-                        if held.collapses {
-                            self.dialog.pager_rest.collapse();
-                        }
+                        self.dialog.close_box(&held);
                         id.held_box = Some(held);
                         id.panel = None;
                         end_prop_talk_at_post_box_byte(&mut id);
