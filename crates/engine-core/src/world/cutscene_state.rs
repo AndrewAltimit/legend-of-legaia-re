@@ -47,6 +47,9 @@ pub struct CutsceneState {
     /// What the element channel produced on the last tick - the ambient
     /// particles a host reads back, and how many elements retired.
     pub element_frame: crate::world::ElementFrame,
+    /// What this pass's walk adds to the focus the element channel reads
+    /// (`World::follow_focus_step`).
+    pub(crate) element_focus_step: [i32; 2],
     /// Active opening-cutscene narration presenter, or `None` when no cutscene
     /// narration is playing. Installed by [`crate::world::World::open_cutscene_narration`]
     /// (the `opdeene` opening prologue) with the inline subtitle pages decoded
@@ -191,6 +194,7 @@ impl CutsceneState {
         Self {
             elements: Vec::new(),
             element_frame: Default::default(),
+            element_focus_step: [0; 2],
             pending_fmv_trigger: None,
             active_fmv: None,
             return_mode: None,

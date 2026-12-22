@@ -772,6 +772,8 @@ impl World {
         // `0x801F2840` eased moves, `0x801F27EC` floor-ladder rungs) ride the
         // same gate for the same reason: all three are `+0x0C` handlers on
         // that one effect-actor list.
+        let mut element_pass = false;
+        self.cutscene.element_focus_step = [0; 2];
         if runs_master_driver {
             let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
             self.tick_field_timer_actors(delta);
@@ -788,8 +790,10 @@ impl World {
             // `FUN_8001E1B4`, sentinels at `0x8001E338..0x8001E364`), so the
             // emitter's node is gone for the whole transition.
             // REF: FUN_801CE8CC, FUN_8001E1B4
-            let intro_rebuilt_lists = self.battle_intro_owns_frame();
-            if actor_tick_fired && !intro_rebuilt_lists {
+            // In the field it runs behind the player's tick instead (the
+            // Field arm below).
+            element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
+            if element_pass && self.mode != SceneMode::Field {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
                 self.tick_cutscene_elements(delta, || rng.step());
                 self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:660");
@@ -991,6 +995,7 @@ impl World {
                 // (`World::tick_field_walk_regen`); its Incense zero edge
                 // raises the wear-off notice, which runs here.
                 self.locomotion.locked_at_walk_gate = self.field_player_movement_locked();
+                let before_walk = self.fog_player_world_pos();
                 self.locomotion.let_through_at_player_tick = self.flags.story_flags
                     & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG
                     != 0;
@@ -1037,6 +1042,20 @@ impl World {
                 // REF: FUN_801DA51C, FUN_801DA390
                 if actor_tick_fired && self.field_lists_walk() {
                     self.tick_camera_offset_ease();
+                }
+                // The ambient emitter's node stands behind the player's: it
+                // centres its bursts on the focus his tick just pinned. Run
+                // ahead of him it took the pass before's, a tile out on each
+                // pass that carries him over a tile line, and the spawner
+                // seated a sheet a tile away or refused one retail's took.
+                // REF: FUN_801D6058, FUN_801D1344
+                if element_pass {
+                    self.cutscene.element_focus_step = self.follow_focus_step(before_walk);
+                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+                    let mut rng = crate::world::WorldRng::new(self.rng_state);
+                    self.tick_cutscene_elements(delta, || rng.step());
+                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:elements");
+                    self.rng_state = rng.state();
                 }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved

@@ -43,6 +43,10 @@ ROWS = 224
 # was drawn on. A recorder's row is written at the end of its vsync, so a draw on vsync `v + 1` is noted
 # under `v`, and the engine runs that vsync as film tick `v + 1`.
 LEAD = 1
+# Game mode 2: the frame that left the scene, on screen while the next one loads.
+LOADING = 2
+# A load is longer than this many vsyncs, and a frame shorter.
+LOAD = 16
 # A film's score may fall this far before the gate fails.
 MARGIN = 0.002
 
@@ -169,9 +173,22 @@ def score(r, e):
 
 def pairs(film, retail, engine):
     """(retail pass, engine pass) rows that opened on one vsync, and how many each side has alone. Retail's
-    first pass had opened before the state was saved."""
+    first pass had opened before the state was saved. A scene load takes each side its own time, so the
+    passes behind one are dated from the first frame the new scene steps."""
     by_t = {e["vsync"]: e for e in engine}
-    both = [(r, by_t.pop(before["vsync"] + LEAD, None)) for before, r in zip(retail, retail[1:])]
+    both, late = [], 0
+    for before, r in zip(retail, retail[1:]):
+        opened = before["vsync"] + LEAD
+        if before["mode"] == LOADING:
+            # Retail's pass opened inside the wait; the one behind it opens on its draw.
+            arrived = [e for b, e in zip(engine, engine[1:]) if e["vsync"] > opened and
+                       e["vsync"] - b["vsync"] > LOAD]
+            arrived = [e for e in engine if arrived and e["vsync"] >= arrived[0]["vsync"]][:2]
+            if len(arrived) == 2:
+                late = arrived[1]["vsync"] - r["vsync"] - LEAD
+                both.append((r, by_t.pop(arrived[0]["vsync"], None)))
+                continue
+        both.append((r, by_t.pop(opened + late, None)))
     return [p for p in both if p[1]], sum(p[1] is None for p in both), len(by_t)
 
 

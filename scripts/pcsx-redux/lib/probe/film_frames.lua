@@ -20,6 +20,8 @@
 -- kept on the first vsync that shows a pass, and again on a later vsync of
 -- the same pass only if the picture changed under it.
 --
+-- LEGAIA_FILM_FOG=1 adds fog.csv: the fog pool each pass was drawn with.
+--
 -- Breakpoints need the interpreter with the debugger: run without --fast.
 --
 -- Usage (a capture script), under LEGAIA_FILM_FRAMES=1:
@@ -40,7 +42,7 @@ M.WORDS = {
     { "focus_x", 0x80089118, "s32" }, { "focus_z", 0x80089120, "s32" },
 }
 
-local passes, frames, pixels = nil, nil, nil
+local passes, frames, pixels, fog = nil, nil, nil, nil
 -- Before the first flip the display holds the table ahead of pass 0.
 local drawn, shown, kept_pass, kept_data, offset, now = 0, -1, -2, nil, 0, 0
 
@@ -58,6 +60,21 @@ local function word(w)
     return mem.read_u32(w[2]) or 0
 end
 
+-- The live fog records, as `slot:age:rate:x:z:y`.
+local function fog_records()
+    local pool, out = mem.read_u32(0x8007B7E0) or 0, {}
+    if not mem.in_ram(pool) then return "" end
+    for i = 0, 0x4F do
+        local r = pool + 0xA4 + i * 0x18
+        if mem.read_u8(r + 5) ~= 0 then
+            out[#out + 1] = string.format("%d:%d:%d:%d:%d:%d", mem.read_u8(r + 4), mem.read_u16(r),
+                mem.read_u16(r + 2), signed(mem.read_u32(r + 8), 32), signed(mem.read_u32(r + 12), 32),
+                mem.read_u16(r + 16))
+        end
+    end
+    return table.concat(out, " ")
+end
+
 function M.wanted() return env.getenv("LEGAIA_FILM_FRAMES", "") == "1" end
 
 function M.arm()
@@ -65,6 +82,10 @@ function M.arm()
     passes = assert(io.open(env.out_path("passes.csv"), "w"))
     frames = assert(io.open(env.out_path("frames.csv"), "w"))
     pixels = assert(io.open(env.out_path("frames.raw"), "wb"))
+    if env.getenv("LEGAIA_FILM_FOG", "") == "1" then
+        fog = assert(io.open(env.out_path("fog.csv"), "w"))
+        fog:write("pass,records\n")
+    end
     local names = {}
     for i, w in ipairs(M.WORDS) do names[i] = w[1] end
     passes:write("pass,vsync,x,y,z,heading,clip,cursor," .. table.concat(names, ",") .. "\n")
@@ -83,6 +104,7 @@ function M.arm()
         for _, w in ipairs(M.WORDS) do row[#row + 1] = word(w) end
         for i, v in ipairs(row) do row[i] = string.format("%d", v) end
         passes:write(table.concat(row, ",") .. "\n")
+        if fog then fog:write(drawn .. "," .. fog_records() .. "\n") end
     end)
 end
 

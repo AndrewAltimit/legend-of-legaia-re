@@ -1414,7 +1414,14 @@ pub struct FilmDrive {
     hand: Option<Pager>,
     /// The first tick's accumulators must be held ([`seat_frame_phase`]).
     hold_first: bool,
+    /// The scene stood under its field init on the last tick.
+    in_load: bool,
+    /// What a tick lies behind the recording's vsync since the last load.
+    load_shift: i64,
 }
+
+/// A gap between two recorded draws longer than this is a scene's load.
+const LOAD_VSYNCS: u64 = 16;
 
 impl FilmDrive {
     /// Stand `session` on the state's own instant and open the film on it.
@@ -1523,7 +1530,31 @@ impl FilmDrive {
             boxes_only,
             hand,
             hold_first,
+            in_load: false,
+            load_shift: 0,
         }
+    }
+
+    /// The recording's vsync tick `t` stands for. A load takes each side its
+    /// own time, so under the pass seat the recording is read from the first
+    /// frame the new scene runs on both: retail's opened its step ahead of
+    /// the vsync its draw closed.
+    fn recorded_vsync(&mut self, world: &legaia_engine_core::world::World, t: u64) -> u64 {
+        let held = world.field_init_hold > 0;
+        if std::mem::replace(&mut self.in_load, held) && !held {
+            let from = t.saturating_add_signed(self.load_shift);
+            let first = self
+                .film
+                .opens
+                .windows(2)
+                .filter(|w| u64::from(w[1] - w[0]) > LOAD_VSYNCS && u64::from(w[1]) + 60 > from)
+                .map(|w| i64::from(w[1]))
+                .next();
+            if let Some(draw) = first {
+                self.load_shift = draw + 1 - i64::from(world.clock.frame_step) - t as i64;
+            }
+        }
+        t.saturating_add_signed(self.load_shift)
     }
 
     /// The seats of film tick `t`, ahead of its step, and the pad word it is
@@ -1593,6 +1624,7 @@ impl FilmDrive {
             }
             self.depart_seat = None;
         }
+        let t = self.recorded_vsync(&session.host.world, t);
         // Tick `t` runs the frame the recording's vsync `t` shows, so the
         // word it starts on is the row before's and the step it opens on
         // is its own row's.
@@ -1666,8 +1698,19 @@ impl FilmDrive {
         let Some(&end) = opens.get(next) else {
             return;
         };
-        let from = next.checked_sub(1).map_or(0, |i| u64::from(opens[i]) + 1);
-        let wait = u8::try_from(u64::from(end) + 1 - from).unwrap_or(u8::MAX);
+        let mut from = next.checked_sub(1).map_or(0, |i| u64::from(opens[i]) + 1);
+        if u64::from(end) + 1 - from > LOAD_VSYNCS {
+            // The frame behind a load ([`Self::recorded_vsync`]).
+            from = u64::from(end) + 1 - u64::from(session.host.world.clock.frame_step.max(1));
+            if t < from {
+                return;
+            }
+        }
+        // The frame the state holds is retail's own and opened before the
+        // save: it lasts one count longer than the ticks it is seen for, so
+        // none of them opens a frame.
+        let saved = u64::from(next == 0);
+        let wait = u8::try_from(u64::from(end) + 1 + saved - from).unwrap_or(u8::MAX);
         let world = &mut session.host.world;
         world.clock.pass_wait = Some(wait);
         // Ticks run since the frame opened; the opening tick itself stands

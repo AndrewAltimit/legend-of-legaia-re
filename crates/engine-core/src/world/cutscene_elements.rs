@@ -216,6 +216,25 @@ impl World {
         self.fog.gate = on;
     }
 
+    /// How far the player's walk of this pass, from `before`, carries the
+    /// follow camera's stored focus. The port's camera ticks behind the world,
+    /// so the focus the world holds is the last pass's; retail's player tick
+    /// pins it (`FUN_801DB510`) before the nodes behind him run. An axis the
+    /// focus does not stand on him - a scripted shot, a region edge - holds.
+    pub(crate) fn follow_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
+        let now = self.fog_player_world_pos();
+        let Some(view) = self.npcs.cull_view.as_ref() else {
+            return [0; 2];
+        };
+        [(0, 0), (1, 2)].map(|(f, p)| {
+            if view.focus_stored[f] == -before[p] {
+                before[p] - now[p]
+            } else {
+                0
+            }
+        })
+    }
+
     /// Run every live element for one frame and return what they asked for.
     ///
     /// `_frame_step` is retail's `DAT_1F800393`. The emitter's scene arm does
@@ -263,7 +282,10 @@ impl World {
             .npcs
             .cull_view
             .as_ref()
-            .map_or([-player_x, -player_z], |v| v.focus_stored);
+            .map_or([-player_x, -player_z], |v| {
+                let step = self.cutscene.element_focus_step;
+                [v.focus_stored[0] + step[0], v.focus_stored[1] + step[1]]
+            });
         let fog = &mut self.fog;
         // `_DAT_1F800394 & 1`, the overworld bit: the emitter's dense profile
         // and the spawner's overworld arm both key on it.

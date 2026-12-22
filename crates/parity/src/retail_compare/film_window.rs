@@ -81,7 +81,11 @@ pub struct FilmWindow {
     fired: bool,
     /// The session stepped this tick ([`Self::after_step`]).
     stepped: bool,
+    /// The scene stood under its field init on the last tick.
+    held: bool,
     passes: std::io::BufWriter<std::fs::File>,
+    /// The fog pool each pass was drawn with (`LEGAIA_DIAG_FILM_WINDOW_FOG`).
+    fog: Option<std::io::BufWriter<std::fs::File>>,
     frames: std::io::BufWriter<std::fs::File>,
     pixels: std::io::BufWriter<std::fs::File>,
     drawn: u64,
@@ -134,8 +138,16 @@ impl FilmWindow {
             t: 0,
             fired: false,
             stepped: false,
+            held: false,
             passes,
             frames,
+            fog: std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_FOG")
+                .map(|_| -> Result<_> {
+                    let mut w = file("fog.csv")?;
+                    writeln!(w, "pass,records")?;
+                    Ok(w)
+                })
+                .transpose()?,
             pixels: file("frames.raw")?,
             drawn: 0,
             offset: 0,
@@ -216,10 +228,14 @@ impl FilmWindow {
     /// The tick is over: the pass's words.
     pub fn after_tick(&mut self, session: &NativeSession) {
         self.pager = pager_state(&session.host.world);
-        // A tick the field menu owns runs no world step; its screen draws
-        // every tick, as the minigames' do.
-        let own = !std::mem::take(&mut self.stepped) || self.drive.is_none();
-        self.fired = own || session.host.world.clock.game_tick_fired;
+        // The field menu's screen draws every tick, as the minigames' do; a
+        // scene under load draws none.
+        let world = &session.host.world;
+        let own = !std::mem::take(&mut self.stepped)
+            || self.drive.is_none()
+            || world.mode == legaia_engine_mode::mode::SceneMode::Menu;
+        let held = std::mem::replace(&mut self.held, world.field_init_hold > 0);
+        self.fired = !held && !self.held && (own || world.clock.game_tick_fired);
         if self.fired {
             self.drawn += 1;
             let row = pass_words(session)
@@ -229,6 +245,20 @@ impl FilmWindow {
                 .join(",");
             let _ = writeln!(self.passes, "{},{},{row}", self.drawn, self.t);
             let _ = self.passes.flush();
+            if let Some(w) = self.fog.as_mut() {
+                let mut recs: Vec<_> = session.host.world.fog.records.iter().collect();
+                recs.retain(|r| r.alive);
+                recs.sort_by_key(|r| r.slot);
+                let recs: Vec<String> = recs
+                    .iter()
+                    .map(|r| {
+                        let y = r.y as u16;
+                        format!("{}:{}:{}:{}:{}:{y}", r.slot, r.age, r.rate, r.x, r.z)
+                    })
+                    .collect();
+                let _ = writeln!(w, "{},{}", self.drawn, recs.join(" "));
+                let _ = w.flush();
+            }
         }
         self.t += 1;
     }
