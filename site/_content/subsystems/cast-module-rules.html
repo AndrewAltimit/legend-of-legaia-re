@@ -157,7 +157,7 @@
   </div>
   <p>The other credit site is the monster death arm of <code>FUN_8004AD80</code> (<code>0x8004B184..0x8004B1F4</code>), which needs the victim to finish a tag-4 entry on zero HP. Four of the five never stage one: Nighto and Aluru put the victim into the defeat fade or hide it, Kemaro puts it back on idle, Jedo fades the row. So each of their kills counts once.</p>
   <p>Ultimate Rave's arm 10 does stage the knockdown (<code>+0x1DA = +0x1F1</code>, <code>+0x1DC += 1</code> at <code>0x801F76A4..0x801F76B0</code>) on zero HP, so its kill also reaches the death arm and counts twice (<code>inference</code> from the disassembly; no capture of the one-in-128 kill).</p>
-  <p>Two of them compose a result line at run time and raise it on the message bar (element <code>0x5B</code>, <a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">battle hud</a>): the victim's name copied into a module buffer (<code>FUN_8003CA78</code>) with the module's tail appended (<code>FUN_8003CAC4</code>). The same sweep for <code>FUN_8003CAC4</code> calls finds these two besides PROT 0941's and 0954's.</p>
+  <p>Two of them compose a result line at run time and raise it on the message bar (element <code>0x5B</code>, <a href="battle-hud-windows.html#the-bottom-message-bar-record-0x5b">battle hud</a>): the victim's name copied into a module buffer (<code>FUN_8003CA78</code>) with the module's tail appended (<code>FUN_8003CAC4</code>). The same sweep for <code>FUN_8003CAC4</code> calls finds these two besides PROT 0941's and 0954's.</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Module</th><th>Composed</th><th>Raised</th></tr></thead>

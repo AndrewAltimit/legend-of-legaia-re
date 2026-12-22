@@ -47,7 +47,7 @@
     <dt>Moves</dt><dd>Goes between two on-screen seats.</dd>
     <dt>Snap</dt><dd>Raised with no glide  (mode bit 1): it stays where the last step left it.</dd>
   </dl>
-  <p>Step 1, drawn above, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-chrome.html#every-steps-glide">table of steps</a> on the chrome page.</p>
+  <p>Step 1, drawn above, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-phases.html#every-steps-glide">table of steps</a> on the chrome page.</p>
     <p>The table does not show two things. A step's case code can re-seat a record before it is spawned (the breadcrumb chips, the arts chips, the commit log's rows and the target steps' name plates are seated at run time), and step <code>0x0B</code>, the arts entry's own presses, is empty and holds nothing.</p>
 </section>
 
@@ -86,7 +86,7 @@
   <ul class="bullets">
         <li><code>elapsed</code> grows by the frame step <code>*(0x1F800393)</code> each pass (<code>0x801D9C14..0x801D9C28</code>). A pass lasts that many vsyncs, so a glide takes sixteen vsyncs at any frame rate.</li>
     <li>On the pass whose remaining <code>total - elapsed</code> is within the frame step,  the element is placed on its target and the slot is freed.</li>
-      <li id="a-retired-record-keeps-its-last-elapsed">Freeing a slot sets only <code>total</code> to zero. A save state taken after a glide still shows its target, its start and its last <code>elapsed</code> value (<a href="battle-hud-chrome.html#a-retired-record-keeps-its-last-elapsed">entry</a>).</li>
+      <li id="a-retired-record-keeps-its-last-elapsed">Freeing a slot sets only <code>total</code> to zero. A save state taken after a glide still shows its target, its start and its last <code>elapsed</code> value (<a href="battle-hud-phases.html#a-retired-record-keeps-its-last-elapsed">entry</a>).</li>
       <li>A new element is created after the stepper has run for that pass. It is drawn once at its start position and moves from the next pass.</li>
     </ul>
 </section>
@@ -149,7 +149,7 @@
     <li><strong>Second flag.</strong> The menu SM returns early while <code>ctx[+0x26A]</code> is non-zero, whatever the stepper says.</li>
     <li><strong>Stage modules.</strong> With a stage module paged in (<code>_DAT_8007B64A != 0</code>) the first pass after the glide clears a latch, <code>ctx[+0x6B2]</code>, before the next one dispatches.</li>
   </ul>
-    <p>The D-pad symbol in the middle of each menu is drawn by the state handler, so it disappears while the plates move and returns when they stop. The pre-dispatch block itself, the port's functions and the port's differences from retail are on the <a href="battle-hud-chrome.html#the-steppers-return-holds-the-pad">chrome page</a>.</p>
+    <p>The D-pad symbol in the middle of each menu is drawn by the state handler, so it disappears while the plates move and returns when they stop. The pre-dispatch block itself, the port's functions and the port's differences from retail are on the <a href="battle-hud-phases.html#the-steppers-return-holds-the-pad">chrome page</a>.</p>
 </section>
 
 <section class="doc-section" id="glide-port" data-doc="-">
@@ -184,16 +184,16 @@
 <section class="doc-section" id="glide-entries" data-doc="-">
   <h2>Entries on the chrome page</h2>
   <ul class="bullets cols-2">
-    <li id="g-the-round-prompt-opens-on-a-glide" data-doc-sub="the-round-prompt-opens-on-a-glide"><a href="battle-hud-chrome.html#the-round-prompt-opens-on-a-glide">Opening the round prompt</a></li>
-    <li id="g-the-ring-opens-on-a-glide" data-doc-sub="the-ring-opens-on-a-glide"><a href="battle-hud-chrome.html#the-ring-opens-on-a-glide">Opening the ring</a></li>
-    <li id="g-the-rounds-confirm-leaves-on-a-glide" data-doc-sub="the-rounds-confirm-leaves-on-a-glide"><a href="battle-hud-chrome.html#the-rounds-confirm-leaves-on-a-glide">Closing the confirmation screen</a></li>
-    <li id="g-a-spirit-turn-raises-its-gauge-on-a-glide" data-doc-sub="a-spirit-turn-raises-its-gauge-on-a-glide"><a href="battle-hud-chrome.html#a-spirit-turn-raises-its-gauge-on-a-glide">The gauge of a Spirit turn</a></li>
-    <li><a href="battle-hud-chrome.html#a-retired-record-keeps-its-last-elapsed">Freed glide slots</a></li>
-          <li><a href="battle-hud-chrome.html#the-steppers-return-holds-the-pad">Input during a glide</a></li>
-    <li><a href="battle-hud-chrome.html#every-steps-glide">Every step's glide (the fifty-step table)</a></li>
-    <li id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass" data-doc-sub="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"><a href="battle-hud-chrome.html#the-leaving-arm-stores-the-flow-byte-on-its-own-pass">Flow byte on leaving a step</a></li>
-    <li id="g-a-film-against-retail" data-doc-sub="a-film-against-retail"><a href="battle-hud-chrome.html#a-film-against-retail">Comparison with a retail recording</a></li>
-    <li id="g-the-closing-glides-and-the-round-boundary" data-doc-sub="the-closing-glides-and-the-round-boundary"><a href="battle-hud-chrome.html#the-closing-glides-and-the-round-boundary">Closing glides at the round boundary</a></li>
+    <li id="g-the-round-prompt-opens-on-a-glide" data-doc-sub="the-round-prompt-opens-on-a-glide"><a href="battle-hud-phases.html#the-round-prompt-opens-on-a-glide">Opening the round prompt</a></li>
+    <li id="g-the-ring-opens-on-a-glide" data-doc-sub="the-ring-opens-on-a-glide"><a href="battle-hud-phases.html#the-ring-opens-on-a-glide">Opening the ring</a></li>
+    <li id="g-the-rounds-confirm-leaves-on-a-glide" data-doc-sub="the-rounds-confirm-leaves-on-a-glide"><a href="battle-hud-phases.html#the-rounds-confirm-leaves-on-a-glide">Closing the confirmation screen</a></li>
+    <li id="g-a-spirit-turn-raises-its-gauge-on-a-glide" data-doc-sub="a-spirit-turn-raises-its-gauge-on-a-glide"><a href="battle-hud-action.html#a-spirit-turn-raises-its-gauge-on-a-glide">The gauge of a Spirit turn</a></li>
+    <li><a href="battle-hud-phases.html#a-retired-record-keeps-its-last-elapsed">Freed glide slots</a></li>
+          <li><a href="battle-hud-phases.html#the-steppers-return-holds-the-pad">Input during a glide</a></li>
+    <li><a href="battle-hud-phases.html#every-steps-glide">Every step's glide (the fifty-step table)</a></li>
+    <li id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass" data-doc-sub="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"><a href="battle-hud-phases.html#the-leaving-arm-stores-the-flow-byte-on-its-own-pass">Flow byte on leaving a step</a></li>
+    <li id="g-a-film-against-retail" data-doc-sub="a-film-against-retail"><a href="battle-hud-phases.html#a-film-against-retail">Comparison with a retail recording</a></li>
+    <li id="g-the-closing-glides-and-the-round-boundary" data-doc-sub="the-closing-glides-and-the-round-boundary"><a href="battle-hud-action.html#the-closing-glides-and-the-round-boundary">Closing glides at the round boundary</a></li>
   </ul>
 </section>
 
@@ -202,7 +202,7 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-hud.html">Battle HUD</a>
-    <a href="battle-hud-chrome.html#every-steps-glide">Table of all fifty steps</a>
+    <a href="battle-hud-phases.html#every-steps-glide">Table of all fifty steps</a>
     <a href="battle-command-flow.html">Battle command flow</a>
     <a href="battle-frame.html">Battle frame</a>
   </div>

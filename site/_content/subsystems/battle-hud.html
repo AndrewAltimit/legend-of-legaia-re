@@ -179,18 +179,18 @@
 
 <section class="doc-section" id="banners" data-doc="message-and-intro-banners">
   <h2>Messages</h2>
-  <p>Three elements show a line of text in a gold-bordered window with a blue marbled fill: the banner at the top, the bar at the bottom, and the labels with the enemies&rsquo; names at the start of a battle. The banner has a fixed size, whatever the length of the message, and uses the place of the name plaque. Seats, frames and records: <a href="battle-hud-tables.html#banners">messages in the tables page</a>.</p>
+  <p>Three elements show a line of text in a gold-bordered window with a blue marbled fill: the banner at the top, the bar at the bottom, and the labels with the enemies&rsquo; names at the start of a battle. The banner has a fixed size, whatever the length of the message, and uses the place of the name plaque. Seats, frames and records: <a href="battle-hud-windows.html#banners">messages in the tables page</a>.</p>
 </section>
 
 <section class="doc-section" id="windows" data-doc="the-battle-item-window-0x3c,the-battle-magic-window-0x46" data-doc-sub="the-battle-item-window-0x3c---packet-pinned">
   <h2>Item and magic windows</h2>
   <span id="magic-window"></span>
-  <p>Choosing <em>Item</em> opens a list on the right and a description window below left, with a pointing hand as the cursor. The magic window is the same frame with spells in it and two gold tabs, <code>Lv</code> and <code>MP</code>, for the level and the cost of the highlighted spell. The roster panels are up in both, so that the player can see who needs help. Rows, cursor and the target step: <a href="battle-hud-tables.html#windows">item window</a> and <a href="battle-hud-tables.html#magic-window">magic window</a>.</p>
+  <p>Choosing <em>Item</em> opens a list on the right and a description window below left, with a pointing hand as the cursor. The magic window is the same frame with spells in it and two gold tabs, <code>Lv</code> and <code>MP</code>, for the level and the cost of the highlighted spell. The roster panels are up in both, so that the player can see who needs help. Rows, cursor and the target step: <a href="battle-hud-windows.html#windows">item window</a> and <a href="battle-hud-windows.html#magic-window">magic window</a>.</p>
 </section>
 
 <section class="doc-section" id="arts-banner" data-doc="arts-announcement-banner-fun_801e2524--fun_801e2650">
   <h2>Arts banner</h2>
-  <p>As a party member begins a special Art, a word slides across the screen: <code>NEW ARTS!!</code>, <code>HYPER ARTS!!</code>, <code>MIRACLE ARTS!!</code> or <code>SUPER ARTS!!</code>. It is two pictures, the first word and a shared <code>ARTS!!</code>, that come in from both sides and meet. How the word is chosen and drawn: <a href="battle-hud-tables.html#arts-banner">Arts banner</a>.</p>
+  <p>As a party member begins a special Art, a word slides across the screen: <code>NEW ARTS!!</code>, <code>HYPER ARTS!!</code>, <code>MIRACLE ARTS!!</code> or <code>SUPER ARTS!!</code>. It is two pictures, the first word and a shared <code>ARTS!!</code>, that come in from both sides and meet. How the word is chosen and drawn: <a href="battle-hud-windows.html#arts-banner">Arts banner</a>.</p>
 </section>
 
 <section class="doc-section" id="phases" data-doc="-" data-doc-sub="the-per-phase-rule---what-the-sub-draw-script-builds">
@@ -212,7 +212,7 @@
     </tbody>
   </table>
   </div>
-  <p>During an action the panels return for a party-wide target, and the code of a spell can also raise them. Orb&rsquo;s heal does so to show the HP figures counting up. The step numbers behind each row are on the chrome page under <a href="battle-hud-chrome.html#the-per-phase-rule---what-the-sub-draw-script-builds">elements by phase</a>, and the openers of an action under <a href="battle-hud-chrome.html#action-phase-openers">action-phase openers</a>.</p>
+  <p>During an action the panels return for a party-wide target, and the code of a spell can also raise them. Orb&rsquo;s heal does so to show the HP figures counting up. The step numbers behind each row are on the chrome page under <a href="battle-hud-phases.html#the-per-phase-rule---what-the-sub-draw-script-builds">elements by phase</a>, and the openers of an action under <a href="battle-hud-action.html#action-phase-openers">action-phase openers</a>.</p>
 </section>
 
 <section class="doc-section" id="pipeline" data-doc="draw-pipeline">
@@ -452,9 +452,9 @@
     <li id="c-numbers-are-cells-names-are-glyphs" data-doc-sub="numbers-are-cells-names-are-glyphs"><a href="battle-hud-chrome.html#numbers-are-cells-names-are-glyphs">Numbers and names</a></li>
     <li id="c-the-status-element" data-doc-sub="the-status-element"><a href="battle-hud-chrome.html#the-status-element">Status element</a></li>
     <li id="c-the-command-chips" data-doc-sub="the-command-chips"><a href="battle-hud-chrome.html#the-command-chips">Command chips</a></li>
-    <li><a href="battle-hud-chrome.html#the-per-phase-rule---what-the-sub-draw-script-builds">Elements by phase</a></li>
-    <li id="c-action-phase-openers" data-doc-sub="action-phase-openers"><a href="battle-hud-chrome.html#action-phase-openers">Action-phase openers</a></li>
-    <li id="c-action-phase-records" data-doc-sub="action-phase-records"><a href="battle-hud-chrome.html#action-phase-records">Action-phase records</a></li>
+    <li><a href="battle-hud-phases.html#the-per-phase-rule---what-the-sub-draw-script-builds">Elements by phase</a></li>
+    <li id="c-action-phase-openers" data-doc-sub="action-phase-openers"><a href="battle-hud-action.html#action-phase-openers">Action-phase openers</a></li>
+    <li id="c-action-phase-records" data-doc-sub="action-phase-records"><a href="battle-hud-action.html#action-phase-records">Action-phase records</a></li>
     <li id="c-party-hp--mp-seed" data-doc-sub="party-hp--mp-seed"><a href="battle-hud-chrome.html#party-hp--mp-seed">Party HP / MP seed</a></li>
     <li id="c-the-target-select-plaque-record-0x29" data-doc-sub="the-target-select-plaque-record-0x29"><a href="battle-hud-chrome.html#the-target-select-plaque-record-0x29">Target-select plaque</a></li>
     <li id="c-enemy-target-strip" data-doc-sub="enemy-target-strip"><a href="battle-hud-chrome.html#enemy-target-strip">Enemy target strip</a></li>
@@ -479,23 +479,23 @@
     <li id="s-four-ids-are-not-on-this-sheet-at-all---they-are-the-save-slot-portraits" data-doc-sub="four-ids-are-not-on-this-sheet-at-all---they-are-the-save-slot-portraits"><a href="battle-hud-tables.html#four-ids-are-not-on-this-sheet-at-all---they-are-the-save-slot-portraits">Save-slot portrait ids</a></li>
   </ul>
   <ul class="bullets cols-2">
-    <li id="s-the-full-width-message-banner" data-doc-sub="the-full-width-message-banner"><a href="battle-hud-tables.html#the-full-width-message-banner">Full-width message banner</a></li>
-    <li id="s-the-bottom-message-bar-record-0x5b" data-doc-sub="the-bottom-message-bar-record-0x5b"><a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">Bottom message bar</a></li>
-    <li id="s-the-battle-intro-enemy-name-banner" data-doc-sub="the-battle-intro-enemy-name-banner"><a href="battle-hud-tables.html#the-battle-intro-enemy-name-banner">Intro enemy names</a></li>
+    <li id="s-the-full-width-message-banner" data-doc-sub="the-full-width-message-banner"><a href="battle-hud-windows.html#the-full-width-message-banner">Full-width message banner</a></li>
+    <li id="s-the-bottom-message-bar-record-0x5b" data-doc-sub="the-bottom-message-bar-record-0x5b"><a href="battle-hud-windows.html#the-bottom-message-bar-record-0x5b">Bottom message bar</a></li>
+    <li id="s-the-battle-intro-enemy-name-banner" data-doc-sub="the-battle-intro-enemy-name-banner"><a href="battle-hud-windows.html#the-battle-intro-enemy-name-banner">Intro enemy names</a></li>
   </ul>
   <ul class="bullets cols-2">
-    <li id="s-item-rows" data-doc-sub="item-rows"><a href="battle-hud-tables.html#item-rows">List rows</a></li>
-    <li id="s-item-cursor" data-doc-sub="item-cursor"><a href="battle-hud-tables.html#item-cursor">Cursor and description</a></li>
-    <li id="s-target-confirm-0x64" data-doc-sub="target-confirm-0x64"><a href="battle-hud-tables.html#target-confirm-0x64">Target confirm</a></li>
-    <li id="s-item-port" data-doc-sub="item-port"><a href="battle-hud-tables.html#item-port">In the port</a></li>
+    <li id="s-item-rows" data-doc-sub="item-rows"><a href="battle-hud-windows.html#item-rows">List rows</a></li>
+    <li id="s-item-cursor" data-doc-sub="item-cursor"><a href="battle-hud-windows.html#item-cursor">Cursor and description</a></li>
+    <li id="s-target-confirm-0x64" data-doc-sub="target-confirm-0x64"><a href="battle-hud-windows.html#target-confirm-0x64">Target confirm</a></li>
+    <li id="s-item-port" data-doc-sub="item-port"><a href="battle-hud-windows.html#item-port">In the port</a></li>
   </ul>
   <ul class="bullets cols-2">
-    <li id="s-magic-port" data-doc-sub="magic-port"><a href="battle-hud-tables.html#magic-port">In the port</a></li>
+    <li id="s-magic-port" data-doc-sub="magic-port"><a href="battle-hud-windows.html#magic-port">In the port</a></li>
   </ul>
   <ul class="bullets cols-2">
-    <li id="s-arts-banner-draw" data-doc-sub="arts-banner-draw"><a href="battle-hud-tables.html#arts-banner-draw">Drawing</a></li>
-    <li id="s-the-raiser" data-doc-sub="the-raiser"><a href="battle-hud-tables.html#the-raiser">Selecting the word</a></li>
-    <li id="s-arts-banner-port" data-doc-sub="arts-banner-port"><a href="battle-hud-tables.html#arts-banner-port">In the port</a></li>
+    <li id="s-arts-banner-draw" data-doc-sub="arts-banner-draw"><a href="battle-hud-windows.html#arts-banner-draw">Drawing</a></li>
+    <li id="s-the-raiser" data-doc-sub="the-raiser"><a href="battle-hud-windows.html#the-raiser">Selecting the word</a></li>
+    <li id="s-arts-banner-port" data-doc-sub="arts-banner-port"><a href="battle-hud-windows.html#arts-banner-port">In the port</a></li>
   </ul>
     </div>
   </details>
