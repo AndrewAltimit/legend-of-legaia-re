@@ -74,6 +74,8 @@
                      restatement below it. table.dg-has-alt switches a wide
                      table the same way. The alternate is a list, never a
                      multi-column table (four columns clip at 390px)
+     Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
+                     ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
@@ -601,6 +603,31 @@ body:has(> .app.no-chrome) { padding-top: 0; }
 .sidebar-nav .sidebar-group-items a.nav-child { padding-left: 1.75rem; }
 .sidebar-nav .sidebar-group-items a.nav-child::before { left: 0.9rem; }
 
+/* A subject's companion pages, folded under its row (layout.js openFamily). */
+.nav-row { display: flex; align-items: stretch; }
+.nav-row > a { flex: 1; min-width: 0; }
+.nav-more {
+  flex: none;
+  min-width: 2rem;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.nav-more:hover { color: var(--accent); background: var(--bg-card); }
+.nav-kids { margin: 0 0 0.35rem 1.3rem; border-left: 1px solid var(--border); }
+.nav-kids[hidden] { display: none; }
+.nav-kind {
+  padding: 0.3rem 0.5rem 0.05rem 0.7rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+.sidebar-nav .nav-kids a.nav-child { padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.88em; }
+.sidebar-nav .nav-kids a.nav-child::before { display: none; }
+
 .sidebar-foot {
   margin-top: auto;
   padding: 1rem 0.5rem 0;
@@ -756,10 +783,10 @@ body.nav-open { overflow: hidden; }
 }
 
 .page-header .lede {
-  color: var(--text-muted);
-  font-size: 1.0rem;
+  color: var(--text);
+  font-size: 1.06rem;
   max-width: var(--measure);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 section.doc-section {
@@ -1827,6 +1854,50 @@ kbd {
   font-size: 0.78rem;
   color: var(--text-dim);
 }
+
+/* The pages of one subject, grouped by use (layout.js buildSeriesBox). */
+.series-box {
+  margin: 0 0 1.2rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  font-size: 0.9rem;
+}
+.series-box .series-title { margin: 0 0 0.4rem; font-weight: 600; color: var(--text-bright); }
+.series-box dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; }
+.series-box dt { color: var(--text-muted); }
+.series-box dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; }
+.series-box dd > strong { color: var(--text-bright); font-weight: 600; }
+.page-header + .series-box + .toc-inline { margin-top: -0.4rem; }
+.content > .series-box:not(.page-header + .series-box) { margin-top: 2.5rem; }
+
+/* The same list as a closed box under the page header, for every width at
+   which the rail is hidden. Display is switched in the Responsive shell
+   section at the end of this file. */
+.toc-inline {
+  margin: 0 0 1.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+.toc-inline > summary {
+  cursor: pointer;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.toc-inline > summary:hover { color: var(--accent); }
+.toc-inline .toc-list {
+  border-left: 0;
+  padding: 0.2rem 0.5rem 0.7rem;
+  columns: 2 18rem;
+  column-gap: 1.5rem;
+}
+.toc-inline .toc-list li { break-inside: avoid; }
+.toc-inline .toc-list a { margin-left: 0; font-size: 0.88rem; }
+.toc-inline .toc-list a.h3 { font-size: 0.84rem; color: var(--text-muted); }
 
 /* ===================================================================
    Prev/next navigation footer
@@ -4117,25 +4188,32 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
    declaration ends up shadowed by a later unconditional one.
    =================================================================== */
 
-/* Tablet: the in-page TOC rail is the first thing to go. */
-@media (max-width: 1100px) {
+/* The in-page TOC rail is the first thing to go. Between the sidebar and the
+   rail the article column was 640px wide on a 1280px laptop, which shrank an
+   860-unit figure's 11px labels to 8px. Below 1400px the rail's column goes to
+   the article and the same list appears as a closed "On this page" box under
+   the page header (`.toc-inline`, built by layout.js). */
+.toc-inline { display: none; }
+@media (max-width: 1399px) {
   .zone-docs .app, .zone-docs .app.no-toc {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
   .toc-rail { display: none; }
+  .toc-inline { display: block; }
 }
 
 /* A prose page with a breakout (.prose-page) gives the TOC rail's column to
    the exhibit until the viewport can afford both: the breakout spans the
    grid cell, and with the rail in place that cell is no wider than the docs
    column below about 1560px - so the wide table the page exists for was
-   scrolling inside an 808px frame on a 1440px desktop. The headings stay
-   reachable through the sidebar and the page's own links. */
-@media (min-width: 1101px) and (max-width: 1679px) {
+   scrolling inside an 808px frame on a 1440px desktop. The inline contents
+   box stands in for the rail there too. */
+@media (min-width: 1400px) and (max-width: 1679px) {
   .zone-docs .app:has(> .content.prose-page) {
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   }
   .zone-docs .app:has(> .content.prose-page) > .toc-rail { display: none; }
+  .content.prose-page > .toc-inline { display: block; }
 }
 
 /* Phone / narrow tablet: the icon rail folds into the sidebar, and the
@@ -4338,6 +4416,14 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
    .dg-note        - muted caption line under a byte-map or table.
    On phones a figure.diagram scrolls inside its frame; .dg-fit opts out.
 
+   Label size: the SVG scales with its column, so a label's size on screen is
+   its size here times column / viewBox width. The docs column is about 860px
+   at a 1280px window, so draw at 760 to 860 units wide and take the default
+   sizes (13.5 for .dg-label, 12.5 for .dg-sub and .dg-edge-label): they come
+   out at 12px or more. Restating a smaller font-size inline is what makes a
+   label unreadable. Labels are in the body font; add .dg-code to one that is
+   a byte string or an address and has to line up.
+
    Theming: the dg-* classes read the --dg-* custom properties declared on
    the figure, which default to the site tokens - so a diagram follows the
    light / dark theme with no per-page work. Never write a literal colour in
@@ -4366,8 +4452,8 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
   width: 100%;
   height: auto;
   max-width: 100%;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-body);
+  font-size: 13.5px;
 }
 :is(figure.diagram, figure.pipeline) figcaption {
   margin-top: 0.6rem;
@@ -4383,11 +4469,12 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 :is(figure.diagram, figure.pipeline) .dg-node-ok     { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1; }
 :is(figure.diagram, figure.pipeline) .dg-group       { fill: none; stroke: var(--border); stroke-dasharray: 4 3; }
 :is(figure.diagram, figure.pipeline) .dg-label       { fill: var(--dg-ink); text-anchor: middle; }
-:is(figure.diagram, figure.pipeline) .dg-sub         { fill: var(--dg-ink-dim); text-anchor: middle; font-size: 11px; }
+:is(figure.diagram, figure.pipeline) .dg-sub         { fill: var(--dg-ink-dim); text-anchor: middle; font-size: 12.5px; }
 :is(figure.diagram, figure.pipeline) .dg-edge        { fill: none; stroke: var(--dg-accent); stroke-width: 1.5; }
 :is(figure.diagram, figure.pipeline) .dg-edge-dim    { fill: none; stroke: var(--text-dim); stroke-width: 1.2; stroke-dasharray: 4 3; }
-:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 11px; }
+:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 12.5px; }
 :is(figure.diagram, figure.pipeline) .dg-arrow path  { fill: var(--dg-accent); }
+:is(figure.diagram, figure.pipeline) .dg-code        { font-family: var(--font-mono); font-size: 0.92em; }
 /* Left-aligned label variants, for text that starts at a node's edge. */
 :is(figure.diagram, figure.pipeline) .dg-label.dg-start,
 :is(figure.diagram, figure.pipeline) .dg-sub.dg-start { text-anchor: start; }
@@ -4609,6 +4696,81 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 /* Muted one-line caption under a byte-map / table ("not to scale", units). */
 .dg-note { color: var(--text-dim); font-size: 0.8rem; margin: -0.75rem 0 1.25rem; }
 
+/* ---------- figure.timing-strip: what happens on which tick ----------
+   Lanes over a shared row of equal ticks (vsyncs, beats, passes). HTML, not
+   SVG, so its labels keep their size at every width and wrap inside a bar.
+
+     <figure class="diagram timing-strip" style="--ticks: 12">
+       <div class="ts-axis"><span class="ts-name">vsync</span>
+         <span style="--at:0">0</span><span style="--at:4">4</span></div>
+       <div class="ts-lane"><span class="ts-name">step 2</span>
+         <span class="ts-bar" style="--at:0; --len:2">2</span>
+         <span class="ts-mark" style="--at:6">passes</span></div>
+       <figcaption>...</figcaption>
+     </figure>
+
+   --at counts ticks from the left edge, --len is a width in ticks. Tint a bar
+   with .ts-accent, .ts-ok, .ts-warn or .ts-dim; .ts-mark is a flag planted on
+   one tick. Write the lane's outcome in the caption too: a reader who cannot
+   see the strip gets the text in lane order. Up to about 16 ticks fit a phone
+   if the bars hold a number; longer words want bars of three ticks or more. */
+.timing-strip { --ts-name: 9.5rem; }
+.timing-strip :is(.ts-axis, .ts-lane) {
+  display: grid;
+  grid-template-columns: var(--ts-name) repeat(var(--ticks), minmax(0, 1fr));
+  align-items: stretch;
+}
+.timing-strip .ts-name { grid-column: 1; grid-row: 1; align-self: center; padding-right: 0.8rem; font-size: 0.88rem; line-height: 1.35; color: var(--text); }
+.timing-strip .ts-axis { font-size: 0.8rem; color: var(--text-muted); }
+.timing-strip .ts-axis .ts-name { font-size: 0.8rem; color: var(--text-muted); }
+.timing-strip .ts-axis > :not(.ts-name) { grid-row: 1; grid-column: calc(var(--at) + 2); transform: translateX(-50%); justify-self: start; }
+.timing-strip .ts-lane { position: relative; padding: 0.35rem 0; border-top: 1px solid var(--border); }
+/* The tick lines sit behind the bars, over the tick columns only. */
+.timing-strip .ts-lane::before {
+  content: "";
+  grid-column: 2 / -1;
+  grid-row: 1;
+  margin: -0.35rem 0;
+  background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px calc(100% / var(--ticks)));
+}
+.timing-strip :is(.ts-bar, .ts-mark) {
+  grid-row: 1;
+  z-index: 1;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.timing-strip .ts-bar {
+  grid-column: calc(var(--at) + 2) / span var(--len);
+  min-width: 0;
+  margin-right: 2px;
+  padding: 0.3rem 0.25rem;
+  text-align: center;
+  color: var(--text-bright);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-radius: 3px;
+}
+.timing-strip .ts-bar.ts-accent { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-raised); border-color: var(--accent-line); }
+.timing-strip .ts-bar.ts-ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--bg-raised); border-color: var(--ok); }
+.timing-strip .ts-bar.ts-warn { background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--bg-raised); border-color: var(--warn); }
+.timing-strip .ts-bar.ts-dim { color: var(--text-muted); border-style: dashed; }
+.timing-strip .ts-mark {
+  grid-column: calc(var(--at) + 2) / -1;
+  align-self: center;
+  justify-self: start;
+  padding: 0.3rem 0 0.3rem 0.45rem;
+  border-left: 3px solid var(--ok);
+  color: var(--text-bright);
+}
+@media (max-width: 720px) {
+  /* The lane's name moves above its ticks. */
+  .timing-strip { --ts-name: 0px; }
+  .timing-strip .ts-lane { padding-top: 1.7rem; }
+  .timing-strip .ts-lane .ts-name { position: absolute; grid-area: auto; top: 0.25rem; left: 0; padding: 0; white-space: nowrap; }
+  .timing-strip .ts-axis .ts-name { display: none; }
+  .timing-strip .ts-axis { margin-left: 0.4rem; }
+}
+
 /* Tags never break mid-word inside narrow table cells. */
 td .tag, th .tag { white-space: nowrap; }
 .byte-map .bm-name { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
@@ -4618,7 +4780,7 @@ td .tag, th .tag { white-space: nowrap; }
    genuinely narrow opts out with .dg-fit. */
 @media (max-width: 720px) {
   :is(figure.diagram, figure.pipeline):not(.dg-fit) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  :is(figure.diagram, figure.pipeline):not(.dg-fit) > svg { min-width: 600px; }
+  :is(figure.diagram, figure.pipeline):not(.dg-fit) > svg { min-width: 760px; }
   :is(figure.diagram, figure.pipeline):not(.dg-fit) > figcaption { position: sticky; left: 0; max-width: calc(100vw - 4rem); }
 }
 
@@ -5231,7 +5393,11 @@ a.gl:hover { color: var(--accent-hi); text-decoration-style: solid; text-decorat
    layout above. */
 @media (min-width: 561px) {
   dl.kv { grid-template-columns: fit-content(12.5rem) 1fr; }
-  dl.kv > dt { min-width: 140px; overflow-wrap: break-word; }
+  /* `anywhere`, not `break-word`: the key is a grid item, and only `anywhere`
+     lets a file name longer than the column break instead of running over its
+     value. */
+  dl.kv > dt { min-width: 140px; overflow-wrap: anywhere; }
+  dl.kv > dt code { white-space: normal; }
 }
 
 /* ===================================================================

@@ -13,7 +13,7 @@ overrides.
 | Top bar | `.topbar` | Brand, zone tabs (Explore / Guides / Technical docs), search, disc chip, theme toggle, GitHub. |
 | Icon rail | `.rail` | The six top-level areas: Home, Play, Mods, Browse, Guides, Docs. |
 | Sidebar | `.sidebar` | The page list *within* the current zone. |
-| TOC rail | `.toc-rail` | Headings of the current docs page. |
+| TOC rail | `.toc-rail`, `.toc-inline` | Headings of the current docs page: a rail on a wide window, a closed box under the page header below 1400px. |
 
 The rail and the sidebar are **different destination sets**. The rail crosses
 zones; the sidebar lists pages inside one. Neither is a subset of the other, so
@@ -66,10 +66,32 @@ Three fields shape what a reader sees:
 Every long section is grouped, and the groups are not the sidebar's alone: a
 section's index page (`site/_content/<section>/index.html`) presents its cards
 under the same headings in the same order, and for the formats section so do
-`docs/formats/overview.md` and the formats table in `CLAUDE.md`. Moving a page
-between groups means moving it in each. Items inside a group run from overview
-to detail; a companion page (internals, a runbook, a sub-reference) is
-indented under the page it extends.
+`docs/formats/overview.md`. Moving a page between groups means moving it in
+each. Items inside a group run from overview to detail.
+
+A **companion page** is indented under the page it extends and carries a `kind`
+that says how it is meant to be used:
+
+| `kind` | Shown as | For |
+|---|---|---|
+| `more` | In depth | Explains one part of the subject; read after the main page. |
+| `ref` | Reference | Tables to look something up in. |
+| `notes` | Case notes | Measurements and findings about single cases. |
+
+List companions in that order. The shell does two things with them:
+
+- **The sidebar folds them.** The parent's row gets a button with the number of
+  companions (`openFamily()`), and the list opens when the reader is on one of
+  the subject's pages. Rows with `indent` and no `kind` stay visible, which is
+  what the guides use.
+- **Each page gets a series box** (`buildSeriesBox()`, `.series-box`): under the
+  header of a companion, at the foot of the subject's main page. It lists the
+  subject's pages by kind, so a page does not carry its own table of siblings.
+
+A companion's label is `<subject>: <topic>`. The full label shows wherever it
+stands alone (search, prev / next, breadcrumb); the fold and the series box drop
+the prefix. Name the topic by what the page holds, not by "internals" or "part 2",
+unless the page really is a mixed reference.
 
 The explore sidebar is built from `EXPLORE_GROUPS` rather than from `NAV`
 sections. A `'#Name'` entry in a group's `keys` is a subhead row there, the
@@ -137,6 +159,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
+| Timing strip | `figure.diagram.timing-strip` of `.ts-axis` and `.ts-lane`; `.ts-bar` (`--at`, `--len`) and `.ts-mark` | What happens on which vsync, beat or pass, one lane per thing that runs. HTML, so labels keep their size on a phone. |
 | Wipe slider | `figure.screenshot.wipe-compare` > `.wipe-stage`, with `js/wipe-compare.js` | A before / after divider over one video; the widescreen comparison. |
 
 The wipe slider masks one picture rather than syncing two: left of the
@@ -156,7 +179,7 @@ and render through the same rules. A card is itself the link, so it never
 contains one: a link nested in a link is closed early by the HTML parser and
 the card's remaining content lands outside it.
 
-Three of these carry a rule their class name does not state:
+Four of these carry a rule their class name does not state:
 
 - **A `dl.kv` key is an uppercase label, but a `<code>` in it is not.** The
   list uppercases its `dt`, which is right for `TOOL` or `OUTPUT` and wrong
@@ -164,6 +187,12 @@ Three of these carry a rule their class name does not state:
   stops at the code span. In a `dl.kv.stack` a `<code>` in the name is also
   an inline block, so a path moves to the next line whole; one longer than
   the line still breaks.
+- **A figure's label size is set by its width.** An SVG scales with the column,
+  so draw it 760 to 860 units wide and leave the text at the `.dg-label` /
+  `.dg-sub` sizes: the column is about 860px at a 1280px window, and the labels
+  come out at 12px or more. A smaller inline `font-size` or a 1000-unit
+  `viewBox` puts them under 11px. Labels are in the body font; `.dg-code` marks
+  one that is a byte string and has to line up.
 - **A phone alternate is a list.** The figure or table shows from 700px up
   and the `.dg-alt-narrow` block below it. Write the alternate as a `ul`,
   an `ol` or a `dl.kv.stack`: a four-column table as the alternate clips at
@@ -251,7 +280,10 @@ against the site sentence before adding a fragment.
 
 Three widths, each dropping one piece:
 
-- **≤1100px** - the TOC rail goes. Docs pages become sidebar + article.
+- **<1400px** - the TOC rail goes. Docs pages become sidebar + article, and the
+  same list appears as a closed "On this page" box under the header. With the
+  rail in place a 1280px window left the article 640px, and a figure drawn 860
+  units wide showed its labels at 8px.
 - **≤880px** - the icon rail goes and the sidebar becomes an off-canvas
   drawer. Content takes the full width. A hamburger appears in the top bar,
   `.sidebar-overlay` scrims the page, and the drawer opens on `.sidebar.open`.
@@ -444,7 +476,7 @@ A breakout spans its grid cell, and in the docs zone that cell sits between
 the sidebar and the TOC rail: at a 1440px viewport it is no wider than the
 docs column, so widening the page's `max-width` alone gives the exhibit
 nothing. A `.prose-page` therefore drops the TOC rail's column until the
-viewport is wide enough to hold both (the `Responsive shell` block, 1101px to
+viewport is wide enough to hold both (the `Responsive shell` block, 1400px to
 1679px), which is what lets a ten-column table sit unscrolled on a 1440px
 desktop.
 

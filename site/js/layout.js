@@ -144,85 +144,91 @@ const NAV = [
 
        Label rules: every label stands alone (it is also the search result and
        the prev / next text), so it names its subsystem. A companion page is
-       indented under its parent and labelled "<parent>: <topic>" - ": internals"
-       for the reference tables, ": capture notes" for the measurements. */
+       indented under its parent, labelled "<parent>: <topic>", and carries a
+       `kind` that says how it is meant to be used:
+         'more'  - explains one part in depth; read after the parent
+         'ref'   - tables to look something up in
+         'notes' - measurements and findings about single cases
+       Companions are listed in that order. The sidebar folds them under the
+       parent, and the series box on each page groups them by kind. */
     items: [
       { href: 'subsystems/index.html', text: 'Subsystems index', key: 'subsystems/index' },
       { heading: 'Startup and loading' },
       { href: 'subsystems/boot.html', text: 'Boot path', key: 'subsystems/boot' },
-      { href: 'subsystems/boot-internals.html', text: 'Boot path: internals', key: 'subsystems/boot-internals', indent: true },
+      { href: 'subsystems/boot-internals.html', text: 'Boot path: internals', key: 'subsystems/boot-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/asset-loader.html', text: 'Asset loader', key: 'subsystems/asset-loader' },
-      { href: 'subsystems/asset-loader-internals.html', text: 'Asset loader: internals', key: 'subsystems/asset-loader-internals', indent: true },
+      { href: 'subsystems/asset-loader-internals.html', text: 'Asset loader: internals', key: 'subsystems/asset-loader-internals', indent: true, kind: 'ref' },
       { heading: 'Field: towns and dungeons' },
       { href: 'subsystems/field-locomotion.html', text: 'Field locomotion', key: 'subsystems/field-locomotion' },
-      { href: 'subsystems/field-locomotion-internals.html', text: 'Field locomotion: internals', key: 'subsystems/field-locomotion-internals', indent: true },
+      { href: 'subsystems/field-locomotion-internals.html', text: 'Field locomotion: internals', key: 'subsystems/field-locomotion-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/field-ambient-fx.html', text: 'Field ambient effects', key: 'subsystems/field-ambient-fx' },
       { href: 'subsystems/tile-board.html', text: 'Tile-board grid mode', key: 'subsystems/tile-board' },
       { heading: 'Script engines' },
-      { href: 'subsystems/vm-inventory.html', text: 'VM inventory', key: 'subsystems/vm-inventory' },
+      { href: 'subsystems/vm-inventory.html', text: 'Inventory of interpreters', key: 'subsystems/vm-inventory' },
       { href: 'subsystems/script-vm.html', text: 'Field / event VM', key: 'subsystems/script-vm' },
-      { href: 'subsystems/script-vm-internals.html', text: 'Field VM: internals', key: 'subsystems/script-vm-internals', indent: true },
-      { href: 'subsystems/script-vm-dialogue.html', text: 'Field VM: dialogue', key: 'subsystems/script-vm-dialogue', indent: true },
-      { href: 'subsystems/script-vm-menuctrl.html', text: 'Field VM: op 0x4C', key: 'subsystems/script-vm-menuctrl', indent: true },
-      { href: 'subsystems/script-vm-opcodes.html', text: 'Field VM: opcodes', key: 'subsystems/script-vm-opcodes', indent: true },
-      { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true },
-      { href: 'subsystems/script-vm-flag-bank.html', text: 'Field VM: flag bank', key: 'subsystems/script-vm-flag-bank', indent: true },
-      { href: 'subsystems/script-vm-overlay-0897.html', text: 'Field VM: overlay 0897', key: 'subsystems/script-vm-overlay-0897', indent: true },
+      { href: 'subsystems/script-vm-dialogue.html', text: 'Field VM: dialogue', key: 'subsystems/script-vm-dialogue', indent: true, kind: 'more' },
+      { href: 'subsystems/script-vm-internals.html', text: 'Field VM: scheduling and contexts', key: 'subsystems/script-vm-internals', indent: true, kind: 'more' },
+      { href: 'subsystems/script-vm-flag-bank.html', text: 'Field VM: story flags', key: 'subsystems/script-vm-flag-bank', indent: true, kind: 'more' },
+      { href: 'subsystems/script-vm-opcodes.html', text: 'Field VM: opcodes 0x00-0x42', key: 'subsystems/script-vm-opcodes', indent: true, kind: 'ref' },
+      { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true, kind: 'ref' },
+      { href: 'subsystems/script-vm-menuctrl.html', text: 'Field VM: opcode 0x4C in full', key: 'subsystems/script-vm-menuctrl', indent: true, kind: 'ref' },
+      { href: 'subsystems/script-vm-overlay-0897.html', text: 'Field VM: support functions', key: 'subsystems/script-vm-overlay-0897', indent: true, kind: 'ref' },
       { href: 'subsystems/motion-vm.html', text: 'Motion VMs', key: 'subsystems/motion-vm' },
       { href: 'subsystems/move-vm.html', text: 'Move-table VM', key: 'subsystems/move-vm' },
-      { href: 'subsystems/move-vm-overlay-ext.html', text: 'Move VM: op 0x2F extension', key: 'subsystems/move-vm-overlay-ext', indent: true },
+      { href: 'subsystems/move-vm-overlay-ext.html', text: 'Move-table VM: opcode 0x2F', key: 'subsystems/move-vm-overlay-ext', indent: true, kind: 'ref' },
       { href: 'subsystems/actor-vm.html', text: 'Window-widget VM', key: 'subsystems/actor-vm' },
       { href: 'subsystems/effect-vm.html', text: 'Effect VM', key: 'subsystems/effect-vm' },
       { heading: 'Battle: rules' },
       { href: 'subsystems/battle.html', text: 'Battle overview', key: 'subsystems/battle' },
-      { href: 'subsystems/battle-internals.html', text: 'Battle: internals', key: 'subsystems/battle-internals', indent: true },
-      { href: 'subsystems/history-battle.html', text: 'Battle: capture notes', key: 'subsystems/history-battle', indent: true },
+      { href: 'subsystems/battle-internals.html', text: 'Battle: records and memory', key: 'subsystems/battle-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/history-battle.html', text: 'Battle: capture notes', key: 'subsystems/history-battle', indent: true, kind: 'notes' },
       { href: 'subsystems/battle-round-loop.html', text: 'Battle round loop', key: 'subsystems/battle-round-loop' },
       { href: 'subsystems/battle-command-flow.html', text: 'Battle command flow', key: 'subsystems/battle-command-flow' },
-      { href: 'subsystems/arts-command-gauge.html', text: 'Arts command gauge', key: 'subsystems/arts-command-gauge', indent: true },
+      { href: 'subsystems/arts-command-gauge.html', text: 'Arts command gauge', key: 'subsystems/arts-command-gauge' },
       { href: 'subsystems/battle-action.html', text: 'Battle action state machine', key: 'subsystems/battle-action' },
-      { href: 'subsystems/battle-action-internals.html', text: 'Battle action: internals', key: 'subsystems/battle-action-internals', indent: true },
-      { href: 'subsystems/battle-action-helpers.html', text: 'Battle action: helpers', key: 'subsystems/battle-action-helpers', indent: true },
-      { href: 'subsystems/battle-action-exit-gates.html', text: 'Battle action: exit gates', key: 'subsystems/battle-action-exit-gates', indent: true },
+      { href: 'subsystems/battle-action-exit-gates.html', text: 'Battle action: exit gates', key: 'subsystems/battle-action-exit-gates', indent: true, kind: 'more' },
+      { href: 'subsystems/battle-action-helpers.html', text: 'Battle action: helper routines', key: 'subsystems/battle-action-helpers', indent: true, kind: 'ref' },
+      { href: 'subsystems/battle-action-internals.html', text: 'Battle action: movement and hits', key: 'subsystems/battle-action-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/battle-action-queue.html', text: 'Battle action queue', key: 'subsystems/battle-action-queue' },
-      { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
-      { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
-      { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: internals', key: 'subsystems/cast-module-internals', indent: true },
-      { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true },
-      { href: 'subsystems/cast-module-routines.html', text: 'Cast modules: routines', key: 'subsystems/cast-module-routines', indent: true },
-      { href: 'subsystems/cast-module-case-notes.html', text: 'Cast modules: case notes', key: 'subsystems/cast-module-case-notes', indent: true },
-      { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: module notes', key: 'subsystems/cast-module-notes', indent: true },
-      { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: later summons', key: 'subsystems/cast-module-notes-later', indent: true },
-      { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: summons', key: 'subsystems/cast-module-summons', indent: true },
-      { href: 'subsystems/cast-module-enemy-casts.html', text: 'Cast modules: enemy casts', key: 'subsystems/cast-module-enemy-casts', indent: true },
-      { href: 'subsystems/cast-module-camera.html', text: 'Cast modules: camera', key: 'subsystems/cast-module-camera', indent: true },
-      { href: 'subsystems/cast-module-port.html', text: 'Cast modules: the port', key: 'subsystems/cast-module-port', indent: true },
       { href: 'subsystems/battle-formulas.html', text: 'Battle formulas', key: 'subsystems/battle-formulas' },
       { href: 'subsystems/level-up.html', text: 'Level-up', key: 'subsystems/level-up' },
+      { heading: 'Battle: spells and summons' },
+      { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
+      { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
+      { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true, kind: 'more' },
+      { href: 'subsystems/cast-module-camera.html', text: 'Cast modules: camera', key: 'subsystems/cast-module-camera', indent: true, kind: 'more' },
+      { href: 'subsystems/cast-module-port.html', text: 'Cast modules: in the port', key: 'subsystems/cast-module-port', indent: true, kind: 'more' },
+      { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: image layout and tick', key: 'subsystems/cast-module-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/cast-module-routines.html', text: 'Cast modules: routine catalogue', key: 'subsystems/cast-module-routines', indent: true, kind: 'ref' },
+      { href: 'subsystems/cast-module-case-notes.html', text: 'Cast modules: notes by topic', key: 'subsystems/cast-module-case-notes', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: Theeder to Swordie', key: 'subsystems/cast-module-notes', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: Aluru, Slippery, flute', key: 'subsystems/cast-module-notes-later', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: summon directors', key: 'subsystems/cast-module-summons', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-enemy-casts.html', text: 'Cast modules: enemy casts', key: 'subsystems/cast-module-enemy-casts', indent: true, kind: 'notes' },
       { heading: 'Battle: on screen' },
-      { href: 'subsystems/battle-frame.html', text: 'Battle frame overview', key: 'subsystems/battle-frame' },
+      { href: 'subsystems/battle-frame.html', text: 'Battle frame, step by step', key: 'subsystems/battle-frame' },
       { href: 'subsystems/battle-stage-camera.html', text: 'Battle stage and camera', key: 'subsystems/battle-stage-camera' },
-      { href: 'subsystems/battle-stage-camera-case-notes.html', text: 'Battle stage and camera: case notes', key: 'subsystems/battle-stage-camera-case-notes', indent: true },
-      { href: 'subsystems/battle-frame-cost.html', text: 'Battle frame cost', key: 'subsystems/battle-frame-cost', indent: true },
-      { href: 'subsystems/battle-frame-cost-case-notes.html', text: 'Battle frame cost: case notes', key: 'subsystems/battle-frame-cost-case-notes', indent: true },
+      { href: 'subsystems/battle-stage-camera-case-notes.html', text: 'Battle stage and camera: case notes', key: 'subsystems/battle-stage-camera-case-notes', indent: true, kind: 'notes' },
       { href: 'subsystems/battle-actor-rendering.html', text: 'Battle actor rendering', key: 'subsystems/battle-actor-rendering' },
       { href: 'subsystems/battle-hud.html', text: 'Battle HUD', key: 'subsystems/battle-hud' },
-      { href: 'subsystems/battle-hud-chrome.html', text: 'Battle HUD: screen chrome', key: 'subsystems/battle-hud-chrome', indent: true },
-      { href: 'subsystems/battle-hud-tables.html', text: 'Battle HUD: tables and windows', key: 'subsystems/battle-hud-tables', indent: true },
+      { href: 'subsystems/battle-hud-chrome.html', text: 'Battle HUD: plates and chips', key: 'subsystems/battle-hud-chrome', indent: true, kind: 'ref' },
+      { href: 'subsystems/battle-hud-tables.html', text: 'Battle HUD: tables and windows', key: 'subsystems/battle-hud-tables', indent: true, kind: 'ref' },
+      { href: 'subsystems/battle-frame-cost.html', text: 'Battle frame cost', key: 'subsystems/battle-frame-cost' },
+      { href: 'subsystems/battle-frame-cost-case-notes.html', text: 'Battle frame cost: case notes', key: 'subsystems/battle-frame-cost-case-notes', indent: true, kind: 'notes' },
       { heading: 'World map and cutscenes' },
       { href: 'subsystems/world-map.html', text: 'World map', key: 'subsystems/world-map' },
-      { href: 'subsystems/world-map-internals.html', text: 'World map: internals', key: 'subsystems/world-map-internals', indent: true },
-      { href: 'subsystems/world-map-case-notes.html', text: 'World map: case notes', key: 'subsystems/world-map-case-notes', indent: true },
-      { href: 'subsystems/history-world-map.html', text: 'World map: chapter-1 sweep', key: 'subsystems/history-world-map', indent: true },
+      { href: 'subsystems/world-map-internals.html', text: 'World map: internals', key: 'subsystems/world-map-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/world-map-case-notes.html', text: 'World map: case notes', key: 'subsystems/world-map-case-notes', indent: true, kind: 'notes' },
+      { href: 'subsystems/history-world-map.html', text: 'World map: chapter-1 entrances', key: 'subsystems/history-world-map', indent: true, kind: 'notes' },
       { href: 'subsystems/cutscene.html', text: 'Cutscenes and movies', key: 'subsystems/cutscene' },
-      { href: 'subsystems/cutscene-internals.html', text: 'Cutscenes: internals', key: 'subsystems/cutscene-internals', indent: true },
-      { href: 'subsystems/cutscene-case-notes.html', text: 'Cutscenes: case notes', key: 'subsystems/cutscene-case-notes', indent: true },
+      { href: 'subsystems/cutscene-internals.html', text: 'Cutscenes: internals', key: 'subsystems/cutscene-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/cutscene-case-notes.html', text: 'Cutscenes: case notes', key: 'subsystems/cutscene-case-notes', indent: true, kind: 'notes' },
       { heading: 'Menus and town services' },
       { href: 'subsystems/field-menu.html', text: 'Pause menu', key: 'subsystems/field-menu' },
-      { href: 'subsystems/field-menu-internals.html', text: 'Pause menu: internals', key: 'subsystems/field-menu-internals', indent: true },
+      { href: 'subsystems/field-menu-internals.html', text: 'Pause menu: internals', key: 'subsystems/field-menu-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/inventory.html', text: 'Inventory', key: 'subsystems/inventory' },
       { href: 'subsystems/save-screen.html', text: 'Save screen', key: 'subsystems/save-screen' },
-      { href: 'subsystems/save-screen-internals.html', text: 'Save screen: internals', key: 'subsystems/save-screen-internals', indent: true },
+      { href: 'subsystems/save-screen-internals.html', text: 'Save screen: internals', key: 'subsystems/save-screen-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/shop.html', text: 'Shop', key: 'subsystems/shop' },
       { href: 'subsystems/inn.html', text: 'Inn', key: 'subsystems/inn' },
       { heading: 'Minigames' },
@@ -233,23 +239,23 @@ const NAV = [
       { href: 'subsystems/minigame-muscle-dome.html', text: 'Muscle Dome', key: 'subsystems/minigame-muscle-dome' },
       { heading: 'Sound and picture' },
       { href: 'subsystems/renderer.html', text: 'Renderer', key: 'subsystems/renderer' },
-      { href: 'subsystems/renderer-internals.html', text: 'Renderer: internals', key: 'subsystems/renderer-internals', indent: true },
+      { href: 'subsystems/renderer-internals.html', text: 'Renderer: internals', key: 'subsystems/renderer-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/shading.html', text: 'Shading and palettes', key: 'subsystems/shading' },
       { href: 'subsystems/audio.html', text: 'Audio', key: 'subsystems/audio' },
-      { href: 'subsystems/audio-internals.html', text: 'Audio: internals', key: 'subsystems/audio-internals', indent: true },
-      { href: 'subsystems/audio-case-notes.html', text: 'Audio: case notes', key: 'subsystems/audio-case-notes', indent: true },
+      { href: 'subsystems/audio-internals.html', text: 'Audio: internals', key: 'subsystems/audio-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/audio-case-notes.html', text: 'Audio: case notes', key: 'subsystems/audio-case-notes', indent: true, kind: 'notes' },
       { heading: 'The port' },
-      { href: 'subsystems/engine.html', text: 'Engine reimplementation', key: 'subsystems/engine' },
-      { href: 'subsystems/engine-knobs.html', text: 'Engine: settings reference', key: 'subsystems/engine-knobs', indent: true },
-      { href: 'subsystems/engine-internals.html', text: 'Engine: crates', key: 'subsystems/engine-internals', indent: true },
-      { href: 'subsystems/engine-runtime.html', text: 'Engine: runtime', key: 'subsystems/engine-runtime', indent: true },
-      { href: 'subsystems/gameplay-tweaks.html', text: 'Gameplay tweaks', key: 'subsystems/gameplay-tweaks' },
-      { href: 'subsystems/expansion-modes.html', text: 'Expansion game modes', key: 'subsystems/expansion-modes' },
-      { href: 'subsystems/run-rules.html', text: 'Run rules', key: 'subsystems/run-rules' },
-      { href: 'subsystems/netplay.html', text: 'Netplay', key: 'subsystems/netplay' },
+      { href: 'subsystems/engine.html', text: 'The engine', key: 'subsystems/engine' },
+      { href: 'subsystems/engine-runtime.html', text: 'Engine: how a tick runs', key: 'subsystems/engine-runtime', indent: true, kind: 'more' },
+      { href: 'subsystems/engine-internals.html', text: 'Engine: crates and layering', key: 'subsystems/engine-internals', indent: true, kind: 'more' },
+      { href: 'subsystems/engine-knobs.html', text: 'Engine: settings reference', key: 'subsystems/engine-knobs', indent: true, kind: 'ref' },
       { href: 'subsystems/renderer-port.html', text: 'Port renderer (wgpu)', key: 'subsystems/renderer-port' },
-      { href: 'subsystems/renderer-port-case-notes.html', text: 'Port renderer: details', key: 'subsystems/renderer-port-case-notes', indent: true },
+      { href: 'subsystems/renderer-port-case-notes.html', text: 'Port renderer: pixel rules and cases', key: 'subsystems/renderer-port-case-notes', indent: true, kind: 'notes' },
       { href: 'subsystems/browser-host.html', text: 'Browser host', key: 'subsystems/browser-host' },
+      { href: 'subsystems/gameplay-tweaks.html', text: 'Gameplay tweaks', key: 'subsystems/gameplay-tweaks' },
+      { href: 'subsystems/run-rules.html', text: 'Run rules', key: 'subsystems/run-rules' },
+      { href: 'subsystems/expansion-modes.html', text: 'Expansion game modes', key: 'subsystems/expansion-modes' },
+      { href: 'subsystems/netplay.html', text: 'Netplay', key: 'subsystems/netplay' },
       { href: 'subsystems/vr-mode.html', text: 'VR mode (WebXR)', key: 'subsystems/vr-mode' },
       { href: 'subsystems/world-overview-viewer.html', text: 'World-overview viewer', key: 'subsystems/world-overview-viewer' },
     ],
@@ -276,8 +282,7 @@ const NAV = [
       { href: 'formats/asset-type.html', text: 'Asset type dispatcher', key: 'formats/asset-type' },
       { href: 'formats/asset-descriptor.html', text: 'Asset descriptor', key: 'formats/asset-descriptor' },
       { href: 'formats/pack.html', text: 'Pack format', key: 'formats/pack' },
-      { href: 'formats/tim-pack.html', text: 'TIM-pack reader', key: 'formats/tim-pack' },
-      { href: 'formats/field-pack.html', text: 'Field-pack (not a format)', key: 'formats/field-pack' },
+      { href: 'formats/tim-pack.html', text: 'TIM-pack reader', key: 'formats/tim-pack', indent: true, kind: 'more' },
       { heading: 'Scene and battle bundles' },
       { href: 'formats/scene-bundles.html', text: 'Scene bundles', key: 'formats/scene-bundles' },
       { href: 'formats/field-map.html', text: 'Field map (.MAP)', key: 'formats/field-map' },
@@ -288,7 +293,6 @@ const NAV = [
       { href: 'formats/str-fmv-table.html', text: 'FMV dispatch table', key: 'formats/str-fmv-table' },
       { href: 'formats/effect.html', text: 'Effect bundles', key: 'formats/effect' },
       { href: 'formats/summon-readef.html', text: 'Summon and readef slots', key: 'formats/summon-readef' },
-      { href: 'formats/navmesh.html', text: 'Not a navmesh: scratch buffer', key: 'formats/navmesh' },
       { heading: 'Textures and models' },
       { href: 'formats/tim.html', text: 'PSX TIM', key: 'formats/tim' },
       { href: 'formats/tmd.html', text: 'Legaia TMD', key: 'formats/tmd' },
@@ -298,7 +302,7 @@ const NAV = [
       { heading: 'Characters and animation' },
       { href: 'formats/character-mesh.html', text: 'Character meshes', key: 'formats/character-mesh' },
       { href: 'formats/battle-data-pack.html', text: 'Player battle files', key: 'formats/battle-data-pack' },
-      { href: 'formats/battle-data-pack-animations.html', text: 'Player battle files: animations', key: 'formats/battle-data-pack-animations', indent: true },
+      { href: 'formats/battle-data-pack-animations.html', text: 'Player battle files: animations', key: 'formats/battle-data-pack-animations', indent: true, kind: 'more' },
       { href: 'formats/anm.html', text: 'ANM animation', key: 'formats/anm' },
       { href: 'formats/mdt.html', text: 'MDT clip bank', key: 'formats/mdt' },
       { href: 'formats/monster-animation.html', text: 'Monster animation', key: 'formats/monster-animation' },
@@ -331,16 +335,19 @@ const NAV = [
       { href: 'formats/overlay-ptr-table.html', text: 'Overlay pointer tables', key: 'formats/overlay-ptr-table' },
       { href: 'formats/slot-b-module-layout.html', text: 'Slot-B module layout', key: 'formats/slot-b-module-layout' },
       { heading: "The port's own formats" },
-      { href: 'formats/expansion-pack.html', text: 'Expansion packs', key: 'formats/expansion-pack' },
-      { href: 'formats/expansion-pack-battle.html', text: 'Battles and progression', key: 'formats/expansion-pack-battle', indent: true },
-      { href: 'formats/expansion-pack-quests.html', text: 'Quests, dialogue, saves', key: 'formats/expansion-pack-quests', indent: true },
-      { href: 'formats/expansion-pack-cutscenes.html', text: 'Cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true },
-      { href: 'formats/expansion-pack-maps.html', text: 'Maps', key: 'formats/expansion-pack-maps', indent: true },
-      { href: 'formats/expansion-pack-map-dressing.html', text: 'Maps: dressing', key: 'formats/expansion-pack-map-dressing', indent: true },
-      { href: 'formats/expansion-pack-map-terrain.html', text: 'Maps: terrain and surroundings', key: 'formats/expansion-pack-map-terrain', indent: true },
-      { href: 'formats/expansion-pack-items.html', text: 'Items and shops', key: 'formats/expansion-pack-items', indent: true },
-      { href: 'formats/expansion-pack-arts.html', text: 'Arts and Seru', key: 'formats/expansion-pack-arts', indent: true },
-      { href: 'formats/expansion-pack-audio.html', text: 'Audio', key: 'formats/expansion-pack-audio', indent: true },
+      { href: 'formats/expansion-pack.html', text: 'Expansion pack format', key: 'formats/expansion-pack' },
+      { href: 'formats/expansion-pack-battle.html', text: 'Packs: battles and progression', key: 'formats/expansion-pack-battle', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-quests.html', text: 'Packs: quests and dialogue', key: 'formats/expansion-pack-quests', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-cutscenes.html', text: 'Packs: cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-maps.html', text: 'Packs: maps', key: 'formats/expansion-pack-maps', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-map-dressing.html', text: 'Packs: map dressing', key: 'formats/expansion-pack-map-dressing', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-map-terrain.html', text: 'Packs: map terrain', key: 'formats/expansion-pack-map-terrain', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-items.html', text: 'Packs: items and shops', key: 'formats/expansion-pack-items', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-arts.html', text: 'Packs: arts and Seru', key: 'formats/expansion-pack-arts', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-audio.html', text: 'Packs: audio', key: 'formats/expansion-pack-audio', indent: true, kind: 'more' },
+      { heading: 'Names that are not formats' },
+      { href: 'formats/field-pack.html', text: 'Field-pack: a chunk header', key: 'formats/field-pack' },
+      { href: 'formats/navmesh.html', text: 'Navmesh: a scratch buffer', key: 'formats/navmesh' },
     ],
   },
   {
@@ -352,68 +359,73 @@ const NAV = [
        in-browser tools are explore pages and live in the rail. */
     items: [
       { href: 'tooling/index.html', text: 'Tooling index', key: 'tooling/index' },
-      { heading: 'Patch a disc' },
-      { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals' },
-      { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas' },
-      { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations' },
-      { href: 'writeups/disc-patching/index.html', text: 'Patching a sealed disc', key: 'writeups/disc-patching/index' },
-      { href: 'writeups/disc-patching/a-static-tables.html', text: 'Tier A: static tables', key: 'writeups/disc-patching/a-static-tables' },
-      { href: 'writeups/disc-patching/b-lzs-slots.html', text: 'Tier B: editing inside LZS', key: 'writeups/disc-patching/b-lzs-slots' },
-      { href: 'writeups/disc-patching/c-field-vm-operands.html', text: 'Tier C: field-VM bytecode', key: 'writeups/disc-patching/c-field-vm-operands' },
-      { href: 'writeups/disc-patching/d-man-relocation.html', text: 'Tier D: MAN relocation', key: 'writeups/disc-patching/d-man-relocation' },
-      { href: 'writeups/disc-patching/e-rodata-gap-code.html', text: 'Tier E: rodata-gap code', key: 'writeups/disc-patching/e-rodata-gap-code' },
-      { href: 'writeups/disc-patching/f-overlay-dead-region.html', text: 'Tier F: overlay dead region', key: 'writeups/disc-patching/f-overlay-dead-region' },
-      { href: 'writeups/disc-patching/g-ram-payload-carrier.html', text: 'Tier G: RAM-patch carrier', key: 'writeups/disc-patching/g-ram-payload-carrier' },
-      { heading: 'Dig in Ghidra' },
+      { heading: 'Read the code' },
       { href: 'tooling/ghidra.html', text: 'Ghidra in Docker', key: 'tooling/ghidra' },
       { href: 'tooling/static-overlay-pipeline.html', text: 'Static overlay pipeline', key: 'tooling/static-overlay-pipeline' },
       { href: 'tooling/address-reference-scan.html', text: 'Address-reference scan', key: 'tooling/address-reference-scan' },
-      { heading: 'Capture the emulator' },
+      { heading: 'Record the original game' },
       { href: 'tooling/overlay-capture.html', text: 'Overlay capture', key: 'tooling/overlay-capture' },
       { href: 'tooling/mednafen-automation.html', text: 'Mednafen automation', key: 'tooling/mednafen-automation' },
       { href: 'tooling/pcsx-redux-automation.html', text: 'PCSX-Redux automation', key: 'tooling/pcsx-redux-automation' },
-      { href: 'tooling/spine-flag-writers-capture.html', text: 'Spine flag-writers capture', key: 'tooling/spine-flag-writers-capture', indent: true },
-      { href: 'tooling/playthrough-coverage.html', text: 'Playthrough coverage', key: 'tooling/playthrough-coverage', indent: true },
-      { heading: 'Measure the port' },
+      { href: 'tooling/spine-flag-writers-capture.html', text: 'Example: story-flag writers', key: 'tooling/spine-flag-writers-capture', indent: true, kind: 'notes' },
+      { href: 'tooling/playthrough-coverage.html', text: 'Playthrough coverage', key: 'tooling/playthrough-coverage' },
+      { heading: 'Patch a disc' },
+      { href: 'writeups/disc-patching/index.html', text: 'Patching a sealed disc', key: 'writeups/disc-patching/index' },
+      { href: 'writeups/disc-patching/a-static-tables.html', text: 'Tier A: static tables', key: 'writeups/disc-patching/a-static-tables', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/b-lzs-slots.html', text: 'Tier B: editing inside LZS', key: 'writeups/disc-patching/b-lzs-slots', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/c-field-vm-operands.html', text: 'Tier C: field-VM bytecode', key: 'writeups/disc-patching/c-field-vm-operands', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/d-man-relocation.html', text: 'Tier D: MAN relocation', key: 'writeups/disc-patching/d-man-relocation', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/e-rodata-gap-code.html', text: 'Tier E: rodata-gap code', key: 'writeups/disc-patching/e-rodata-gap-code', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/f-overlay-dead-region.html', text: 'Tier F: overlay dead region', key: 'writeups/disc-patching/f-overlay-dead-region', indent: true, kind: 'more' },
+      { href: 'writeups/disc-patching/g-ram-payload-carrier.html', text: 'Tier G: RAM-patch carrier', key: 'writeups/disc-patching/g-ram-payload-carrier', indent: true, kind: 'more' },
+      { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals' },
+      { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas' },
+      { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations' },
+      { heading: 'Measuring: start here' },
       { href: 'tooling/measuring-parity.html', text: 'Measuring against retail', key: 'tooling/measuring-parity' },
       { href: 'tooling/verification-ladder.html', text: 'The verification ladder', key: 'tooling/verification-ladder' },
-      { href: 'tooling/ratchet-integrity.html', text: 'Ratchet integrity', key: 'tooling/ratchet-integrity', indent: true },
-      { href: 'tooling/pixel-reasons.html', text: 'Pixel reasons', key: 'tooling/pixel-reasons', indent: true },
-      { href: 'tooling/score-distribution.html', text: 'Score distribution', key: 'tooling/score-distribution', indent: true },
+      { href: 'tooling/score-distribution.html', text: 'Score distribution', key: 'tooling/score-distribution' },
+      { href: 'tooling/pixel-reasons.html', text: 'Pixel reasons', key: 'tooling/pixel-reasons' },
+      { heading: 'Measuring: what is covered' },
       { href: 'tooling/port-catalog.html', text: 'Port catalog', key: 'tooling/port-catalog' },
-      { href: 'tooling/port-provenance.html', text: 'Port provenance', key: 'tooling/port-provenance', indent: true },
-      { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census', indent: true },
-      { href: 'tooling/execution-census.html', text: 'Execution census', key: 'tooling/execution-census', indent: true },
+      { href: 'tooling/port-provenance.html', text: 'Port provenance', key: 'tooling/port-provenance' },
+      { href: 'tooling/execution-census.html', text: 'Execution census', key: 'tooling/execution-census' },
       { href: 'tooling/disc-coverage.html', text: 'Disc coverage', key: 'tooling/disc-coverage' },
-      { href: 'tooling/byte-accounting.html', text: 'Byte accounting', key: 'tooling/byte-accounting', indent: true },
-      { href: 'tooling/recomp-differential.html', text: 'Recomp differential', key: 'tooling/recomp-differential' },
+      { href: 'tooling/byte-accounting.html', text: 'Byte accounting', key: 'tooling/byte-accounting' },
+      { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census' },
+      { href: 'tooling/capture-coverage.html', text: 'Capture coverage', key: 'tooling/capture-coverage' },
+      { heading: 'Measuring: one routine' },
       { href: 'tooling/retail-kernel-differential.html', text: 'Retail kernel differential', key: 'tooling/retail-kernel-differential' },
-      { href: 'tooling/retail-kernel-differential-findings.html', text: 'Differential: battle', key: 'tooling/retail-kernel-differential-findings', indent: true },
-      { href: 'tooling/retail-kernel-differential-findings-field.html', text: 'Differential: field and system', key: 'tooling/retail-kernel-differential-findings-field', indent: true },
-      { href: 'tooling/retail-kernel-differential-cast-walks.html', text: 'Differential: cast walks', key: 'tooling/retail-kernel-differential-cast-walks', indent: true },
-      { href: 'tooling/retail-kernel-differential-frame-steps.html', text: 'Differential: frame steps', key: 'tooling/retail-kernel-differential-frame-steps', indent: true },
-      { href: 'tooling/determinism-replay.html', text: 'Determinism replay', key: 'tooling/determinism-replay' },
+      { href: 'tooling/retail-kernel-differential-findings.html', text: 'Differential: battle and minigames', key: 'tooling/retail-kernel-differential-findings', indent: true, kind: 'notes' },
+      { href: 'tooling/retail-kernel-differential-findings-field.html', text: 'Differential: field and system', key: 'tooling/retail-kernel-differential-findings-field', indent: true, kind: 'notes' },
+      { href: 'tooling/retail-kernel-differential-cast-walks.html', text: 'Differential: whole casts', key: 'tooling/retail-kernel-differential-cast-walks', indent: true, kind: 'notes' },
+      { href: 'tooling/retail-kernel-differential-frame-steps.html', text: 'Differential: frame steps', key: 'tooling/retail-kernel-differential-frame-steps', indent: true, kind: 'notes' },
+      { heading: 'Measuring: one moment' },
       { href: 'tooling/retail-compare.html', text: 'Retail comparison corpus', key: 'tooling/retail-compare' },
-      { href: 'tooling/retail-compare-reference.html', text: 'Corpus: reference', key: 'tooling/retail-compare-reference', indent: true },
-      { href: 'tooling/retail-compare-seeding.html', text: 'Corpus: seeding and state kinds', key: 'tooling/retail-compare-seeding', indent: true },
-      { href: 'tooling/retail-compare-battle-seed.html', text: 'Corpus: battle captures', key: 'tooling/retail-compare-battle-seed', indent: true },
-      { href: 'tooling/retail-compare-battle-drive.html', text: 'Corpus: battle drive', key: 'tooling/retail-compare-battle-drive', indent: true },
-      { href: 'tooling/retail-compare-image.html', text: 'Corpus: image instruments', key: 'tooling/retail-compare-image', indent: true },
-      { href: 'tooling/retail-compare-divergence.html', text: 'Corpus: divergence shapes', key: 'tooling/retail-compare-divergence', indent: true },
-      { href: 'tooling/retail-compare-case-notes.html', text: 'Corpus: case notes', key: 'tooling/retail-compare-case-notes', indent: true },
-      { href: 'tooling/cast-sequence-oracle.html', text: 'Cast-sequence oracle', key: 'tooling/cast-sequence-oracle', indent: true },
-      { href: 'tooling/walk-film.html', text: 'Field walk film', key: 'tooling/walk-film', indent: true },
-      { href: 'tooling/minigame-film.html', text: 'Minigame film', key: 'tooling/minigame-film', indent: true },
-      { href: 'tooling/gate-replay.html', text: 'Gate replay', key: 'tooling/gate-replay', indent: true },
-      { href: 'tooling/free-run.html', text: 'Free-running comparison', key: 'tooling/free-run', indent: true },
-      { href: 'tooling/capture-coverage.html', text: 'Capture coverage', key: 'tooling/capture-coverage', indent: true },
-      { href: 'tooling/full-game-ladder.html', text: 'Full-game ladder', key: 'tooling/full-game-ladder' },
-      { href: 'tooling/soak-harness.html', text: 'Soak harness', key: 'tooling/soak-harness' },
-      { href: 'tooling/frame-bench.html', text: 'Frame benchmark', key: 'tooling/frame-bench' },
+      { href: 'tooling/retail-compare-seeding.html', text: 'Corpus: from save state to session', key: 'tooling/retail-compare-seeding', indent: true, kind: 'more' },
+      { href: 'tooling/retail-compare-battle-seed.html', text: 'Corpus: battle captures', key: 'tooling/retail-compare-battle-seed', indent: true, kind: 'more' },
+      { href: 'tooling/retail-compare-battle-drive.html', text: 'Corpus: replaying to the moment', key: 'tooling/retail-compare-battle-drive', indent: true, kind: 'more' },
+      { href: 'tooling/retail-compare-image.html', text: 'Corpus: comparing the picture', key: 'tooling/retail-compare-image', indent: true, kind: 'more' },
+      { href: 'tooling/retail-compare-reference.html', text: 'Corpus: commands and channels', key: 'tooling/retail-compare-reference', indent: true, kind: 'ref' },
+      { href: 'tooling/retail-compare-divergence.html', text: 'Corpus: causes of low scores', key: 'tooling/retail-compare-divergence', indent: true, kind: 'notes' },
+      { href: 'tooling/retail-compare-case-notes.html', text: 'Corpus: case notes', key: 'tooling/retail-compare-case-notes', indent: true, kind: 'notes' },
+      { heading: 'Measuring: a stretch of play' },
+      { href: 'tooling/cast-sequence-oracle.html', text: 'Cast-sequence oracle', key: 'tooling/cast-sequence-oracle' },
+      { href: 'tooling/walk-film.html', text: 'Field walk film', key: 'tooling/walk-film' },
+      { href: 'tooling/minigame-film.html', text: 'Minigame film', key: 'tooling/minigame-film' },
+      { href: 'tooling/gate-replay.html', text: 'Gate replay', key: 'tooling/gate-replay' },
+      { href: 'tooling/free-run.html', text: 'Free-running comparison', key: 'tooling/free-run' },
+      { href: 'tooling/recomp-differential.html', text: 'Recomp differential', key: 'tooling/recomp-differential' },
+      { heading: 'Checking the port alone' },
+      { href: 'tooling/determinism-replay.html', text: 'Determinism replay', key: 'tooling/determinism-replay' },
       { href: 'tooling/frame-hash.html', text: 'Browser frame hash', key: 'tooling/frame-hash' },
       { href: 'tooling/host-drift.html', text: 'Host drift', key: 'tooling/host-drift' },
+      { href: 'tooling/full-game-ladder.html', text: 'Full-game ladder', key: 'tooling/full-game-ladder' },
+      { href: 'tooling/soak-harness.html', text: 'Soak harness', key: 'tooling/soak-harness' },
+      { heading: 'Upkeep and releases' },
+      { href: 'tooling/ratchet-integrity.html', text: 'Ratchet integrity', key: 'tooling/ratchet-integrity' },
+      { href: 'tooling/frame-bench.html', text: 'Frame benchmark', key: 'tooling/frame-bench' },
       { href: 'tooling/build-and-test-speed.html', text: 'Build and test speed', key: 'tooling/build-and-test-speed' },
-      { heading: 'Ship a release' },
       { href: 'tooling/releases.html', text: 'Tagged releases', key: 'tooling/releases' },
     ],
   },
@@ -433,9 +445,9 @@ const NAV = [
       { href: 'reference/cheats.html', text: 'Cheat databases', key: 'reference/cheats' },
       { href: 'reference/scene-names.html', text: 'Scene names', key: 'reference/scene-names' },
       { heading: 'State of the research' },
-      { href: 'reference/open-rev-eng-threads.html', text: 'Open RE threads', key: 'reference/open-rev-eng-threads' },
-      { href: 'reference/re-settled-threads.html', text: 'Settled RE threads', key: 'reference/re-settled-threads' },
-      { href: 'reference/re-do-not-re-walk.html', text: 'Do not re-walk', key: 'reference/re-do-not-re-walk' },
+      { href: 'reference/open-rev-eng-threads.html', text: 'Open questions', key: 'reference/open-rev-eng-threads' },
+      { href: 'reference/re-settled-threads.html', text: 'Settled questions', key: 'reference/re-settled-threads' },
+      { href: 'reference/re-do-not-re-walk.html', text: 'Falsified readings', key: 'reference/re-do-not-re-walk' },
     ],
   },
   /* ----- Explore zone: the interactive pages (grouped by EXPLORE_GROUPS) ----- */
@@ -636,7 +648,10 @@ function buildSidebar(active, depth, zone) {
        the next heading sit in one .sidebar-group, so CSS can draw the group
        as a tree branch (guide rail down the left of its items). */
     let parent = nav;
+    /* The companions of the last unindented row: { row, item, list } */
+    let family = null;
     for (const item of section.items) {
+      if (!item.indent) family = null;
       if (item.heading) {
         /* A group subhead inside a long section - not a link, not a page. */
         const group = document.createElement('div');
@@ -658,7 +673,24 @@ function buildSidebar(active, depth, zone) {
       a.dataset.key = item.key;
       if (item.key === active) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
       if (item.indent) a.classList.add('nav-child');
-      parent.appendChild(a);
+      if (item.kind && family) {
+        if (!family.list) openFamily(family, section, active);
+        if (family.kind !== item.kind) {
+          const k = document.createElement('div');
+          k.className = 'nav-kind';
+          k.textContent = KIND_TITLES[item.kind];
+          family.list.appendChild(k);
+          family.kind = item.kind;
+        }
+        /* Under its subject the row drops the prefix; the full name stays the
+           label everywhere it stands alone (search, prev / next, breadcrumb). */
+        const own = shortLabel(item);
+        a.textContent = own.charAt(0).toUpperCase() + own.slice(1);
+        family.list.appendChild(a);
+      } else {
+        parent.appendChild(a);
+      }
+      if (!item.indent) family = { row: a, item };
       if (item.key === active && parent !== nav) parent.parentNode.classList.add('has-active');
     }
     sec.appendChild(nav);
@@ -686,6 +718,105 @@ function buildSidebar(active, depth, zone) {
   list.appendChild(foot);
 
   return sidebar;
+}
+
+/* What a companion page is for (NAV `kind`), as the reader sees it. */
+const KIND_TITLES = { more: 'In depth', ref: 'Reference', notes: 'Case notes' };
+
+/* "Cast modules: damage" -> "damage", for a list already headed by the subject.
+   "Tier A: static tables" keeps its prefix: that one is an order, not a subject. */
+function shortLabel(item) { return /^Tier /.test(item.text) ? item.text : item.text.replace(/^[^:]+: /, ''); }
+
+/* The pages of one subject: an unindented NAV row and the companions (rows
+   with a `kind`) under it. Null for a page that has none. */
+function familyOf(items, key) {
+  const at = items.findIndex(i => i.key === key);
+  if (at < 0) return null;
+  let head = at;
+  while (head > 0 && items[head].indent) head--;
+  const kids = [];
+  for (let i = head + 1; i < items.length && items[i].indent; i++) if (items[i].kind) kids.push(items[i]);
+  if (!kids.length || (at !== head && !items[at].kind)) return null;
+  return { parent: items[head], kids };
+}
+
+/* Fold a parent's companions behind a button on its row. Nearly half the
+   subsystem rows are companions, and with all of them listed a newcomer could
+   not see the subjects. Open when the reader is on one of the pages. */
+function openFamily(family, section, active) {
+  const fam = familyOf(section.items, family.item.key);
+  const open = family.item.key === active || fam.kids.some(k => k.key === active);
+  const row = document.createElement('div');
+  row.className = 'nav-row';
+  family.row.replaceWith(row);
+  row.appendChild(family.row);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'nav-more';
+  btn.textContent = '+' + fam.kids.length;
+  btn.setAttribute('aria-label', fam.kids.length + ' more pages: ' + family.item.text);
+  const list = document.createElement('div');
+  list.className = 'nav-kids';
+  const set = (on) => {
+    list.hidden = !on;
+    btn.setAttribute('aria-expanded', String(on));
+    btn.textContent = on ? '\u2212' : '+' + fam.kids.length;
+  };
+  set(open);
+  btn.addEventListener('click', () => set(list.hidden));
+  row.appendChild(btn);
+  row.after(list);
+  family.list = list;
+}
+
+/* ---------- Series box ----------
+ * A subject split over several pages needs each page to say which part it is.
+ * Built from NAV, so it cannot drift: a companion gets it under its header, the
+ * subject's main page at its foot. */
+function buildSeriesBox(active, depth) {
+  const content = document.querySelector('.content');
+  const header = content && content.querySelector('.page-header');
+  const section = readingSections().find(s => s.items.some(i => i.key === active));
+  const fam = section && familyOf(section.items, active);
+  if (!header || !fam) return;
+  const main = fam.parent.key === active;
+  const box = document.createElement('nav');
+  box.className = 'series-box';
+  box.setAttribute('aria-label', 'Pages on this subject');
+  const link = (item) => {
+    if (item.key === active) {
+      const b = document.createElement('strong');
+      b.setAttribute('aria-current', 'page');
+      b.textContent = short(item);
+      return b;
+    }
+    const a = document.createElement('a');
+    a.href = resolveHref(item.href, depth);
+    a.textContent = short(item);
+    return a;
+  };
+  /* Inside the box the subject is already named, so the prefix goes. */
+  const short = (item) => (item === fam.parent ? item.text : shortLabel(item));
+  const line = (title, items) => {
+    if (!items.length) return;
+    const dt = document.createElement('dt');
+    dt.textContent = title;
+    const dd = document.createElement('dd');
+    items.forEach((item) => dd.appendChild(link(item)));
+    list.append(dt, dd);
+  };
+  const list = document.createElement('dl');
+  if (!main) line('Start with', [fam.parent]);
+  for (const kind of Object.keys(KIND_TITLES)) line(KIND_TITLES[kind], fam.kids.filter(k => k.kind === kind));
+  if (main) {
+    const p = document.createElement('p');
+    p.className = 'series-title';
+    p.textContent = 'More on this subject';
+    box.appendChild(p);
+  }
+  box.appendChild(list);
+  if (main) content.appendChild(box);
+  else header.after(box);
 }
 
 /* ---------- Breadcrumb ----------
@@ -939,7 +1070,32 @@ function buildTocRail() {
   title.className = 'toc-title';
   title.textContent = 'On this page';
   rail.appendChild(title);
+  rail.appendChild(tocList(headings));
+  return rail;
+}
 
+/* The same list as a closed box under the page header. The stylesheet shows
+   it wherever the rail is hidden, so a phone or a 1280px laptop still has the
+   page's outline. */
+function buildTocInline() {
+  const content = document.querySelector('.content');
+  if (!content) return;
+  const header = content.querySelector('.page-header + .series-box') || content.querySelector('.page-header');
+  if (!header) return;
+  const headings = content.querySelectorAll('section.doc-section h2, section.doc-section h3');
+  if (headings.length < 4) return;
+  const box = document.createElement('details');
+  box.className = 'toc-inline';
+  const sum = document.createElement('summary');
+  sum.textContent = 'On this page';
+  box.appendChild(sum);
+  box.appendChild(tocList(headings));
+  /* Following a link closes the box, or the target lands under a long list. */
+  box.addEventListener('click', e => { if (e.target.closest('a')) box.open = false; });
+  header.after(box);
+}
+
+function tocList(headings) {
   const list = document.createElement('ul');
   list.className = 'toc-list';
 
@@ -953,9 +1109,7 @@ function buildTocRail() {
     li.appendChild(a);
     list.appendChild(li);
   });
-
-  rail.appendChild(list);
-  return rail;
+  return list;
 }
 
 /* ---------- Heading anchor links (clickable § on h2/h3/h4) ---------- */
@@ -1466,7 +1620,10 @@ function injectLayout(opts) {
   restoreSidebarScroll(sidebar);
   revealActiveRow(sidebar);
 
-  if (zone !== 'explore') syncBreadcrumb(active, depth);
+  if (zone !== 'explore') {
+    syncBreadcrumb(active, depth);
+    buildSeriesBox(active, depth);
+  }
   wrapWideTables();
   classifyTableColumns();
 
@@ -1476,6 +1633,7 @@ function injectLayout(opts) {
     const toc = buildTocRail();
     if (toc && app) app.appendChild(toc);
     else if (app) app.classList.add('no-toc');
+    buildTocInline();
   } else if (app) {
     app.classList.add('no-toc');
   }

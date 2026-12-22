@@ -4,23 +4,8 @@
   <p class="lede">Reference detail for the <a href="script-vm.html">field / event script VM</a>, the interpreter that runs a scene's event scripts. This page covers how the dispatcher decodes one instruction, how scripts are laid out in a scene's data, when each script runs inside a frame, which actor an instruction applies to, the layout of a script's state record, and the pitfalls of reading the decompiled code. Conversations have their own page, <a href="script-vm-dialogue.html">field dialogue</a>. The <a href="script-vm.html">overview</a> defines the terms used here.</p>
 </header>
 
-<section class="doc-section" id="where-this-page-sits">
-  <h2>Related pages</h2>
-  <p>The field VM is documented on several pages. The overview comes first; the others are reference.</p>
-  <ul class="bullets cols-2">
-    <li><a href="script-vm.html">Overview</a>: what the VM is and how a scene uses it</li>
-    <li><strong>Internals</strong> (this page): dispatch, scheduling, engagement, the context record, case notes, reading the dump</li>
-    <li><a href="script-vm-dialogue.html">Dialogue</a>: how a conversation starts, runs and ends</li>
-    <li><a href="script-vm-opcodes.html">Opcode reference</a>: every opcode and sub-op in full, and the branch encodings</li>
-    <li><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a>: the second half of the opcode reference, and the branch encodings</li>
-    <li><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a>: the sixteen sub-dispatchers of the largest opcode</li>
-    <li><a href="script-vm-flag-bank.html">The story-flag bank</a>: the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> route, the flag census and the per-scene flag families</li>
-    <li><a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a>: the command and sub-screen routines the opcodes call</li>
-  </ul>
-  <p>The sections below cover <a href="#dispatch-at-a-glance">one instruction</a>, <a href="#on-disc-form-the-scene-man---not-scene_event_scripts">where the bytes come from</a>, <a href="#per-frame-scheduling">when a script runs</a>, <a href="#engagement-and-the-system-script">engagement</a>, <a href="#which-context-an-op-runs-on">which actor an op applies to</a> and <a href="#context-struct">the context record</a>. Dialogue is on <a href="script-vm-dialogue.html#field-dialogue-has-no-opcode">its own page</a>. After them come the <a href="#opcode-table">opcode summary tables</a>, the <a href="#bgm-table">BGM id resolution</a>, the <a href="#helper-functions">leaf helpers</a>, <a href="#reading-the-dump">notes on reading the dump</a>, the <a href="#fmv-sites">FMV-trigger sweep</a> and <a href="#case-notes">case notes</a> on individual scenes.</p>
-</section>
-
 <section class="doc-section" id="at-a-glance">
+  <span id="where-this-page-sits"></span>
   <h2>At a glance</h2>
   <p>The field VM is the bytecode interpreter that runs a scene's scripts: one dispatcher routine reads an opcode byte and jumps to the code for it. The tables on this page use a few terms throughout:</p>
   <dl class="kv terms">
@@ -338,6 +323,25 @@ switch (*pbVar43 &amp; 0x7f) {
     <pre class="formula"><code>s * (ceil(N / s) - 1)</code></pre>
     <figcaption>The wait is <code>N</code> to within one game frame, and never more.</figcaption>
   </figure>
+  <figure class="diagram timing-strip" id="wait-timing" style="--ticks: 12">
+    <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:2">2</span><span style="--at:4">4</span><span style="--at:6">6</span><span style="--at:8">8</span><span style="--at:10">10</span></div>
+    <div class="ts-lane"><span class="ts-name">Frame step 2</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:2">2</span>
+      <span class="ts-bar ts-accent" style="--at:2; --len:2">4</span>
+      <span class="ts-bar ts-accent" style="--at:4; --len:2">6</span>
+      <span class="ts-mark" style="--at:6">8: runs on</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Frame step 3</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:3">3</span>
+      <span class="ts-bar ts-accent" style="--at:3; --len:3">6</span>
+      <span class="ts-mark" style="--at:6">9: runs on</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Frame step 4</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:4">4</span>
+      <span class="ts-mark" style="--at:4">8: runs on</span>
+    </div>
+    <figcaption>A wait of 8 at each frame step. A box is one game frame, and the number in it is the sum in <code>ctx[+0x54]</code> after that visit. The script runs on at the visit whose sum reaches 8: vsync 6 at step 2, vsync 6 at step 3 (the sum is then 9), and vsync 4 at step 4.</figcaption>
+  </figure>
   <p>An engine that steps a context every vsync credits the step on the vsyncs that are game frames and credits nothing between them (<a href="cutscene-internals.html#pacing">cutscenes: record pacing</a>).</p>
 
   <h3 id="one-pass-of-the-walk">Actor-list order</h3>
@@ -357,7 +361,7 @@ switch (*pbVar43 &amp; 0x7f) {
       <text class="dg-sub" x="175" y="99">handlers</text>
       <rect class="dg-node-accent" x="230" y="60" width="100" height="52" rx="4"/>
       <text class="dg-label" x="280" y="82">records</text>
-      <text class="dg-sub" x="280" y="99">new one included</text>
+      <text class="dg-sub" x="280" y="99">new one too</text>
       <rect class="dg-node-warn" x="340" y="60" width="96" height="52" rx="4"/>
       <text class="dg-label" x="388" y="82">submode</text>
       <text class="dg-sub" x="388" y="99">FUN_801F159C</text>

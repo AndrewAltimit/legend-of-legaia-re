@@ -13,14 +13,15 @@
     links.forEach(a => {
       const id = a.dataset.target;
       const el = id && document.getElementById(id);
-      if (el) map.set(el, a);
+      /* Two lists carry each heading: the rail and the inline contents box. */
+      if (el) map.set(el, (map.get(el) || []).concat(a));
     });
     if (!map.size) return;
     let active = null;
     const setActive = (a) => {
       if (active === a) return;
       links.forEach(l => l.classList.remove('active'));
-      if (a) a.classList.add('active');
+      if (a) a.forEach(l => l.classList.add('active'));
       active = a;
     };
     const visible = new Set();
