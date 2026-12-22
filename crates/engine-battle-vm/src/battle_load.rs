@@ -27,7 +27,14 @@
 //! The retail-faithful mode holds both (`WorldToggles::skip_load_holds` off);
 //! with the port's instant loads the fight opens at once.
 //!
-//! REF: FUN_800513F0, FUN_80046A20, FUN_80055B6C
+//! The drive is not done there. Behind the loader's pass the picture runs while
+//! `FUN_800520F0` walks its step byte `DAT_8007BD71` through the fight's sound
+//! banks and effect files, one read a step ([`BattleLoad::behind`],
+//! [`LoaderWalk`]). Only at the walk's end (`0xFF`) does it call the side-band
+//! applier (`jal 0x801F17F8` at `0x80052750`), so a turn picked before that
+//! waits for its slots.
+//!
+//! REF: FUN_800513F0, FUN_80046A20, FUN_80055B6C, FUN_800520F0
 
 use crate::battle_cd_drive as cd;
 
@@ -39,6 +46,18 @@ const MONSTER_BLOCK_SECTORS: u32 = 40;
 /// The sound index, PROT 0888.
 const SOUND_INDEX_LBA: u32 = PROT_LBA + 37_956;
 const SOUND_INDEX_SECTORS: u32 = 2;
+/// The monster voice archive, PROT 0891 (`monster.snd`).
+const MONSTER_SND_LBA: u32 = PROT_LBA + 38_042;
+/// The files every fight reads behind its monsters' banks, `(lba, sectors)`:
+/// PROT 0869 in two reads of at most `0x19000` bytes, PROT 0870, PROT 0871 and
+/// 0872 as one, PROT 0873.
+const WALK_FILES: [(u32, u32); 5] = [
+    (PROT_LBA + 36_814, 50),
+    (PROT_LBA + 36_864, 46),
+    (PROT_LBA + 36_910, 49),
+    (PROT_LBA + 36_959, 39),
+    (PROT_LBA + 36_998, 4),
+];
 /// Where the intro's phase 5 left the head: the battle overlay, PROT 0898.
 const BATTLE_OVERLAY_END_LBA: u32 = PROT_LBA + 47_227;
 
@@ -68,8 +87,52 @@ pub struct BattleLoad {
     pub species: Vec<u16>,
     /// The stage stream's place in `PROT.DAT` and its length, in sectors.
     pub stage: (u32, u32),
+    /// The monsters' banks in the voice archive, `(first sector, sectors)`,
+    /// in the order they load: the smallest id's, and the largest's behind it
+    /// where the formation mixes ids.
+    pub banks: Vec<(u32, u32)>,
     /// The drive takes time to seek (a console's, Mednafen's).
     pub seeking: bool,
+}
+
+/// The loader's step walk behind its pass: one read a step, issued on one pass
+/// and polled on every pass after it.
+///
+/// PORT: FUN_800520F0 (the odd steps' `FUN_8003DE7C(1)` poll and the step
+/// store, `0x800526C8..0x80052744`)
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LoaderWalk {
+    /// The reads still to land, in thousandths of a vsync.
+    reads: std::collections::VecDeque<u32>,
+    /// The tick of the pass that issued the first of them.
+    issued: Option<u64>,
+}
+
+impl LoaderWalk {
+    /// A walk over `reads`.
+    pub fn new(reads: Vec<u32>) -> Self {
+        Self {
+            reads: reads.into(),
+            issued: None,
+        }
+    }
+
+    /// The loader's step on the pass that opens on `now`. `false` on the pass
+    /// that stores the running byte `0xFF`: the applier runs from the next.
+    pub fn step(&mut self, now: u64) -> bool {
+        let Some(&read) = self.reads.front() else {
+            return false;
+        };
+        match self.issued {
+            None => self.issued = Some(now),
+            Some(at) if now.saturating_sub(at) * 1000 >= u64::from(read) => {
+                self.reads.pop_front();
+                self.issued = None;
+            }
+            Some(_) => {}
+        }
+        true
+    }
 }
 
 /// The two stretches of a battle's load no pass runs in, in vsyncs.
@@ -119,6 +182,27 @@ impl BattleLoad {
             loader: vsyncs(loader).saturating_sub(1),
         }
     }
+
+    /// The reads [`LoaderWalk`] steps through, in thousandths of a vsync: the
+    /// monsters' banks, then [`WALK_FILES`].
+    ///
+    /// PORT: FUN_800520F0 (steps `0` to `13`)
+    pub fn behind(&self) -> Vec<u32> {
+        let mut head = PROT_LBA + self.stage.0 + self.stage.1;
+        self.banks
+            .iter()
+            .map(|&(at, n)| (MONSTER_SND_LBA + at, n))
+            .chain(WALK_FILES)
+            .map(|(lba, sectors)| {
+                let from = std::mem::replace(&mut head, lba + sectors);
+                if self.seeking {
+                    cd::seeking_read_vsyncs_milli(from, lba, sectors)
+                } else {
+                    cd::pcsx_read_vsyncs_milli(sectors)
+                }
+            })
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -140,7 +224,7 @@ mod tests {
                 party,
                 species: (1..=species).collect(),
                 stage: (14_079, stage),
-                seeking: false,
+                ..Default::default()
             }
             .holds();
             assert_eq!(h.opening, 37);
@@ -150,5 +234,24 @@ mod tests {
                 h.loader + 1
             );
         }
+    }
+
+    /// `karisto_sol_pre_encounter` on PCSX-Redux: the walk's first read opens
+    /// on vsync `341`, its byte reaches `0xFF` on `543`, a pass every `3`
+    /// vsyncs up to the full opening counter (`457`) and `2` or `3` behind it.
+    #[test]
+    fn the_walk_ends_where_retails_does() {
+        let mut walk = LoaderWalk::new(
+            BattleLoad {
+                banks: vec![(0, 16), (16, 17)],
+                ..Default::default()
+            }
+            .behind(),
+        );
+        let mut now = 341;
+        while walk.step(now) {
+            now += if now < 457 { 3 } else { 2 };
+        }
+        assert!((537..=549).contains(&now), "{now}");
     }
 }

@@ -232,6 +232,31 @@ The retail-faithful mode holds both (`legaia_engine_battle_vm::battle_load`,
 and the battle theme plays on over the black as retail's does. With the load pauses
 skipped, the default, the fight opens on the tick after the intro.
 
+<a id="reads-behind-the-opening"></a>
+### Reads behind the opening
+
+The drive is still busy when the picture comes up. `FUN_800520F0` runs once a pass and walks its step
+byte `DAT_8007BD71`: an even step issues a read, the odd step behind it polls `FUN_8003DE7C(1)`
+(`0x800526C8..0x80052744`).
+
+| Steps | Read | Sectors |
+|---|---|---|
+| `0` | the smallest monster id's voice bank (PROT 0891) | the bank's |
+| `2` | the largest id's, in a mixed formation | the bank's |
+| `2` or `4`, `6` | PROT 0869, the first read `0x19000` bytes | `50`, `46` |
+| `8` | PROT 0870 | `49` |
+| `10` | PROT 0871 and 0872 | `39` |
+| `12` | PROT 0873 | `4` |
+
+At the end the byte reads `0xFF`, and from the next pass the routine calls the side-band applier
+(`jal 0x801F17F8` at `0x80052750`). A turn picked earlier has its stage `ctx[+0x276]` up and its slots
+unread, so its action waits in state `0x0B`. On `karisto_sol_pre_encounter` the walk runs from vsync
+`341` to `543`, the pick is on `501` and the slots land by `615`.
+
+Port: `battle_load::LoaderWalk`, stepped by `World::tick_battle_pass_draw`, in the retail-faithful mode
+only. It is not modelled for a stage overlay (`_DAT_8007B64A` non-zero), whose module is one read more,
+or for the bank PROT 0875 that `DAT_8007BD11 == 4` selects. Grade `disassembly` + `capture`.
+
 <a id="the-transition-owns-the-whole-frame"></a>
 ## Frame ownership
 

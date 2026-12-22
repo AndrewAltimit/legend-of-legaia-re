@@ -1213,6 +1213,7 @@ impl World {
     /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
     fn step_sideband_passes(&mut self, now: u64) {
         let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let loading = self.battle.loader_walk.is_some();
         let base = self.battle_ctx.summon_frame_idx;
         // Over `5378` recorded passes under a read, every one the rule names
         // late ran late; a turn's seed keeps the plain count.
@@ -1230,7 +1231,12 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
-            if xa_busy {
+            if loading {
+                // The loader has not reached its call of the applier
+                // (`jal 0x801F17F8` at `0x80052750`).
+                st.request = now;
+                st.issue = None;
+            } else if xa_busy {
                 st.request = now;
                 st.issue = None;
                 if st.summon {

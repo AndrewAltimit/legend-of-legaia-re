@@ -64,6 +64,7 @@ impl World {
         self.battle.opening_first_step = None;
         self.battle.load_hold = 0;
         self.battle.loader_pass = None;
+        self.battle.loader_walk = None;
         let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;
@@ -115,13 +116,25 @@ impl World {
                 species.push(id);
             }
         }
-        let holds = battle_load::BattleLoad {
+        let index = self.tables.monster_snd_index.as_ref();
+        let banks = self
+            .battle_monster_sound_banks()
+            .into_iter()
+            .filter_map(|(_, bank)| {
+                use legaia_container_formats::vab_multi_bank::bank_read;
+                let read = bank_read(index?, u32::from(bank)).filter(|r| r.in_range)?;
+                Some((read.start_sector, read.sectors))
+            })
+            .collect();
+        let load = battle_load::BattleLoad {
             party: self.party.party_count,
             species,
             stage,
+            banks,
             seeking: self.toggles.battle_cd_timing != crate::world::CdTiming::PcsxRedux,
-        }
-        .holds();
+        };
+        let holds = load.holds();
+        self.battle.loader_walk = Some(battle_load::LoaderWalk::new(load.behind()));
         self.battle.load_hold = holds.opening;
         self.battle.loader_pass = Some((
             battle_cam_script::entry_stage_load_pass(first_step),
@@ -2746,6 +2759,10 @@ impl World {
             } else {
                 self.battle.load_hold = hold;
             }
+        } else if let Some(walk) = self.battle.loader_walk.as_mut()
+            && !walk.step(self.clock.display_frames)
+        {
+            self.battle.loader_walk = None;
         }
         self.seat_retail_rand_word();
         self.battle.pass_rand_in = self.rng_state;

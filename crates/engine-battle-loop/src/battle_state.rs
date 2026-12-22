@@ -1668,6 +1668,11 @@ pub struct BattleState {
     /// The sweep passes left up to the stage loader's, and the hold that pass
     /// takes.
     pub loader_pass: Option<(u8, u16)>,
+    /// The loader's reads behind its pass
+    /// (`legaia_engine_battle_vm::battle_load::LoaderWalk`), stepped once a
+    /// pass from the one after [`Self::loader_pass`] runs out. Up while they
+    /// run: the side-band applier waits for them. `None` with instant loads.
+    pub loader_walk: Option<legaia_engine_battle_vm::battle_load::LoaderWalk>,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -2620,6 +2625,7 @@ impl BattleState {
             opening_first_step: None,
             load_hold: 0,
             loader_pass: None,
+            loader_walk: None,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,
