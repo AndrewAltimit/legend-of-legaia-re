@@ -4,8 +4,22 @@
   <p class="lede">The <a href="../world-overview.html">world-overview page</a> lets you fly a camera over each of Legaia's three kingdom overworlds, assembled in your browser from a disc image you supply: terrain, landmarks, animated ocean, the walk view's distance haze and the story's Mist. This page is how the viewer rebuilds what the running game shows from disc bytes alone, with no emulator and no save state. What the retail engine does at runtime - the controller, the top-view toggle, the terrain emit mechanism - is on <a href="world-map.html">world map</a>.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>To do this</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>See which file each part of the picture comes from</td><td><a href="#overview">What the viewer has to rebuild</a></td></tr>
+      <tr><td>Place a tower, a tree or a mountain correctly</td><td><a href="#walk-placements">Landmarks and decorations</a></td></tr>
+      <tr><td>Animate the sea</td><td><a href="#ocean-tile">The ocean</a></td></tr>
+      <tr><td>Reproduce the distance haze or the Mist</td><td><a href="#haze">Haze</a>, <a href="#mist">the Mist</a></td></tr>
+      <tr><td>Export a continent as a 3D model</td><td><a href="#glb-export"><code>.glb</code> export</a></td></tr>
+      <tr><td>Know what is measured and what is a guess</td><td><a href="#how-we-know">How we know</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+<section class="doc-section" id="overview">
+  <h2>What the viewer has to rebuild</h2>
   <p>The overworld is the map the party walks across between towns. The game has three of them, one per kingdom (Drake, Sebucus, Karisto), and each has a scene block on the disc whose <em>kingdom bundle</em> is one entry of PROT, the disc's main archive of numbered entries. A few terms recur on this page:</p>
   <ul class="bullets">
     <li>The <strong>walk <code>.MAP</code></strong> is the kingdom's grid of cells. Each cell holds a floor height, flag bits (walkable, drawn) and a reference to an object record that can name a mesh to stamp there.</li>
@@ -14,20 +28,6 @@
     <li>A <strong>vsync</strong> is one display refresh, a sixtieth of a second.</li>
     <li>A <strong>save state</strong> is an emulator snapshot of the running game's memory.</li>
   </ul>
-  <dl class="kv">
-    <dt>Input</dt><dd>A disc image in the browser tab. Save-state captures only refine camera anchors and the script-placed actors</dd>
-    <dt>Kingdom bundles</dt><dd>PROT 0086 Drake / 0245 Sebucus / 0392 Karisto; the walk <code>.MAP</code> is the first entry of each scene block, with a fixed <code>0x12000</code>-byte footprint. In extraction numbering (the <code>NNNN</code> of <code>PROT/NNNN</code>) that entry is two below the block's CDNAME number, because CDNAME - the disc's table of named scene blocks - numbers entries in the raw table-of-contents space, which runs two ahead: <code>#define map01 85</code> puts Drake's map at extraction entry 83 and its bundle, three entries on, at 0086</dd>
-    <dt>Ocean</dt><dd>A static 4bpp tile (four bits per pixel, so each pixel is an index into 16 palette entries) at VRAM <code>(768, 256)</code> whose first 16 palette entries at row <code>(0, 506)</code> are rewritten from a 13-frame table</dd>
-    <dt>Haze</dt><dd>Retail's walk-view <a href="../reference/glossary.html#t-depth-cue">depth cue</a> (ground toward <code>0x100</code>, trees toward <code>0xD0</code>), measured from a virtual walk camera on the view centre</dd>
-    <dt>Mist</dt><dd>The kingdom MAN's fog-region table drawn through the field fog pool's rules: additive cloud sheets wherever an area's Mist has not lifted</dd>
-    <dt>Code</dt><dd><code>legaia_web_viewer::{build_walk_ground, build_walk_placements, world_mist, ocean, sentinel_placements, scene_export}</code>; <code>site/js/world-overview-app.js</code>, <code>world-overview-mist.js</code>, <code>webgl-tmd.js</code>, <code>webgl-math.js</code></dd>
-    <dt>Confidence</dt><dd>Heightfield, stamps and ocean: Confirmed against the engine and save-state VRAM. Haze and Mist follow retail's rules from the disassembly; the virtual walk camera and the Mist's whole-map spread are viewer conventions, as are the unplaced-mesh layout and global-pool placeholders</dd>
-    <dt>Used by</dt><dd><a href="../world-overview.html">World overview</a> &middot; <a href="vr-mode.html">VR mode</a> &middot; <a href="../viewer.html">Asset viewer</a> (full-map mode)</dd>
-  </dl>
-</section>
-
-<section class="doc-section" id="overview">
-  <h2>What the viewer has to rebuild</h2>
   <p>Retail leaves a lot to runtime code. Each kingdom's bundle ships a pack of landmark meshes (the "slot-1 TMDs"; TMD is the game's mesh format) that the scene's MAN only partly positions; the rest are placed by the field VM, the game's script interpreter. The ground itself is not stored as a mesh at all, and the water, the haze and the Mist are effects the running game computes. Six pieces close that gap:</p>
 
   <table class="data-table">
@@ -348,6 +348,20 @@
       <tr><td>Camera origin</td><td><code>_DAT_80089118</code> / <code>_DAT_80089120</code></td><td>Spawn anchor per kingdom</td><td><code>mednafen-state world-map-camera</code></td></tr>
     </tbody>
   </table>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>In the code, and how sure each part is</h2>
+  <dl class="kv">
+    <dt>Input</dt><dd>A disc image in the browser tab. Save-state captures only refine camera anchors and the script-placed actors</dd>
+    <dt>Kingdom bundles</dt><dd>PROT 0086 Drake / 0245 Sebucus / 0392 Karisto; the walk <code>.MAP</code> is the first entry of each scene block, with a fixed <code>0x12000</code>-byte footprint. In extraction numbering (the <code>NNNN</code> of <code>PROT/NNNN</code>) that entry is two below the block's CDNAME number, because CDNAME - the disc's table of named scene blocks - numbers entries in the raw table-of-contents space, which runs two ahead: <code>#define map01 85</code> puts Drake's map at extraction entry 83 and its bundle, three entries on, at 0086</dd>
+    <dt>Ocean</dt><dd>A static 4bpp tile (four bits per pixel, so each pixel is an index into 16 palette entries) at VRAM <code>(768, 256)</code> whose first 16 palette entries at row <code>(0, 506)</code> are rewritten from a 13-frame table</dd>
+    <dt>Haze</dt><dd>Retail's walk-view <a href="../reference/glossary.html#t-depth-cue">depth cue</a> (ground toward <code>0x100</code>, trees toward <code>0xD0</code>), measured from a virtual walk camera on the view centre</dd>
+    <dt>Mist</dt><dd>The kingdom MAN's fog-region table drawn through the field fog pool's rules: additive cloud sheets wherever an area's Mist has not lifted</dd>
+    <dt>Code</dt><dd><code>legaia_web_viewer::{build_walk_ground, build_walk_placements, world_mist, ocean, sentinel_placements, scene_export}</code>; <code>site/js/world-overview-app.js</code>, <code>world-overview-mist.js</code>, <code>webgl-tmd.js</code>, <code>webgl-math.js</code></dd>
+    <dt>Confidence</dt><dd>Heightfield, stamps and ocean: Confirmed against the engine and save-state VRAM. Haze and Mist follow retail's rules from the disassembly; the virtual walk camera and the Mist's whole-map spread are viewer conventions, as are the unplaced-mesh layout and global-pool placeholders</dd>
+    <dt>Used by</dt><dd><a href="../world-overview.html">World overview</a> &middot; <a href="vr-mode.html">VR mode</a> &middot; <a href="../viewer.html">Asset viewer</a> (full-map mode)</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">

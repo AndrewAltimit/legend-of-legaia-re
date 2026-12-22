@@ -4,17 +4,18 @@
   <p class="lede">This page describes how the Rust port draws a frame on a modern GPU: the passes of a frame, the PlayStation behaviour it reproduces, how it handles transparency and draw order, and the optional enhancements. The original game's renderer is on <a href="renderer.html">renderer</a>, and the colour of a single pixel is on <a href="shading.html">shading</a>. Implementation detail, measurements and individual scenes are on <a href="renderer-port-case-notes.html">port renderer details</a>.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>Summary</h2>
-  <dl class="kv">
-    <dt>Crate</dt><dd><code>legaia-engine-render</code>: winit + wgpu, a software VRAM page sampled in the fragment shader</dd>
-    <dt>Shared kernels</dt><dd><code>legaia-render-kernels</code> (GTE maths, screen primitives, VRAM capture, emitters, without wgpu), also linked by the browser host</dd>
-    <dt>Always on</dt><dd>Affine UVs, flat per-primitive texture page and palette, PSX texture modulation, semi-transparency</dd>
-    <dt>PSX mode</dt><dd><code>Renderer::set_psx_mode</code>, off by default: the GTE&rsquo;s whole units and register limits, vertex snap, 15-bit dither, the GPU&rsquo;s 5-bit blend arithmetic and <a href="#field-link-order">retail&rsquo;s draw order</a></dd>
-    <dt>Enhancements</dt><dd>Enhanced lighting, light shadows, camera-occlusion fade, volumetric fog, bloom and others; with all of them off the frame is the faithful one</dd>
-    <dt>Draw lists</dt><dd>Battle HUD, menus and text come from <code>engine-ui</code>, shared with the <a href="browser-host.html">browser host</a></dd>
-  </dl>
-</section>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>To do this</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>See the order in which a frame is drawn</td><td><a href="#frame">Passes of a frame</a></td></tr>
+      <tr><td>Know what is always like the original and what is a setting</td><td><a href="#psx">PlayStation behaviour</a>, <a href="#enhancements">enhancements</a></td></tr>
+      <tr><td>Fix a surface that is too bright, or blends wrongly</td><td><a href="#blend">Semi-transparency</a>, <a href="shading.html">shading</a></td></tr>
+      <tr><td>Fix two surfaces drawn in the wrong order</td><td><a href="#field-order">On the field</a>, <a href="#battle-link-order">in battle</a></td></tr>
+      <tr><td>Find the time a pass takes</td><td><a href="#profiler">Frame profiler</a></td></tr>
+    </tbody>
+  </table>
+  </div>
 
 <section class="doc-section" id="frame">
   <h2>Passes of a frame</h2>
@@ -108,15 +109,16 @@
   <p>A whole draw can also be made semi-transparent. Retail reads the top byte of an actor's colour word as primitive flags and combines them with every packet, so one byte can make the whole actor blend. The port carries that byte per draw.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Mode</th><th>Equation</th></tr></thead>
+    <thead><tr><th>Mode</th><th>Equation</th><th>Floor 100, light 80</th></tr></thead>
     <tbody>
-      <tr><td><code>0</code></td><td><code>0.5 * B + 0.5 * F</code></td></tr>
-      <tr><td><code>1</code></td><td><code>B + F</code> (additive)</td></tr>
-      <tr><td><code>2</code></td><td><code>B - F</code> (subtractive)</td></tr>
-      <tr><td><code>3</code></td><td><code>B + 0.25 * F</code></td></tr>
+      <tr><td><code>0</code></td><td><code>0.5 * B + 0.5 * F</code></td><td>90</td></tr>
+      <tr><td><code>1</code></td><td><code>B + F</code> (additive)</td><td>180</td></tr>
+      <tr><td><code>2</code></td><td><code>B - F</code> (subtractive)</td><td>20</td></tr>
+      <tr><td><code>3</code></td><td><code>B + 0.25 * F</code></td><td>120</td></tr>
     </tbody>
   </table>
   </div>
+  <p><code>B</code> is the colour already in the frame and <code>F</code> the colour of the primitive. The last column works one channel through: a floor of brightness 100 under a light of brightness 80, out of 255. Results are held between 0 and 255.</p>
   <h3 id="blend-order">Blend order</h3>
   <p>Blended primitives are sorted far to near across the whole frame, regardless of which mesh they belong to. The sort key is the mean depth of the primitive&rsquo;s corners, as in retail&rsquo;s ordering table. A quad uses the mean of its four corners, so its two triangles share one key. Primitives with equal keys are drawn in reverse order of submission, as in one bucket of the retail table.</p>
   <p>Opaque primitives at the same depth keep the first one drawn, on both hosts. In PSX mode, a battle and the overworld also follow the order in which retail links packets within one entry of the table. Because retail adds packets at the front, the first linked is drawn last and covers the others.</p>
@@ -236,6 +238,18 @@
   <h2>Frame profiler</h2>
   <p><code>LEGAIA_PROFILE=1</code> prints a rolling one-second timing breakdown from the native window: frame average and percentiles, draw counts, and the tick / pose / draw-list / encode / submit / present split. When it is off, every entry point returns on one cached flag. <code>scripts/ci/frame-bench.py</code> and <code>frame-bench-web.mjs</code> run it, and the browser's own counters, over a fixed scene set (<a href="../tooling/frame-bench.html">frame benchmark</a>).</p>
   <p>Two optimisations came from the benchmark. A rebuilt mesh reuses the previous frame's buffers where it can, and a body placed again every frame keeps its own buffers and writes its new vertices once. The shadow stage draws only what each light reaches.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>In the code</h2>
+  <dl class="kv">
+    <dt>Crate</dt><dd><code>legaia-engine-render</code>: winit + wgpu, a software VRAM page sampled in the fragment shader</dd>
+    <dt>Shared kernels</dt><dd><code>legaia-render-kernels</code> (GTE maths, screen primitives, VRAM capture, emitters, without wgpu), also linked by the browser host</dd>
+    <dt>Always on</dt><dd>Affine UVs, flat per-primitive texture page and palette, PSX texture modulation, semi-transparency</dd>
+    <dt>PSX mode</dt><dd><code>Renderer::set_psx_mode</code>, off by default: the GTE&rsquo;s whole units and register limits, vertex snap, 15-bit dither, the GPU&rsquo;s 5-bit blend arithmetic and <a href="#field-link-order">retail&rsquo;s draw order</a></dd>
+    <dt>Enhancements</dt><dd>Enhanced lighting, light shadows, camera-occlusion fade, volumetric fog, bloom and others; with all of them off the frame is the faithful one</dd>
+    <dt>Draw lists</dt><dd>Battle HUD, menus and text come from <code>engine-ui</code>, shared with the <a href="browser-host.html">browser host</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
