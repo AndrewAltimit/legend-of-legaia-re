@@ -3407,10 +3407,24 @@ div.play-vis-head { cursor: default; }
       titleLast = now;
       try { return runtime.play_drain_sim_steps(dt); } catch (e) { return 1; }
     };
+    /* A screen opened or closed on this frame: the one it left has nothing to
+     * draw any more and the new one has drawn nothing yet. A second pass
+     * draws it on the same frame, as the window does; without one the canvas
+     * went black for a frame on every way into and out of the rules, Continue
+     * and Options screens. That pass runs no tick (the stepper answers none
+     * for no elapsed time). */
+    let screenChanged = false;
     const frame = () => {
       if (torn) return;
       if (gen !== startGen) { cancelThis(); return; }
       bootTitleRAF = requestAnimationFrame(frame);
+      framePass();
+      if (screenChanged) {
+        screenChanged = false;
+        if (!torn) framePass();
+      }
+    };
+    const framePass = () => {
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
       if (quietUntil && performance.now() < quietUntil) {
@@ -3538,6 +3552,7 @@ div.play-vis-head { cursor: default; }
          * returns to the title card. */
         handoff = '';
         try { runtime.boot_title_start(); } catch (e) { return finish('new_game'); }
+        screenChanged = true;
         statusEl.textContent = 'Press Start (Enter). Up/Down to choose, Z to confirm.';
       };
       if (handoff === 'rules') {
@@ -3688,6 +3703,7 @@ div.play-vis-head { cursor: default; }
       setKeyHint(outcome ? '' : `${keyFor('Start')}: start    Up / Down: choose    ${keyFor('Cross')}: confirm`);
       if (outcome === 'continue' || outcome === 'options') {
         handoff = outcome;
+        screenChanged = true;
         statusEl.textContent = outcome === 'continue'
           ? 'Pick a memory-card port, then a save block. Z confirms, X backs out.'
           : 'Options. Up/Down picks a row, Z opens it, X returns to the title.';
@@ -3701,6 +3717,7 @@ div.play-vis-head { cursor: default; }
         catch (e) { opened = false; }
         if (opened) {
           handoff = 'rules';
+          screenChanged = true;
           quietUntil = performance.now() + quietMs;
           warmFirstLoad();
           statusEl.textContent = 'New Game rules. Q/E switch tabs, Up/Down picks a row, Left/Right changes it, Z confirms, V resets the tab, Enter begins, X returns to the title. Z on the seed opens its editor, where the keyboard types. On a touch screen, tap a tab or a row, tap left or right of a value to change it, and use Begin and Back.';

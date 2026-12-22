@@ -448,7 +448,7 @@ let nvidiaGles;
 function sceneContextAttributes() {
   if (nvidiaGles === undefined) {
     nvidiaGles = false;
-    if (/Linux|Android|CrOS/.test(navigator.userAgent)) {
+    if (/Linux|CrOS/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
       try {
         const gl = document.createElement('canvas').getContext('webgl2');
         const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
