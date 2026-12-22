@@ -10,6 +10,22 @@ Two other animation formats exist on the disc, and one label is misleading:
 
 Parsers: `legaia_actor_formats::player_anm` (the disc-pinned record layout, sampler and blender) and `crates/anm` (the outer container, the allocator preamble, CLI sweeps).
 
+## A small example
+
+An invented 48-byte container with one clip for a door (one bone, three frames), read with `player_anm::parse`:
+
+| Bytes | Meaning |
+|---|---|
+| `01 00 00 00` | one record |
+| `08 00 00 00` | it starts at byte 8 |
+| `01 01 03 00 0C 08 02 00` | 1 bone, gate set, 3 frames, marker `0x080C`, divisor 2 |
+| `EC 60 0F 00 00 00 00 00` | frame 0: position (-20, 96, 0), Y angle 0 |
+| `EC 60 0F 00 00 00 20 00` | frame 1: same position, Y angle `0x200` = 45 degrees |
+| `EC 60 0F 00 00 00 40 00` | frame 2: same position, Y angle `0x400` = 90 degrees |
+| eight `00` | padding |
+
+With the frame cursor at 24 (frame 1 and 8/16), `sample_bone` returns the angle `0x300`, 67.5 degrees.
+
 ## At a glance
 
 ```mermaid

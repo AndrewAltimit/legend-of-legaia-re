@@ -1,8 +1,90 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; anm animation container</div>
   <h1>ANM animation container <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">ANM is the animation format of the field. A clip is a list of positions and rotations, one set per bone and frame, that the field engine plays over a <a href="tmd.html">TMD</a> mesh. The party, NPCs and props such as doors all use it. Battle monsters and the party's battle poses use other formats (<a href="monster-animation.html">monster animation</a>, <a href="battle-data-pack.html">battle data pack</a>).</p>
+  <p class="lede">ANM is the animation format of towns and dungeons. A clip says where each piece of a <a href="tmd.html">model</a> is, and how it is turned, in every frame. The walking party, the people of a town and moving props such as doors all use it. Battles use other formats (<a href="monster-animation.html">monster animation</a>, <a href="battle-data-pack.html">battle data pack</a>). This page opens a clip of three frames, then gives the layout, where the clips are, and how the game plays them.</p>
 </header>
+
+<section class="doc-section" id="one-clip">
+  <h2>A door that opens</h2>
+  <p>A model is made of rigid pieces: a head, an upper arm, a door. The format calls each piece a <em>bone</em>. For every frame a clip stores one entry of 8 bytes per bone, with a position and three angles. Each hero has 10 bones; a door can have one.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A 48-byte ANM file with one clip for a door. Its parts are: count 1, offset 8, a header saying 1 bone and 3 frames, three entries of 8 bytes, and 8 zero bytes. The entry of frame 1, EC 60 0F 00 00 00 20 00, holds the position minus 20, 96, 0 and a turn of 45 degrees about the vertical axis. Drawn from above, the door is at 0 degrees in frame 0, 45 in frame 1 and 90 in frame 2. Halfway between frames 1 and 2 the game shows it at 67.5 degrees.">
+      <defs><marker id="anmdoor" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="22">The file, 48 bytes</text>
+      <rect class="dg-node" x="8" y="34" width="90" height="54" rx="0"/>
+      <text class="dg-label" x="53" y="56.5">count</text>
+      <text class="dg-sub" x="53" y="76.5">1</text>
+      <rect class="dg-node" x="98" y="34" width="90" height="54" rx="0"/>
+      <text class="dg-label" x="143" y="56.5">offset</text>
+      <text class="dg-sub" x="143" y="76.5">8</text>
+      <rect class="dg-node" x="188" y="34" width="190" height="54" rx="0"/>
+      <text class="dg-label" x="283" y="56.5">header</text>
+      <text class="dg-sub" x="283" y="76.5">1 bone, 3 frames</text>
+      <rect class="dg-node-accent" x="378" y="34" width="130" height="54" rx="0"/>
+      <text class="dg-label" x="443" y="56.5">frame 0</text>
+      <text class="dg-sub" x="443" y="76.5">8 bytes</text>
+      <rect class="dg-node-ok" x="508" y="34" width="130" height="54" rx="0"/>
+      <text class="dg-label" x="573" y="56.5">frame 1</text>
+      <text class="dg-sub" x="573" y="76.5">8 bytes</text>
+      <rect class="dg-node-accent" x="638" y="34" width="130" height="54" rx="0"/>
+      <text class="dg-label" x="703" y="56.5">frame 2</text>
+      <text class="dg-sub" x="703" y="76.5">8 bytes</text>
+      <rect class="dg-group" x="768" y="34" width="104" height="54" rx="0"/>
+      <text class="dg-label" x="820" y="56.5">padding</text>
+      <text class="dg-sub" x="820" y="76.5">8 zeros</text>
+      <path class="dg-edge" d="M573 90 V126" marker-end="url(#anmdoor)"/>
+      <text class="dg-label dg-start" x="8" y="120">Frame 1 opened</text>
+      <rect class="dg-node-accent" x="150" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="195" y="155.5">EC</text>
+      <rect class="dg-node-accent" x="240" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="285" y="155.5">60</text>
+      <rect class="dg-node-accent" x="330" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="375" y="155.5">0F</text>
+      <rect class="dg-node-accent" x="420" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="465" y="155.5">00</text>
+      <rect class="dg-node-accent" x="510" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="555" y="155.5">00</text>
+      <rect class="dg-node-ok" x="600" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="645" y="155.5">00</text>
+      <rect class="dg-node-ok" x="690" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="735" y="155.5">20</text>
+      <rect class="dg-node-ok" x="780" y="130" width="90" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="825" y="155.5">00</text>
+      <text class="dg-sub" x="375" y="194">position: −20, 96, 0</text>
+      <text class="dg-sub" x="735" y="194">turn about X, Y, Z: 0, 45°, 0</text>
+      <text class="dg-label dg-start" x="8" y="238">The door from above</text>
+      <path class="dg-edge-dim" d="M30 400 H150"/>
+      <rect class="dg-node-accent" x="30" y="394" width="120" height="12" transform="rotate(0 30 400)"/>
+      <circle class="dg-node" cx="30" cy="400" r="8"/>
+      <text class="dg-label dg-start" x="20" y="436">frame 0</text>
+      <text class="dg-sub dg-start" x="20" y="456">0°</text>
+      <path class="dg-edge-dim" d="M246 400 H366"/>
+      <rect class="dg-node-ok" x="246" y="394" width="120" height="12" transform="rotate(-45 246 400)"/>
+      <circle class="dg-node" cx="246" cy="400" r="8"/>
+      <text class="dg-label dg-start" x="236" y="436">frame 1</text>
+      <text class="dg-sub dg-start" x="236" y="456">45°</text>
+      <path class="dg-edge-dim" d="M462 400 H582"/>
+      <rect class="dg-node" x="462" y="394" width="120" height="12" transform="rotate(-67.5 462 400)"/>
+      <circle class="dg-node" cx="462" cy="400" r="8"/>
+      <text class="dg-label dg-start" x="452" y="436">halfway</text>
+      <text class="dg-sub dg-start" x="452" y="456">67.5°, not stored</text>
+      <path class="dg-edge-dim" d="M678 400 H798"/>
+      <rect class="dg-node-accent" x="678" y="394" width="120" height="12" transform="rotate(-90 678 400)"/>
+      <circle class="dg-node" cx="678" cy="400" r="8"/>
+      <text class="dg-label dg-start" x="668" y="436">frame 2</text>
+      <text class="dg-sub dg-start" x="668" y="456">90°</text>
+    </svg>
+    <figcaption>An invented clip for a door with one piece, read by the project's ANM parser. A turn is stored in one byte, where 256 would be a full circle: <code>20</code> is 32, an eighth of it. When bit 0 of the header's second byte is set, as here, the game also draws positions between two frames.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>An invented file of 48 bytes with one clip for a door:</p>
+  <ul class="bullets">
+    <li>4 bytes: the number of clips, 1. 4 bytes: where the clip starts, 8.</li>
+    <li>8 bytes: the header, with 1 bone and 3 frames.</li>
+    <li>3 &times; 8 bytes: one entry for each frame. Frame 1 is <code>EC 60 0F 00 00 00 20 00</code>: position &minus;20, 96, 0, and a turn of 45&deg; about the vertical axis.</li>
+    <li>8 zero bytes.</li>
+  </ul>
+  <p>The door is at 0&deg; in frame 0, 45&deg; in frame 1 and 90&deg; in frame 2. Halfway between frames 1 and 2 the game shows it at 67.5&deg;.</p></div>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -112,8 +194,13 @@
       <tr><td><code>end - 8</code></td><td>8</td><td>padding</td><td>Zero in every record</td></tr>
     </tbody>
   </table>
+  <details class="disclosure">
+    <summary>The header as four words, and how the size formula was checked</summary>
+    <div class="disclosure-body">
   <p>Read as four <code>u16</code> words the header is <code>(a, b, marker_1, flag)</code>: bone count = <code>a &amp; 0xFF</code>, gate = <code>a &gt;&gt; 8</code>, frames = <code>b</code>, and <code>flag</code> holds the divisor and the high byte. The Baka Fighter bundle's <code>flag</code> values are <code>0x0201</code> / <code>0x0401</code> / <code>0x0402</code>.</p>
   <p>The size formula holds byte-exact across all 310 records of the five bundles pinned <a href="#scene-bundle">below</a> and across every other bundle the corpus sweep finds. The per-scene detector <code>legaia_actor_formats::player_anm::find_in_entry</code> validates it on every record before declaring a bundle parsed, and the disc-gated test <code>crates/actor-formats/tests/player_anm_real.rs</code> pins it.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="bone-entry" data-doc-sub="per-bone-frame-8-byte-encoding">
@@ -142,6 +229,9 @@
       <tr><td><code>+7</code></td><td>1</td><td><code>rot Z</code></td><td>same</td></tr>
     </tbody>
   </table>
+  <details class="disclosure">
+    <summary>What the game does with the decoded values</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li>Sign-extend each translation: <code>if (v &amp; 0x800) v |= 0xFFFFF000</code>. The result is the joint offset in actor-local space.</li>
     <li>The runtime pushes the translation through the GTE's <code>MVMVA</code> (the PlayStation's matrix-times-vector coprocessor operation) with the actor's rotation matrix, then loads the result into the GTE <code>TR</code> registers as the object's world-space translation.</li>
@@ -151,6 +241,8 @@
     <li>Frame 0 of an idle clip is the rest pose: it places each TMD object at its joint with its rest orientation.</li>
   </ul>
   <p><code>BoneTransform::decode</code> returns <code>(t_x, t_y, t_z, r_x, r_y, r_z)</code>. The WASM export <code>LegaiaViewer::player_anm_record_pose_frames</code> (<code>crates/web-viewer/src/lib.rs</code>) emits per-frame absolute transforms in that shape for the site's character viewer.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="disc-sources">
@@ -178,7 +270,9 @@
       <tr><td><code>22</code></td><td>Aux clip: 2 bones (pack slot 4)</td></tr>
     </tbody>
   </table>
-  <p></p>
+  <details class="disclosure">
+    <summary>How the slots were identified, the bone count, and the world map</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li>Slot 0 is the walk. A live pad-driven capture (<code>scripts/pcsx-redux/autorun_locomotion_clip_pin.lua</code>: hold a D-pad direction in town01 free-roam and sample <code>player+0x4C</code> per field tick) shows the pointer switch from record 1 to record 0 while moving and back on stop, in both directions. No separate turn clip fires.</li>
     <li>Slot 1 is the standing idle (10 bones &times; 15 frames). In the town01 anchor the three party actors sit at Vahn = record 1, Noa = 8, Gala = 15, and the savepoint at record 21. Frame 0 of the idle is the character's field rest-pose assembly transform.</li>
@@ -192,7 +286,8 @@
     <p>On a kingdom world map the pad step stores the scene-sentinel base <code>99</code>, so the overworld walk binds body <code>leader</code> of the kingdom's own ANM bank: three 10-part clips, byte-identical across the kingdoms (<a href="world-map-overlay.html#per-kingdom-inventory">world-map overlay</a>). The standing idle there is still this bank's slot 1.</p>
   </aside>
   <p>Parser: <code>legaia_actor_formats::character_pack::field_locomotion_anm</code> and the <code>LOCOMOTION_*</code> bank constants. <code>locomotion_slot_label</code> names only the two capture-pinned slots ("Walk" / "Idle") and keeps the rest neutral ("Locomotion N"); <code>locomotion_record_label</code> adds the character banks and the savepoint / aux records.</p>
-
+    </div>
+  </details>
   <h3 id="scene-bundle" data-doc-sub="per-scene-anm-bundle">The per-scene bundle</h3>
   <p>The clips a scene's NPC actors and scripted scene animations play ship inside the scene's own asset bundle, not as a dedicated PROT entry. The bundle is a <code>parse_player_lzs</code>-shaped container (<a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene asset table</a>); its type-<code>0x05</code> descriptor LZS-decodes to an ANM container. The dispatcher allocates it into <code>_DAT_8007B888</code> with the <code>move_malloc_err</code> string (<code>ghidra/scripts/funcs/8001f05c.txt</code>, store at <code>0x8001F3A8</code>).</p>
   <p>Byte-equality against the live clip bank in the <code>v0_1_pre_battle_tetsu</code> field-mode save state confirms these five:</p>
@@ -264,6 +359,9 @@
     </tbody>
   </table>
   <p>It writes <code>actor+0x4C = pack_base + offsets[id]</code>, rebinding whenever the requested id <code>actor+0x5C</code> differs from the bound id <code>actor+0x5E</code>. A rebind resets the cursor and selects draw kind <code>actor[+0x56] = 1</code>. A retail <code>rikuroa</code> capture holds that scene's bank at <code>_DAT_8007B888</code>.</p>
+  <details class="disclosure">
+    <summary>The type labels, and two routines that use the pointer for something else</summary>
+    <div class="disclosure-body">
   <aside class="callout callout-trap">
     <p class="callout-title">Type labels are swapped</p>
     <p>The scene's clip bundle has type byte <code>0x05</code>, which is labelled MOVE: the asset-type dispatcher allocates it with the <code>move_malloc_err</code> string into <code>_DAT_8007B888</code>, and the clip driver binds from that buffer. The dispatcher's <code>anm_malloc_err</code> arm is type <code>0x06</code>, whose buffer <code>_DAT_8007B7C8</code> holds the scene's <a href="asset-type.html#type-table">CLUT-walk table</a>, not clips.</p>
@@ -273,7 +371,8 @@
     <li><code>FUN_80024CFC</code> (called <code>play_anm_by_id</code> in older notes) reads that type-<code>0x06</code> buffer (<code>_DAT_8007B7C8 + id*4 + 4</code>), stores <code>base + offset</code> in <code>actor[+0x4C]</code>, and writes <code>0xB</code> to <code>actor[+0x56]</code> and <code>100</code> to <code>actor[+0x68]</code>. State <code>0xB</code> in the per-actor tick <code>FUN_8001ADA4</code> is the CLUT-walk step: a per-entry frame counter plus a 16&times;1 <code>MoveImage</code> per frame (<code>case 0xb</code> of <code>8001ada4.txt</code>). So it spawns palette-cycling walkers, not animation clips (<a href="../subsystems/field-ambient-fx.html">field ambient FX</a>).</li>
     <li>Field-VM op <code>0x34</code> sub-op 3 hands a record to <code>FUN_800252EC</code>, which installs a move-VM stager record into the same <code>actor[+0x4C]</code> slot (<a href="scene-bundles.html#scene-event-scripts-prescript-only">scene bundles</a>).</li>
   </ul>
-
+    </div>
+  </details>
   <h3 id="frame-cursor">The frame cursor and its mode bits</h3>
   <p>The cursor <code>actor+0x68</code> is in <strong>1/16-frame units</strong>: <code>FUN_8001B964</code> poses from <code>frame = (i16)(actor+0x68) &gt;&gt; 4</code>, and the clip's last position is <code>frame_count * 16 - 1</code>. The per-tick step is <code>actor+0x6A</code>, through the header scaling described under <a href="#cadence">cadence</a>. The mode word <code>actor+0x62</code> carries:</p>
   <table>
@@ -291,6 +390,9 @@
 
   <h3 id="frame-blender">Frame blending</h3>
   <p>The decoder <code>FUN_8001BE80</code> also blends. It is called once per part from <code>FUN_8001B964</code>'s loop with <code>a0</code> = actor, <code>a1</code> = the part's entry at the current frame, <code>a2</code> = the bound clip <code>actor+0x4C</code> and <code>a3</code> = the part index. It reads two entries and blends them.</p>
+  <details class="disclosure">
+    <summary>The blend, instruction by instruction</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li>Gate: clip byte <code>+1</code> bit 0, tested at <code>0x8001BF70</code> for the translations and at <code>0x8001C0EC</code> for the angles. Clear, the current entry is emitted as decoded. The clip tick tests the same bit to select its scaled step (<code>lbu v0,0x1(a1)</code> at <code>0x800205B4</code>), so a clip that blends also scales its step.</li>
     <li>Fraction: the cursor's low nibble, <code>actor+0x68 &amp; 0xF</code> (<code>0x8001BFFC</code>).</li>
@@ -302,7 +404,8 @@
   <p>A large total turn is blended a second time through an equivalent angle triple (the Euler-flip retry). Before the three angle calls the blender zeroes <code>_DAT_8007BD28</code> (<code>0x8001C11C</code>). Each call adds its unwrapped <code>|from - to|</code> to it and journals its unwrapped <code>(from, to)</code> pair into the 8-byte-stride slot table at <code>0x800891A8</code> (slot = axis).</p>
   <p>If the sum exceeds <code>0xC00</code> (<code>slti v1,v1,0xc01</code> at <code>0x8001C164</code>) the three angles are blended <strong>again</strong> from the journal, against the next frame's equivalent Euler triple <code>(x + 0x800, -(y + 0x800), z + 0x800)</code> (<code>0x8001C170..0x8001C1CC</code>): the same Z-Y-X orientation reached by a shorter total rotation. The counter and the journal therefore affect the pose.</p>
   <p>Results are written to scratchpad <code>0x1F8002C0</code> (<code>T</code> at <code>+0x0..0x6</code>, angles at <code>+0x8..0xE</code>) before the GTE load. At <code>frac == 0</code> every lane returns the current entry exactly, the flip retry included, so a cursor on a whole frame gives the same pose as the single-entry decode.</p>
-
+    </div>
+  </details>
   <h3 id="cadence">Playback rate</h3>
   <p>The step for a gated clip is <code>(rate * 2 + div - 1) / div</code> (<code>0x800205C8..0x800205E0</code>), against the plain <code>rate</code> otherwise, and the result is multiplied by the frame step <code>DAT_1F800393</code> (<code>0x80020654..0x80020690</code>). At the field rate <code>8</code> that is <code>16 / 8 / 6 / 4 / 3</code> sixteenths for divisors <code>1 / 2 / 3 / 4 / 6</code>, so the divisor-4 clips run at half the ungated speed and the blender fills the ticks in between.</p>
 </section>

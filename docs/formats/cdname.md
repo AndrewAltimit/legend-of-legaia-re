@@ -108,9 +108,9 @@ and bleeds in the next block's first two, which mis-frames any scene whose
 load-bearing entry sits at a block edge (an unshifted `rikuroa` window picks up
 `geremi`'s v12 sidecar and loads Jeremi's MAN under the `rikuroa` label; the
 same bleed produces a false "suimon == dolk2 MAN" identity). The two head
-defines (`init_data 0`, `gameover_data 1`) sit inside the TOC header rows
-where the conversion has no content to land on; those blocks keep their
-unshifted legacy windows.
+defines (`init_data 0`, `gameover_data 1`) name the two boot-UI regions that
+the extraction does not number, so the conversion has no entry to land on;
+those blocks keep their unshifted legacy windows.
 
 <a id="the-loader-mangles-long-names"></a>
 
