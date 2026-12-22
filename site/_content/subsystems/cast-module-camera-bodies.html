@@ -1,0 +1,363 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; <a href="cast-module-camera.html">the camera</a> &middot; cast by cast</div>
+  <h1>Cast modules: the camera of each enemy cast</h1>
+  <p class="lede">One entry per capture-class cast (a monster special) whose camera or spawn calls the port carries: its shots and drifts, the countdown word that times its arms, and the effect records its arms create. Longer accounts of single casts are in the notes each entry links to. The words used are the <a href="cast-module-camera.html#terms">terms</a> of the camera page.</p>
+</header>
+
+<section class="doc-section" id="framings-by-body">
+  <h2>Casts</h2>
+  <p>Each entry is one <em>body</em>: a module image can hold several, one per action id. <strong>Shots and drifts</strong> gives the camera arm by arm; <strong>Countdown</strong> names the word in the module's image that gates the arms and how it is seeded; <strong>Arms that seat</strong> and <strong>Stager</strong> list the spawn calls. An entry without spawn rows creates its records as described in its notes, or has them placed as one set (<a href="#capture-band-spawns">below</a>).</p>
+  <div class="knob-find" data-noun="casts" hidden>
+    <input type="search" placeholder="Filter: a cast, a PROT entry, an action id, an address" aria-label="Filter the casts" autocomplete="off">
+    <button type="button">Open all</button>
+    <output aria-live="polite"></output>
+  </div>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0936-0x4b-hyper-crush-0x801f69d8-single_body">Hyper Crush</h4><p class="knob-what">A shot re-issued every pass, a cut, a shake on arm 4, a cut to the point ahead of the caster, and a pull on TR z.</p><ul class="knob-facts"><li><b>PROT</b><code>0936</code></li><li><b>Action</b><code>0x4B</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F8174</code></li><li><code>SINGLE_BODY</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0936-0x4b-hyper-crush-0x801f69d8-single_body"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0x40</code>-frame shot (pitch <code>-0x40</code>, TR <code>(-0x100, 0x500, 0x400)</code>)</li><li>Arm 1 re-issues a <code>0x40</code>-frame shot every pass off the module word</li><li>Arm 2's cut (pitch <code>0xC0</code>, yaw <code>0xF00 - facing</code>, TR <code>(0x800, 0x500, 0x800)</code>)</li><li>Arm 4's TR y shake (<code>0x580</code> odd passes, <code>0x500</code> even)</li><li>Arm 5's cut on the point ahead of the caster</li><li>TR z drifts <code>4s</code> / <code>2s</code> / <code>s</code> on arms 6..8</li><li>Arms 5 and 6 draw sixteen streak ribbons (trail <code>4</code>) round the arm-3 point off the ring word <code>0x801F8178</code></li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8174</code></li><li>The chain carries the phase. Arm 4 leaves on its sixth pass (<code>0x801F817C</code>), which the director holds</li><li>Arms 1 and 3 seat three and eight records on points <code>(104, 88)</code> and <code>(449, 134)</code> off the caster's facing</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0936-hyper-crush-and-0937-hyper-lightning">Hyper Crush and Hyper Lightning</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0937-0x4c-hyper-lightning-0x801f69d8-single_body">Hyper Lightning</h4><p class="knob-what">Opens like Hyper Crush, cuts with the party hidden, then cuts to the victim, again on every pass once the hits start.</p><ul class="knob-facts"><li><b>PROT</b><code>0937</code></li><li><b>Action</b><code>0x4C</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F8090</code></li><li><code>SINGLE_BODY</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0937-0x4c-hyper-lightning-0x801f69d8-single_body"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arms 0 and 1 are Hyper Crush's on their own three records</li><li>Arm 2's cut (pitch <code>-0x20</code>, yaw <code>0x900 - facing</code>, TR <code>(0x1C0, 0x480, 0x800)</code>, <code>0x20</code> frames) with the party hidden and six records <code>600</code> ahead of the caster at height <code>-0x166</code></li><li>Arm 4's five more</li><li>Arm 5 turns the victim to the caster and cuts on it (yaw <code>0xA80 - facing</code>, TR <code>(0, 0x480, 0x500)</code>), shows it, hides the caster and seats two records on it</li><li>TR z <code>+4s</code> on arms 4 / 5, <code>+s</code> on arm 6</li><li>Arm 7 pushes TR z <code>+s</code> until its first hit, then re-cuts every pass to the victim (TR <code>(0, 0x480, 0x800)</code>), each hit flashing it</li><li><code>0xFF</code> shows the caster again</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8090</code></li><li>The chain (<code>HYPER_LIGHTNING_CHAIN</code>) carries the phase</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0936-hyper-crush-and-0937-hyper-lightning">Hyper Crush and Hyper Lightning</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0938-0x4e-chaos-breath-0x801f726c">Chaos Breath</h4><p class="knob-what">Two slow shots on the caster, in and then far out, while the party row is pulled in.</p><ul class="knob-facts"><li><b>PROT</b><code>0938</code></li><li><b>Action</b><code>0x4E</code></li><li><b>Body</b><code>0x801F726C</code></li><li><b>Countdown</b><code>0x801F8040</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0938-0x4e-chaos-breath-0x801f726c"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0x100</code>-frame shot on the caster (pitch <code>-0x40</code>, TR <code>(0, depth / 3, depth / 2)</code>, the caster turned on the row's centroid), arm 1's <code>0x100</code>-frame pull-out (pitch <code>0x40</code>, TR <code>(0, depth / 2, 3 * depth)</code>)</li><li>Records <code>0x801F7BC8</code> at the model scale and <code>0x801F7C40</code> ahead</li><li>Every arm-1 pass pulls the party row in <code>2 * step</code></li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F8040</code>, the <code>CHAOS_BREATH</code> table</dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0938-mystic-circle-0xb7-0x801f69ec"></span><span id="0966-evil-seru-magic-0x801f6a74"></span><span id="0938-mystic-circle-0xb7-0x801f69ec"></span><h4 id="framings-by-body-0938-0xb7-mystic-circle-0x801f69ec">Mystic Circle</h4><p class="knob-what">A cut behind the caster, a cut to its front, and drifts on arms 1 to 3.</p><ul class="knob-facts"><li><b>PROT</b><code>0938</code></li><li><b>Action</b><code>0xB7</code></li><li><b>Body</b><code>0x801F69EC</code></li><li><b>Countdown</b><code>0x801F8040</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0938-0xb7-mystic-circle-0x801f69ec"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut behind the caster (pitch <code>-0x40</code>, TR <code>(0, 0x600, 0x600)</code>), arm 2's cut to the front (pitch <code>0x180</code>, TR <code>(0, 0x600, 0xC00)</code>)</li><li>Drifts on arms 1 / 2 (TR z <code>+4</code>, TR y <code>-1</code> a vsync) and 3 (<code>+96</code>, <code>-29</code>)</li><li>The caster's rate <code>+0x21D = 4</code> beside the clip <code>7</code> arm 1 stages (<code>0x801F6CD8</code>) and on every arm-2 pass (<code>0x801F6D9C</code>)</li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F8040</code>, <strong>absolute</strong>, not scalar-scaled: <code>0x800</code>, drained <code>8 * delta</code></dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 the circle <code>0x801F7D5C</code> and the ray caller <code>0x801F7DC4</code></li><li>Arm 1 <code>0x801F7FE8</code> on the countdown's expiry</li><li>Arms 2 and 3 on the caster, each pass flushing the part pool first (<code>jal 0x80050E74</code>)</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F7AB8</code>: arm 2 seats a ray <code>0x801F7DF4</code> on the caller, which <code>0x801F7DC4</code> calls every eleven frames</dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="capture-band-spawns-0940-glare-0x3c-0x801f69f8">Glare</h4><p class="knob-what">Spawns only: the sphere of arm 0, which arm 1's pool flush ends.</p><ul class="knob-facts"><li><b>PROT</b><code>0940</code></li><li><b>Action</b><code>0x3C</code></li><li><b>Body</b><code>0x801F69F8</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0940-glare-0x3c-0x801f69f8"></span>
+  <dl class="kv">
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 the sphere <code>0x801F858C</code> on the shot it built (the negated caster focus and the shot angles, scale <code>0x1000</code>, <code>0x801F6C58..0x801F6C6C</code>)</li><li>Arm 1's pass flushes the pool (<code>0x801F6DE4</code>), which ends the sphere and the two held fades arm 0 parked in the pool's tail words <code>0x801C92E8</code> / <code>0x801C92EC</code> (<code>capture_arm_spawns_for</code>, <code>capture_arm_flushes_pool_for</code> key both on the action)</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd>Shares Mystic Shield's</dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0940-mystic-shield-0xac-0x801f7240"></span><span id="0940-mystic-shield-0xac-0x801f7240"></span><h4 id="framings-by-body-0940-0xac-mystic-shield-0x801f7240">Mystic Shield</h4><p class="knob-what">One shot behind the caster, then drifts. Arm 4 raises the sphere.</p><ul class="knob-facts"><li><b>PROT</b><code>0940</code></li><li><b>Action</b><code>0xAC</code></li><li><b>Body</b><code>0x801F7240</code></li><li><b>Countdown</b><code>0x801F864C</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="capture-directors"></span><span id="0940-0xac-mystic-shield-0x801f7240"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's shot behind the caster (pitch <code>0x200</code>, TR <code>(0, -0x100, 0x400)</code>, <code>0x40</code> frames)</li><li>Drifts on arms 2, 4, 5, 6</li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F864C</code> gates arms 1..7: seeded <code>scalar * 0x60</code>, re-armed <code>scalar &lt;&lt; 8</code> / <code>&lt;&lt; 6</code> / <code>* 0xC0</code>. <code>cort_mystic_shield_mid_cast</code> sits in arm 1 with <code>496</code> left, 34 vsyncs into the shot</dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 1 <code>0x801F82D4</code> and arm 3 four records on the caster as each passes</li><li>Arm 2 every eighth pass <code>0x801F8370</code> and every fourth an <code>efect.dat</code> effect <code>3</code>, arms 4 and 5 every eighth pass <code>0x801F84EC</code>, off the body's pass counter <code>0x801F8650</code> (<code>capture_arm_counted</code>, keyed on the action: Glare runs arms of the same numbers and makes none of them)</li><li>Arm 4 the <a href="cast-module-camera-notes-bosses.html#the-mystic-shield-effect">sphere</a></li><li>Arm 7 flushes the pool</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F82CC</code> is a bare <code>jr ra</code></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-bosses.html#the-mystic-shield-effect">The Mystic Shield effect</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0941-0x51-steal-0x801f730c">Steal</h4><p class="knob-what">The battle's own case 6 on the caster through every arm; no shot of its own.</p><ul class="knob-facts"><li><b>PROT</b><code>0941</code></li><li><b>Action</b><code>0x51</code></li><li><b>Body</b><code>0x801F730C</code></li><li><b>Countdown</b><code>0x801F83EC</code></li></ul></summary>
+    <div class="knob-body">
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Case 6 on the caster through every arm</li><li>No <code>FUN_801D829C</code></li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F83EC</code>, seeded <code>scalar &lt;&lt; 5</code></li><li>Arm 1 holds on <code>FUN_8004E2F0</code> instead</li></ul></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0942-0xaa-dark-typhoon-0x801f69f4">Dark Typhoon</h4><p class="knob-what">One shot and two cuts on the caster, with a drift on every arm past 0.</p><ul class="knob-facts"><li><b>PROT</b><code>0942</code></li><li><b>Action</b><code>0xAA</code></li><li><b>Body</b><code>0x801F69F4</code></li><li><b>Countdown</b><code>0x801F88B4</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0942-0xaa-dark-typhoon-0x801f69f4"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot on the caster (TR <code>(0, 0x500, 0x600)</code>), arm 1's cut (pitch <code>0x40</code>, yaw <code>0x900 - facing</code>, TR <code>(-0xC0, 0x900, 0x200)</code>), arm 2's cut (pitch <code>0xC0</code>, TR <code>(0, 0x600, 0x400)</code>)</li><li>Drifts on every arm past 0 and the vortex records (<a href="cast-module-camera-notes.html#0942-dark-typhoon-0xaa">notes</a>)</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F88B4</code>, seeded <code>scalar * 0x180</code></li><li>The chain is ported (<code>POWER_UP_AA_CHAIN</code>), so the director carries the countdown</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0942-dark-typhoon-0xaa">Dark Typhoon (0xAA)</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0944-guilty-cross-0x37-0x801f6a04"></span><span id="0944-guilty-cross-0x37-0x801f6a04"></span><h4 id="framings-by-body-0944-0x37-guilty-cross-0x801f6a04">Guilty Cross</h4><p class="knob-what">A shot behind the caster, a cut to the victim, and a cut back.</p><ul class="knob-facts"><li><b>PROT</b><code>0944</code></li><li><b>Action</b><code>0x37</code></li><li><b>Body</b><code>0x801F6A04</code></li><li><b>Countdown</b><code>0x801F8360</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0944-0x37-guilty-cross-0x801f6a04"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0x20</code>-frame shot behind the caster (TR <code>(0, 0x600, 0x800)</code>), arm 2's cut to the victim (pitch <code>0x100</code>, TR <code>(0, 0x400, 0xA00)</code>), arm 4's cut back</li><li>TR z drift on arms 1 / 2 / 5 (<code>+4</code>) and 3 (<code>+32</code>)</li><li>Arm 3 drops the cross arm 2 parked at <code>0x801F836C</code> (<code>+0x16 += step &lt;&lt; 8</code> once the word is at or under <code>scalar &lt;&lt; 4</code>, <code>-0x200</code> as it passes)</li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F8360</code> gates arms 1..5</dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 1 two camera-locked records on the zeroed stack trios</li><li>Arm 2, after flushing the pool, three on the victim, the third <code>0x801F81E8</code> then stored <code>+0x16 = -0x1200</code>, <code>+0x42 = 1</code> (<code>capture_spawn_pokes</code>)</li><li>Arm 3 three on the victim as the hit lands</li><li>Arm 4 flushes the pool</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><ul><li><code>FUN_801F7F2C</code>: arm 0 <code>0x801F7FE8</code>, arm 1 <code>0x801F8244</code> and <code>0x801F8290</code>, arm 2 <code>0x801F8290</code>, each at the caller's scale</li><li>The arm-3 record <code>0x801F8210</code> calls arms 1 and 2</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0944-guilty-cross-0x37">Guilty Cross (0x37)</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0944-0x53-curse-all-0x801f7470">Curse All</h4><p class="knob-what">Two shots on the caster, then a cut to the middle of the target row and a slow pull.</p><ul class="knob-facts"><li><b>PROT</b><code>0944</code></li><li><b>Action</b><code>0x53</code></li><li><b>Body</b><code>0x801F7470</code></li><li><b>Countdown</b><code>0x801F8360</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0957-0x77-thunder-storm-0x801f6a14"></span><span id="0944-0x53-curse-all-0x801f7470"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd>Arm 0's <code>0x20</code>-frame shot on the caster (TR <code>(0, 0x400, ctx[+0x6D0] / 3)</code>), arm 1's <code>0x80</code>-frame pull to TR z <code>ctx[+0x6D0]</code>, arm 2's cut on the row's <code>FUN_801DCEAC</code> centroid (TR <code>(0, 0x500, 2 * extent)</code>), arm 3's <code>0x60</code>-frame pull to <code>3 * extent</code></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8360</code>, seeded <code>scalar &lt;&lt; 5</code></li><li>PROT 0944's per-arm record tables and pool flushes are Guilty Cross's (<a href="#pool-flushes-by-body">below</a>), and this body seats <code>0x801F7FD0</code> and <code>0x801F8038</code> itself</li></ul></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0945-0xba-jugger-power-0x801f69f8">Jugger Power</h4><p class="knob-what">A cut far down the stage with everyone hidden, then a cut on the caster.</p><ul class="knob-facts"><li><b>PROT</b><code>0945</code></li><li><b>Action</b><code>0xBA</code></li><li><b>Body</b><code>0x801F69F8</code></li><li><b>Countdown</b><code>0x801F7E5C</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0945-0xba-jugger-power-0x801f69f8"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut far down the stage (pitch <code>0x80</code>, yaw <code>-0x80</code>, TR <code>(0, 0x1800, 0x4000)</code>, focus <code>(0, 0, -0x1D00)</code>), three records at <code>(0, 0, 0x1D00)</code>, every party seat and the caster hidden</li><li>Yaw <code>+2</code> and TR z <code>+16</code> a vsync through arm 1, <code>+8</code> through arm 2</li><li>Arm 1's cut on the caster (TR <code>(0, 0x400, 0x800)</code>), which it shows with three records and the message bar</li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F7E5C</code> (Water Column's word), stored <code>scalar &lt;&lt; 7</code>, <code>&lt;&lt; 7</code>, <code>&lt;&lt; 6</code>, not added</dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0945-jugger-power-0xba">Jugger Power (0xBA)</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0946-call-wave-0x55-big-wave-0x56-0x801f69fc"></span><span id="0946-call-wave-0x55--big-wave-0x56-0x801f69fc"></span><h4 id="framings-by-body-0946-call-wave-0x55-big-wave-0x56-0x801f69fc-single_body">Call Wave and Big Wave</h4><p class="knob-what">One shared body: cuts and pans at multiples of the framing depth. Big Wave ends on a yaw spin.</p><ul class="knob-facts"><li><b>PROT</b><code>0946</code></li><li><b>Action</b><code>0x55</code> / <code>0x56</code></li><li><b>Body</b><code>0x801F69FC</code></li><li><b>Countdown</b><code>0x801F7F20</code></li><li><code>SINGLE_BODY</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0946-call-wave-0x55--big-wave-0x56-0x801f69fc-single_body"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F7F20</code></li><li>The director steps the phase and finishes the module at arm 8</li></ul></dd>
+    <dt>Arms that seat</dt><dd><ul><li>Call Wave's arm 0 the ray caller <code>0x801F78CC</code> on the caster's <code>+0x3C</code></li><li>Big Wave's arm 4 the wave caller <code>0x801F7C44</code>, arm 5 nine records, arm 6 four, after halting every handle it keeps (<code>capture_arm_spawns_for</code> keys arm 0 on the action)</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><ul><li><code>FUN_801F76C4</code>: arm 0 three rings and eight rays <code>0x801F7970</code> with per-ray <code>rand()</code> waits, leans, lengths and rolls</li><li>Arm 1 one wave <code>0x801F7BF8</code> into a sixteen-slot handle table while the phase is below <code>7</code>, whose ended waves the module's epilogue frees every pass (<code>0x801F7654..0x801F7690</code>)</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0946-call-wave-and-big-wave">Call Wave and Big Wave</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0950-0xab-shadow-break-0x801f6a24">Shadow Break</h4><p class="knob-what">A shot, a cut and three one-frame cuts on the caster, with drifts ahead of every gate.</p><ul class="knob-facts"><li><b>PROT</b><code>0950</code></li><li><b>Action</b><code>0xAB</code></li><li><b>Body</b><code>0x801F6A24</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0950-0xab-shadow-break-0x801f6a24"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot, the party hidden through arms 1 and 2 and shown on 2's pass, <code>0x20</code>-frame cut (pitch <code>0x180</code>, TR <code>(0, -0x200, 0x600)</code>) and three one-frame cuts on the caster (arms 4, 6, 7)</li><li>Each arm's TR z, TR y, pitch and yaw drift ahead of its gate</li><li>Arm 2's blades, arm 8's rise, arm 9's fall with its blade halt, arm 10's burst and a thirteen-point ring of three records</li><li>Arm 11 fades every record</li></ul></dd>
+    <dt>Countdown</dt><dd><code>ROLLING_FLARE_SWEEP</code> table</dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0953-terio-punch-0x801f69fc-single_body">Terio Punch</h4><p class="knob-what">One body with two branches, the charge and the punch.</p><ul class="knob-facts"><li><b>PROT</b><code>0953</code></li><li><b>Body</b><code>0x801F69FC</code></li><li><code>SINGLE_BODY</code></li></ul></summary>
+    <div class="knob-body">
+
+  <p>In detail: <a href="cast-module-camera-notes.html#0953-terio-punch-and-its-charge">Terio Punch and its charge</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0955-0x60-white-shield-0x801f8f0c">White Shield</h4><p class="knob-what">Three shots behind the caster: close, a slow pull, a level-off.</p><ul class="knob-facts"><li><b>PROT</b><code>0955</code></li><li><b>Action</b><code>0x60</code></li><li><b>Body</b><code>0x801F8F0C</code></li><li><b>Countdown</b><code>0x801F9D28</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0955-0x60-white-shield-0x801f8f0c"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Three shots behind the caster on its live pair, TR y <code>0x400</code>: arm 0's <code>0xC</code>-frame shot (pitch <code>-0x20</code>, TR z <code>ctx[+0x6D0] / 2</code>), arm 1's <code>0x100</code>-frame pull (pitch <code>0x80</code>, TR z <code>ctx[+0x6D0]</code>), arm 2's <code>0x40</code>-frame level-off (pitch <code>0</code>)</li><li>Arm 3 is the buff</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 8</code> / <code>* 0x60</code></li><li>The chain is ported (<code>white_shield_tick</code>), so the director carries the countdown and its hold. <code>battle_bubu2_spoon_white_shield_mid_cast</code> holds arm 0's table with <code>96</code> left</li></ul></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0955-0x6e-kiss-of-death-0x801f86a4">Kiss of Death</h4><p class="knob-what">A shot and a pull-in on the caster, then a cut to the victim.</p><ul class="knob-facts"><li><b>PROT</b><code>0955</code></li><li><b>Action</b><code>0x6E</code></li><li><b>Body</b><code>0x801F86A4</code></li><li><b>Countdown</b><code>0x801F9D28</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0955-0x6e-kiss-of-death-0x801f86a4"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot on the caster (pitch <code>-0x20</code>, TR <code>(0, 0x400, ctx[+0x6D0] / 3)</code>), arm 1's <code>0xA0</code>-frame pull-in (pitch <code>0x80</code>, TR z <code>ctx[+0x6D0] / 2</code>), arm 3's cut on the victim after turning it to the caster (TR <code>(0, 0x500, 0x600)</code>)</li><li>TR z drift <code>scalar * delta</code> on arms 4 and 5</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F9D28</code>, seeded <code>scalar * 12</code>, re-armed <code>&lt;&lt; 7</code> / <code>&lt;&lt; 5</code> / <code>&lt;&lt; 7</code> / <code>&lt;&lt; 7</code></li><li>The body's chain is ported (<code>kiss_of_death_tick</code>), so the director carries the countdown, the records and the tints (<a href="cast-module-enemy-casts-later.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a>)</li></ul></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0955-0x73-void-accessories-0x801f6a28">Void Accessories</h4><p class="knob-what">A shot and a slow pull on the caster, then a cut to the victim.</p><ul class="knob-facts"><li><b>PROT</b><code>0955</code></li><li><b>Action</b><code>0x73</code></li><li><b>Body</b><code>0x801F6A28</code></li><li><b>Countdown</b><code>0x801F9D28</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0941-0x51-steal-0x801f730c"></span><span id="0955-0x73-void-accessories-0x801f6a28"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd>Arm 0's <code>0xC</code>-frame shot on the caster, arm 1's <code>0xA0</code>-frame pull (pitch <code>-0xA0</code>, TR <code>(0, 0x740, ctx[+0x6D0] / 3)</code>), arm 2's cut on the victim (TR <code>(0, 0x300, 0x600)</code>), TR z <code>+scalar</code> through arms 3 and 4</dd>
+    <dt>Countdown</dt><dd><code>0x801F9D28</code>, seeded <code>scalar * 12</code></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0956-0x75-paralyzing-wave-0x801f69d8">Paralyzing Wave</h4><p class="knob-what">A cut on the caster with every other seat hidden, then a cut on the victim with the caster hidden.</p><ul class="knob-facts"><li><b>PROT</b><code>0956</code></li><li><b>Action</b><code>0x75</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F86A0</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0956-0x75-paralyzing-wave-0x801f69d8"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut on the caster's display pair (TR <code>(0, 0x280, ctx[+0x6D0] / 2)</code>), every seat hidden but the caster, four records on the shot</li><li>Arm 1's cut on the victim (TR <code>(0, 0x380, 0x600)</code>), the victim shown and the caster hidden, three records after the pool flush</li><li>TR z <code>+s / 2</code> on arms 1..3</li><li>Arm 3 raises the pooled parts' level to <code>0x1000</code>, which ends the cast, and its leaving pass still drains the countdown by its whole step (<code>0x801F7148..0x801F71B0</code>)</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F86A0</code>, seeded <code>scalar &lt;&lt; 8</code></li><li>The chain (<code>WATER_HAZARD_75_CHAIN</code>) carries the phase</li></ul></dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0957-0x77-thunder-storm-0x801f6a14">Thunder Storm</h4><p class="knob-what">A cut behind the caster, a pull, and a second cut as the storm opens.</p><ul class="knob-facts"><li><b>PROT</b><code>0957</code></li><li><b>Action</b><code>0x77</code></li><li><b>Body</b><code>0x801F6A14</code></li><li><b>Countdown</b><code>0x801FA278</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0953-terio-punch-0x801f69fc-single_body"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801FA278</code>, seeded <code>0x600</code>, drained <code>8 * delta</code></li><li>The director steps the phase</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes.html#0957-thunder-storm-0x77">Thunder Storm (0x77)</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0958-0x79-blazing-slash-0x801f6dd8">Blazing Slash</h4><p class="knob-what">Eleven shots over 26 arms: three runs through the victim, a hop and a zoom out.</p><ul class="knob-facts"><li><b>PROT</b><code>0958</code></li><li><b>Action</b><code>0x79</code></li><li><b>Body</b><code>0x801F6DD8</code></li><li><b>Countdown</b><code>0x801F93B8</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0958-0x79-blazing-slash-0x801f6dd8"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F93B8</code>, seeded <code>scalar * 12</code> and re-armed by adding</li><li>Arm 24 holds on the victim's knockdown clip instead. The phase port (<code>blazing_slash_tick</code>) keeps the phase, so the director carries the countdown</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-delilas.html#0958-blazing-slash">Blazing Slash</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0959-megaton-press-0x7a-0x801f69f0"></span><span id="0959-megaton-press-0x7a-0x801f69f0"></span><h4 id="framings-by-body-0959-0x7a-megaton-press-0x801f69f0">Megaton Press</h4><p class="knob-what">Shots, direct stores and a shake along the line between the two fighters.</p><ul class="knob-facts"><li><b>PROT</b><code>0959</code></li><li><b>Action</b><code>0x7A</code></li><li><b>Body</b><code>0x801F69F0</code></li><li><b>Countdown</b><code>0x801F9624</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0959-0x7a-megaton-press-0x801f69f0"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F9624</code>, seeded <code>scalar * 12</code></li><li>The phase chain is ported (<code>MEGATON_PRESS_CHAIN</code>), so the director runs the countdown table and leaves the phase alone</li></ul></dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 <code>0x801F884C</code> on the caster</li><li>Arm 8 ten records on the caster</li><li>Arm <code>0xB</code> five on the caster mid-jump, after a pool flush</li><li>Arm <code>0xD</code> five on the victim's body point turned to the caster</li><li>Arm <code>0xE</code> eleven on the victim's body point at floor height (scales <code>0xC00</code> / <code>0x800</code> / <code>0x1000</code>), after a flush</li><li>Arms 4 and <code>0xF</code> flush</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><ul><li><code>FUN_801F8250</code>: arms 1 and 4 two rings of twelve rocks around the origin, rolled off <code>rand()</code></li><li>Arm 3 four rolled records and a held white parked at <code>ctx[+0x102C]</code></li><li>Arm 2 a flush, the kill of that white and a <code>0x40</code>-frame fade-out (<a href="cast-module-camera-notes-delilas.html#0959-megaton-press">notes</a>)</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-delilas.html#0959-megaton-press">Megaton Press</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0960-0xa6-neo-star-slash-0x801f69d8">Neo Star Slash</h4><p class="knob-what">One shot and two cuts, all on the caster, with TR z drifts.</p><ul class="knob-facts"><li><b>PROT</b><code>0960</code></li><li><b>Action</b><code>0xA6</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F8E50</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0960-0xa6-neo-star-slash-0x801f69d8"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8E50</code>, seeded <code>scalar &lt;&lt; 5</code></li><li>The chain (<code>NEO_STAR_SLASH_CHAIN</code>) carries the phase, so the director carries the countdown</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-bosses.html#0960-neo-star-slash">Neo Star Slash</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0960-plasma-strike-0x7b-0x801f74e4"></span><span id="0960-plasma-strike-0x7b-0x801f74e4"></span><h4 id="framings-by-body-0960-0x7b-plasma-strike-0x801f74e4">Plasma Strike</h4><p class="knob-what">Megaton Press's design, with climbs and cuts onto Lu's body.</p><ul class="knob-facts"><li><b>PROT</b><code>0960</code></li><li><b>Action</b><code>0x7B</code></li><li><b>Body</b><code>0x801F74E4</code></li><li><b>Countdown</b><code>0x801F8E50</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0960-0x7b-plasma-strike-0x801f74e4"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8E50</code>, seeded <code>scalar * 12</code></li><li>Arms 5, 6 and <code>0xD</code> gate on the caster's clip instead, arms 7..<code>0xF</code> re-arm by storing</li></ul></dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 <code>0x801F8768</code> on the caster</li><li>Arm <code>0xD</code> four records on the victim's floor point turned to the caster</li><li>Arm 4 flushes</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F86B0</code>: arm 0 <code>0x801F8784</code> and <code>0x801F87E0</code>, arm 1 <code>0x801F8B40</code>, arm 2 <code>0x801F8C74</code>, each on the caller</dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-delilas.html#0960-plasma-strike">Plasma Strike</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0961-final-crisis-dead-end-crisis-0xb4-0xa1-0x801f69d8"></span><span id="0961-final-crisis--dead-end-crisis-0xb4--0xa1-0x801f69d8"></span><h4 id="framings-by-body-0961-0xa1-0xb4-dead-end-crisis-final-crisis-0x801f69d8">Dead End Crisis and Final Crisis</h4><p class="knob-what">Four one-frame cuts on the caster at the framing depth, with drifts between them.</p><ul class="knob-facts"><li><b>PROT</b><code>0961</code></li><li><b>Action</b><code>0xA1</code> / <code>0xB4</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F82E4</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0961-0xa1--0xb4-dead-end-crisis--final-crisis-0x801f69d8"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Four <code>a3 = 1</code> cuts on the caster at depth <code>ctx[+0x6D0]</code>: arm 0 behind it (TR y <code>0x800</code> in formation <code>0xB5</code>, <code>0x200</code> otherwise), arm 1's low cut, arm 2's pull-out (<code>depth + 0x400</code> in <code>0xB5</code>), arm 5's return (TR y <code>0x800</code>)</li><li>Drifts below</li><li>In <code>0xB5</code> the caster's rate <code>+0x21D = 3</code> beside the clip <code>6</code> arm 1 stages (<code>0x801F6D5C</code>) and on every arm-2 pass (<code>0x801F6ED4</code>)</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F82E4</code></li><li>The phase chain is ported (<code>DEAD_END_CRISIS_CHAIN</code>), so the director runs the countdown table and leaves the phase alone</li></ul></dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 <code>0x801F7AB4</code> on the caster</li><li>Arm 2 three records and arm 3, after flushing the pool, eleven, all on the caster's trio lowered <code>0x200</code> on height and depth in the evolved Cort's formation (<code>CasterShifted</code>, <code>capture_arm_spawns_in</code>)</li><li>Arms 1, 3 and 5 flush the pool on their pass</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F78A4</code>: arm 0 <code>0x801F7AD0</code> and <code>0x801F7B1C</code>, arm 1 <code>0x801F7DB0</code>, arm 2 two records then four shards <code>0x801F7E80</code> with five <code>rand()</code> pokes each, arm 3 <code>0x801F8234</code> and <code>0x801F8278</code></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-bosses.html#0961-dead-end-crisis-and-final-crisis">Dead End Crisis and Final Crisis</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0962-0xa2-0xa3-0xa4-blade-breath-thunder-needle-gigaton-press">Blade Breath, Thunder Needle, Gigaton Press</h4><p class="knob-what">Case 6 through the walk-in, then one shot on the victim.</p><ul class="knob-facts"><li><b>PROT</b><code>0962</code></li><li><b>Action</b><code>0xA2</code> / <code>0xA3</code> / <code>0xA4</code></li></ul></summary>
+    <div class="knob-body">
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd>None: each strike waits on the caster's node cursor, each tail on the cursor or the victim's settle</dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-bosses.html#0962-korus-charge-bodies">Koru's charge bodies</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><span id="capture-band-spawns-0962-ultra-charge-0xa5-0x801f69d8"></span><span id="0962-ultra-charge-0xa5-0x801f69d8"></span><h4 id="framings-by-body-0962-0xa5-ultra-charge-0x801f69d8">Ultra Charge</h4><p class="knob-what">One shot behind the caster and a TR z drift, while arm 1 seats a ray on every pass.</p><ul class="knob-facts"><li><b>PROT</b><code>0962</code></li><li><b>Action</b><code>0xA5</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F89AC</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0962-0xa5-ultra-charge-0x801f69d8"></span>
+  <dl class="kv">
+    <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0xC</code>-frame shot behind the caster (TR y <code>0xC00</code> when the formation's first monster is <code>0xB5</code>, <code>0x240</code> otherwise; TR z <code>0xC00</code>)</li><li>Arm 1's TR z drift of <code>scalar * delta</code></li></ul></dd>
+    <dt>Countdown</dt><dd><code>0x801F89AC</code>, seeded <code>scalar * 0x180</code>. The body has no other port, so the director steps the phase (<code>0 -&gt; 1 -&gt; 0xFF</code>)</dd>
+    <dt>Arms that seat</dt><dd><ul><li>Arm 0 the ring caller <code>0x801F86B8</code> on the caster and three camera-locked discs</li><li>Arm 1 one ray <code>0x801F876C</code> on <strong>every</strong> pass, rolled <code>rand() % 0x1000</code> about Z (<code>capture_arm_spawns_every</code>)</li></ul></dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd><code>FUN_801F813C</code>: arm 2 seats three rings on the caller, which <code>0x801F86B8</code> calls every fifteen frames</dd>
+  </dl>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="framings-by-body-0965-0xb6-doomsday-0x801f69d8">Doomsday</h4><p class="knob-what">A shot behind Cort and a pull out, then cuts between the origin and Cort.</p><ul class="knob-facts"><li><b>PROT</b><code>0965</code></li><li><b>Action</b><code>0xB6</code></li><li><b>Body</b><code>0x801F69D8</code></li><li><b>Countdown</b><code>0x801F8370</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="0962-0xa2--0xa3--0xa4-blade-breath--thunder-needle--gigaton-press"></span><span id="0965-0xb6-doomsday-0x801f69d8"></span>
+  <dl class="kv">
+    
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8370</code>, counted in <strong>vsyncs</strong> (drained by the bare frame step), seeded <code>0x20</code></li><li>Arm <code>0x0C</code> then waits on the target row's settle</li></ul></dd>
+  </dl>
+  <p>In detail: <a href="cast-module-camera-notes-bosses.html#0965-doomsday">Doomsday</a>.</p>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="capture-band-spawns-0966-evil-seru-magic-0x801f6a74">Evil Seru Magic</h4><p class="knob-what">Spawns only: 46 calls over five arms.</p><ul class="knob-facts"><li><b>PROT</b><code>0966</code></li><li><b>Body</b><code>0x801F6A74</code></li></ul></summary>
+    <div class="knob-body">
+  <span id="capture-spawns-per-body"></span>
+  <dl class="kv">
+    <dt>Arms that seat</dt><dd>46 calls at literal points over arms 2, 4, 10, 23, 26</dd>
+    <dt>Stager (op <code>0x20</code>)</dt><dd>Not ported: the records only it seats go in as the body first ticks</dd>
+  </dl>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="capture-band-spawns">
+  <h2>When the effect records appear</h2>
+  <p>A capture module's effect records appear from state <code>0x70</code> on. The capture band's pager (<code>0x6E</code>) only streams the module image in, and nothing of the module is on screen through <code>0x6E</code> / <code>0x6F</code> (<code>che_delilas_megaton_press_mid_cast</code> holds <code>0x6F</code> with no part alive).</p>
+  <p>A module whose arms are not ported seats its whole record set at the caster on the band's first <code>0x70</code> tick, where its first arm runs (<code>CastFxState::capture_fx_pending</code>). Seated at the pager, the records would draw through the fade and run out before the arms that seat them. The casts above that list <em>Arms that seat</em> instead make their spawn calls on the passes their arms make them inside <code>0x70</code> (<code>cast_module_camera::capture_arm_spawns</code>, keyed on the module and the body the trampoline picks, <code>capture_spawns_per_arm</code>), which also keeps the records of a cell's other bodies off the screen.</p>
+
+<p>The ported stagers run off the parts' own calls (<code>chaos_breath_cell_stager_spawns</code>, <code>guilty_cross_cell_stager_spawns</code>, <code>call_wave_stager_spawns</code>, <code>blade_breath_cell_stager_spawns</code>, <code>dead_end_crisis_stager_spawns</code>, via <code>World::run_part_stager_calls</code>) and only for the bodies above; the cells' other bodies (Chaos Breath, Glare, Curse All and the rest of their cells) keep the whole-set placement. Big Wave's arm 6 also ORs <code>0x20</code> into <code>+0x52</code> of the first two records it seats (<code>0x801F7204..0x801F723C</code>), which lifts the model draw's origin near reject (<code>0x8001B1A8..0x8001B1DC</code>); a recording holds those two at view depths from <code>328</code>, so the reject never fires on them and the engine does not model it. The sheet whose table holds fewer packets than its mesh is drawn with a <a href="renderer-internals.html#mesh-leaf">raised <code>+0x42</code></a>.</p>
+  <p>The Call Wave rays grow their length channel <code>+0xC8</code> off the rate op <code>0x1C</code> stores at <code>+0xCA</code> (<a href="script-vm-opcodes.html#opcode-reference">move vm</a>).</p>
+</section>
+
+<section class="doc-section" id="pool-flushes-by-body">
+  <h2>Pool flushes by body</h2>
+  <span id="curse-all-keeps-its-rings"></span>
+  <p>A pool flush (<code>jal 0x80050E74</code>) ends every pooled effect part, and it belongs to one body of a cell, not to the whole cell. The port keys each on the action (<code>capture_arm_flushes_pool_for</code>).</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Cell</th><th>Bodies that flush</th><th>Bodies that do not</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0944</td><td>Guilty Cross <code>0x801F6A04</code>, arms 2 and 4 (<code>0x801F6E50</code>, <code>0x801F7268</code>)</td><td>Curse All <code>0x801F7470</code></td></tr>
+      <tr><td>PROT 0938</td><td>Mystic Circle <code>0x801F69EC</code>, arms 2 to 4 (<code>0x801F6DE4</code>, <code>0x801F6FA4</code>, <code>0x801F7220</code>); arm 4's ends the circle's rings with the cast</td><td>Chaos Breath <code>0x801F726C</code></td></tr>
+      <tr><td>PROT 0943</td><td>the <code>0xB5</code> body, arm 2</td><td>Curse <code>0x801F6EF4</code></td></tr>
+      <tr><td>PROT 0940</td><td></td><td>the <code>0x50</code> / <code>0xAE</code> body <code>0x801F78B8</code></td></tr>
+      <tr><td>PROT 0962</td><td>Blade Breath and Thunder Needle on arm 3; Gigaton Press on arm 3 and on arm 4's leaving pass (<code>0x801F70F8</code>, <code>0x801F745C</code>); Ultra Charge on arm 1's leaving pass (<code>0x801F6CB8</code>)</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Curse All shows the effect. The purple rings that arm 1's record <code>0x801F7FD0</code> keeps emitting run on through arm 3 and into arm 4 beside arm 3's record: a <code>--retail-parts</code> recording of <code>battle_kor_dead_bone_curse_all_mid_cast</code> holds the ring children cycling level <code>0x1000</code> to <code>0x400</code> through both arms. The film reads arm 3 <code>1.000</code> and arm 4 <code>.994</code>, against <code>.843</code> and <code>.868</code> with the rings flushed. For Chaos Breath, <code>dohaty_dohati_chaos_breath</code> arm 3 reads <code>.920</code> against <code>.898</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="struck-seats-facing">
+  <h2>Struck seats' facing</h2>
+  <span id="what-a-row-sweep-turns"></span>
+  <p>Nine capture modules turn each party seat their hit loop damages away from the source of the blast. The store sits behind the same HP and Stone tests: <code>FUN_80019B28</code> from the source to the seat, <code>+ 0x800</code>, into <code>+0x46</code>. The source is the caster's live pair, except in Stone Circle (PROT 0941, <code>0x801F7034</code>) and Genocidal Cannon (PROT 0963, <code>0x801F7CDC</code>), which blast outward from the battle's origin. The knockdown's root motion runs along the heading, so the store decides where the seat lands and which way it faces when it gets up. The store sites are the table on <code>capture_sweep_turn</code>; the port is <code>World::turn_swept_seats</code>. Grade <code>disassembly</code>, with <code>capture</code> on the Stone Circle, Shadow Break and Neo Star Slash films.</p>
+</section>
+
+<section class="doc-section" id="names-after-a-split">
+  <h2>Names after a split</h2>
+  <span id="split-names-and-records"></span>
+  <p>PROT 0940's <code>0x50</code> / <code>0xAE</code> body (Divide and Clone) splits a monster in two. It seats no effect records. Divide runs the seat installer <code>FUN_80054CB0</code> with <code>ctx[+7]</code> raised, which leaves the earlier seat's name alone (<code>bne v0,zero</code> at <code>0x800550BC</code>): a lone slime keeps its plain name and the newcomer takes <code> B</code>. Clone then cuts the newcomer's name at the caster's length (<code>0x801F80FC..0x801F8120</code>), so both halves read the same. Nothing writes the new seat's tint weight <code>+0x0C</code>, so its white colour word tints nothing. Port: <code>SplitName</code>, <code>actor_names::seat_letters</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+<script src="../js/moved-ids.js"></script>
+<script src="../js/knob-filter.js"></script>

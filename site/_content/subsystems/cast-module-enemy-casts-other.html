@@ -81,7 +81,7 @@
   <p><strong>Outcome.</strong> The body calls no damage wrapper. Its ten distinct <code>jal</code> targets are <code>0x80019B28</code>, <code>0x8003CA78</code>, <code>0x8003CAC4</code>, <code>0x80042310</code>, <code>0x8004E2F0</code>, <code>0x8004FE5C</code>, <code>0x80050E2C</code>, <code>0x80056798</code>, <code>0x801D5854</code> and <code>0x801D8DE8</code>. The outcome is an inventory consume (<code>FUN_80042310</code>) or a roll against the static steal table (<a href="../reference/functions.html#fn-battle">functions/cast modules</a>). The wrapper in this module belongs to its <code>0xB9</code> body.</p>
 
   <h3 id="mystic-shield-prot-0940-0xac">Mystic Shield (PROT 0940 <code>0xAC</code>)</h3>
-  <p>Cort's Mystic Shield halves damage to the enemy side until Cort is at half HP. It is the only module effect that retail keeps across actions (<a href="cast-module-camera.html#the-mystic-shield-effect">the Mystic Shield effect</a>).</p>
+  <p>Cort's Mystic Shield halves damage to the enemy side until Cort is at half HP. It is the only module effect that retail keeps across actions (<a href="cast-module-camera-notes-bosses.html#the-mystic-shield-effect">the Mystic Shield effect</a>).</p>
   <p>The body clears <code>actor_table[3]</code>'s run of reaction clips through a reassigned <code>s0</code>, and stores the handle of the effect it spawns into <code>_DAT_8007BD84</code> (<code>0x801F7678</code>). No other code writes a non-zero value there. While the handle is non-null:</p>
   <ul>
     <li>the damage finisher halves every hit on an enemy defender (<code>FUN_801DDB30</code>, <code>0x801DDB98..0x801DDBC8</code>);</li>

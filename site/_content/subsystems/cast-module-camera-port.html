@@ -1,0 +1,93 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; <a href="cast-module-camera.html">the camera</a> &middot; in the port</div>
+  <h1>Cast modules: the camera in the port</h1>
+  <p class="lede">The port does not run a cast module's machine code. For each module it has a <em>director</em>, a table of that module's gates, shots and drifts, and it runs the table on every display tick, where the original game runs the module once per battle frame. This page covers the rules that make the two add up to the same camera, and lists the directors. It uses the <a href="cast-module-camera.html#terms">terms</a> of the camera page.</p>
+</header>
+
+<section class="doc-section" id="drift-over-a-whole-pass">
+  <h2>One retail pass from several ticks</h2>
+  <p>Retail calls a module once a battle frame, at the rate of <code>VSync(step)</code>, and the call drifts the globals by <code>k * delta</code>, with <code>delta</code> the frame step. The port enters the module on every display tick, so a pass is <code>delta</code> one-vsync ticks and can end on any of them. The rules below make a pass's ticks add up to retail's one call. They are carried by <code>World::module_pass</code>.</p>
+  <h3 id="once-a-pass-work">Once-a-pass work</h3>
+  <span id="a-pass-is-a-battle-frame-not-a-tick"></span><span id="hand-over"></span>
+  <p>A spawn that an arm makes once a pass is seated on the tick that opens a battle frame (<code>BattleFrameClock</code>). Ultra Charge's arm 1, for example, seats one ray per pass. Seated on every tick, <code>cort_evolved_ultra_charge_mid_cast</code> would hold 127 live rays where the state holds 33. The state's consecutive rays are four vsyncs apart (their waits differ by <code>32</code>, eight a vsync), because that pass runs past its step. The engine's two-vsync default does not reproduce the overrun, so it holds about twice retail's count.</p>
+  <p>A phase change also waits for the next pass. An arm that finishes stores the next phase and returns, so the next arm runs a battle frame later. A run of arms that each finish on their first pass (Big Wave's arm 0 cut, <code>0x801F6B08..0x801F6C34</code>, then arm 4's pan, <code>0x801F6E90..0x801F6F2C</code>) would otherwise walk one arm a vsync. The band holds after a phase change until the tick that opens the next battle frame. The arms keep their one-vsync drains, so an arm's own span is unchanged.</p>
+</section>
+
+<section class="doc-section" id="drift-on-the-leaving-pass">
+  <h2>Drift on the leaving pass</h2>
+  <span id="the-rest-of-a-handing-over-pass"></span><span id="the-rest-of-a-finishing-pass"></span>
+  <p>The pass that leaves an arm still drifts the globals by <code>k * delta</code> before it stores the phase. Gola Gola's arm <code>0xB</code>, for example, adds <code>yaw += 4 p</code> and only then tests the park. The port's pass stops on the leaving tick, so <code>World::module_pass</code> re-applies that tick's drift (<code>CastFxState::module_tick_drift</code>) for the ticks of the pass it does not run. Without it Gola's arm 12 would open <code>96</code> yaw units short and stay <code>128</code> short to the band's end.</p>
+  <p>The pass whose last gate returns <code>0</code> drifts the same way, because the drift is ahead of the gate. Glare's arm 3 (PROT 0940, <code>0x801F71B4</code>) pulls TR z <code>-8</code> a vsync, and the recordings read <code>2032</code> on the pass that leaves <code>0x70</code> where one finishing tick would stop at <code>2048</code>. Iota's last arm reads <code>1620</code> on the pass that leaves <code>0x36</code> against <code>1612</code>. The finishing tick's drift and nudge are therefore re-applied too, in the capture band's <code>0x70</code> and the summon band's <code>0x36</code>. They are not re-applied where the summon stager leaves the sustain <code>0x35</code>, because the module runs on in <code>0x36</code>: there a pass of drift would land on <code>s9C</code>'s arm 4, and the film would fall from <code>.994</code> to <code>.862</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>Two cases are left out of the repeat:</p>
+  <ul>
+    <li>A body-paced director's first tick in an arm carries the new arm's drift (<code>drift_after_shot</code>).</li>
+    <li>A pass that drifts and then builds its shot from the drifted globals leaves the camera at the shot's pose. PROT 0933's arm 8 drifts ahead of its gate (<code>0x801F73C4..0x801F7424</code>), and its leaving pass then builds its shot (<code>0x801F7504</code>). Re-applied after the shot, the rest of the pass would put Terra's arm 9 <code>12</code> yaw units off the cut it opens on, and arms <code>0xA</code> / <code>0xB</code> <code>36</code> TR units off. The summon band drops the rest when the leaving tick armed a shot ahead of its drift.</li>
+  </ul>
+  <p>Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="shots-built-over-the-drift">
+  <h2>Shots built over the drift</h2>
+  <p>A shot that reads a global back after the drift has to be armed over the whole pass's drift. The director raises <code>ArmDirection::drift_first</code> there, and the band drifts the rest of the pass and arms the shot again over it.</p>
+  <p>Gola Gola's hit arm <code>0xD</code> drifts yaw, pitch and TR z by the whole pass (<code>0x801F74F0..0x801F74FC</code>) and then reads the yaw global back for its <code>0x40</code>-frame framing of the target (<code>0x801F7630</code>). The shot's yaw therefore has no gap: its increment is <code>0</code>, and the walker leaves the lane to arm <code>0xE</code>'s drift. With the rest of the pass dropped, a pass that leaves on its first tick would open the lane <code>64</code> units short, walk them as a tween and store its endpoint over arm <code>0xE</code>'s drift. The <code>0x8C</code> film's yaw would fall back <code>252</code> units forty vsyncs into the arm. The film's arm <code>0xE</code> reads <code>.996</code> against <code>.956</code>, and its camera holds retail's yaw to the unit.</p>
+  <p>Spoon's arm 6 (PROT 0919, TR z <code>+= p &gt;&gt; 3</code>, then <code>jal 0x801D829C</code> at <code>0x801F7874</code>) and Nighto's arm 5 (PROT 0907, the <code>0x10</code>-frame shot at <code>0x801F764C</code>) build their shot over the whole pass's drift the same way. Armed off one vsync, their TR z lanes would open <code>3</code> and <code>8</code> units short until they landed. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="order-in-the-capture-band">
+  <h2>Order in the capture band</h2>
+  <span id="drift-first"></span>
+  <p>In the capture band the drift goes ahead of the pass's stores and shot, the order <a href="#order-of-drift-and-shot">every capture body runs</a>. Each arm drifts the globals, tests its countdown, and only then makes its pass stores and its builder call <code>FUN_801D829C</code> (PROT 0959 arm <code>0x0A</code>: the drift at <code>0x801F756C..0x801F7590</code>, the <code>jal</code> at <code>0x801F7664</code>). A cut made over the whole pass's drift lands on its own endpoint. <code>World::module_pass</code> therefore re-makes the tick's pose stores and re-arms its shot (<code>CastFxState::module_tick_after_drift</code>) after the rest of the drift.</p>
+  <p>Drifted after the cut instead:</p>
+  <ul>
+    <li>Plasma Strike's arms 7, 9 and <code>0x0B</code> would each open a step-<code>2</code> or <code>3</code> drift past retail's (<code>yaw 496</code>, TR z <code>1075</code> against <code>512</code> / <code>819</code> on arm 8 of the <code>--retail-steps</code> film), and the offset would last through arm <code>0x0E</code>. <code>nivora_duel_pre_plasma_strike</code> (<code>--retail-steps</code>) reads arms <code>8..0x0D</code> <code>.97..1.00</code> against <code>.59..81</code> and arm <code>0x0E</code> <code>.90</code> against <code>.47</code>.</li>
+    <li>PROT 0959's arm <code>0x0A</code> cut would carry three ticks of its own drift into arm <code>0x0B</code> (pitch <code>-12</code>, TR y <code>+96</code>). With the drift first, <code>nivora_duel_pre_megaton_press</code> (<code>--retail-steps --rand-track</code>) reads arms <code>0x0B..0x11</code> on retail's camera to the unit.</li>
+  </ul>
+  <p>Of the other enemy films only the Thunder Storm, Dark Typhoon, Shadow Break and Earthquake (Saryu, Rock Lizard) casts reach a pass of this shape. <code>battle_jouind_gilium_lv3_thunder_storm_mid_cast</code> (<code>--retail-steps</code>) reads arms 5 / 6 <code>.90</code> / <code>.87</code> against <code>.80</code> / <code>.77</code>, and the rest move by <code>.003</code> or less. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h3 id="order-of-drift-and-shot">Effect on Final Crisis</h3>
+  <span id="capture-drift-ahead-of-the-gate"></span>
+  <p>Every capture body whose arm does both drifts the camera ahead of the gate and builds its shot behind it. The band runs that order for all of them, so no director states it. A cut therefore lands on its own endpoint. Drifted after the cut, each of Final Crisis's shots would be one vsync of drift past retail's (pitch <code>+1</code>, TR z <code>+8</code>), about fifty pixels on a party body close to the camera: <code>cort_evolved_card_pre_doomsday</code> <code>0xB4</code> (<code>--retail-steps</code>) reads arm 3 <code>1.000</code> against <code>.975</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="seat-moves-on-the-leaving-pass">
+  <h2>Seat moves on the leaving pass</h2>
+  <span id="held-seat-moves"></span>
+  <p>The seat moves an arm makes ahead of its gate scale with the pass too, and so does its focus z drift. PROT 0958's runs carry the caster <code>-8 s</code> a vsync on every pass of arms 9 / 10 (<code>0x801F76AC</code>, <code>0x801F78E0</code>), and a retail film moves it <code>-256</code> a step-<code>4</code> pass from <code>0x180</code> to <code>-0x540</code>, the leaving passes included. Without the rest of each leaving pass the caster would be about <code>330</code> units short as arm 11 cuts to the victim.</p>
+  <p><code>World::module_pass</code> repeats the moves of the arm's last held tick (<code>CastFxState::module_held_moves</code>: the caster's and the victim's writes that store no position, and the focus z) for the same ticks. The leaving tick's own writes are not used, since they also carry the arm's one-off stores (a knockdown's <code>0x300</code> shove). Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="directors">
+  <h2>Directors of the summon modules</h2>
+  <span id="pages"></span><span id="summon-directors"></span><span id="0903-gimard"></span><span id="0904-theeder"></span><span id="0906-gizam"></span><span id="0905-vera"></span><span id="0907-nighto"></span><span id="0908-zenoir"></span><span id="0909-viguro"></span><span id="0910-swordie-0911-orb-0912-freed-0913-nova"></span><span id="09140917-0920-0921-0923-09280934"></span><span id="summon-per-module-details"></span><span id="0903-walk-in"></span><span id="0923"></span><span id="terra-and-meta"></span><span id="meta"></span><span id="gates-read-as-open"></span>
+  <p>Each is read off its own tick's disassembly:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>PROT</th><th>Kind</th><th>Covers</th></tr></thead>
+    <tbody>
+      <tr><td>0903 Gimard</td><td>full</td><td>the whole choreography (<a href="cast-module.html#worked-example-prot-0903-gimard">phase table</a>), its spawn calls and its two caption arms; the caption shows through <code>battle_hud::battle_move_name</code> until the band's <code>0x37</code> exit</td></tr>
+      <tr><td>0904 Theeder</td><td>camera-beside, gating</td><td>the countdown gates of arms 2..6 and 14 and the camera arms beside the ported tick body, which paces arms 7..13 (<a href="cast-module-notes.html#prot-0904-theeder">module notes</a>)</td></tr>
+      <tr><td>0906 Gizam</td><td>camera-beside, gating</td><td>every countdown gate, the phase-5 stager record clock and the camera arms 0, 1 and 7..13 (<a href="cast-module-notes-gizam.html#prot-0906-gizam">module notes</a>)</td></tr>
+      <tr><td>0905 Vera</td><td>full</td><td>the whole choreography, plus a third kernel: arms 8..10 write the camera globals directly every pass (pitch <code>0x8007B790</code>, TR y / z), a drift on top of arm 8's cut. Its gate is the <code>bgez</code> form (hold while the word is non-negative). Arm 5 advances the phase by 3, so arms 6 and 7 are unreachable</td></tr>
+      <tr><td>0907 Nighto</td><td>full, beside the ported body</td><td>the summoning on the victim's grid cell (the same arithmetic as Zenoir's), the TR z drift of arms 5..7, the creature framings of arms 8..12, the spell and attack captions of arms 7 and 8, and every countdown gate; arm 10's clip gate. <a href="cast-module-notes-gizam.html#prot-0907-nighto">Notes</a></td></tr>
+      <tr><td>0908 Zenoir</td><td>full, beside the ported body</td><td>the framed point is the victim's <code>0x200</code> grid cell half a unit back toward the caster; arm 3 waits on the <strong>band's</strong> timer <code>ctx[+0x6D8]</code> (the sustain <code>0x35</code>'s own <code>0x78</code> frames) before arm 4 seats the creature and reuses that word as the module's countdown. Arms 6..12 gate on the creature's clip, its reach and its height, and arms 11 and 12 write the camera globals. <a href="cast-module-notes-gizam.html#prot-0908-zenoir">Notes</a></td></tr>
+      <tr><td>0909 Viguro</td><td>full, beside the ported body</td><td>the countdown gates, arm 4's arrival gate, the creature and enemy-row framings (arm 13's on the live yaw) and the yaw drift of arms 11..14; its two waiting phases are released by its own parts. <a href="cast-module-notes-gizam.html#prot-0909-viguro">Notes</a></td></tr>
+      <tr><td>0910 Swordie, 0911 Orb, 0912 Freed, 0913 Nova</td><td>body-paced</td><td>every camera arm, drift and caption, on the arm clock of <a href="cast-module-notes-swordie.html#body-paced-directors">body-paced directors</a>; the ported holds pace the band (<a href="cast-module-notes-swordie.html#prot-09110913-arm-holds">arm holds</a>)</td></tr>
+      <tr><td>0914..0917, 0920, 0921, 0923, 0928..0934</td><td>whole chain</td><td>every gate, phase store, shot, drift, caption, the creature seat and its clips; steps the module phase to <code>0xFF</code>, paces the band and lands the outcome on its hit arm (<a href="cast-module-summons.html">summon-creature directors</a>, <a href="cast-module-evolved.html#prot-0916-aluru">Aluru</a>, <a href="cast-module-notes-later.html#prot-0920-slippery">Slippery</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Per-module details:</p>
+  <ul>
+    <li><strong>0903 walk-in.</strong> The walk is the creature clip's root motion: arm 11 turns the creature onto the victim, whose seat is its target <code>+0x1DD</code>, and the anim tick's positive-speed term steps it while the range poll fails. The capture's creature runs at <code>+0x21D = 4</code>, half rate, on its record's walk clip, whose root speed is <code>56</code>: about 28 units a vsync. The port sets the facing and target and lets that term move the body; a 32-unit step remains for a creature whose clip carries no speed.</li>
+    <li><strong>0923</strong> counts its drift on the frame delta alone (<code>8 * delta</code> off the word, <code>4 * delta</code> off TR z). <strong>0917</strong>'s arm 1 gates on the camera itself, climbing TR y until it reaches <code>0x800</code>. <strong>0931</strong> and <strong>0930</strong> dispatch through a jump table at the image head (<code>sltiu 0x20</code>).</li>
+    <li><strong>Terra and Meta</strong> drain their countdown by the frame delta alone; <strong>Iota</strong> by <code>scalar * delta</code> while pulling TR z in by the same amount; <strong>Aluru</strong> moves the band timer <code>ctx[+0x6D8]</code> itself (<code>scalar * 20</code>, drained under <code>bgez</code>).</li>
+    <li><strong>Meta</strong>'s arm 1 is a swing written into the globals (pitch <code>-4 * delta</code>, TR y <code>+12 * delta</code>, TR z <code>-12 * delta</code>) that passes once its <code>0xC0</code> word falls below <code>0x41</code>. Its arm 4 writes five halfwords of the camera block at <code>0x80083FF8</code>, and Mule's arms 1 and 2 drift <code>0x80089120</code>; a module nudge carries neither.</li>
+    <li>Aluru's arm 1 and Ozma's arm 2 skip the band-timer wait when the timer is already spent (a phase step of <code>2</code>), which the directors store as a jump.</li>
+  </ul>
+  <p>Two gates the engine reads as already open: the creature stream load (<code>FUN_8003EAE4</code> / the <code>0x8007BDB0</code> token) and the CD poll <code>FUN_8003F2B8(1)</code>. The engine has the record resident, so a module that spends its opening frames on the load (Nova sits in arm 2 on that poll through most of the sustain) frames differently until a director models the read.</p>
+</section>
+
+<section class="doc-section" id="bodies-with-countdown-tables-only">
+  <h2>Bodies with countdown tables only</h2>
+  <span id="countdown-table-bodies"></span>
+  <p>The capture bodies with a camera of their own are listed <a href="cast-module-camera-bodies.html">cast by cast</a>. The rest of the measured set has no camera arms and carries its gate as a countdown table (<code>cast_module_camera::capture_countdown</code>: per arm, the drain form and the store that starts the next count): PROT 0940's <code>0x50</code> / <code>0xAE</code>, 0941's <code>0x51</code> and <code>0xB9</code>, 0943's <code>0x40</code> and <code>0xB5</code>, 0944's <code>0x53</code>, 0950's <code>0x5A</code> and <code>0xAB</code>, and 0956's <code>0x71</code>. Dividing each seed by the capture's per-tick drain reproduces the <a href="cast-module-port-timing.html#capture-class-walks">measured dwells</a> arm for arm. PROT 0962's <code>0xA2</code> / <code>0xA3</code> / <code>0xA4</code> drain no module word: their gates are the caster's cursor and the victim's settle, which their directors carry.</p>
+</section>
