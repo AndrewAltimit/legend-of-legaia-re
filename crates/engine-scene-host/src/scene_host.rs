@@ -533,8 +533,8 @@ pub use minigame_warp::{
 pub use scene_entry::{
     BeatTrigger, DoorTaken, FmvHandoffOutcome, HeldReason, PICKER_BEATS_THAT_LEAVE,
     PICKER_ENTRY_BEATS, PICKER_ENTRY_BEATS_HELD, PICKER_SEAT_OVERRIDES, PickerEntryBeat,
-    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_scene_build, main_entry_decode_steps,
-    picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
+    PickerEntryBeatHeld, PickerSeat, PickerSeatRule, field_cost_table, field_scene_build,
+    main_entry_decode_steps, picker_entry_beat, picker_seat_override, streamed_pack_read_vsyncs,
 };
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ pub use entry_beats::{
 pub(crate) use entry_seat::PickerOverrideSeat;
 pub use entry_seat::{PICKER_SEAT_OVERRIDES, PickerSeat, PickerSeatRule, picker_seat_override};
 pub use field_scene::{
-    field_scene_build, main_entry_decode_steps, streamed_pack_read_vsyncs,
+    field_cost_table, field_scene_build, main_entry_decode_steps, streamed_pack_read_vsyncs,
     streamed_pack_walk_cycles,
 };
 pub use fmv_handoff::*;

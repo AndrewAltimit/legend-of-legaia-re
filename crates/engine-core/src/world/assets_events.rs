@@ -82,6 +82,9 @@ impl World {
                 changed = true;
             }
         }
+        if changed {
+            self.refresh_field_cost_heads();
+        }
         changed
     }
 

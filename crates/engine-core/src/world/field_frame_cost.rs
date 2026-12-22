@@ -83,6 +83,12 @@ impl MeshCost {
             .collect()
     }
 
+    /// The mesh's primitives, over every kind.
+    pub fn prims(&self) -> u16 {
+        let n: u32 = self.kinds.iter().map(|&k| u32::from(k)).sum();
+        n.min(u32::from(u16::MAX)) as u16
+    }
+
     /// The mesh as an actor whose clip binds `bones` objects draws it: the
     /// object loop runs over the clip's bone count (`FUN_8001B964`), so the
     /// objects past it are not drawn. Groups and primitives by kind scale by
@@ -225,6 +231,10 @@ pub struct FieldCostTable {
     pub npc_posed: Vec<u32>,
     /// The player's model in [`Self::posed_geoms`].
     pub player_posed: Option<u32>,
+    /// The placement slots that draw a player-bank head (model `0xF0 + i`),
+    /// as `(slot, i)`: [`Self::refresh_heads`] prices them again when the
+    /// bank's mesh changes.
+    pub npc_heads: Vec<(usize, usize)>,
     /// A kingdom overworld's table (`map01..map03`): its decoration cells
     /// are the field sweep's, run by PROT 0901's clone of it
     /// (`FUN_801F69D8`), and its ground is the overworld emitter
@@ -235,6 +245,65 @@ pub struct FieldCostTable {
 }
 
 impl FieldCostTable {
+    /// How many of head `i`'s objects the draw walks: `FUN_8001E890` caps the
+    /// party heads (slots `0..=2`) at their live groups, past which the two
+    /// equipment templates lie.
+    pub fn live_head_objects(i: usize) -> usize {
+        if i < legaia_actor_formats::character_pack::equipment_swap::ACTIVE_PARTY_SLOTS.len() {
+            legaia_actor_formats::character_pack::PARTY_LIVE_GROUPS
+        } else {
+            usize::MAX
+        }
+    }
+
+    /// Count the player's and the placements' heads again off `pool`, after
+    /// the Ra-Seru mesh swap (`FUN_8001EBEC`) wrote another group into one:
+    /// retail's leaves walk the swapped object table, so the table follows it.
+    pub fn refresh_heads(
+        &mut self,
+        pool: &[Option<std::sync::Arc<legaia_engine_scene::model_bank::GlobalTmd>>],
+    ) {
+        use super::field_deco_outcomes::PosedGeom;
+        let mesh_of = |i: usize| {
+            let g = pool.get(i)?.as_ref()?;
+            Some((
+                g,
+                MeshCost::from_tmd(&g.tmd, &g.raw, Self::live_head_objects(i)),
+            ))
+        };
+        // The models that share a head share its geometry, so each is posed
+        // once.
+        let mut posed: Vec<(u32, usize)> = Vec::new();
+        if let Some((_, mesh)) = mesh_of(0) {
+            self.player = Some(mesh);
+            posed.extend(self.player_posed.map(|pi| (pi, 0)));
+        }
+        for &(slot, head) in &self.npc_heads {
+            let Some((g, mesh)) = mesh_of(head) else {
+                continue;
+            };
+            if let Some(p) = self.npc_prims.get_mut(slot) {
+                *p = mesh.prims();
+            }
+            if let Some(t) = self.npc_prims_through.get_mut(slot) {
+                *t = MeshCost::prims_through(&g.tmd);
+            }
+            if let Some(m) = self.npc_meshes.get_mut(slot) {
+                *m = mesh;
+            }
+            posed.extend(self.npc_posed.get(slot).map(|&pi| (pi, head)));
+        }
+        posed.sort_unstable();
+        posed.dedup();
+        for (pi, head) in posed {
+            if let (Some(geom), Some(Some(g))) =
+                (self.posed_geoms.get_mut(pi as usize), pool.get(head))
+            {
+                *geom = PosedGeom::from_tmd(&g.tmd, &g.raw, Self::live_head_objects(head));
+            }
+        }
+    }
+
     /// The walk-visible bits of a `.MAP` image's object grid (`+0x8000`,
     /// cell bit `0x1000`), the cells the ground emitter draws a quad on.
     pub fn ground_from_map(map: &[u8]) -> Vec<u128> {
@@ -1004,6 +1073,15 @@ impl World {
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
         }
         self.field_cost_table = table;
+    }
+
+    /// The Ra-Seru mesh swap changed a player-bank mesh: the cost table and
+    /// the live models priced off that bank follow it.
+    pub(crate) fn refresh_field_cost_heads(&mut self) {
+        self.field_cost_live_models.get_mut().clear();
+        if let Some(table) = self.field_cost_table.as_mut() {
+            table.refresh_heads(&self.field_head_pool);
+        }
     }
 
     /// Price the field frame about to open, when the model is on
@@ -3289,6 +3367,7 @@ mod tests {
             posed_geoms: Vec::new(),
             npc_posed: Vec::new(),
             player_posed: None,
+            npc_heads: Vec::new(),
             overworld: false,
         }));
         assert_eq!(w.field_frame_features(), None, "no view published");

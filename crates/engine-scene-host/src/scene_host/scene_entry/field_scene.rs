@@ -1692,13 +1692,7 @@ pub fn field_cost_table(
     };
     // The party heads' live object count (`FUN_8001E890` caps the group
     // count of slots `0..=2` at `10`; the TMDs ship `nobj = 12`).
-    let live = |i: usize| {
-        if i < legaia_actor_formats::character_pack::equipment_swap::ACTIVE_PARTY_SLOTS.len() {
-            legaia_actor_formats::character_pack::PARTY_LIVE_GROUPS
-        } else {
-            usize::MAX
-        }
-    };
+    let live = FieldCostTable::live_head_objects;
     // A party / savepoint head from PROT 0874 \u{a7}0 (model `0xF0 + i`), the
     // player's model at `0xF0`.
     let head = |i: usize| {
@@ -1708,9 +1702,6 @@ pub fn field_cost_table(
             .map(|g| mesh_of(&g.tmd, &g.raw, live(i)))
     };
     let prims_through = legaia_engine_core::world::field_frame_cost::MeshCost::prims_through;
-    let prims_of = |m: &legaia_engine_core::world::field_frame_cost::MeshCost| {
-        clamp16(m.kinds.iter().map(|&k| u32::from(k)).sum())
-    };
     let terrain: Vec<_> = scene
         .field_terrain_tiles(index)
         .ok()
@@ -1736,6 +1727,7 @@ pub fn field_cost_table(
         let mut m = vec![legaia_engine_core::world::field_frame_cost::MeshCost::default(); n];
         let mut at = vec![(0i16, 0i16); n];
         let mut through = vec![Vec::new(); n];
+        let mut heads = Vec::new();
         for p in &placements {
             at[p.index] = (p.world_x, p.world_z);
             if !p.special_model {
@@ -1755,11 +1747,12 @@ pub fn field_cost_table(
                 // The cost table counts a party / savepoint head's mesh as
                 // the actor pass draws it; the NPC catalog's prims count
                 // keeps the scene's own meshes only.
-                v[p.index] = prims_of(&h);
+                v[p.index] = h.prims();
+                heads.push((p.index, usize::from(p.model_index) - 0xF0));
                 m[p.index] = h;
             }
         }
-        (v, m, at, through)
+        (v, m, at, through, heads)
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
     // One leaf-walk geometry per distinct decoration or placed mesh.
@@ -1926,6 +1919,7 @@ pub fn field_cost_table(
         npc_meshes: npc_prims.1,
         npc_spawns: npc_prims.2,
         npc_prims_through: npc_prims.3,
+        npc_heads: npc_prims.4,
         player: head(0),
         part_meshes: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
             .into_iter()
