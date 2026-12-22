@@ -13,6 +13,7 @@ scripts/ci/cutscene-films.py --only jiji_p2_7 --ops           # one beat, each o
 scripts/ci/cutscene-films.py --record --iso DISC              # record the retail sides the cache lacks</code></pre>
   <p>The set is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/cutscene.txt" target="_blank" rel="noopener"><code>film-sets/cutscene.txt</code></a>, with the retail side in <code>captures/film-retail/cutscene/&lt;film&gt;/</code>. <code>--set FILE</code> scores another list, with its recordings under <code>--cache DIR</code>; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/cutscene-story.txt" target="_blank" rel="noopener"><code>cutscene-story.txt</code></a> holds the long story scenes. Such a run is a measurement and has no baseline.</p>
   <p><code>--seat step,rand</code> runs the engine on the recording&rsquo;s own frames and random seed. A mismatch that goes away is a frame-cost or a random-stream error; one that stays is in the script order, the camera or the actors.</p>
+  <p>With <code>--seat step</code> a film runs on the recording&rsquo;s own frames, each dated by its time in the ring. The ring clamps at <code>700</code>, so a film that starts on heavy frames gives no date for them. The harness tries each possible opening and keeps the one that leads to the first measured sample behind the clamp.</p>
   <p>The report has one row per film:</p>
   <div class="table-wrap">
   <table class="compact">

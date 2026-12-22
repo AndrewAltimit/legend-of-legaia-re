@@ -141,6 +141,14 @@ raises the latch where a run leaves the title (`World::begin_new_game`, the card
 `resume_card_load`) and the next load spends it (`World::man_load_boot_latch`). The latch's other
 store, `0x80` added to the entry X word `0x80073EF4`, is not modelled.
 
+### The first field frame
+
+A spawned record is on the actor list, so it runs when a game frame walks the list and never
+between two frames. `opstati`'s record is spawned inside the load and takes its first slice on the
+field's first frame. `opurud`'s takes it on the second, two vsyncs later. Each arms its opening
+camera glide there, so a slice taken a vsync early or late moves the whole shot by that much until
+the record's next wait.
+
 ## The `opdeene` timeline record
 
 `opdeene`'s timeline record (partition 2, record 18; record start at MAN offset `0xA47`) is a

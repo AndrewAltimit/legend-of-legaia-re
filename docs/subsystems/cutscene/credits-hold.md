@@ -34,6 +34,11 @@ none of the scene and both hosts draw the frame black (`screen_layers`). The tic
 scene's first game frame, as behind a door, and the `rand()` words of `edkorout`'s and `eddoman`'s
 first frames then fall on retail's vsyncs.
 
+The first credits scene also loads its music. A scene that asks for track `0x814` for the first
+time makes the field init read the ending theme itself (`0x801D7190..0x801D72D0`), in three reads
+it waits for one after another. `map01` to `edteien` holds a black screen for `307` vsyncs: the
+usual floor and `174` for the reads (`ENDING_THEME_LOAD_VSYNCS`).
+
 ## Doors
 
 An ordinary door holds the black screen too, and the length depends on what the outgoing scene

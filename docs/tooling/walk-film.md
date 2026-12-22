@@ -564,6 +564,15 @@ at the save) and `korout_field_door_hop` (`471..496`) start under the `0x1FE` ru
 inside their films, after which retail steps `3`. `field_walled_collision_pin` (`700..718`)
 crosses `0x2D0` and steps `4`.
 
+### Openings that no sample dates
+
+A film with `--seat step` runs the engine on the recording's own frames, and works out where each
+frame opened from its time in the ring. The ring clamps at `700`, so a film that starts on heavy
+frames gives no date for them. `recorded_frames` then tries each possible opening and keeps the one
+that leads to the first measured sample behind the clamp. Where several do, the frame behind the
+first decides: one that runs past its own step waits for nothing, so the next opens on the row
+after its sample. `conc3_ceremony` and `genesis_map01` were off for this reason alone.
+
 ### Cost of a music install
 
 Installing a track costs frame time, and an install that retail had finished before the save must

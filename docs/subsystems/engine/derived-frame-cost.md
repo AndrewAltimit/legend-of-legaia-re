@@ -32,7 +32,7 @@ What the frame's state decides is counted per frame:
   A second film holds the rule away from rugi: `kor5` `P2[5]` (`kor5_p2_5_pre_raise`, after Gaza's first fight) walks two raised models along `x` into a slab the row turns onto `-x` (`x` from `2368` to `6464`). Retail's renderer links nothing while their anchors stand at `x 2156` (`170211` cycles over their `11` objects; the model `154000`), part of them with the anchors `12` units short (`143` linked) and most once through (`221`); the engine's keep switches as the anchors cross, on the same frame.
   The beat's frames step `4` on both sides: the rest of the actor pass is the scene's five portal rings, draw-kind-`4` parts on the default arm whose build `FUN_80028158` writes one packet a column, four under a texture mode. Retail's draw walk prices each by its packets (`95072..95215` cycles for a textured 32-column ring, `21914..22057` for a plain one), so the model takes `2450` a ring plus `609` a plain packet and `724` a textured one, where the flat sprite-part price would put the five at `15355` against retail's `258139`.
   The same per-actor split found the party heads overpriced: `FUN_8001E890` caps an active-party slot's group count at `10` (`character_pack::PARTY_LIVE_GROUPS`), so the two equipment templates past it are never drawn, and the cost table walks only the live objects (rugi's Vahn `388` primitives, not `432`).
-- **The tick passes.** Each class's mean over the cost states' `retail-exec actor-ticks` entries: a script actor through `FUN_8003BC08` (by the path it takes, [below](#script-actor-ticks)), the player's tick (`5071` standing, `31115` walking), the system actors (the ambient emitter `4245`, the pager `3109` and three small ones `257`, each its own mean; the system script's `FUN_801DA51C` by the ops its frame runs, `1197 + 200` an op `+ 147` an op addressed to another actor, `706` cycles rms over the `121` states that tick it, `472..19687`).
+- **The tick passes.** Each class's mean over the cost states' `retail-exec actor-ticks` entries: a script actor through `FUN_8003BC08` (by the path it takes, [below](#script-actor-ticks)), the player's tick (`5071` standing, `31115` walking), the system actors (the ambient emitter by [its own work](#the-ambient-emitters-tick), the pager `3109` and three small ones `257`, each its own mean; the system script's `FUN_801DA51C` by the ops its frame runs, `1197 + 200` an op `+ 147` an op addressed to another actor, `706` cycles rms over the `121` states that tick it, `472..19687`).
   A move-VM part is priced by its tick arm (mode `0` `1303`, the scroller's `4` by whether it fires ([below](#a-scrollers-tick)), the emitter's `5` `1023`, a library mesh on draw kind `5` `1437`, a sprite part `1475` and `870` on the default arm, a cycler `2243` beside its upload terms). The render lists walk the same entries (`59` cycles each).
 - **Move-VM mesh parts.** A part whose record names a library mesh (`record[+0] >= 0`, outside `0x4000` / `0x4001`) keeps the spawn descriptor's draw kind `5` (`0x8007062C + 0x14`, which `FUN_80020DE0` copies to `+0x56`) on mode `1`, and the walk's case `5` draws it through the placed statics' arm: rugi's model-`45` parts cost `5143` cycles each, the model `3565` a draw beside its group and primitives.
 - **Scale-0 static placements.** The animated renderer refuses a zero render scale (`0x8001B9A0`), but the walk's case `5` does not: a static placement (draw kind `5`, which both seaters' spawn descriptors carry at `+0x14`, `field_channels::SEATED_DRAW_KIND`, until op `0x22` hands it a move id) at `+0x72 = 0` takes the box test and dispatches its primitives at scale `0`, skipping the near reject (`0x8001B1B0`). `koin1`'s ten model-162 interaction triggers cost `3172..3879` cycles each that way, and the model prices them as drawn.
@@ -112,9 +112,8 @@ objects the window sweep holds tick beside them.
 | A clip on an object; on an idle placement (`0x01000000`); on another | `148`; `160`; `265` |
 | No clip, `+0x10 & 0x1000` raised | `245` |
 
-The ambient emitter `FUN_801D6058` costs `110` cycles with its gate `_DAT_8007B854` down and `6751`
-at the mean with it up. That mean hides a spread: it is `5267` on a frame that spawns nothing and
-goes up with each particle, to `15192`, and the model does not count the particles.
+The ambient emitter `FUN_801D6058` costs `110` cycles with its gate `_DAT_8007B854` down. With it
+up the port counts [what it spawns](#the-ambient-emitters-tick).
 
 Against the interpreter's own ticks on `63` talk states, the actor count is retail's on `62` and the
 passes' cycles are `.9` of a hblank off at the mean, `.2` over at the median. Grade `disassembly`
@@ -122,6 +121,24 @@ for the arms, `capture` (runner) for the cycles.
 
 The dialogue box is priced while it folds shut too: its rows without the page mark on the press's
 own frame, its skin and the pager after that.
+
+## The ambient emitter's tick
+
+With its gate `_DAT_8007B854` down the emitter `FUN_801D6058` returns at once (`110` cycles). With it up, the tick is priced by what it does that frame, which the port knows because it draws the same `rand()` stream (`ElementFrame::emitter_cycles`):
+
+| Work | Cycles |
+|---|---|
+| the twenty-four draws, no burst | `5267` (`5271` on a kingdom overworld) |
+| a burst, one draw in sixteen | `67` |
+| a puff of a burst, `1..4` each | `138` and its spawn call |
+| a spawn call outside the walk box | `73..106`, by the test it fails |
+| a spawn call in no enabled region | `181` with one region in the table |
+| a spawn call refused by the population cap | `206` with one region in the table |
+| a spawn call that seats a puff | `746` with one region, about `800` on the overworld |
+
+Each region the search passes over adds `11` cycles a test and `10` for the loop. `bubu2`'s first field frame spends `15192` cycles here and its third `5267`. The figures are the routine's own paths (`retail-exec marks`), and `fog_spawn` in `crates/retail-exec/tests/` holds the spawn call's price against retail's clock on every call it generates. Grade `disassembly`.
+
+A copy inside VRAM waits for the GPU. Move-VM op `0x40` calls libgpu's `MoveImage` (`FUN_80058490`), which polls the GPU's status about seventy times before it returns: `3833` cycles with the DMA timed as PCSX-Redux times it (`retail-exec frame-cost --interrupts --pad-exchange --gpu-dma --calls --funcs 80058490`), of which `1380` are the CPU's own. `conc2`'s strip part makes six a frame, eleven hblanks in all.
 
 ## A scroller's tick
 

@@ -104,6 +104,18 @@ The settle counts down by the frame step on every call from stage 0 on (`0x80024
 under `cdmode == 2` by one, with a `VSync`). A mid-scene start therefore sounds at stage 6: the
 settle or the read, whichever is longer, plus two frames.
 
+Stages 0 to 2 cost a game frame each, however long that frame runs, and stages 0 and 1 do not pass
+while the drive is busy. A track asked for on a scene's first frames can therefore start late:
+`opurud`'s record asks for one on the frame the battle effect file starts to load, and the walk
+waits two frames for the drive. The port runs the same passes (`BgmSwapPoller::drive_pass`), held
+against retail's poller call by call in `crates/retail-exec/tests/bgm_resolver.rs`.
+
+The battle file starts a frame earlier than usual there. The poller counts two calls
+(`_DAT_8007B858`) before it reads anything for a battle, and the field init calls it at least once
+(`0x801D72D4..0x801D7320`). An init that reads a bank enters the field with the count at `0`; one
+with nothing to read enters with it at `1`. The credits read nothing at all: the poller returns at
+its entry while their one-shot latch `_DAT_8007B9B8` is up (`0x800243F4..0x8002440C`).
+
 Three rules concern the words a script can issue during the walk:
 
 - Two script arms wait on it by running their own instruction again (`0x801DEE4C`): sub-op 9 while

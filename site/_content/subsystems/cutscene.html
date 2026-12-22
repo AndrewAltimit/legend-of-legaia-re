@@ -103,6 +103,7 @@
     </tbody>
   </table>
   <p>The first text crawl sets <a href="../reference/glossary.html#t-story-flag">story flag</a> 26. From then on, holding Select issues the scene change to <code>town01</code> and <a href="cutscene-case-notes.html#intro-skip">skips the rest of the intro</a>.</p>
+  <p>A spawned record runs when a game frame walks the actor list, never between two frames. The record of <code>opstati</code> starts on the scene&rsquo;s first field frame and that of <code>opurud</code> on its second. Each starts its opening camera glide there, so a start one vsync off would shift the whole shot.</p>
   <p>The engine plays the sequence by executing the same records (<code>World::step_cutscene_timeline</code>), checked against a cold-boot pixel capture.</p>
   <h3 id="narration-format">Narration</h3>
   <ul class="bullets">
@@ -231,6 +232,7 @@
   </table>
   </div>
   <p>The port loads scenes immediately by default, so while the credits theme plays it holds the screen black for the same 130 vsyncs at each scene change. Elsewhere the default load is instant. The retail-faithful mode (<code>--retail</code>) also holds every door for its measured retail time; see <a href="cutscene-case-notes.html#door-times">door timing</a>.</p>
+  <p>The first credits scene also loads its music inside that black screen. The field init reads the ending theme itself, in three reads that it waits for one after another, so the change from the overworld to the first vignette lasts 307 vsyncs.</p>
   <h3>Requirements on the port</h3>
   <ul class="bullets">
     <li><strong>Controller input.</strong> Retail raises the player&rsquo;s engaged bit while a vignette runs, so no walk input reaches the field. The port&rsquo;s helper pad lock does the same, and the mouse camera controls and the distance preset are ignored while the vignette controls the camera.</li>
