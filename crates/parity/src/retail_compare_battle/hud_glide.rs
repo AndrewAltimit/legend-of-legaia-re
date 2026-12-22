@@ -225,48 +225,6 @@ pub(super) fn commit_exit_elapsed(x: i32) -> Option<u8> {
     })
 }
 
-/// The confirm's exit chips off the screen, for a table that still holds
-/// their record in flight when neither ordering table draws them.
-///
-/// The records of a scripted sparring round keep the elapsed they stood on
-/// after the menu that walked them is gone (`tetsu_spar_vahn_string_pre`:
-/// `14` of `16`, no gold plate in either table), so the byte alone would draw
-/// two plates the screen has not shown for passes.
-pub(super) fn land_undrawn_commit_exit(ram: &[u8], seats: &mut [HudGlideSeat]) {
-    for seat in seats
-        .iter_mut()
-        .filter(|s| s.target == COMMIT_EXIT_SEAT && s.elapsed < s.total)
-    {
-        if commit_exit_cap_oldest(ram).is_none() {
-            seat.elapsed = seat.total;
-        }
-    }
-}
-
-/// The least `elapsed` either ordering table draws the exit's left plate at.
-fn commit_exit_cap_oldest(ram: &[u8]) -> Option<u8> {
-    use psx_ram_image::extract::PSX_RAM_KSEG0;
-    use psx_ram_image::prim_pool::{self, Prim};
-    prim_pool::find_ot_arrays(ram, PSX_RAM_KSEG0, 64)
-        .iter()
-        .filter_map(|ot| {
-            let head = ot.head.checked_sub(PSX_RAM_KSEG0)? as usize;
-            prim_pool::chain_walk(ram, PSX_RAM_KSEG0, head)
-                .iter()
-                .find_map(|c| match c.prim {
-                    Prim::Sprt { pos, uv, clut, .. }
-                        if clut == COMMIT_EXIT_CAP_CLUT
-                            && uv == COMMIT_EXIT_CAP_UV
-                            && pos.1 == COMMIT_EXIT_CAP_Y =>
-                    {
-                        commit_exit_elapsed(i32::from(pos.0) + BEGIN_CAP_DX)
-                    }
-                    _ => None,
-                })
-        })
-        .min()
-}
-
 /// The confirm's exit slide as the **displayed** frame shows it, read off
 /// the packet pools once the `0xFE` arm has drained it.
 ///
@@ -285,7 +243,26 @@ fn commit_exit_cap_oldest(ram: &[u8]) -> Option<u8> {
 /// (fifteen). An older table that still shows the chips mid-glide is the
 /// landing pass's predecessor, and the screen one step behind it.
 pub(super) fn commit_exit_pool_seat(ram: &[u8], steps: &[u8; 16]) -> Option<HudGlideSeat> {
-    let oldest = commit_exit_cap_oldest(ram)?;
+    use psx_ram_image::extract::PSX_RAM_KSEG0;
+    use psx_ram_image::prim_pool::{self, Prim};
+    let oldest = prim_pool::find_ot_arrays(ram, PSX_RAM_KSEG0, 64)
+        .iter()
+        .filter_map(|ot| {
+            let head = ot.head.checked_sub(PSX_RAM_KSEG0)? as usize;
+            prim_pool::chain_walk(ram, PSX_RAM_KSEG0, head)
+                .iter()
+                .find_map(|c| match c.prim {
+                    Prim::Sprt { pos, uv, clut, .. }
+                        if clut == COMMIT_EXIT_CAP_CLUT
+                            && uv == COMMIT_EXIT_CAP_UV
+                            && pos.1 == COMMIT_EXIT_CAP_Y =>
+                    {
+                        commit_exit_elapsed(i32::from(pos.0) + BEGIN_CAP_DX)
+                    }
+                    _ => None,
+                })
+        })
+        .min()?;
     let shown = if oldest < COMMIT_EXIT_TOTAL {
         oldest.checked_sub(steps[1].max(1))?
     } else {
