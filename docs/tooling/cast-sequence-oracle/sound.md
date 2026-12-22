@@ -275,6 +275,11 @@ and measurement. A lower value needs a
 [`baseline-loosenings.toml`](../../../scripts/ci/baseline-loosenings.toml) entry, which
 [`check-baseline-loosening.py`](../ratchet-integrity.md) enforces on the file alone.
 
+The baseline holds each set in its own configuration: the engine's frame steps and its own
+`rand()` stream. A run under `--retail-steps` or `--rand-force`, the strict film gate's among
+them, is another measurement and can score the same film higher or lower, so it is neither checked
+against this file nor proposed into it.
+
 The sets do not score CD-XA clips. A `--sfx-callers` recording would add them (`voice` /
 `voice_matched` / `retail_voices` in the baseline), but that flag needs the breakpoint core, where
 the sets are recorded on the recompiler, and the breakpoint core changes the cast's clock (late
