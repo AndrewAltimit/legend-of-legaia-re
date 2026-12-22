@@ -37,6 +37,211 @@
     </svg>
     <figcaption>One tile looked up in the file. What each bit and record does to the player is on <a href="../subsystems/field-locomotion.html#collision-tile">field locomotion</a>; this page covers where the parts are and how to recognise the file.</figcaption>
   </figure>
+  <h3 id="walls-and-heights">Walls and floor heights</h3>
+  <p>The walls and the ground share one grid. Each tile has one byte, written here as two hexadecimal digits:</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 392" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A corner of an invented scene, 6 tiles wide and 4 high, shown three times. First the bytes of the grid: the border tiles are F0, the inside tiles are 00, 01, 02 and A2. Then the walls taken from the first digit: the border tiles are solid, and the tiles A2 have a wall on their right half only. Then the floor levels taken from the second digit: level 0 on the left, then 1, then 2, a small staircase going right.">
+      <defs><marker id="fmgrid" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="24">The bytes</text>
+      <text class="dg-sub dg-start" x="8" y="44">one per tile</text>
+      <rect class="dg-node" x="8" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="28" y="83.5">F0</text>
+      <rect class="dg-node" x="48" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="68" y="83.5">F0</text>
+      <rect class="dg-node" x="88" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="108" y="83.5">F0</text>
+      <rect class="dg-node" x="128" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="148" y="83.5">F0</text>
+      <rect class="dg-node" x="168" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="188" y="83.5">F0</text>
+      <rect class="dg-node" x="208" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="228" y="83.5">F0</text>
+      <rect class="dg-node" x="8" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="28" y="123.5">F0</text>
+      <rect class="dg-node" x="48" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="68" y="123.5">00</text>
+      <rect class="dg-node" x="88" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="108" y="123.5">00</text>
+      <rect class="dg-node" x="128" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="148" y="123.5">00</text>
+      <rect class="dg-node" x="168" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="188" y="123.5">00</text>
+      <rect class="dg-node" x="208" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="228" y="123.5">F0</text>
+      <rect class="dg-node" x="8" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="28" y="163.5">F0</text>
+      <rect class="dg-node" x="48" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="68" y="163.5">00</text>
+      <rect class="dg-node" x="88" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="108" y="163.5">01</text>
+      <rect class="dg-node" x="128" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="148" y="163.5">02</text>
+      <rect class="dg-node-ok" x="168" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="188" y="163.5">A2</text>
+      <rect class="dg-node" x="208" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="228" y="163.5">F0</text>
+      <rect class="dg-node" x="8" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="28" y="203.5">F0</text>
+      <rect class="dg-node" x="48" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="68" y="203.5">00</text>
+      <rect class="dg-node" x="88" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="108" y="203.5">01</text>
+      <rect class="dg-node" x="128" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="148" y="203.5">02</text>
+      <rect class="dg-node-ok" x="168" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="188" y="203.5">A2</text>
+      <rect class="dg-node" x="208" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label dg-code" x="228" y="203.5">F0</text>
+      <text class="dg-label dg-start" x="314" y="24">First digit: walls</text>
+      <text class="dg-sub dg-start" x="314" y="44">four quarters of a tile</text>
+      <rect class="dg-node" x="314" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="314" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="314" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="354" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="354" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="374" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="354" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="374" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="394" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="394" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="414" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="394" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="414" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="434" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="434" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="454" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="434" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="454" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="474" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="474" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="494" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="474" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="494" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="514" y="58" width="40" height="40"/>
+      <rect class="dg-node-warn" x="514" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="58" width="20" height="20"/>
+      <rect class="dg-node-warn" x="514" y="78" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="78" width="20" height="20"/>
+      <rect class="dg-node" x="314" y="98" width="40" height="40"/>
+      <rect class="dg-node-warn" x="314" y="98" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="98" width="20" height="20"/>
+      <rect class="dg-node-warn" x="314" y="118" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="118" width="20" height="20"/>
+      <rect class="dg-node" x="354" y="98" width="40" height="40"/>
+      <rect class="dg-node" x="394" y="98" width="40" height="40"/>
+      <rect class="dg-node" x="434" y="98" width="40" height="40"/>
+      <rect class="dg-node" x="474" y="98" width="40" height="40"/>
+      <rect class="dg-node" x="514" y="98" width="40" height="40"/>
+      <rect class="dg-node-warn" x="514" y="98" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="98" width="20" height="20"/>
+      <rect class="dg-node-warn" x="514" y="118" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="118" width="20" height="20"/>
+      <rect class="dg-node" x="314" y="138" width="40" height="40"/>
+      <rect class="dg-node-warn" x="314" y="138" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="138" width="20" height="20"/>
+      <rect class="dg-node-warn" x="314" y="158" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="158" width="20" height="20"/>
+      <rect class="dg-node" x="354" y="138" width="40" height="40"/>
+      <rect class="dg-node" x="394" y="138" width="40" height="40"/>
+      <rect class="dg-node" x="434" y="138" width="40" height="40"/>
+      <rect class="dg-node" x="474" y="138" width="40" height="40"/>
+      <rect class="dg-node-warn" x="494" y="138" width="20" height="20"/>
+      <rect class="dg-node-warn" x="494" y="158" width="20" height="20"/>
+      <rect class="dg-node" x="514" y="138" width="40" height="40"/>
+      <rect class="dg-node-warn" x="514" y="138" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="138" width="20" height="20"/>
+      <rect class="dg-node-warn" x="514" y="158" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="158" width="20" height="20"/>
+      <rect class="dg-node" x="314" y="178" width="40" height="40"/>
+      <rect class="dg-node-warn" x="314" y="178" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="178" width="20" height="20"/>
+      <rect class="dg-node-warn" x="314" y="198" width="20" height="20"/>
+      <rect class="dg-node-warn" x="334" y="198" width="20" height="20"/>
+      <rect class="dg-node" x="354" y="178" width="40" height="40"/>
+      <rect class="dg-node" x="394" y="178" width="40" height="40"/>
+      <rect class="dg-node" x="434" y="178" width="40" height="40"/>
+      <rect class="dg-node" x="474" y="178" width="40" height="40"/>
+      <rect class="dg-node-warn" x="494" y="178" width="20" height="20"/>
+      <rect class="dg-node-warn" x="494" y="198" width="20" height="20"/>
+      <rect class="dg-node" x="514" y="178" width="40" height="40"/>
+      <rect class="dg-node-warn" x="514" y="178" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="178" width="20" height="20"/>
+      <rect class="dg-node-warn" x="514" y="198" width="20" height="20"/>
+      <rect class="dg-node-warn" x="534" y="198" width="20" height="20"/>
+      <text class="dg-label dg-start" x="620" y="24">Second digit: floor level</text>
+      <text class="dg-sub dg-start" x="620" y="44">0 to 15</text>
+      <rect class="dg-node" x="620" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="640" y="83.5">0</text>
+      <rect class="dg-node" x="660" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="680" y="83.5">0</text>
+      <rect class="dg-node" x="700" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="720" y="83.5">0</text>
+      <rect class="dg-node" x="740" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="760" y="83.5">0</text>
+      <rect class="dg-node" x="780" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="800" y="83.5">0</text>
+      <rect class="dg-node" x="820" y="58" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="840" y="83.5">0</text>
+      <rect class="dg-node" x="620" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="640" y="123.5">0</text>
+      <rect class="dg-node" x="660" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="680" y="123.5">0</text>
+      <rect class="dg-node" x="700" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="720" y="123.5">0</text>
+      <rect class="dg-node" x="740" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="760" y="123.5">0</text>
+      <rect class="dg-node" x="780" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="800" y="123.5">0</text>
+      <rect class="dg-node" x="820" y="98" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="840" y="123.5">0</text>
+      <rect class="dg-node" x="620" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="640" y="163.5">0</text>
+      <rect class="dg-node" x="660" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="680" y="163.5">0</text>
+      <rect class="dg-node-accent" x="700" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="720" y="163.5">1</text>
+      <rect class="dg-node-ok" x="740" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="760" y="163.5">2</text>
+      <rect class="dg-node-ok" x="780" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="800" y="163.5">2</text>
+      <rect class="dg-node" x="820" y="138" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="840" y="163.5">0</text>
+      <rect class="dg-node" x="620" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="640" y="203.5">0</text>
+      <rect class="dg-node" x="660" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="680" y="203.5">0</text>
+      <rect class="dg-node-accent" x="700" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="720" y="203.5">1</text>
+      <rect class="dg-node-ok" x="740" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="760" y="203.5">2</text>
+      <rect class="dg-node-ok" x="780" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="800" y="203.5">2</text>
+      <rect class="dg-node" x="820" y="178" width="40" height="40" rx="0"/>
+      <text class="dg-label" x="840" y="203.5">0</text>
+      <text class="dg-label dg-start" x="8" y="254">One byte, A2</text>
+      <rect class="dg-node-warn" x="150" y="240" width="70" height="46" rx="0"/>
+      <text class="dg-label" x="185" y="258.5">A</text>
+      <text class="dg-sub" x="185" y="278.5">walls</text>
+      <rect class="dg-node-ok" x="220" y="240" width="70" height="46" rx="0"/>
+      <text class="dg-label" x="255" y="258.5">2</text>
+      <text class="dg-sub" x="255" y="278.5">level</text>
+      <text class="dg-sub dg-start" x="314" y="258">A is 2 + 8: walls in the quarters with the values 2 and 8,</text>
+      <text class="dg-sub dg-start" x="314" y="278">the right half of the tile. In 1, 2, 4, 8 the order is</text>
+      <text class="dg-sub dg-start" x="314" y="298">top left, top right, bottom left, bottom right.</text>
+      <text class="dg-label dg-start" x="8" y="340">Where a level is</text>
+      <text class="dg-sub dg-start" x="8" y="360">the heights are not in this file</text>
+      <text class="dg-sub dg-start" x="314" y="340">The level is a line number in a list of 16 heights, which the scene's script</text>
+      <text class="dg-sub dg-start" x="314" y="360">file (MAN) holds. Two scenes can give level 2 different heights.</text>
+    </svg>
+    <figcaption>A corner of an invented scene, and the two layers in its collision and floor grid. The picture has row 0 at the top. The rules for walking on it are on <a href="../subsystems/field-locomotion.html#collision-tile">field locomotion</a>.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>One byte per tile holds two layers. Take the byte <code>A2</code>:</p>
+  <ul class="bullets">
+    <li>The first digit is the walls. <code>A</code> is 2 + 8, the two right-hand quarters of the tile. The values 1, 2, 4 and 8 stand for the top left, top right, bottom left and bottom right quarter.</li>
+    <li>The second digit is the floor level, 2. It is a line number in a list of 16 heights, which the scene's script file (MAN) holds.</li>
+  </ul></div>
   <p>The file is the first entry of the scene's block on the disc and is <code>0x12000</code> bytes long. The loader copies it unchanged into the field buffer, so an offset in the file is also the offset in memory.</p>
 </section>
 
@@ -79,6 +284,9 @@
   <p>Both grids are <code>128 x 128</code> tiles of 128 world units. The collision grid's row stride is <code>0x80</code> (1 byte per tile) and the object map's is <code>0x100</code> (one <code>u16</code> per tile), so the two regions differ in size although they cover the same tiles.</p>
   <p>In a collision byte the high nibble is four sub-cell wall bits and the low nibble a floor-elevation tier.</p>
   <h3 id="region-consumers">Evidence for the offsets</h3>
+  <details class="disclosure">
+    <summary>Consumers and instructions</summary>
+    <div class="disclosure-body">
   <div class="table-wrap"><table>
     <thead><tr><th>Region</th><th>Consumer that pins the offset</th><th>Instructions</th></tr></thead>
     <tbody>
@@ -89,6 +297,8 @@
     </tbody>
   </table></div>
   <p>Dumps: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
+    </div>
+  </details>
   <h3 id="the-whole-image-stays-resident">Residency</h3>
   <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p>
   <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
@@ -153,8 +363,13 @@
   <p>The trigger chain rejects all ten. A reader that looks for the map by size alone would accept them, and five of them are inside named scene blocks, so find the map by its <a href="#numbering">slot</a>.</p>
   <h3 id="the-zeroed-trigger-header">Empty trigger header</h3>
   <p>One <code>0x12000</code> entry has a header of all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
+  <details class="disclosure">
+    <summary>How the detector accepts it</summary>
+    <div class="disclosure-body">
   <p>The detector accepts it as a map without a trigger block, because a scene that is entered only to play a script has no field to walk on.</p>
   <p>It does so only when the object table and the collision grid are also entirely zero. The header alone is 18 bytes, too few for a safe test: entries 63, 71 and 701, which are TMD streams with other data where the grids would be, have the same zeros by chance.</p>
+    </div>
+  </details>
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics</h3>
   <p>A small map leaves most of its two <code>128 x 128</code> grids at zero, so a classifier that looks at byte statistics scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
   <p>Only the fixed size and the trigger-block chain separate them from padding. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
