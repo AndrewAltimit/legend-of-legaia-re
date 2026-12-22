@@ -16,6 +16,9 @@
 --                         on vsync V (world units), so a beat's walk-on tile
 --                         is reached without the walk. The engine side's is
 --                         LEGAIA_RC_WALK_POKE.
+--      LEGAIA_RAM_POKE    `V:ADDR:WIDTH:VALUE` entries (hex address, width 1/2/4,
+--                         value decimal or 0x): write a word of RAM on vsync V, to
+--                         put an item in the bag or a counter near its limit.
 --      LEGAIA_PAGE_AFTER  page every box: Cross for four vsyncs once the pager
 --                         state `_DAT_801F2734` has stood for this many on a
 --                         state that waits for the pad. The engine side's is LEGAIA_RC_WALK_PAGE.
@@ -155,6 +158,12 @@ local function page_press(state)
     return down
 end
 
+local ram_pokes = {}
+for v, a, w, val in string.gmatch(probe.getenv("LEGAIA_RAM_POKE", ""), "(%d+):(%x+):(%d):(%w+)") do
+    v = tonumber(v)
+    ram_pokes[v] = ram_pokes[v] or {}
+    table.insert(ram_pokes[v], { tonumber(a, 16), tonumber(w), tonumber(val) })
+end
 local pokes = {}
 for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
     pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
@@ -401,6 +410,10 @@ probe.run({
                 probe.write_u16(pl + 0x14, pokes[el][1] % 0x10000)
                 probe.write_u16(pl + 0x18, pokes[el][2] % 0x10000)
             end
+        end
+        for _, p in ipairs(ram_pokes[el] or {}) do
+            local write = p[2] == 1 and probe.write_u8 or p[2] == 2 and probe.write_u16 or probe.write_u32
+            write(p[1], p[3])
         end
         if SAVE_AT[el] then
             local path = probe.out_path(string.format("film_%d.rawsstate", el))
