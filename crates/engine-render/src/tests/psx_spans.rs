@@ -565,3 +565,75 @@ fn a_packets_halves_each_cover_their_own_walk() {
     }
     assert!(pixels > 10_000);
 }
+
+/// A flat quad with a corner on the chord its outline is told apart by. The
+/// emulator tests the side in 16.16 with the quotient truncated, so such a
+/// corner opens a chain of its own or not by which way the edge leans. The
+/// texels are what the emulator's own `drawPoly4TEx4` samples
+/// (`scripts/pcsx-redux/ot-soft/quad-probe.cpp`, `FLAT=1`).
+#[test]
+fn a_flat_quads_corner_on_the_chord_takes_the_emulators_side() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    type Texels = &'static [[i32; 4]];
+    let quads: [([[i32; 4]; 4], Texels); 2] = [
+        (
+            [
+                [139, 111, 83, 14],
+                [137, 110, 88, 10],
+                [143, 113, 70, 18],
+                [142, 110, 69, 12],
+            ],
+            &[
+                [137, 110, 88, 10],
+                [138, 110, 84, 10],
+                [139, 110, 80, 10],
+                [140, 110, 76, 11],
+                [141, 110, 72, 11],
+                [139, 111, 82, 12],
+                [140, 111, 77, 13],
+                [141, 111, 73, 13],
+                [141, 112, 76, 15],
+            ],
+        ),
+        (
+            [
+                [63, 92, 77, 5],
+                [64, 91, 74, 5],
+                [57, 96, 94, 10],
+                [59, 96, 88, 10],
+            ],
+            &[
+                [62, 92, 78, 6],
+                [61, 93, 82, 7],
+                [59, 94, 86, 8],
+                [60, 94, 84, 8],
+                [58, 95, 90, 9],
+                [59, 95, 87, 9],
+            ],
+        ),
+    ];
+    for (q, texels) in quads {
+        let lane = |k: usize| Val::f(&q.map(|c| c[k] as f32));
+        let mut drawn = Vec::new();
+        for y in 88..116 {
+            for x in 50..150 {
+                let p = Val::f(&[x as f32, y as f32]);
+                let f = m.function("quad_walk_covers");
+                let covers = m.call(f, vec![p.clone(), lane(0), lane(1)]);
+                if !matches!(covers, Ok(Some(Val::B(b))) if b[0]) {
+                    continue;
+                }
+                let f = m.function("quad_walk_uv");
+                let uv = m
+                    .call(f, vec![p, lane(0), lane(1), lane(2), lane(3)])
+                    .expect("no discard")
+                    .expect("a texel");
+                drawn.push([x, y, uv.floats()[0] as i32, uv.floats()[1] as i32]);
+            }
+        }
+        assert_eq!(drawn, texels, "{q:?}");
+    }
+}

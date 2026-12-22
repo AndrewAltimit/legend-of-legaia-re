@@ -498,13 +498,14 @@ fn psx_packet_colour(c: vec3<f32>, z: f32) -> vec3<f32> {
 
 // Which side of the chord `a -> b` corner `c` falls on, as
 // `SoftRenderer::setupSectionsFlatTextured4` tests it: negative means `c` is
-// to the chord's right.
-fn quad_side(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> f32 {
-    var h = b.y - a.y;
-    if h == 0.0 {
-        h = 1.0;
+// to the chord's right. In 16.16 with the quotient truncated first, so a corner
+// that stands on the chord falls to its right wherever the quotient is inexact.
+fn quad_side(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> i32 {
+    var h = i32(b.y) - i32(a.y);
+    if h == 0 {
+        h = 1;
     }
-    return (c.y - a.y) / h * (b.x - a.x) + (a.x - c.x);
+    return (((i32(c.y) - i32(a.y)) << 16u) / h) * (i32(b.x) - i32(a.x)) + ((i32(a.x) - i32(c.x)) << 16u);
 }
 
 // A chain of up to four corners at row `y`, in 16.16: `x`, `u`, `v`, each
@@ -569,12 +570,12 @@ fn quad_walk_chains(qx: vec4<f32>, qy: vec4<f32>) -> QuadChains {
     var right = array<vec3<f32>, 4>(v1, v4, v4, v4);
     var nl = 2;
     var nr = 2;
-    if quad_side(v1, v4, v2) < 0.0 {
-        if quad_side(v1, v4, v3) < 0.0 {
-            if quad_side(v1, v3, v2) >= 0.0 {
+    if quad_side(v1, v4, v2) < 0 {
+        if quad_side(v1, v4, v3) < 0 {
+            if quad_side(v1, v3, v2) >= 0 {
                 right = array<vec3<f32>, 4>(v1, v3, v4, v4);
                 nr = 3;
-            } else if quad_side(v2, v4, v3) >= 0.0 {
+            } else if quad_side(v2, v4, v3) >= 0 {
                 right = array<vec3<f32>, 4>(v1, v2, v4, v4);
                 nr = 3;
             } else {
@@ -587,15 +588,15 @@ fn quad_walk_chains(qx: vec4<f32>, qy: vec4<f32>) -> QuadChains {
             nl = 3;
             nr = 3;
         }
-    } else if quad_side(v1, v4, v3) < 0.0 {
+    } else if quad_side(v1, v4, v3) < 0 {
         left = array<vec3<f32>, 4>(v1, v2, v4, v4);
         right = array<vec3<f32>, 4>(v1, v3, v4, v4);
         nl = 3;
         nr = 3;
-    } else if quad_side(v1, v3, v2) < 0.0 {
+    } else if quad_side(v1, v3, v2) < 0 {
         left = array<vec3<f32>, 4>(v1, v3, v4, v4);
         nl = 3;
-    } else if quad_side(v2, v4, v3) < 0.0 {
+    } else if quad_side(v2, v4, v3) < 0 {
         left = array<vec3<f32>, 4>(v1, v2, v4, v4);
         nl = 3;
     } else {
