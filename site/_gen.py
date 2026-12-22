@@ -1167,6 +1167,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     # The port's own formats
     ("formats/expansion-pack.html", "Expansion packs: format",      "formats/expansion-pack",     "formats/expansion-pack.html"),
     ("formats/expansion-pack-battle.html", "Expansion packs: battles", "formats/expansion-pack-battle", "formats/expansion-pack-battle.html"),
+    ("formats/expansion-pack-boss-scripts.html", "Expansion packs: boss scripts", "formats/expansion-pack-boss-scripts", "formats/expansion-pack-boss-scripts.html"),
     ("formats/expansion-pack-quests.html", "Expansion packs: quests", "formats/expansion-pack-quests", "formats/expansion-pack-quests.html"),
     ("formats/expansion-pack-cutscenes.html", "Expansion packs: cutscenes", "formats/expansion-pack-cutscenes", "formats/expansion-pack-cutscenes.html"),
     ("formats/expansion-pack-maps.html", "Expansion packs: maps",   "formats/expansion-pack-maps", "formats/expansion-pack-maps.html"),

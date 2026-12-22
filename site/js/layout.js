@@ -370,6 +370,7 @@ const NAV = [
       { heading: "The port's own formats" },
       { href: 'formats/expansion-pack.html', text: 'Expansion pack format', key: 'formats/expansion-pack' },
       { href: 'formats/expansion-pack-battle.html', text: 'Packs: battles and progression', key: 'formats/expansion-pack-battle', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-boss-scripts.html', text: 'Packs: boss scripts', key: 'formats/expansion-pack-boss-scripts', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-quests.html', text: 'Packs: quests and dialogue', key: 'formats/expansion-pack-quests', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-cutscenes.html', text: 'Packs: cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-maps.html', text: 'Packs: maps', key: 'formats/expansion-pack-maps', indent: true, kind: 'more' },
