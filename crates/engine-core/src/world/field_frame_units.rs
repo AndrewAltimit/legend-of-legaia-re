@@ -319,15 +319,20 @@ const SPRITE_PART_CYCLES: i64 = 3071;
 /// The sprite arm split by what the walk does with the part, under
 /// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near)
 /// (`retail-exec actor-draws`, one row a list entry): a plain quad drawn
-/// `3294` (`uru2_field_door_hop`'s `62`), `3432` (`map03_field_door_hop`'s
-/// smoke, and `field_walled_collision_pin`'s `32`) and `3465`
-/// (`map02_field_door_hop`'s `18`), `3300` taken; built and dropped at the
+/// `2859..2889` at scale `0x1000` (`garmel` `P2[0]`'s and `doman` `P2[7]`'s
+/// thirty-five parts each, `doman_field_card_boot`'s five); one on another
+/// scale takes the scale matrix (`beq v1,v0` at `0x8001B248`,
+/// [`STATIC_ARM_SCALED_CYCLES`] more), `3291..3300` on every such part of
+/// `uru2_field_door_hop`; and a kingdom overworld's leaf bank adds
+/// `132..165` (`map03`'s scaled parts `3432`, `map02`'s `3465`), the two
+/// scenes' mean taken. Built and dropped at the
 /// near reject `705` (`map03_field_door_hop`'s `39` behind the camera). A
 /// keyframe-sheet part (`+0x5A == 6`) dropped there `832`, and drawn `9446..9458`
 /// with eight sheets on `map01_field_door_hop` and `11596..11718` on
 /// `overworld_into_town_man_load`: `832` and `1215` a sheet, the two states'
 /// mean.
-const SPRITE_PART_DRAWN_CYCLES: i64 = 3_300;
+const SPRITE_PART_DRAWN_CYCLES: i64 = 2_868;
+const SPRITE_PART_OVERWORLD_CYCLES: i64 = 148;
 const SPRITE_PART_NEAR_CYCLES: i64 = 705;
 const SHEET_PART_CYCLES: i64 = 832;
 const SHEET_CYCLES: i64 = 1_215;
@@ -336,6 +341,9 @@ const SHEET_CYCLES: i64 = 1_215;
 /// `P2[72]`'s ten model-45 parts (one object, one group of twelve kind-`18`
 /// quads) cost `5143` cycles each on retail's draw walk.
 const MESH_PART_CYCLES: i64 = 5143 - GROUP_CYCLES - 12 * ACTOR_PRIM_CYCLES[10];
+/// One the walk leaves at its near reject, ahead of its model draw: every
+/// rejected part of `juui1_vortex`'s states (`retail-exec actor-draws`).
+const MESH_PART_NEAR_CYCLES: i64 = 120;
 /// A move-VM part on the default arm (`+0x9E & 0x6000` clear), priced by the
 /// packets its build `FUN_80028158` writes and the model draw dispatches.
 /// Per actor on retail's draw walk (`retail-exec frame-cost` marks at
@@ -501,6 +509,48 @@ const TICK_SCROLL_PART_WAIT_CYCLES: i64 = 720;
 const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 14_700;
 const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
+/// A library-mesh part's tick (draw kind `5`) with its wait holding the move
+/// VM shut: `733` cycles on each of `juui1_vortex_entry`'s `48` waiting parts
+/// and `rugi_p2_72_flyin_crossing`'s six (`retail-exec actor-ticks`). One
+/// that enters the VM costs `748` and its call (`noaru_field_card_walk`
+/// `1182` over a call of `434`, `s1_newgame_field` `950` over `202`).
+const TICK_STATIC_PART_WAIT_CYCLES: i64 = 733;
+/// Move-VM op `0x40` (`0x80023F3C`): the libgpu `MoveImage` `FUN_80058490`
+/// and its queue, `1380` cycles a call (`retail-exec frame-cost --calls
+/// --funcs 80058490`), on every one of the six `conc2`'s strip part makes a
+/// frame. Past a plain part's own tick they are four hblanks of every
+/// `conc2` frame.
+const MOVE_IMAGE_CYCLES: i64 = 1_380;
+/// An attached light's tick `FUN_801E4470`, which draws from the tick: the
+/// parent's position, the projection `FUN_800195A8` and the light pool
+/// `FUN_801E3984`, whose sixteen fan and sixteen ring pieces cost `7930`
+/// cycles and each full-width band above or below the rim `112` (one band
+/// priced). `drake_castle_to_worldmap` reads `12108` a tick with the side
+/// fill and no band, `jiji_field_door_hop` `12220` with one, `juui1_vortex`
+/// `10465` with a script, two bands and no fill.
+const LIGHT_CYCLES: i64 = 1_459 + 7_930 + 112;
+/// The keyframe script `FUN_801E3E00` on a light that carries one (`+0x94`).
+const LIGHT_SCRIPT_CYCLES: i64 = 848;
+/// The sixteen side-fill quads `FUN_801E3894` links when the rim colour is
+/// not black (`beq v0,zero` at `0x801E3D24`).
+const LIGHT_SIDE_FILL_CYCLES: i64 = 2_719;
+/// A light whose parent is hidden: the tick leaves at `0x801E44B8`.
+const LIGHT_HIDDEN_CYCLES: i64 = 79;
+/// The op-`0x49` subsystem actor `FUN_801F159C` with the name-entry screen
+/// `FUN_801F03F0` open: the panel's glyphs and grid, `296` packets, built from
+/// the tick (`95751` cycles on `op_town01` with the grid up). Retail's
+/// `frame_cost` holds `147..149` through the screen, where the scene under it
+/// draws nothing.
+const NAME_ENTRY_CYCLES: i64 = 95_751;
+/// The player's tick `FUN_801D1344` with the engaged bit `+0x10 & 0x80000`
+/// up: the pad's locomotion (`0x801D0550..0x801D090C`) never runs, whether
+/// or not a script walks him, and what is left is the fixed path and the
+/// contact scan over the actor list (`0x801CF700..0x801CF898`). Least
+/// squares over `25` library states under a script (`2421..4841` cycles,
+/// `retail-exec actor-ticks`), where a player on the pad costs
+/// [`TICK_PLAYER_STILL_CYCLES`] standing.
+const TICK_PLAYER_LOCKED_CYCLES: i64 = 2_670;
+const TICK_PLAYER_LOCKED_ACTOR_CYCLES: i64 = 15;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
 const TICK_SYSTEM_CYCLES: i64 =
@@ -584,11 +634,15 @@ pub(super) enum TickHeightArm {
     Sampled,
 }
 
-/// The ambient emitter's tick by its gate, and the pager's idle call.
-pub(super) fn standing_system_tick_cycles(emitter_up: bool) -> u32 {
+/// The ambient emitter's tick and the pager's idle call: with its gate up,
+/// the time of the tick it ran (`ran`, [`ElementFrame::emitter_cycles`]), and
+/// its mean ahead of the first.
+///
+/// [`ElementFrame::emitter_cycles`]: super::ElementFrame::emitter_cycles
+pub(super) fn standing_system_tick_cycles(emitter_up: bool, ran: Option<u32>) -> u32 {
     TICK_PAGER_IDLE_CYCLES as u32
         + if emitter_up {
-            TICK_EMITTER_ON_CYCLES
+            ran.unwrap_or(TICK_EMITTER_ON_CYCLES)
         } else {
             TICK_EMITTER_OFF_CYCLES
         }
@@ -601,6 +655,10 @@ const TICK_SYSTEM_SCRIPT_CYCLES: i64 = 4_452;
 /// of the same frame): `rms` `706` cycles, where the mean alone leaves
 /// `4063`.
 const SYSTEM_TICK_CYCLES: i64 = 1197;
+/// The same tick with the player engaged: `FUN_801DA51C` leaves ahead of the
+/// runner. The median of `27` library states under a script (`472..979`, and
+/// `1203..1416` on four).
+const SYSTEM_TICK_LOCKED_CYCLES: i64 = 690;
 const SYSTEM_OP_CYCLES: i64 = 200;
 const SYSTEM_ADDRESSED_OP_CYCLES: i64 = 147;
 const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
@@ -1228,16 +1286,18 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                         None => i64::from(m.objects) * NPC_OBJECT_CYCLES,
                     }
                     + i64::from(m.groups) * GROUP_CYCLES
-                    + if f.player_cued {
-                        // The primitives priced by their leaf outcome at the
-                        // player's live pose, the rest at the pooled mix.
-                        kinds(
-                            &std::array::from_fn(|i| k[i].saturating_sub(f.player_outcome_kinds[i])),
-                            &ACTOR_OFFTEST_PRIM_CYCLES,
-                        ) + (f.player_outcome_cycles_x10 / 10) as i64
-                    } else {
-                        kinds(&k, &ACTOR_PRIM_CYCLES)
-                    }
+                    // The primitives priced by their leaf outcome at the
+                    // player's live pose, the rest at the pooled mix of the
+                    // leaf bank they take.
+                    + kinds(
+                        &std::array::from_fn(|i| k[i].saturating_sub(f.player_outcome_kinds[i])),
+                        if f.player_cued {
+                            &ACTOR_OFFTEST_PRIM_CYCLES
+                        } else {
+                            &ACTOR_PRIM_CYCLES
+                        },
+                    )
+                    + (f.player_outcome_cycles_x10 / 10) as i64
             }
             (Some(m), true) => {
                 let prims: i64 = m.kinds.iter().map(|&k| i64::from(k)).sum();
@@ -1246,6 +1306,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                     + prims * clip_prim(f.player_clip_kept)
             }
         }
+        + n(f.mesh_near_parts) * MESH_PART_NEAR_CYCLES
         + n(f.mesh_parts) * MESH_PART_CYCLES
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
@@ -1301,7 +1362,13 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 .saturating_sub(n(f.sprite_skipped_parts))
                 .saturating_sub(n(f.sprite_near_parts))
                 .saturating_sub(n(f.sprite_sheet_parts))
-                * SPRITE_PART_DRAWN_CYCLES
+                * (SPRITE_PART_DRAWN_CYCLES
+                    + if f.overworld {
+                        SPRITE_PART_OVERWORLD_CYCLES
+                    } else {
+                        0
+                    })
+                + n(f.sprite_scaled_parts) * STATIC_ARM_SCALED_CYCLES
                 + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
                     * SPRITE_PART_NEAR_CYCLES
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
@@ -1346,7 +1413,9 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     let fog = n(f.fog) * FOG_RECORD_CYCLES
         + n(f.fog_quads) * FOG_KEPT_CYCLES
         + (2 * n(f.fog) - n(f.fog_quads)).max(0) * FOG_CULLED_CYCLES;
-    let tick = if f.player_moving {
+    let tick = if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
+        TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
+    } else if f.player_moving {
         TICK_PLAYER_MOVING_CYCLES
     } else {
         TICK_PLAYER_STILL_CYCLES
@@ -1363,9 +1432,13 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
                 0
             }
     } + f.system_ops.map_or(0, |(ops, addressed)| {
-        SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
-            + n(ops) * SYSTEM_OP_CYCLES
-            + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+        if f.player_locked && f.tick_path_cycles.is_some() {
+            SYSTEM_TICK_LOCKED_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+        } else {
+            SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+                + n(ops) * SYSTEM_OP_CYCLES
+                + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+        }
     }) + if f.sprite_vm_split {
         n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
             + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
@@ -1376,7 +1449,18 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
             + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
     } else {
         n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
-    } + n(f.static_parts) * TICK_STATIC_PART_CYCLES
+    } + n(f.part_image_moves) * MOVE_IMAGE_CYCLES
+        + n(f.lights_hidden) * LIGHT_HIDDEN_CYCLES
+        + n(f.lights_drawn) * LIGHT_CYCLES
+        + n(f.lights_scripted) * LIGHT_SCRIPT_CYCLES
+        + n(f.lights_filled) * LIGHT_SIDE_FILL_CYCLES
+        + i64::from(f.name_entry) * NAME_ENTRY_CYCLES
+        + if f.tick_path_cycles.is_some() {
+            n(f.static_parts) * TICK_STATIC_PART_WAIT_CYCLES
+                + n(f.static_vm_ops) * MOVE_VM_PASS_CYCLES
+        } else {
+            n(f.static_parts) * TICK_STATIC_PART_CYCLES
+        }
         + n(f.cycler_parts) * TICK_PART_CYCLES
         + if f.scroll_fire_split {
             n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES

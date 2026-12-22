@@ -29,6 +29,16 @@ enum Cmd {
     /// frame: record, tick handler, draw kind, sub-mode, flags and the
     /// cycles its tick ran.
     ActorTicks(UnitsArgs),
+    /// Every arrival at one of the named addresses on the first whole frame
+    /// (after `--skip`), in order: `pc,clock`. The cost of a routine's path
+    /// is the difference between two arrivals on it.
+    Marks {
+        #[command(flatten)]
+        units: UnitsArgs,
+        /// The addresses, hex, comma-separated.
+        #[arg(long)]
+        pcs: String,
+    },
     /// One actor's render-list iteration on the first whole frame (after
     /// `--skip`), broken into the actor pass's units:
     /// `unit,count,cycles,cycles_per_unit`.
@@ -333,6 +343,17 @@ fn main() -> Result<()> {
                     "{:08X},{:08X},{},{},{:08X},{}",
                     t.actor, t.handler, t.kind, t.submode, t.flags, t.cycles
                 );
+            }
+        }
+        Cmd::Marks { units, pcs } => {
+            let s = units.state.load()?;
+            let pcs = pcs
+                .split(',')
+                .map(|p| u32::from_str_radix(p.trim().trim_start_matches("0x"), 16))
+                .collect::<Result<Vec<_>, _>>()?;
+            println!("pc,clock");
+            for (pc, clock) in psx_retail_exec::field_units::marks_after(&s, units.skip, &pcs)? {
+                println!("{pc:08X},{clock}");
             }
         }
         Cmd::ActorDraws(a) => {

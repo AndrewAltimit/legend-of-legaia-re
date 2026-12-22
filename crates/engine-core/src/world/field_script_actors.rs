@@ -738,6 +738,29 @@ impl World {
         ))
     }
 
+    /// The attached lights by the path their tick `FUN_801E4470` takes, for
+    /// the frame's price.
+    pub(in crate::world) fn field_light_cost(
+        &self,
+        f: &mut super::field_frame_cost::FieldFrameFeatures,
+    ) {
+        for l in &self.script_actors.lights {
+            let flags = self
+                .attached_light_parent_flags(l.parent)
+                .map_or(billboard::parent_flag::TEARDOWN, |f| f.0);
+            if flags & billboard::parent_flag::TEARDOWN != 0 {
+                continue;
+            }
+            if flags & billboard::parent_flag::HIDDEN != 0 {
+                f.lights_hidden += 1;
+                continue;
+            }
+            f.lights_drawn += 1;
+            f.lights_scripted += u32::from(!l.sprite.script.is_empty());
+            f.lights_filled += u32::from(l.sprite.color_b != 0);
+        }
+    }
+
     /// Advance every attached light one field frame: the tear-down half of
     /// `FUN_801E4470` (a light whose parent is gone retires with it) and its
     /// keyframe script `FUN_801E3E00`, which retail runs only on a frame the

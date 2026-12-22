@@ -174,6 +174,7 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
     /// `edretoin`. It lands on the VRAM queue both hosts drain each frame, the
     /// battle queue while a battle's parts run.
     fn move_image(&mut self, src_rect: [u16; 4], dst_x: i16, dst_y: i16) {
+        self.world.ambient.image_moves = self.world.ambient.image_moves.wrapping_add(1);
         let words = [
             src_rect[0] as i16,
             src_rect[1] as i16,

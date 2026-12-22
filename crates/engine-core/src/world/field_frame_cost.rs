@@ -788,6 +788,30 @@ pub struct FieldFrameFeatures {
     pub scroll_fire_split: bool,
     /// Whether the player moved on the last tick.
     pub player_moving: bool,
+    /// The player holds the engaged bit `+0x10 & 0x80000`: a script, a box
+    /// or a menu has the pad, and the player's tick and the system script's
+    /// both leave early.
+    pub player_locked: bool,
+    /// The `MoveImage` calls the live move-VM parts' runs make on the
+    /// frame's tick ([`AmbientPart::last_image_moves`](crate::world::ambient::AmbientPart::last_image_moves)).
+    pub part_image_moves: u32,
+    /// The sprite arm's quads drawn on a scale other than `0x1000`.
+    pub sprite_scaled_parts: u32,
+    /// Library-mesh parts the walk leaves at its near reject.
+    pub mesh_near_parts: u32,
+    /// The attached lights (`FUN_801E4470`) by the path of their tick: held
+    /// off by a hidden parent, drawn, drawn with a keyframe script running,
+    /// and drawn with the side fill to the screen edge.
+    pub lights_hidden: u32,
+    pub lights_drawn: u32,
+    pub lights_scripted: u32,
+    pub lights_filled: u32,
+    /// The name-entry screen is open under the op-`0x49` subsystem actor
+    /// `FUN_801F159C`.
+    pub name_entry: bool,
+    /// The move-VM passes the library-mesh parts ([`Self::static_parts`]) run
+    /// on the frame's tick.
+    pub static_vm_ops: u32,
     /// The live move-VM parts on draw kind `4` (the sprite emitter).
     pub sprite_parts: u32,
     /// Of [`Self::sprite_parts`] off the default arm: those the draw walk
@@ -2842,8 +2866,19 @@ impl World {
             .iter()
             .filter(|c| c.is_live() && c.ctx.move_substate == 1)
             .count() as u32;
+        // A part's wait against the frame's drain: the parts past it enter
+        // the move VM on this frame's tick (`bgez` at `0x80022B9C`).
+        let vm_drain = i32::from(self.clock.frame_step.max(1))
+            * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
         for p in self.ambient.fx.iter().filter(|p| !p.finished) {
             let s = &p.state;
+            let enters = i32::from(s.wait_timer) - vm_drain < 0;
+            if enters && self.toggles.field_cost_tick_paths {
+                f.part_image_moves += u32::from(p.last_image_moves);
+                if s.move_substate == 5 {
+                    f.static_vm_ops += u32::from(p.last_vm_ops.max(1));
+                }
+            }
             if s.move_substate == 4 {
                 continue;
             }
@@ -2869,9 +2904,12 @@ impl World {
                 _ => {}
             }
         }
+        self.field_light_cost(&mut f);
+        f.name_entry = self.name_entry_active();
         f.player_moving = self
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
+        f.player_locked = self.field_player_movement_locked();
         f.player = table.player;
         // The player's objects by their draw's path: the clip playing (the
         // party bank's records carry the blend gate) at the pose it emitted.
@@ -2933,11 +2971,13 @@ impl World {
                         [m.world_x, m.world_y, m.world_z].map(f32::from),
                     )
                 });
-        // The player's tinted primitives by their leaf outcome at its live
+        // The player's primitives by their leaf outcome at its live
         // pose (the pose its clip emitted this tick, `Actor::pose_frame`),
-        // drawn at its position and its `+0x26` heading.
-        if f.player_cued
-            && self.toggles.field_cost_actor_outcomes
+        // drawn at its position and its `+0x26` heading. A kingdom
+        // overworld draws every model through PROT 0901's leaf bank, whose
+        // pooled mix prices it.
+        if self.toggles.field_cost_actor_outcomes
+            && (f.player_cued || !table.overworld)
             && !f.player_clipped
             && !f.player_near_rejected
             && !f.player_scale0
@@ -2962,8 +3002,8 @@ impl World {
                 [0, yaw, 0],
             );
             let (c, k) = geom.price(
-                true,
-                true,
+                f.player_cued,
+                f.player_cued,
                 None,
                 None,
                 &pose.bone_outputs,
@@ -3093,7 +3133,9 @@ impl World {
                         f.sprite_sheet_parts += 1;
                         f.sprite_sheets += st.keyframe_pose.len() as u32;
                     }
-                    (false, false) => {}
+                    (false, false) => {
+                        f.sprite_scaled_parts += u32::from(st.field_72 != 0x1000);
+                    }
                 }
             }
         }
@@ -3113,6 +3155,19 @@ impl World {
             else {
                 continue;
             };
+            // The near reject ahead of the model draw, on the part's origin:
+            // `juui1_vortex`'s floor tiles behind the camera cost `120`
+            // cycles each where a drawn one costs `18480..24773`.
+            if legaia_engine_effects::effect_ribbon::node_near_reject_depth(&p.state)
+                .zip(gte.as_ref())
+                .is_some_and(|(floor, g)| {
+                    let st = &p.state;
+                    (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
+                })
+            {
+                f.mesh_near_parts += 1;
+                continue;
+            }
             f.mesh_parts += 1;
             f.mesh_part_objects += u32::from(m.objects);
             f.mesh_part_groups += u32::from(m.groups);

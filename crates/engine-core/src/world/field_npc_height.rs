@@ -243,7 +243,8 @@ impl World {
             .field_cost_table
             .as_ref()
             .map_or(&[][..], |t| &t.placed);
-        let mut cycles = standing_system_tick_cycles(self.fog.gate);
+        let mut cycles =
+            standing_system_tick_cycles(self.fog.gate, self.cutscene.element_frame.emitter_cycles);
         let mut actors = 0;
         for c in &self.field_vm.channels {
             let slot = u8::try_from(c.placement_index)
@@ -414,7 +415,7 @@ mod tests {
         };
         use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
         let mut w = stepped_world(-64);
-        let idle = standing_system_tick_cycles(w.fog.gate);
+        let idle = standing_system_tick_cycles(w.fog.gate, None);
         assert_eq!(w.field_tick_path_cycles(), (idle, 0));
         for i in 0..3 {
             let mut c = FieldChannel {

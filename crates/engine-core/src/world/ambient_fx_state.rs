@@ -23,6 +23,9 @@ pub struct VenueAmbientRestore {
 /// Field ambient animation state: the CLUT-walk / CLUT-cell cyclers, VDF pulse, script VRAM moves and their vsync accumulators.
 #[derive(Debug)]
 pub struct AmbientFxState {
+    /// The `MoveImage` calls (move-VM op `0x40`) every part has made, for
+    /// [`crate::world::ambient::AmbientPart::last_image_moves`].
+    pub image_moves: u32,
     /// The field's ambient seat (state, stager table and bundle) while the
     /// dance hall's own tree runs in this one
     /// ([`crate::world::World::stage_dance_ambient`]): retail's dance replaces
@@ -224,6 +227,7 @@ impl AmbientFxState {
             clut_pending_game_ticks: 0,
             clut_fx: Vec::new(),
             clut_blend_fx: Vec::new(),
+            image_moves: 0,
             script_vram_moves: Vec::new(),
             script_vram_stp: Vec::new(),
             tim_reload: Vec::new(),

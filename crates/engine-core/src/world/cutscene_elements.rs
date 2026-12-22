@@ -104,6 +104,9 @@ pub struct ElementFrame {
     pub particles: Vec<AmbientParticle>,
     /// How many elements retired this frame.
     pub retired: usize,
+    /// Cycles the ambient emitter's tick ran, its spawn calls among them;
+    /// `None` on a frame it did not run with its gate up.
+    pub emitter_cycles: Option<u32>,
 }
 
 impl ElementFrame {
@@ -342,12 +345,21 @@ impl World {
                         y_max,
                     } = scene.span;
                     let span = [x_min, y_min, x_max, y_max];
-                    emitter.step_with(scene, &mut rand, |p, rand| {
+                    fog.spawn_cycles = 0;
+                    let before = frame.particles.len();
+                    let bursts = emitter.step_with(scene, &mut rand, |p, rand| {
                         if fog.spawn(p.x, p.y, window, trig, rand) {
                             fog.spawn_beside([p.x, p.y], span, window, trig);
                         }
                         frame.particles.push(p);
                     });
+                    if scene.enabled && emitter.state == AMBIENT_EMITTER_SCENE_ARM {
+                        let puffs = (frame.particles.len() - before) as u32;
+                        frame.emitter_cycles = Some(
+                            AmbientEmitter::scene_cycles(scene.dense, bursts, puffs)
+                                + fog.spawn_cycles,
+                        );
+                    }
                 }
             }
         }

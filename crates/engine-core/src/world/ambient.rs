@@ -339,6 +339,9 @@ pub struct AmbientPart {
     /// entered the VM ran (`0` before it first ran): what the frame-cost
     /// model prices a tick that enters it by.
     pub last_vm_ops: u16,
+    /// How many of those passes were op `0x40`, libgpu's `MoveImage`
+    /// (`FUN_80058490`), which costs far more than a pass.
+    pub last_image_moves: u16,
     /// Whether the part's last tick fired its mode-4 strip rotation: the
     /// tick ran the rotate's `MoveImage` passes (`FUN_80021DF4`'s mode-4
     /// arm), which the frame-cost model prices
@@ -1089,6 +1092,7 @@ impl World {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            last_image_moves: 0,
             scroll_fired: false,
         });
         Some(self.ambient.fx.len() - 1)
@@ -1114,6 +1118,7 @@ impl World {
         let record_words = part.record_off / 2;
         let model_sel = part.model_sel;
 
+        let image_moves_before = self.ambient.image_moves;
         let mut host = MoveVmHostImpl {
             world: self,
             current_slot: None,
@@ -1131,6 +1136,11 @@ impl World {
             depth,
         );
         drop(host);
+        let image_moves = self
+            .ambient
+            .image_moves
+            .wrapping_sub(image_moves_before)
+            .min(u32::from(u16::MAX)) as u16;
         // The run landed every self-modifying write in the live bundle
         // (retail writes `_DAT_8007B8D0` memory directly) and in `buf`.
         self.ambient.fx[idx].buf = buf;
@@ -1188,6 +1198,7 @@ impl World {
             part.finished = finished;
             if vm_ops > 0 {
                 part.last_vm_ops = vm_ops;
+                part.last_image_moves = image_moves;
             }
             if captured {
                 part.cycler.due = true;
@@ -2251,6 +2262,7 @@ mod part_vm_seat_tests {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            last_image_moves: 0,
             scroll_fired: false,
         }
     }

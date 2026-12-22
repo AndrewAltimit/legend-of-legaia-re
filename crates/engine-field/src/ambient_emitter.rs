@@ -168,34 +168,38 @@ impl AmbientEmitter {
         mut rand: impl FnMut() -> u32,
     ) -> Vec<AmbientParticle> {
         let mut out = Vec::new();
-        self.step_with(scene, &mut rand, |p, _| out.push(p));
+        let _ = self.step_with(scene, &mut rand, |p, _| out.push(p));
         out
     }
 
     /// [`Self::step`] with the spawn call in place: `sink` runs where retail
     /// calls `FUN_801D629C`, **between** the emitter's own random draws, and
     /// is handed the same `rand` so the two routines interleave on one stream the way retail's single `FUN_80056798` does.
+    ///
+    /// Returns the bursts the scene arm fired, which its cost counts
+    /// ([`Self::scene_cycles`]).
+    ///
     /// PORT: FUN_801D6058 (the body the world tick runs)
     pub fn step_with(
         &self,
         scene: &AmbientScene,
         rand: &mut dyn FnMut() -> u32,
         mut sink: impl FnMut(AmbientParticle, &mut dyn FnMut() -> u32),
-    ) {
+    ) -> u32 {
         if !scene.enabled {
-            return;
+            return 0;
         }
         let profile = AmbientProfile::select(scene.dense);
 
         if self.state == 0 {
             if rand() & 0xF != 0 {
-                return;
+                return 0;
             }
             let (x, y) = self.point_origin();
             let vx = ((rand() & 0xF) as i32 - 8) * 2;
             let vy = ((rand() & 0xF) as i32 - 8) * 2;
             sink(AmbientParticle { x, y, vx, vy }, rand);
-            return;
+            return 0;
         }
 
         // 0x801D6158: the two spans, each clamped to a positive modulus. The
@@ -215,6 +219,7 @@ impl AmbientEmitter {
         let base_x = -(scene.camera_x >> 7);
         let base_y = -(scene.camera_y >> 7) - (y_span >> 1);
 
+        let mut bursts = 0;
         for _ in 0..AMBIENT_SCENE_DRAWS {
             let rx = rand() as i32;
             let ry = rand() as i32;
@@ -223,6 +228,7 @@ impl AmbientEmitter {
             if rand() & 0xF != 0 {
                 continue;
             }
+            bursts += 1;
             let count = (rand() & 3) + 1;
             for _ in 0..count {
                 let vx = (rand() & 0x1F) as i32 - 0xF;
@@ -230,6 +236,26 @@ impl AmbientEmitter {
                 sink(AmbientParticle { x, y, vx, vy }, rand);
             }
         }
+        bursts
+    }
+
+    /// Cycles the scene arm's tick runs for `bursts` holding `puffs` spawn
+    /// calls between them, the calls' own time apart
+    /// (`FogPool::spawn_cycles`).
+    ///
+    /// With no burst the twenty-four draws cost `5267` on every frame, four
+    /// more under the dense profile (`0x801D60B0`); a burst adds its count
+    /// draw and a puff its two draws and the call (`0x801D620C..0x801D6258`).
+    /// Each is one figure over the cutscene films' states
+    /// (`retail-exec marks`, PCSX-Redux's clock).
+    ///
+    /// REF: FUN_801D6058
+    pub fn scene_cycles(dense: bool, bursts: u32, puffs: u32) -> u32 {
+        const IDLE: u32 = 5_267;
+        const DENSE: u32 = 4;
+        const BURST: u32 = 67;
+        const PUFF: u32 = 132 + 6;
+        IDLE + if dense { DENSE } else { 0 } + bursts * BURST + puffs * PUFF
     }
 }
 

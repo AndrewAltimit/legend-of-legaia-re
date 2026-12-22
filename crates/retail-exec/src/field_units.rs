@@ -695,6 +695,23 @@ pub fn actor_ticks_after(state: &PcsxState, skip: u32) -> Result<Vec<ActorTick>>
     Ok(out)
 }
 
+/// Every arrival at one of `pcs` on the whole frame after `skip` more whole
+/// frames: the address and the clock there, in order. What a routine's path
+/// costs is the difference between two arrivals on it.
+pub fn marks_after(state: &PcsxState, skip: u32, pcs: &[u32]) -> Result<Vec<(u32, u64)>> {
+    let mut run = FrameRunner::with_routines(state, &[]);
+    run.settle()?;
+    for _ in 0..skip {
+        run.frame()?;
+    }
+    run.cpu.marks = pcs.iter().copied().collect();
+    run.frame()?;
+    Ok(std::mem::take(&mut run.cpu.mark_log)
+        .into_iter()
+        .map(|m| (m.0, m.1))
+        .collect())
+}
+
 /// One actor's iteration of the render lists on the whole frame after
 /// `skip` more whole frames, broken into the actor pass's units
 /// ([`loop_costs`] over its loops, [`leaf_units`] over its draws): the
