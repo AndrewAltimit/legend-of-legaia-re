@@ -1167,9 +1167,6 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         );
     }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
-        if masked_flat_quad_edge_on(in) {
-            return true;
-        }
         // Halves of no area. A Gouraud group's leaf links the quad on one,
         // whichever way the other faces (`bltz` / `bgtz` at
         // `0x80045A38..0x80045A6C`), and so its flat-bank `FT4`; a flat group's
@@ -1260,18 +1257,6 @@ fn quad_halves_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> vec2<bool> {
     let c = vec2<f32>(qx.z, qy.z);
     let d = vec2<f32>(qx.w, qy.w);
     return vec2<bool>(quad_turn(a, b, c) == 0.0, quad_turn(b, d, c) == 0.0);
-}
-
-// Whether the fragment's packet is a flat quad of a mirrored backdrop copy (a
-// twin of a draw under the NCLIP word 6) whose first half has no area. The copy
-// is drawn under the mask `0x7FFFFFFF`, which leaves no `NCLIP` negative: the
-// flat leaf keeps a quad whose first half has any area, and drops the others on
-// their second half's `bgez` (`0x80044E78..0x80044EAC`).
-fn masked_flat_quad_edge_on(in: VsOut) -> bool {
-    return u.flags.x >= 5.5 && u.psx_params.z >= 0.5 && in.prim_n == 4u
-        && (in.cba_tsb.x & 0x8000u) != 0u
-        && (in.cba_tsb.y & 0x4000u) == 0u
-        && quad_halves_edge_on(in.quad_x, in.quad_y).x;
 }
 
 // Whether the fragment's packet is a `POLY_GT4` one of whose halves has no area

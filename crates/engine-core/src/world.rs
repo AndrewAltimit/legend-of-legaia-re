@@ -196,9 +196,8 @@ pub use battle::CASTER_STAGE_TICK_LIMIT;
 #[cfg(feature = "test-drivers")]
 pub use battle::summon_roll_override;
 pub use battle::{
-    BATTLE_BODY_NCLIP, BattleActorDrawPlan, BattlePresent, NCLIP_MASKED_PAIRS, PARTY_BODY_RADIUS,
-    RoutedEffectSpawn, SUMMON_SPAWN_BEHIND, SUMMON_STRIKE_BEHIND, battle_shadow_offset,
-    fx_walk_rank,
+    BATTLE_BODY_NCLIP, BattleActorDrawPlan, BattlePresent, PARTY_BODY_RADIUS, RoutedEffectSpawn,
+    SUMMON_SPAWN_BEHIND, SUMMON_STRIKE_BEHIND, battle_shadow_offset, fx_walk_rank,
 };
 mod effects;
 pub use effects::{

@@ -301,14 +301,6 @@ pub const DOUBLE_SIDED_BIT: u32 = 0x0800_0000;
 /// ([`legaia_engine_field::camera_frame::nclip_cull_mode`]).
 pub const BATTLE_BODY_NCLIP: u32 = 2;
 
-/// A flag on [`BATTLE_BODY_NCLIP`]: the draw's twin primitives (the ones whose
-/// corners carry `legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`) stand for packets
-/// linked under the winding mask [`DOUBLE_SIDED_BIT`] lowers to `0x7FFFFFFF`.
-/// A masked `NCLIP` is never negative, so the flat quad leaves drop such a
-/// quad when its first half has no area and keep it otherwise
-/// (`0x80044E78..0x80044EAC`).
-pub const NCLIP_MASKED_PAIRS: u32 = 4;
-
 impl crate::world::BattleGhostDraw {
     /// The objects this ghost draws over a mesh of `n_objects` TMD objects:
     /// [`Self::drawn`], or for a monster the first `parts` - the walk

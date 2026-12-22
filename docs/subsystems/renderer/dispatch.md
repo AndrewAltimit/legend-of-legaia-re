@@ -118,9 +118,11 @@ The table's computed `jr` cannot be resolved statically. The map above was read 
 
 <a id="the-backdrops-mirrored-copy"></a>
 
-**The backdrop's mirrored copy.** It is drawn under the double-sided mask, so retail links each of its quads once, whichever way it faces. The port draws the copy as a pair of opposite windings and marks both with the pair bit of the `CBA` word (`0x8000`, `CBA_DOUBLE_SIDED_BIT`); the shaders keep one of the two. Without the mark, a kind-19 quad with an edge-on half drew both, one blended row too many (`noaru_slippery_v2_pre_big_wave`, 59 pixels of row 90, where retail's table holds one packet for `(87, 90)`, `(52, 90)`, `(111, 90)`, `(79, 91)`).
+**The backdrop's mirrored copy.** It is drawn under the double-sided mask (colour word `0x48000000`), so retail links each of its quads once, whichever way it faces. The port draws the copy as a pair of opposite windings, each quad beside its own reversed twin (`backdrop_shell_mesh`), and two rules follow from that.
 
-The draw's NCLIP word carries `NCLIP_MASKED_PAIRS` as well, which tells the shaders that these pairs are masked and the authored pairs of a field scene are not. A flat textured quad of the copy whose first half is edge-on is then dropped (`masked_flat_quad_edge_on`). In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3) two of the far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and its neighbour, are missing from retail's table for this reason. Two parts of the backdrop are outside the rule: its untextured quads, and the slot that spins, which the port draws without a winding test.
+Both twins carry the pair bit of the `CBA` word (`0x8000`, `CBA_DOUBLE_SIDED_BIT`), and the shaders keep one of the two. Without the bit, a kind-19 quad with an edge-on half would draw both, one blended row too many (`noaru_slippery_v2_pre_big_wave`, 59 pixels of row 90, where retail's table holds one packet for `(87, 90)`, `(52, 90)`, `(111, 90)`, `(79, 91)`).
+
+A flat textured quad of the copy whose first half is edge-on is dropped, in the vertex stage ([the masked flat quad](#the-masked-flat-quad)). In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3) two of the far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and its neighbour, are missing from retail's table for this reason.
 
 **Slivers of a crown.** The draw-kind-4 nodes' word `0xC9000000` carries the double-sided bit and the `0x40` off-screen test. Of a crown's thirty-two extrapolated sliver quads retail links the few that reach the screen. The port draws all of them and shows the same pixels.
 
@@ -130,21 +132,18 @@ The draw's NCLIP word carries `NCLIP_MASKED_PAIRS` as well, which tells the shad
 
 ## The masked flat quad
 
-The mirrored copy of the battle backdrop is drawn under the double-sided mask
-(colour word `0x48000000`), so `FUN_80044DC8` drops each of its flat textured
-quads whose first half has no area on screen. The area is taken on the packet's
-whole-pixel corners, so the set of dropped quads changes with the camera and
-cannot be cut when the mesh is built. In Cross Beam's close-up
-(`balden_verial_pre_cross_beam`, Capture 3) two far quads of the backdrop, on rows
-`18` and `19`, are missing from retail's ordering table.
+`FUN_80044DC8` drops a flat textured quad drawn under the double-sided mask when its
+first half has no area on screen ([the winding test](#winding-test)). The area is taken
+on the packet's whole-pixel corners, so the set of dropped quads changes with the camera
+and cannot be cut when the mesh is built.
 
 The port marks such a quad in the corner-count word that both hosts' vertex stages
 read (`prim_c0.w`): it holds `0`, `3` or `4` over the primitive's ordinal fraction,
 and `5` on a quad drawn both sides. `5` leaves every `> 3.5` test and the
-fraction's precision as they are. `backdrop_shell_mesh` writes each mirrored quad
-beside its own reversed twin, and
-`legaia_render_kernels::prim_near_reject::mark_masked_quads` recognises the pair from
-the indices and positions. The vertex stage then rejects a marked `POLY_FT4`
+fraction's precision as they are.
+`legaia_render_kernels::prim_near_reject::mark_masked_quads` recognises the mirrored
+copy's quads from the indices and positions, by the reversed twin beside each. The
+vertex stage then rejects a marked `POLY_FT4`
 (`TSB_FLAT_QUAD_BIT` without `TSB_GOURAUD_BIT`) whose first half has no area on the
 snapped corners (`masked_flat_quad_dropped` in `prim_reject.rs`,
 `maskedFlatQuadDropped` in `webgl-shaders.js`). The parity test
@@ -152,8 +151,8 @@ snapped corners (`masked_flat_quad_dropped` in `prim_reject.rs`,
 
 The rule applies in PSX mode only. A clean frame draws at a resolution where the
 quad still has height, and dropping it would open a gap in the picture. The
-backdrop's spinning slot `1` is not marked: its mirrored copy is a draw of its own
-under a both-sided `NCLIP` word, with no twin beside each quad. No recording shows
+backdrop's untextured quads are outside the rule. Its spinning slot `1` is not
+marked either: its mirrored copy is a draw of its own under a both-sided `NCLIP` word, with no twin beside each quad. No recording shows
 one of its quads edge-on.
 
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)

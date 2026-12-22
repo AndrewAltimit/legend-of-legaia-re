@@ -229,8 +229,9 @@ pub fn backdrop_copy_nclip(second: SecondCopy, copy_b: bool) -> u32 {
 ///
 /// Both twins carry [`legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`]. Retail links
 /// one packet for the two, so the shaders keep one twin even where a body's
-/// own quad would keep both sides, and the bit tells them the primitive is
-/// drawn under the lowered winding mask.
+/// own Gouraud quad with an edge-on half would keep both sides. Which flat quads
+/// that mask drops, the vertex stages read off the twins themselves
+/// (`legaia_render_kernels::prim_near_reject::mark_masked_quads`).
 ///
 /// REF: FUN_8001ADA4, FUN_80043390
 pub fn backdrop_shell_mesh(
@@ -413,16 +414,9 @@ fn interleave_both_sided_copy(indices: &mut Vec<u32>, n: usize) {
 }
 
 /// The NCLIP word the fixed backdrop shell ([`backdrop_shell_mesh`]) draws
-/// under: copy A's, which keeps front faces only, with
-/// [`legaia_engine_core::world::NCLIP_MASKED_PAIRS`] added where copy B is
-/// drawn under the lowered winding mask.
+/// under: copy A's, which keeps front faces only.
 pub fn backdrop_shell_nclip(second: SecondCopy) -> u32 {
-    let word = backdrop_copy_nclip(second, false);
-    if backdrop_copy_nclip(second, true) == 0 {
-        word | legaia_engine_core::world::NCLIP_MASKED_PAIRS
-    } else {
-        word
-    }
+    backdrop_copy_nclip(second, false)
 }
 
 /// The CDNAME block a Muscle Dome leg's battle stage comes from: the arena
@@ -698,11 +692,6 @@ mod tests {
         );
         assert_eq!(
             backdrop_shell_nclip(SecondCopy::MirrorX),
-            legaia_engine_core::world::BATTLE_BODY_NCLIP
-                | legaia_engine_core::world::NCLIP_MASKED_PAIRS
-        );
-        assert_eq!(
-            backdrop_shell_nclip(SecondCopy::HalfTurn),
             legaia_engine_core::world::BATTLE_BODY_NCLIP
         );
     }

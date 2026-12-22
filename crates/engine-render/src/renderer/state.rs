@@ -1223,9 +1223,7 @@ impl Renderer {
     /// A missing or `None` entry keeps the frame's word. Battle bodies use
     /// it: retail's prim dispatcher culls a body's back faces unless its
     /// colour word carries the double-sided bit, while the battle pass as a
-    /// whole stays both-sided. A word of `6` is `2` with the draw's twin
-    /// primitives (CBA bit 15) judged under the lowered winding mask, as the
-    /// battle backdrop's mirrored copy is. Held until the next call.
+    /// whole stays both-sided. Held until the next call.
     pub fn set_draw_nclip(&self, textured: Vec<Option<u32>>) {
         *self.draw_nclip.borrow_mut() = textured;
     }
