@@ -994,6 +994,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/script-vm-menuctrl.html", "Field VM op 0x4C dispatchers", "subsystems/script-vm-menuctrl", "subsystems/script-vm-menuctrl.html"),
     ("subsystems/script-vm-opcodes.html", "Field VM: opcode reference", "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes.html"),
     ("subsystems/script-vm-opcodes-2.html", "Field VM: opcodes 0x43 to 0x4F", "subsystems/script-vm-opcodes-2", "subsystems/script-vm-opcodes-2.html"),
+    ("subsystems/script-vm-screens.html", "Field VM: screens a script opens", "subsystems/script-vm-screens", "subsystems/script-vm-screens.html"),
     ("subsystems/script-vm-flag-bank.html", "Field VM: story flags", "subsystems/script-vm-flag-bank", "subsystems/script-vm-flag-bank.html"),
     ("subsystems/script-vm-flag-census.html", "Field VM: the flag census", "subsystems/script-vm-flag-census", "subsystems/script-vm-flag-census.html"),
     ("subsystems/script-vm-flag-cases.html", "Field VM: flag case notes", "subsystems/script-vm-flag-cases", "subsystems/script-vm-flag-cases.html"),

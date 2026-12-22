@@ -1,20 +1,48 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event script VM</a> &middot; overlay 0897 support functions</div>
-  <h1>Field VM: overlay 0897 support functions</h1>
-  <p class="lede">A catalogue of the addresses around the field script dispatcher, in the code the game loads for walking around a scene. Some are real routines the scripts depend on: the actor that opens a sub-screen for op <code>0x49</code>, the panels it draws, the party HUD. Most are not functions, and the page says what each address contains so that a fragment is not ported by mistake. The <a href="script-vm.html">field / event script VM</a> overview defines the terms used here (context, op, sub-op, system script).</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event script VM</a> &middot; support functions</div>
+  <h1>Support functions of the field overlay</h1>
+  <p class="lede">The <a href="script-vm.html">field script VM</a> shares its code file with the routines its opcodes call. This page is a lookup for the addresses around the VM: which are real functions, which are only the middle of one, and which belong to a different file that loads at the same place.</p>
 </header>
 
+<span class="moved-ids" data-moved="script-vm-screens.html"><span id="the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c"></span><span id="subsystem-enter"></span><span id="subsystem-enter-on-screen"></span><span id="subsystem-resume"></span><span id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4"></span><span id="sub-op-8-the-genesis-tree-notice"></span><span id="the-panel-windows-slide"></span><span id="sub-op-9-the-art-learned-notice"></span><span id="sub-op-2-the-code-lock"></span><span id="the-panel-window-records-and-the-descriptors-that-install-them"></span></span>
 <section class="doc-section" id="what-0897-is">
-  <span id="pages"></span>
   <h2>PROT entry 0897</h2>
+  <span id="pages"></span>
   <p>The game does not keep all its code in the main executable <code>SCUS_942.54</code>. An <em>overlay</em> is code it loads into RAM at <code>0x801C0000+</code> when a mode needs it. PROT entry <code>0897_xxx_dat</code> (entry 897 of the disc's main archive) is the <strong>town / field overlay</strong>: the code resident whenever the party walks around a scene. The field VM's dispatcher <code>FUN_801DE840</code> is one function of it.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 660 262" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two copies of the same address range. While the party walks, it holds the field overlay, PROT 0897, and address 0x801D9D3C is the middle of a block copy. During a battle it holds the battle overlay, PROT 0898, and the same address is the first instruction of the enemy target menu.">
+      <defs><marker id="ov" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="20" y="44" width="290" height="44" rx="4"/><text class="dg-label" x="165" y="62.5">field overlay, PROT 0897</text><text class="dg-sub" x="165" y="79.5">loaded while walking</text>
+      <rect class="dg-node-accent" x="350" y="44" width="290" height="44" rx="4"/><text class="dg-label" x="495" y="62.5">battle overlay, PROT 0898</text><text class="dg-sub" x="495" y="79.5">loaded in a battle</text>
+      <text class="dg-edge-label" x="330" y="24" text-anchor="middle">one range of RAM, from 0x801CE818</text>
+      <rect class="dg-node-warn" x="20" y="118" width="290" height="50" rx="4"/><text class="dg-label" x="165" y="139.5">0x801D9D3C</text><text class="dg-sub" x="165" y="156.5">middle of a block copy</text>
+      <rect class="dg-node-ok" x="350" y="118" width="290" height="50" rx="4"/><text class="dg-label" x="495" y="139.5">0x801D9D3C</text><text class="dg-sub" x="495" y="156.5">enemy target menu starts here</text>
+      <path class="dg-edge" d="M165 88 V116" marker-end="url(#ov)"/>
+      <path class="dg-edge" d="M495 88 V116" marker-end="url(#ov)"/>
+      <text class="dg-edge-label" x="165" y="192" text-anchor="middle">no function here to port</text>
+      <text class="dg-edge-label" x="495" y="192" text-anchor="middle">a real function, 388 instructions</text>
+      <text class="dg-edge-label" x="330" y="234" text-anchor="middle">An address means something only together with the overlay that was loaded.</text>
+    </svg>
+    <figcaption>One address in two overlays. This page is about the left column: what the addresses mean while the field overlay is loaded.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>While the party walks, the range from <code>0x801CE818</code> holds the field overlay, PROT 0897. Address <code>0x801D9D3C</code> is then the middle of a block copy.</li>
+    <li>In a battle the same range holds the battle overlay, PROT 0898. The same address is then the start of the enemy target menu.</li>
+  </ol>
   <p>The rest of the overlay is what the dispatcher's opcodes call into: the sub-screens op <code>0x49</code> opens, the panels and counters those screens draw, the HUD over the player. This page surveys the high-reference addresses of the <code>0x801F</code> virtual-address (VA) band and its neighbours, which is where those routines sit.</p>
   <p>Two properties of the band make a raw address a poor name for a function:</p>
   <ul class="bullets">
     <li><strong>The band is shared.</strong> The field overlay and the battle overlays load over the same address range, so one VA names different code depending on which overlay is resident. This page calls that <em>VA-aliasing</em>. The battle overlay is PROT 0898 (<code>battle_action</code>); the dance minigame is PROT 0980.</li>
     <li>A dump's file name is not its image. The per-address dumps under <code>ghidra/scripts/funcs/</code> are named for the program they were printed from, and some of those programs were based or sized wrongly. A dump named <code>overlay_0897_&lt;addr&gt;.txt</code> can hold bytes of another PROT entry.</li>
   </ul>
-  <p>So most rows here are <strong>not</strong> portable function entries. They are interior addresses of larger functions, shared tails that enter with registers preset by a fall-through caller, corpus gaps, or VA-aliased duplicates (see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/worklist-classification.md">worklist classification</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md">dump-corpus integrity</a>). Classification is by containing function and role, not by the raw address.</p>
+  <p>So most rows in the survey are <strong>not</strong> portable function entries. They are interior addresses of larger functions, shared tails that enter with registers preset by a fall-through caller, corpus gaps, or VA-aliased duplicates (see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/worklist-classification.md">worklist classification</a> and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md">dump-corpus integrity</a>). Classification is by containing function and role, not by the raw address.</p>
+  <h3 id="look-up">Looking up an address</h3>
+  <ol class="seq">
+    <li>Find it in the <a href="#overlay-0897-command--submenu-support-functions">survey</a>. The three tables are real entries, addresses inside other functions, and addresses whose code is in another overlay.</li>
+    <li>If it is a real entry, open the dump the row names and check that the body belongs to this overlay.</li>
+    <li>If it is anything else, follow the row to the function that contains it. Do not port the address itself.</li>
+  </ol>
+  <h3 id="classes">What the class column means</h3>
   <dl class="kv stack terms">
     <dt>REAL</dt><dd>A function entry: its own prologue, a body, a return.</dd>
     <dt>INTERIOR</dt><dd>An address inside a larger function. Code reaches it by a branch, often into a delay slot, with the registers already set up (&ldquo;register-arg&rdquo;), so it has no prologue and no calling convention.</dd>
@@ -40,8 +68,8 @@
     <thead><tr><th>Address</th><th>Class</th><th>What it is</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td class="hex">0x801F0ADC</td><td>REAL (field 0897)</td><td>A function entry of 264 instructions; the casino coin counter (see the note below).</td><td><code>overlay_<wbr>0897_<wbr>801f0adc.txt</code></td></tr>
-      <tr><td class="hex">0x801F1278</td><td>REAL (C-only)</td><td>Subsystem actor installer: the op-<code>0x49</code> / menu-button enter half (<a href="#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c">below</a>).</td><td><code>overlay_<wbr>overlay_<wbr>0897_<wbr>801f1278.txt</code></td></tr>
-      <tr><td class="hex">0x801F159C</td><td>REAL (C-only)</td><td>Subsystem actor dispatcher: resume / close (<a href="#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c">below</a>).</td><td><code>overlay_<wbr>overlay_<wbr>0897_<wbr>801f159c.txt</code></td></tr>
+      <tr><td class="hex">0x801F1278</td><td>REAL (C-only)</td><td>Subsystem actor installer: the op-<code>0x49</code> / menu-button enter half (<a href="script-vm-screens.html#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c">details</a>).</td><td><code>overlay_<wbr>overlay_<wbr>0897_<wbr>801f1278.txt</code></td></tr>
+      <tr><td class="hex">0x801F159C</td><td>REAL (C-only)</td><td>Subsystem actor dispatcher: resume / close (<a href="script-vm-screens.html#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c">details</a>).</td><td><code>overlay_<wbr>overlay_<wbr>0897_<wbr>801f159c.txt</code></td></tr>
       <tr><td class="hex">0x801F71E0 /<br>0x801F5748</td><td>REAL, large</td><td>Per-actor command / queue loops over the actor band (<a href="#the-actor-band-command-loops-fun_801f71e0--fun_801f5748">below</a>).</td><td><code>overlay_<wbr>0897_<wbr>801f71e0.txt</code> / <code>overlay_<wbr>0897_<wbr>801f5748.txt</code></td></tr>
       <tr><td class="hex">0x801D84C0</td><td>REAL, aliased</td><td>Name / label assembler for up to 6 slots (note below).</td><td><code>overlay_<wbr>0897_<wbr>801d84c0.txt</code></td></tr>
       <tr><td class="hex">0x801D32BC</td><td>REAL (small)</td><td>Field opcode-arm helper (note below).</td><td><code>overlay_<wbr>0897_<wbr>801d32bc.txt</code></td></tr>
@@ -128,10 +156,53 @@
   </ul>
 </section>
 
+<section class="doc-section" id="hud">
+  <h2>Routines that draw over the field</h2>
+  <p>Two routines of this overlay draw over the walking view.</p>
+  <h3 id="party-roster-panel-renderers">Party-roster panel renderers</h3>
+  <p><code>801D0D38</code> (387 insn) is a per-frame panel builder in the op-<code>0x49</code> subsystem-actor family, a sibling of <code>801F1278</code> / <code>801F159C</code> above.</p>
+  <ul class="bullets">
+    <li>It walks the live roster: member count <code>DAT_80084594</code>, records <code>DAT_800845C4</code>, player context <code>_DAT_8007C364</code>.</li>
+    <li>It reads the cursor context <code>DAT_801F3488..348C</code>.</li>
+    <li>It draws per-member numerics through <code>func_0x80034B78</code>.</li>
+    <li>It screen-projects cell anchors through the GTE wrapper <code>func_0x800195A8</code>.</li>
+  </ul>
+  <p>It builds GPU primitives, so its packet half is <strong>render-track</strong>. But the routine is <strong>ported</strong>, split across the two crates that own its halves:</p>
+  <dl class="kv stack">
+    <dt><code>engine-field::world_map_panel_actors::HudDecision</code></dt><dd>The suppress / rearm / count-down / draw decision.</dd>
+    <dt><code>engine-ui::field_party_hud::field_party_hud_draws_for</code></dt><dd>The layout.</dd>
+  </dl>
+  <p><code>locate-entry-image.py 801d0d38</code> confirms the entry is PROT 0897's, so the field reading of the address holds. Its direct <code>overlay_0897_801d0d38</code> dump is a truncated alias; the full body is in the cutscene-dialogue / cutscene-mapview field captures.</p>
+  <p class="provenance">See <code>ghidra/scripts/funcs/overlay_cutscene_dialogue_801d0d38.txt</code>.</p>
+
+  <h3 id="the-passive-ability-indicator-hud-fun_801d095c">The passive-ability indicator HUD (<code>FUN_801D095C</code>)</h3>
+  <p><code>801D095C</code> draws the small badge column that floats above the player's head while an accessory passive is active.</p>
+  <div class="callout callout-trap"><p>It is not a money / counter variant of <code>801D0D38</code>. The body at field-overlay file offset <code>0x2144</code> contains no clamp, no <code>0x80084140</code>, no stride-<code>0x414</code> walk and no number drawer. Its thirteen calls are the global ability bit-test <code>FUN_800431D0</code>, the icon sprite <code>FUN_8002C488</code>, and one GTE three-point transform <code>FUN_8005BA68</code>.</p></div>
+  <h4 id="passive-hud-anchor">The anchor</h4>
+  <p>Three stack points share the player's X (<code>+0x14</code>) and Z (<code>+0x18</code>) and lift Y (<code>+0x16</code>) by three fractions of the player's height half-word <code>+0x72</code>: <code>(h*13)&gt;&gt;9</code>, <code>h&gt;&gt;6</code> and <code>(h*43)&gt;&gt;10</code>.</p>
+  <p>The trio goes through <code>FUN_8005BA68</code>, and the anchor retail uses afterwards is a <strong>mixed</strong> pair: the X of the first projected point and the Y of the third.</p>
+  <h4 id="passive-hud-groups">The two sprite groups</h4>
+  <p>Neither group is table-driven: every bit and icon id is an immediate.</p>
+  <p><strong>Encounter badge.</strong> Retail computes the <em>parity</em> of ability bits <code>0x3B</code> (High Encounter) and <code>0x3C</code> (Low Encounter), not &ldquo;either&rdquo;: both set draws nothing, because the two accessories cancel.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Icon</th><th>Drawn at</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td class="hex">0x4A</td><td><code>x - 0x14</code></td><td>the plate</td></tr>
+      <tr><td class="hex">0x4B</td><td><code>(x - 0x10, y - 8)</code></td><td>chevron for <code>0x3B</code></td></tr>
+      <tr><td class="hex">0x4C</td><td><code>(x - 0x10, y + 0xA)</code></td><td>chevron for <code>0x3C</code></td></tr>
+      <tr><td class="hex">0x4D</td><td><code>x - 0x1E</code></td><td>bit <code>0x3D</code>, which independently forces the plate</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Centred stack.</strong> Bits <code>0x38</code> / <code>0x39</code> / <code>0x3A</code> draw icons <code>0x47</code> / <code>0x48</code> / <code>0x49</code> at <code>x + 2</code> on a 10-pixel pitch, starting at <code>y + (5 - 5*n)</code> for <code>n</code> set bits. The column is centred on the anchor.</p>
+  <p>Ported: <code>legaia_engine_field::field_passive_hud</code> (<code>crates/engine-field/src/field_passive_hud.rs</code>).</p>
+  <p class="provenance">See <code>ghidra/scripts/funcs/overlay_cutscene_dialogue_801d095c.txt</code>.</p>
+</section>
+
 <section class="doc-section" id="entries">
   <h2>Details of selected entries</h2>
-  <p>Each entry below expands one row, or one family of rows, of the survey.</p>
-
+  <p>Each entry below expands one row, or one family of rows, of the survey. The largest group, the screens op <code>0x49</code> opens, has <a href="script-vm-screens.html">its own page</a>.</p>
   <h3 id="0x801d9d3c-is-two-functions-and-the-battle-one-is-the-real-entry"><code>0x801D9D3C</code></h3>
   <div class="callout callout-trap"><p class="callout-title">One address, two overlays, two different things</p><p>The <code>0x801D9D3C</code> row of the survey is the field-overlay (0897) occupant, and it is a fragment. The <strong>battle</strong>-overlay (0898) occupant of the same VA is a 388-instruction function with its own prologue and <code>jr ra</code>: the <strong>enemy target-selection-menu builder</strong>.</p></div>
   <p>The builder is documented in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md">the battle function reference</a> (battle command-block persistence and target menu). Four dumps of it agree byte for byte (<code>overlay_battle_action_801d9d3c.txt</code>, <code>overlay_magic_capture_&hellip;</code>, <code>overlay_magic_level_up_&hellip;</code>, <code>overlay_muscle_dome_&hellip;</code>), which is what makes it a real entry and not an alias artifact.</p>
@@ -142,139 +213,6 @@
   </ul>
   <p>Its layout half averages the members' projected screen X, centres, then relaxes overlaps pairwise and clamps inside <code>[0x06, 0x13A - width]</code>, repeating until a pass clamps nothing. It shares its inner loop with the <code>0x801F07AC</code> de-overlap fragment in the survey.</p>
   <p>Ported as <code>legaia_engine_battle::target_picker::enemy_menu_rows</code> + <code>layout_enemy_menu_rows</code>.</p>
-
-  <h3 id="the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c" data-doc-sub="the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c">The op-<code>0x49</code> subsystem actor (<code>FUN_801F1278</code> / <code>FUN_801F159C</code>)</h3>
-  <p>Op <code>0x49</code> <code>STATE_RESUME</code> opens a sub-screen (a shop, the name-entry grid, a code lock) and holds its script until the screen is done: it spawns an actor, parks a pointer to its own operands, returns the same PC every frame, and advances once the screen writes its done mark (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>). The actor it spawns is the <strong>subsystem actor</strong>, and the field menu button spawns the same one.</p>
-  <p><code>FUN_801F159C</code>, the writer of that done mark, is the subsystem actor's dispatcher. It is not a party picker. Its default handler is slot <code>7</code> of the table <code>PTR_FUN_801F33B4</code>, the state pick <code>FUN_801F1F4C</code>, which moves the actor on to the pause-menu session <code>0x30</code>. A sub-op whose <code>0x801F33A4</code> byte is not <code>-1</code> replaces that <code>7</code> with its own screen.</p>
-  <p>Ported as <code>legaia_engine_field::field_subsystem_enter</code> (the installer) and <code>field_state_pick</code> (slot <code>7</code>).</p>
-
-  <h4 id="subsystem-enter">Enter: <code>FUN_801F1278(actor)</code></h4>
-  <ol class="seq">
-    <li>It suspends field input (<code>FUN_801DE190</code>): sets <code>_DAT_8007C364+0x10</code> bit <code>0x80000</code> and clears pad latch <code>_DAT_1F800394</code> bit <code>0x8000</code>.</li>
-    <li>It forces the submode context <code>_DAT_801C6EA4+0x3E = 1</code>.</li>
-    <li>It saves the caller's <code>+0x50</code> into <code>+0x40</code> and installs handler <code>7</code> (the state pick).</li>
-    <li>It seeds three roster cells <code>_DAT_801C6EA4+0x36/+0x38/+0x3A</code> from the roster <code>DAT_80084594</code> (count) / <code>DAT_80084598..A</code> (member ids).</li>
-    <li>It homes the cursor (<code>+0x46=0xA0</code>,<code>+0x48=0x58</code>).</li>
-    <li>If a parked op-<code>0x49</code> operand <code>_DAT_8007B450</code> is live, it remaps <code>+0x50</code> through the sub-op table <code>&amp;DAT_801F33A4</code> (<a href="#which-screen-a-sub-op-opens-the-table-at-0x801f33a4">below</a>).</li>
-  </ol>
-
-  <h4 id="subsystem-enter-on-screen">Screen changes on enter</h4>
-  <p><strong>It stands the player.</strong> Clip base <code>_DAT_8007BDD8 = 2</code>, player <code>+0x5C = 2 + leader * 7</code> (the leader's idle clip in the locomotion bank) and the party-bank bit <code>+0x10 |= 0x1000000</code> (<code>0x801F1318..0x801F1354</code>).</p>
-  <p>On the park arm it takes down a held dialog box. It rewinds <code>DAT_801F2734</code> from <code>4</code> or <code>7</code> to <code>1</code> (<code>0x801F1434..0x801F144C</code>). That word is the dialog pager's state (<a href="../formats/mes.html">MES</a>), not a submode word. <code>4</code> is the idle a <code>0x24</code> continuation leaves, which goes on drawing the box's rows, and <code>1</code> draws nothing. So a screen a script opens under a held box takes the box down.</p>
-  <p>Port: <code>World::run_submode_installer</code>, run on every op-<code>0x49</code> arm.</p>
-  <p>The current-member byte <code>_DAT_8007B469</code> it re-resolves has one reader, the equipment sub-draw <code>FUN_801E5B4C</code>, whose only caller <code>FUN_801F16C0</code> stores the entry's code before every call. So the re-resolve is never observed.</p>
-
-  <h4 id="subsystem-resume">Resume / close: <code>FUN_801F159C(actor)</code></h4>
-  <ul class="bullets">
-    <li>It is active only while submode state <code>DAT_801F2734 &isin; {1,4,7}</code>.</li>
-    <li>It re-arms via <code>FUN_801F1278</code> when a pad flag is set.</li>
-    <li>It dispatches the per-frame handler <code>PTR_FUN_801F33B4[actor+0x50]</code>.</li>
-    <li>On confirm (<code>_DAT_801C6EA4+0x3E == 0</code>) it sets the actor yield bit (<code>+0x10 |= 8</code>), releases the pad latch, and drops the field / tile-board busy flag (<code>_DAT_8007B450</code> / <code>_DAT_8007C364+0x10 &amp;= ~0x80000</code>).</li>
-  </ul>
-
-  <h4 id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4">Sub-screen table at <code>0x801F33A4</code></h4>
-  <p><code>&amp;DAT_801F33A4</code> is <strong>the sub-op to handler-slot map</strong>: 14 signed bytes, one per op-<code>0x49</code> sub-op, <code>-1</code> where the sub-op opens no screen. The enter half reads it straight off the parked operand pointer, so this is what decides which of the 52 <code>PTR_FUN_801F33B4</code> state machines a <code>49 &lt;sub_op&gt;</code> runs:</p>
-  <pre><code>801f1454  lw    a1,-0x4bb0(v0)   ; a1 = _DAT_8007B450, the operand pointer
-801f145c  lbu   v0,0x0(a1)       ; sub_op = *operand
-801f1460  addiu a2,v1,0x33a4     ; a2 = 0x801F33A4
-801f1468  lb    v0,0x0(v0)       ; slot = (i8)table[sub_op]
-801f1470  beq   v0,a0,0x801f14b0 ; -1 -&gt; leave +0x50 at the spawn value
-801f14ac  sh    v0,0x50(s4)      ; else install the handler</code></pre>
-  <p>The length is the VM's own bound (op <code>0x49</code> rejects <code>sub_op &gt; 0xD</code>, <code>sltiu v0,v0,0xe</code> at <code>0x801E098C</code>). The table sits immediately before <code>PTR_FUN_801F33B4</code>, whose slot <code>0</code> is the close tick <code>FUN_801F2134</code>.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Sub-op</th><th>Slot</th><th>Routine</th><th>Screen</th></tr></thead>
-    <tbody>
-      <tr><td class="hex">0, 1, 7, 0xD</td><td class="hex">-1</td><td>&nbsp;</td><td>no screen; <code>+0x50</code> stays at the spawn value (slot <code>0</code>)</td></tr>
-      <tr><td class="hex">2</td><td class="hex">0x21</td><td><code>FUN_801EED58</code></td><td>the <strong>code lock</strong> (<a href="#sub-op-2-the-code-lock">below</a>)</td></tr>
-      <tr><td class="hex">3</td><td class="hex">0x22</td><td><code>FUN_801F03F0</code></td><td>the <strong>name-entry</strong> screen (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>)</td></tr>
-      <tr><td class="hex">4</td><td class="hex">0x23</td><td><code>FUN_801EF014</code></td><td>&nbsp;</td></tr>
-      <tr><td class="hex">5</td><td class="hex">0x24</td><td><code>FUN_801EF2B0</code></td><td>the <strong>tile-board</strong> walk state machine</td></tr>
-      <tr><td class="hex">6</td><td class="hex">0x25</td><td><code>FUN_801F0ADC</code></td><td>the casino coin counter</td></tr>
-      <tr><td class="hex">8</td><td class="hex">0x27</td><td><code>FUN_801F1138</code></td><td>the <strong>Genesis Tree notice</strong> (<a href="#sub-op-8-the-genesis-tree-notice">below</a>)</td></tr>
-      <tr><td class="hex">9</td><td class="hex">0x28</td><td><code>FUN_801F1FDC</code></td><td>the prompt; its window <code>9</code> is the <strong>art-learned notice</strong> (<a href="#sub-op-9-the-art-learned-notice">below</a>)</td></tr>
-      <tr><td class="hex">0xA</td><td class="hex">0x31</td><td><code>FUN_801ED590</code></td><td>&nbsp;</td></tr>
-      <tr><td class="hex">0xB</td><td class="hex">0x32</td><td><code>FUN_801F1E48</code></td><td>the Incense wear-off notice (below)</td></tr>
-      <tr><td class="hex">0xC</td><td class="hex">0x33</td><td><code>FUN_801EDF00</code></td><td>the <strong>return-to-title soft reset</strong> <code>edlast</code> ends on (<a href="cutscene.html">cutscene</a>, the ending vignettes refuse the pad)</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Rows <code>3</code> and <code>5</code> cross-validate the read: they name the name-entry screen and the tile-board walk, the two sub-ops identified independently elsewhere in the VM's documentation.</p>
-  <p>Row <code>0xB</code> is not a sub-menu. <code>FUN_801F1E48</code> shows window record <code>16</code>, whose painter <code>FUN_801F1B64</code> draws exactly one string, <code>0x801CF1A4</code>: the <code>0xC2 0x8A</code> item-name escape (item <code>0x8A</code>, the Incense) and the line saying its effect is gone. It then waits for a confirm or cancel edge and hands back.</p>
-  <p>Its real caller is not a script. The walk tick <code>FUN_801D0B90</code> stores the static record <code>0x801F2278</code>, whose first byte is <code>0x0B</code>, into <code>_DAT_8007B450</code> on the tick the Incense window reaches zero, so the enter half's table read lands on this row (<a href="field-menu.html#items-use-flows">field menu</a>, command sub-flows: use / throw out / arrange). The &ldquo;sub-menu&rdquo; name described the state machine's shape, not what it draws.</p>
-  <p>Port: <code>legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS</code>, with the disc pin in <code>crates/engine-scene-host/tests/hub_tables_disc.rs</code>.</p>
-
-  <h4 id="sub-op-8-the-genesis-tree-notice">Sub-op <code>8</code>: the Genesis Tree notice</h4>
-  <p><code>49 08 &lt;meta&gt; &lt;terra&gt; &lt;ozma&gt;</code> is the panel a woken Genesis Tree raises: a heading, then a row for each Ra-Seru whose operand is non-zero, naming it and the level it reached. Ten records carry it, in <code>vozz</code>, <code>rikuroa</code>, <code>teien</code>, <code>retona</code>, <code>bubu1</code>, <code>korb3</code> and <code>noaru</code>.</p>
-  <p><code>FUN_801F1138</code> counts the rows, sizes window record <code>8</code> (x <code>0x22</code>, width <code>0xFC</code>) to <code>14</code> a line and centres it on <code>y = 0x2C</code>. The painter <code>FUN_801E71D0</code> draws the heading <code>0x801CF114</code> and the row template <code>0x801F2B3C</code> once a Ra-Seru, patching its ink from <code>0x801F2B38</code> and its name and level operands. A confirm closes it. Port: <code>legaia_engine_core::field_submode_screen::genesis_notice</code>.</p>
-  <h4 id="the-panel-windows-slide">Panel window motion</h4>
-  <p>A panel window travels from its record&rsquo;s park position to its rest over twelve display frames, and back out when its screen closes it. The walk <code>FUN_80031AE4</code> places it at <code>from + (to - from) * t / 12</code> with the way gone truncated (<code>0x80031C6C..0x80031CDC</code>), so the two ways round apart by a pixel: <code>bubu1</code>&rsquo;s Genesis Tree notice opens through <code>-55, -44, -33</code> and closes through <code>-10, -21, -32</code>. The latch <code>_DAT_8007BB80</code> holds the pad off every screen of the family while one moves. A film of <code>bubu1</code> <code>P2[1]</code> at frame step <code>2</code> reads the confirm&rsquo;s cue and the script&rsquo;s next op fourteen vsyncs apart: the pass that takes the press and six of the slide. Port: <code>field_submode_screen::panel_slide</code>.</p>
-  <h4 id="sub-op-9-the-art-learned-notice">Sub-op <code>9</code>: the art-learned notice</h4>
-  <p><code>49 09 00 &lt;char&gt; &lt;art&gt;</code> follows every scripted Hyper Art grant (<code>4C C7</code>, the masters and Drake Castle's book of Biron arts in <code>dolk2</code> P1[49]).</p>
-  <p>The prompt <code>FUN_801F1FDC</code> installs descriptor <code>PANEL_PROMPT</code>, windows <code>0</code> and <code>9</code>, waits for a confirm and hands back. Window <code>9</code>'s painter <code>FUN_801E733C</code> draws two field-overlay strings, <code>0x801F2B5C</code> and <code>0x801F2B6C</code>, stacked <code>0x0F</code> apart at the record's origin <code>(0x20, 0x60)</code> (geometry <code>0x100 x 0x1A</code>).</p>
-  <p>Before drawing it patches two operands from the parked payload:</p>
-  <ul class="bullets">
-    <li>the operand of the first <code>0xC1</code> in the first string takes the payload's <code>+2</code> byte (the character);</li>
-    <li>the operand of the first <code>0xC5</code> in the second takes <code>+3 + (+2) * 0x40</code> (the art, split back the way the dialog kernel's <code>0xC5</code> arm splits it).</li>
-  </ul>
-  <div class="callout callout-trap"><p>The search is <code>FUN_8003CBF8</code>, which steps over each <code>0xCx</code> operand. Both strings carry a zero operand on disc, so a reader that stops at the first <code>NUL</code> loses everything after the token.</p></div>
-  <p>Port: <code>legaia_engine_core::field_submode_screen::art_notice</code> (<code>World::art_notice_shown</code>, <code>World::art_notice_lines</code>), drawn by both hosts through <code>legaia_engine_screens::field_messages</code>. The disc pin is <code>crates/engine-scene-host/tests/art_notice_disc.rs</code>.</p>
-
-  <h4 id="sub-op-2-the-code-lock">Sub-op <code>2</code>: the code lock</h4>
-  <p><code>49 02</code> carries its five-symbol code as the operand bytes after the sub-op, and <code>FUN_801EED58</code> compares the player's entry against <code>_DAT_8007B450 + 1..+5</code> (<code>0x801EEF0C..0x801EEF5C</code>).</p>
-  <p>The disc has one such site, in <code>doman</code>'s streamed MAN (extraction <code>0401</code>, partition 1 record 18, <code>pc 0x0768</code>): a line of dialogue, then <code>49 02</code> and its code, then <code>70 09</code>. That last op is a system-flag test on flag <code>9</code>, which is exactly the flag the lock's verdict writes (<code>FUN_8003CE08(9)</code> on a match at <code>0x801EEF74</code>, <code>FUN_8003CE34(9)</code> otherwise at <code>0x801EEF8C</code>). The test jumps to the success path when the flag is set and falls through to a jump away otherwise.</p>
-  <p>Symbols are entered with the face buttons, not the d-pad. Bits of the packed edge word <code>_DAT_8007B874</code> store one symbol per edge while the busy gate <code>_DAT_8007BB80</code> is clear, with cue <code>0x36</code> each:</p>
-  <div class="table-wrap">
-  <table class="compact narrow">
-    <thead><tr><th>Edge bit</th><th>Button</th><th>Symbol</th></tr></thead>
-    <tbody>
-      <tr><td class="hex">0x20</td><td>Circle</td><td class="num">1</td></tr>
-      <tr><td class="hex">0x40</td><td>Cross</td><td class="num">0</td></tr>
-      <tr><td class="hex">0x80</td><td>Square</td><td class="num">2</td></tr>
-      <tr><td class="hex">0x10</td><td>Triangle</td><td class="num">3</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>After the fifth symbol:</p>
-  <ol class="seq">
-    <li>The actor waits <code>0x0C</code> frame-step units.</li>
-    <li>It compares. Success pushes cue <code>0x25</code> through <code>FUN_80035B50</code>; failure overwrites the last ring slot with cue <code>0x23</code> through <code>FUN_80035BD0</code>.</li>
-    <li>It waits <code>0x14</code> more and hands back to the draw tick.</li>
-  </ol>
-  <p>Phase 0 installs descriptor <code>0x801F32F4</code>, window record <code>12</code> at <code>(0x40, 0x90)</code>. Its painter <code>FUN_801F17D8</code> prints the prompt string <code>0x801CF09C</code> and one system-UI cell <code>0x37 + symbol</code> per entered symbol, <code>0x20</code> apart, <code>0x10</code> below and right of the window origin.</p>
-  <p>Port: <code>legaia_engine_field::code_lock_actor</code> (the state machine) and <code>legaia_engine_field::field_submode_code_lock</code> (the slot on the submode driver, the flag write, the window's pieces), drawn on both play hosts through <code>engine-screens::submode_panel_draws</code>. The disc-gated <code>code_lock_doman_disc</code> runs <code>doman</code>'s own bytes through the field VM with the right code and a wrong one.</p>
-
-  <h4 id="the-panel-window-records-and-the-descriptors-that-install-them">Panel-window records and descriptors</h4>
-  <p>A state machine draws by installing a <strong>panel descriptor</strong> through <code>FUN_801E9B3C</code>. The descriptor is a list of 8-byte entries <code>[i16 op][i16 window][u32]</code> terminated by a zero op. The walk indexes the window-record array by the entry's window halfword and reads the record's geometry:</p>
-  <pre><code>801e9b70  addiu s4,v0,0x2b98   ; s4 = 0x801F2B98, record 0
-801e9b78  lh    s0,-0x2(s3)    ; the entry's window index
-801e9b80  sll   v0,s0,0x3      ; v0 = s0 * 0x1C
-801e9b8c  addu  v0,v0,s4
-801e9b90  lh    s1,0x8(v0)
-801e9b94  lh    s2,0xa(v0)</code></pre>
-  <p>So the table is <strong>17 records of <code>0x1C</code> bytes based at <code>0x801F2B98</code></strong>, each <code>[u32 0][u32 kind][3 geometry words][u32 0x0C][u32 painter VA]</code>, with the painter at <code>+0x18</code>. Records <code>0..=3</code> are a <code>0x2A</code> kind with no painter; <code>4..=16</code> carry one.</p>
-  <div class="callout callout-trap"><p class="callout-title">A frame shifted one word still lands on painters</p><p>A reading based at <code>0x801F2C0C</code> with the painter at <code>+0x14</code> sees the same thirteen painters, because the layout is periodic. But it starts four records late, so every index it names is four low, and a cross-check taken inside that frame cannot detect it.</p></div>
-  <p>The floor picker (record <code>14</code>) is the Sol Tower lift's. Its list uses the overlay's shared cursor <code>FUN_801E9DC8</code>, which plays cue <code>0x21</code> for a step, <code>0x36</code> for a confirm and <code>0x37</code> for a cancel.</p>
-  <p>A record is on screen only when a descriptor names it and a state machine installs that descriptor. Records <code>8</code> to <code>14</code> and <code>16</code> are the notices, the coin counter, the code lock, name entry and the floor picker. The other five painters are unused screens: no descriptor names <code>4</code>; the descriptor of <code>5</code> ("Heal" / "Save/Load") has no reference; <code>6</code> (the "strength has recovered" line) belongs to handler slot <code>0x20</code>, which nothing installs; <code>7</code> needs panel-script op <code>12</code>, which no descriptor carries; and <code>15</code> ("Resume" / "End Game") needs op <code>0x49</code> sub-op <code>0xA</code>, which no script on the disc carries.</p>
-  <p>Which descriptor a state machine installs is therefore what selects its painter, not the caller:</p>
-  <ul class="bullets">
-    <li>the coin counter's confirm installs the record whose painter is <code>FUN_801F1890</code> (the three-line panel);</li>
-    <li>the sub-menu's idle and confirm both install <code>FUN_801F1B64</code> (the single label).</li>
-  </ul>
-  <p>Port: <code>legaia_engine_field::submode_hub_actors::{PANEL_WINDOW_TABLE, window, panel_windows}</code>.</p>
-  <p>The install sites, read from the dispatchers' own instructions:</p>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>State machine</th><th>Descriptor</th><th>Install site</th><th>Window</th><th>Painter at <code>+0x18</code></th></tr></thead>
-    <tbody>
-      <tr><td>Coin counter, confirm</td><td><code>a0 = 0x801F3360</code></td><td>calls <code>FUN_801E9B3C</code> at <code>0x801F0CC0</code></td><td class="num">11</td><td><code>0x801F1890</code></td></tr>
-      <tr><td>Coin counter, its other two installs</td><td><code>0x801F3340</code></td><td><code>0x801F0BC8</code> and <code>0x801F0FF0</code></td><td>&nbsp;</td><td>&nbsp;</td></tr>
-      <tr><td>Sub-menu, first install</td><td><code>0x801F3294</code></td><td><code>0x801F1E98</code></td><td class="num">16</td><td><code>0x801F1B64</code></td></tr>
-      <tr><td>Sub-menu, second install</td><td><code>0x801F32A4</code></td><td><code>0x801F1EF8</code></td><td class="num">16</td><td><code>0x801F1B64</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The window numbers come from walking those descriptors as <code>[i16 op][i16 window][u32]</code>: window <code>11</code> for the coin counter's confirm and window <code>16</code> for both sub-menu entries.</p>
 
   <h3 id="the-actor-band-command-loops-fun_801f71e0--fun_801f5748">The actor-band command loops (<code>FUN_801F71E0</code> / <code>FUN_801F5748</code>)</h3>
   <p><code>FUN_801F71E0</code> (1070 instr) and <code>FUN_801F5748</code> (2777 instr, overlay base <code>0x801CE818</code>, contains <code>switchD_801D2830</code>) iterate the per-actor pointer band based at <code>0x801C9370</code> (<code>= 0x801D0000 - 0x6C90</code>). They touch command fields <code>+0x1D9</code>, <code>+0x1DF</code> (the <a href="../formats/move-power.html">move-power</a> action id), <code>+0x249</code>, <code>+0x24D</code> and the HP field <code>+0x14C</code>. They are large, global-entangled queue / command processors.</p>
@@ -341,53 +279,14 @@
     <li><code>+0x02</code>, seat A's x, receives whatever seat B's x was on the previous frame.</li>
   </ul>
   <p>The twelve sibling loops differ only in which of those halfwords they write, and one variant biases the captured value by <code>-0x140</code> instead of re-parking.</p>
-
-  <h3 id="party-roster-panel-renderers">Party-roster panel renderers</h3>
-  <p><code>801D0D38</code> (387 insn) is a per-frame panel builder in the op-<code>0x49</code> subsystem-actor family, a sibling of <code>801F1278</code> / <code>801F159C</code> above.</p>
-  <ul class="bullets">
-    <li>It walks the live roster: member count <code>DAT_80084594</code>, records <code>DAT_800845C4</code>, player context <code>_DAT_8007C364</code>.</li>
-    <li>It reads the cursor context <code>DAT_801F3488..348C</code>.</li>
-    <li>It draws per-member numerics through <code>func_0x80034B78</code>.</li>
-    <li>It screen-projects cell anchors through the GTE wrapper <code>func_0x800195A8</code>.</li>
-  </ul>
-  <p>It builds GPU primitives, so its packet half is <strong>render-track</strong>. But the routine is <strong>ported</strong>, split across the two crates that own its halves:</p>
-  <dl class="kv stack">
-    <dt><code>engine-field::world_map_panel_actors::HudDecision</code></dt><dd>The suppress / rearm / count-down / draw decision.</dd>
-    <dt><code>engine-ui::field_party_hud::field_party_hud_draws_for</code></dt><dd>The layout.</dd>
-  </dl>
-  <p><code>locate-entry-image.py 801d0d38</code> confirms the entry is PROT 0897's, so the field reading of the address holds. Its direct <code>overlay_0897_801d0d38</code> dump is a truncated alias; the full body is in the cutscene-dialogue / cutscene-mapview field captures.</p>
-  <p class="provenance">See <code>ghidra/scripts/funcs/overlay_cutscene_dialogue_801d0d38.txt</code>.</p>
-
-  <h3 id="the-passive-ability-indicator-hud-fun_801d095c">The passive-ability indicator HUD (<code>FUN_801D095C</code>)</h3>
-  <p><code>801D095C</code> draws the small badge column that floats above the player's head while an accessory passive is active.</p>
-  <div class="callout callout-trap"><p>It is not a money / counter variant of <code>801D0D38</code>. The body at field-overlay file offset <code>0x2144</code> contains no clamp, no <code>0x80084140</code>, no stride-<code>0x414</code> walk and no number drawer. Its thirteen calls are the global ability bit-test <code>FUN_800431D0</code>, the icon sprite <code>FUN_8002C488</code>, and one GTE three-point transform <code>FUN_8005BA68</code>.</p></div>
-  <h4 id="passive-hud-anchor">The anchor</h4>
-  <p>Three stack points share the player's X (<code>+0x14</code>) and Z (<code>+0x18</code>) and lift Y (<code>+0x16</code>) by three fractions of the player's height half-word <code>+0x72</code>: <code>(h*13)&gt;&gt;9</code>, <code>h&gt;&gt;6</code> and <code>(h*43)&gt;&gt;10</code>.</p>
-  <p>The trio goes through <code>FUN_8005BA68</code>, and the anchor retail uses afterwards is a <strong>mixed</strong> pair: the X of the first projected point and the Y of the third.</p>
-  <h4 id="passive-hud-groups">The two sprite groups</h4>
-  <p>Neither group is table-driven: every bit and icon id is an immediate.</p>
-  <p><strong>Encounter badge.</strong> Retail computes the <em>parity</em> of ability bits <code>0x3B</code> (High Encounter) and <code>0x3C</code> (Low Encounter), not &ldquo;either&rdquo;: both set draws nothing, because the two accessories cancel.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Icon</th><th>Drawn at</th><th>When</th></tr></thead>
-    <tbody>
-      <tr><td class="hex">0x4A</td><td><code>x - 0x14</code></td><td>the plate</td></tr>
-      <tr><td class="hex">0x4B</td><td><code>(x - 0x10, y - 8)</code></td><td>chevron for <code>0x3B</code></td></tr>
-      <tr><td class="hex">0x4C</td><td><code>(x - 0x10, y + 0xA)</code></td><td>chevron for <code>0x3C</code></td></tr>
-      <tr><td class="hex">0x4D</td><td><code>x - 0x1E</code></td><td>bit <code>0x3D</code>, which independently forces the plate</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p><strong>Centred stack.</strong> Bits <code>0x38</code> / <code>0x39</code> / <code>0x3A</code> draw icons <code>0x47</code> / <code>0x48</code> / <code>0x49</code> at <code>x + 2</code> on a 10-pixel pitch, starting at <code>y + (5 - 5*n)</code> for <code>n</code> set bits. The column is centred on the anchor.</p>
-  <p>Ported: <code>legaia_engine_field::field_passive_hud</code> (<code>crates/engine-field/src/field_passive_hud.rs</code>).</p>
-  <p class="provenance">See <code>ghidra/scripts/funcs/overlay_cutscene_dialogue_801d095c.txt</code>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
   <ul class="bullets">
     <li><a href="script-vm.html">Field / event script VM</a>: the overview.</li>
-    <li><a href="script-vm-opcodes.html">Opcode reference</a>: op <code>0x49</code> <code>STATE_RESUME</code>, whose screens the subsystem actor runs.</li>
+    <li><a href="script-vm-screens.html">Screens a script opens</a>: op <code>0x49</code>, its screens and their windows.</li>
+    <li><a href="vm-inventory.html#which-one">Which interpreter am I looking at?</a>: the engine's small interpreters side by side.</li>
     <li><a href="field-menu.html">Field menu</a>: the pause-menu session the state pick hands on to.</li>
     <li><a href="battle-action.html">Battle action</a>: PROT 0898, the overlay that shares this address band.</li>
   </ul>

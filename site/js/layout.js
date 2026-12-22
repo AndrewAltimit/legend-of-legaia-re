@@ -173,6 +173,7 @@ const NAV = [
       { href: 'subsystems/script-vm-dialogue.html', text: 'Field VM: dialogue', key: 'subsystems/script-vm-dialogue', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-internals.html', text: 'Field VM: scheduling', key: 'subsystems/script-vm-internals', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-engagement.html', text: 'Field VM: engagement and targets', key: 'subsystems/script-vm-engagement', indent: true, kind: 'more' },
+      { href: 'subsystems/script-vm-screens.html', text: 'Field VM: screens a script opens', key: 'subsystems/script-vm-screens', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-flag-bank.html', text: 'Field VM: story flags', key: 'subsystems/script-vm-flag-bank', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-opcodes.html', text: 'Field VM: opcodes 0x21-0x42', key: 'subsystems/script-vm-opcodes', indent: true, kind: 'ref' },
       { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true, kind: 'ref' },
