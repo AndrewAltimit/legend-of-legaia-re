@@ -163,7 +163,8 @@ The launcher and the game open where you last closed them, at the size you
 last gave the game window. A fullscreen game opens fullscreen on the monitor
 it was last on. If the position is no longer on a connected monitor, the
 desktop chooses one, and on Wayland the desktop always chooses. Neither window
-opens larger than 90% of the monitor.
+opens larger than 90% of the monitor. On Wayland with several monitors, the size
+is judged against the first one the desktop lists.
 
 Changing *Window size* in the launcher, or passing `--window-scale`, replaces
 the remembered size. Changing *Aspect* reshapes the window if you have not

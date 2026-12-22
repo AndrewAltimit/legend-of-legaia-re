@@ -168,7 +168,7 @@
   </ul>
 
   <h3 id="window-memory">Window position and size</h3>
-  <p>The launcher and the game open where you last closed them, at the size you last gave the game window. A fullscreen game opens fullscreen on the monitor it was last on. If the position is no longer on a connected monitor, the desktop chooses one, and on Wayland the desktop always chooses. Neither window opens larger than 90% of the monitor.</p>
+  <p>The launcher and the game open where you last closed them, at the size you last gave the game window. A fullscreen game opens fullscreen on the monitor it was last on. If the position is no longer on a connected monitor, the desktop chooses one, and on Wayland the desktop always chooses. Neither window opens larger than 90% of the monitor. On Wayland with several monitors, the size is judged against the first one the desktop lists.</p>
   <p>Changing <em>Window size</em> in the launcher, or passing <code>--window-scale</code>, replaces the remembered size. Changing <em>Aspect</em> reshapes the window if you have not dragged, maximized or made it fullscreen.</p>
   <p id="launcher-scaling">The launcher draws in whole steps (2x in its 960x720 window) so that it stays sharp. A window slightly too short for a step keeps the step and uses a slimmer header. A window under two steps, such as 640x480, uses a step of 3/2, 4/3 or 5/4. A taller window shows more options, and a wider one widens both columns, up to a 16:9 layout.</p>
 </section>

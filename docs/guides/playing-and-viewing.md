@@ -183,7 +183,7 @@ next time:
 | `F4` | See-through walls between the camera and your character, except in story scenes that move the camera | on |
 | `Home` | Ambient occlusion: soft shadows where walls meet floors and at characters’ feet | on |
 | `R` | Free-angle movement. Off uses the original's four or eight directions | on |
-| `T` | Camera distance: retail (the original), far (1.35x), farther (1.8x) | far |
+| `T` | Camera distance: retail (the original), far (up to 1.35x), farther (up to 1.8x); shorter where scenery stands behind the camera | far |
 | `F9` | Ground fog | off |
 | `F10` | Bloom: lamps, lit windows and bright sky glow softly, stronger at night | off |
 | `Insert` | Temporal anti-aliasing: off, TAA, DLSS. DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise | off |
