@@ -1,29 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-command-flow.html">battle command flow</a> &middot; arts command gauge</div>
   <h1>Arts command gauge - weapon-specialty arm width</h1>
-    <p class="lede">When a character starts the Arts input, the battle UI shows an <strong>action gauge</strong>: a number of points for the turn, spent by pressing directions. With some weapons, the swing of the weapon hand costs more than the other commands, and its button on the gauge is longer. The cost is stored on the disc for each character and weapon. It is not computed by the game, and it can be edited. Named arts are paid for separately, from the Spirit gauge.</p>
+  <p class="lede">When a character starts the Arts input, the battle UI shows an <strong>action gauge</strong>: a number of points for the turn, spent by pressing directions. With some weapons the swing of the weapon hand costs more than the other commands, so fewer commands fit in a turn. This cost is stored on the disc for each character and weapon, where a mod can edit it.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <p>In the Arts input the player presses a string of directions. Each press is one <strong>command</strong> (High, Low or one of the two arm swings) with a one-byte cost, and the directions can spell a named <strong>art</strong> (<a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>). A committed command is drawn on the bar as a <strong>pennant</strong>, a small text window <code>cost &minus; 6</code> pixels wide, and the pool it spends is the turn's action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>).</p>
-  <p>Offsets below are into two structs: <code>actor</code> is one combatant's battle actor record and <code>ctx</code> is the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct behind the pointer at <code>0x8007BD24</code>.</p>
-  <dl class="kv">
-    <dt>Turn pool</dt><dd>The acting actor's <strong>AGL</strong> (<code>actor+0x154</code>), copied into <code>ctx+0x6DC</code>; input ends when the next command would not fit</dd>
-    <dt>Command cost</dt><dd>Runtime command record <code>DAT_801C9360[char][cmd]  + 0x74</code>. The same byte gives the AP price and the pennant width</dd>
-    <dt>Tiers</dt><dd>30 favored / 42 off-class / 54 far tier, stored as data; the code does not compare classes</dd>
-    <dt>Disc source</dt><dd>The equipped weapon's section in the character's <a href="../formats/battle-data-pack.html">player battle file</a> (extraction 863..865), copied verbatim at battle load</dd>
-    <dt>Input state</dt><dd><code>FUN_801D0748</code> state <code>0x50</code>; it ends on auto-end, the confirm mask, or a cancel with nothing typed (<a href="#leaving-state-0x50">leaving the entry</a>)</dd>
-    <dt>Auto string</dt><dd>One remembered command string per character, preseeded into the entry and replayed on a bare confirm (<a href="#auto-command-string">the auto command string</a>)</dd>
-    <dt>Art cost</dt><dd>A second gauge: the Spirit gauge <code>actor+0x170</code> (0..100), which carries between fights</dd>
-    <dt>Editor</dt><dd>The <a href="../tooling/rom-patcher.html">ROM patcher</a>'s equipment editor and the randomizer's <code>--weapon-specialty</code> rewrite the cost bytes in place</dd>
-    <dt>Confidence</dt><dd>Confirmed by live reads and byte-validated against the disc; "command <code>0x0C</code> = the arm" is Inferred (<a href="#how-we-know">how we know</a>)</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="what-the-bar-does">
-    <h2>Overview</h2>
-  <p>The Arts bar shows one pennant for each direction pressed and stops accepting input when the next one would not fit. The length of the bar is the character's AGL.</p>
+  <h2>Overview</h2>
+  <p>In the Arts input the player presses a string of directions. Each press is one <strong>command</strong> (High, Low or one of the two arm swings). A command has a cost in action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>), and the number of points for the turn is the character&rsquo;s AGL stat. Input stops when no further command fits.</p>
+  <p>The bar on the screen shows this directly. It is as long as the AGL, and each command adds a <strong>pennant</strong>, a small text window as wide as its cost, less six pixels. If the directions spell a named <strong>art</strong> (<a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>), that art is performed.</p>
   <p>Three of the four directions always cost the same. The cost of the fourth, the swing of the weapon hand, depends on the weapon. Because the cost is also the width of the pennant, an unsuitable weapon has a wider button and allows fewer commands per turn.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three turns with the same 150 AGL pool: with a favored weapon five commands fit; with an off-class weapon the two arm presses cost 42 each and only four commands fit with 6 AP left; with a far-tier weapon the arms cost 54 and only three commands fit with 12 AP left">
@@ -64,10 +48,24 @@
   </table>
   <p>Only the <strong>weapon hand</strong> depends on equipment - Left for Vahn and Gala, Right for Noa. The Ra-Seru arm and the two leg commands are always 30.</p>
     <p>A common claim is that an off-class weapon doubles the cost. The cost is multiplied by 1.4. The claim may come from the penalties: the Astral Sword's (+24) is twice the off-class one (+12).</p>
+  <h3 id="two-gauges">The two gauges</h3>
+  <p>Named arts have a second price, paid from a second gauge. The two are easily confused, because both are counted in AP:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th></th><th>Command bar</th><th>Spirit gauge</th></tr></thead>
+    <tbody>
+      <tr><td>Pays for</td><td>every direction pressed</td><td>each named art (<a href="#art-cost">cost</a>)</td></tr>
+      <tr><td>Size</td><td>the character&rsquo;s AGL</td><td>0 to 100</td></tr>
+      <tr><td>Refilled</td><td>in full, every turn</td><td>8 for an action, 32 for a Spirit turn</td></tr>
+      <tr><td>Where the cost comes from</td><td>a byte on the disc, per character and weapon</td><td>computed from the length of the art</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="how-the-gauge-consumes-it">
-    <h2>Use in the gauge</h2>
+  <h2>Use in the gauge</h2>
+  <p>Offsets below are into two structs: <code>actor</code> is one combatant's battle actor record and <code>ctx</code> is the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct behind the pointer at <code>0x8007BD24</code>.</p>
   <p>One battle-overlay routine builds the gauge and spends it:</p>
   <ol class="steps">
     <li><b>Seed</b><span>pool <code>ctx+0x6DC</code> = the acting actor's AGL <code>+0x154</code></span></li>
@@ -265,23 +263,6 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
   <p>The Astral Sword has its own description,  matches no character, and has the same cost as a club used by Noa.</p>
 </section>
 
-<section class="doc-section" id="status-limb-gating">
-    <h2>Effect of Rot and Curse</h2>
-  <p>A <strong>Rot</strong> status draws a "Rot" mark over some of the command arrows and blocks them. The mark and the input test use the same status bits:</p>
-  <table class="data-table">
-    <thead><tr><th>Status bit</th><th>Stamps</th><th>Blocks</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x08</code> (limb 0)</td><td>the LEFT chip</td><td>Left</td></tr>
-      <tr><td><code>0x10</code> (limb 1)</td><td>the RIGHT chip</td><td>Right</td></tr>
-      <tr><td><code>0x20</code> (limb 2)</td><td>UP <strong>and</strong> DOWN</td><td>Up and Down</td></tr>
-      <tr><td><code>0x1000</code> (Curse)</td><td>the ring's Magic chip</td><td>Magic</td></tr>
-    </tbody>
-  </table>
-  <p>With all three limb bits set the whole Arm command is skipped and Attack is unusable. Rot rolls exactly one of the three limb bits per application.</p>
-  <p><strong>How the stamp is sized.</strong> The stamp is sized off the chip's AP cost and keeps the edge nearest the D-pad fixed, exactly as the cost-widened chip does; the High / Low stamps stay at the favoured width whatever those chips cost.</p>
-  <p><strong>The command ring marks the same states</strong> every frame, before the pad is read: all three limbs stamp Rot over the Attack chip, and Curse lays its plate over the Magic chip. Both play hosts of the port draw these marks.</p>
-</section>
-
 <section class="doc-section" id="every-weapon">
     <h2>Cost by weapon and character</h2>
   <p>Weapon-hand swing cost from each character's file; all other commands read 30. A dash means the file has no section for the weapon (the equip mask stops them equipping it anyway).</p>
@@ -307,6 +288,23 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
       <p>A mod that wants the penalty to travel would have to add a section,  and there is no free space, because every player file ends directly after its last slot. The value that can be changed in place is the cost in the default record, which the ROM patcher's equipment editor exposes per section (not yet confirmed with a live capture of an edited save).</p>
     </div>
   </details>
+</section>
+
+<section class="doc-section" id="status-limb-gating">
+    <h2>Effect of Rot and Curse</h2>
+  <p>A <strong>Rot</strong> status draws a "Rot" mark over some of the command arrows and blocks them. The mark and the input test use the same status bits:</p>
+  <table class="data-table">
+    <thead><tr><th>Status bit</th><th>Stamps</th><th>Blocks</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x08</code> (limb 0)</td><td>the LEFT chip</td><td>Left</td></tr>
+      <tr><td><code>0x10</code> (limb 1)</td><td>the RIGHT chip</td><td>Right</td></tr>
+      <tr><td><code>0x20</code> (limb 2)</td><td>UP <strong>and</strong> DOWN</td><td>Up and Down</td></tr>
+      <tr><td><code>0x1000</code> (Curse)</td><td>the ring's Magic chip</td><td>Magic</td></tr>
+    </tbody>
+  </table>
+  <p>With all three limb bits set the whole Arm command is skipped and Attack is unusable. Rot rolls exactly one of the three limb bits per application.</p>
+  <p><strong>How the stamp is sized.</strong> The stamp is sized off the chip's AP cost and keeps the edge nearest the D-pad fixed, exactly as the cost-widened chip does; the High / Low stamps stay at the favoured width whatever those chips cost.</p>
+  <p><strong>The command ring marks the same states</strong> every frame, before the pad is read: all three limbs stamp Rot over the Attack chip, and Curse lays its plate over the Magic chip. Both play hosts of the port draw these marks.</p>
 </section>
 
 <section class="doc-section" id="execution-path">
@@ -340,6 +338,21 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
       <tr><td>"The AP shown next to an art is what the bar charges."</td><td>Two different gauges: a named art is paid from the <em>Spirit</em> gauge (<code>actor+0x170</code>), not the bar's pool ; see <a href="#art-cost">cost of named arts</a>.</td></tr>
     </tbody>
   </table>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+  <dl class="kv">
+    <dt>Turn pool</dt><dd>The acting actor's <strong>AGL</strong> (<code>actor+0x154</code>), copied into <code>ctx+0x6DC</code>; input ends when the next command would not fit</dd>
+    <dt>Command cost</dt><dd>Runtime command record <code>DAT_801C9360[char][cmd]  + 0x74</code>. The same byte gives the AP price and the pennant width</dd>
+    <dt>Tiers</dt><dd>30 favored / 42 off-class / 54 far tier, stored as data; the code does not compare classes</dd>
+    <dt>Disc source</dt><dd>The equipped weapon's section in the character's <a href="../formats/battle-data-pack.html">player battle file</a> (extraction 863..865), copied verbatim at battle load</dd>
+    <dt>Input state</dt><dd><code>FUN_801D0748</code> state <code>0x50</code>; it ends on auto-end, the confirm mask, or a cancel with nothing typed (<a href="#leaving-state-0x50">leaving the entry</a>)</dd>
+    <dt>Auto string</dt><dd>One remembered command string per character, preseeded into the entry and replayed on a bare confirm (<a href="#auto-command-string">the auto command string</a>)</dd>
+    <dt>Art cost</dt><dd>A second gauge: the Spirit gauge <code>actor+0x170</code> (0..100), which carries between fights</dd>
+    <dt>Editor</dt><dd>The <a href="../tooling/rom-patcher.html">ROM patcher</a>'s equipment editor and the randomizer's <code>--weapon-specialty</code> rewrite the cost bytes in place</dd>
+    <dt>Confidence</dt><dd>Confirmed by live reads and byte-validated against the disc; "command <code>0x0C</code> = the arm" is Inferred (<a href="#how-we-know">how we know</a>)</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="how-we-know">

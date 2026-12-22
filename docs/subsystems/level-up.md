@@ -170,7 +170,7 @@ byte       = curve[row][level - 1]                    ; 0x62-stride row index
 gain       = (max - start) * byte / D                 ; D = 0x24C0, or 0x18C0 for AGL (below)
 gain       = gain + jitter_val - jitter               ; recenter jitter to [-jitter, +jitter]
 gain       = max(1, gain)                             ; +1 floor
-record[stat] += gain                                  ; then caps: HP ≤ 9999, MP ≤ 999, SP ≤ 0x118, others ≤ 999
+record[stat] += gain                                  ; then caps: HP ≤ 9999, MP ≤ 999, AGL ≤ 0x118, others ≤ 999
 ```
 
 The divisor `0x24C0` is the curve normalizer. Because each curve sums to exactly `0x24C0`, the term `(max − start) × byte / Σcurve` accumulates to `(max − start)` across all 98 levels, so a stat lands on its `max` at level 99 (before jitter). HP, MP and five of the six battle stats divide by it: the `0x6F74AE27` magic is loaded once into `s3` (`0x801E97CC`) and each of them multiplies by `s3` and shifts the high word right 12.
@@ -202,7 +202,7 @@ Crossing a threshold mid-dungeon raises the ceiling and leaves the player exactl
 
 Three per-character multi-level observations come from the mednafen save corpus. Each is a settled pre→post diff over the character record window, from pre / mid / post triplets at battle scene `map01`.
 
-| Character | Slot | Next-threshold word (u16 LE at `+0x004`) | HP_max | MP_max | SP_max |
+| Character | Slot | Next-threshold word (u16 LE at `+0x004`) | HP_max | MP_max | Spirit gauge (`+0x10E`) |
 |---|---:|---|---:|---:|---:|
 | Vahn | 0 | 365 → 730 (+365) | (`+0x126` wrap, +38) | +8 | +8 |
 | Noa | 1 | 102 → 336 (+234) | +32 | +6 | **+40** |
@@ -218,7 +218,7 @@ The level-up event splits the character record write across frames. Noa's triple
 
 | Phase | Window | Writes |
 |---|---|---|
-| Record write | pre → mid₁ | `+0x11C..+0x12D` (record stat window), `+0x004..+0x005` (XP), `+0x130` (level byte +1) |
+| Record write | pre → mid₁ | `+0x11C..+0x12D` (record stat window), `+0x004..+0x005` (low half of the next threshold), `+0x130` (level byte +1) |
 | Live copy | mid₁ → mid₂ | `+0x104..+0x11B` (HP_max, MP_max, six u16 live stats) |
 | Settle | mid₂ → post | `+0x106 / +0x10A / +0x10E` (live HP_cur / MP_cur / AP_cur - the battle-end resync, not a refill) |
 
@@ -228,7 +228,7 @@ The slot indices holding each frame live in [`scripts/scenarios.toml`](../../scr
 
 ### Per-character semantic findings
 
-- **Noa's `+0x10E` moves by `+40`** across her triplet; **Gala's by `0`**. An engine that copies one character's curve to another mis-grants this cell.
+- **Noa's `+0x10E` moves by `+40`** across her triplet; **Gala's by `0`**. The cell is the live Spirit gauge, written by the battle-end settle above, so the change is not a per-level grant.
 - **`+0x120` (u16 LE) is a per-stat cap constant `100`**, not SP_max. It holds across every captured save and character. `legaia_save::character::CharacterRecord::stat_cap` reads and writes `+0x120`, the same field as `RecordStats::cap_constant` (pinned by `character::tests::stat_cap_aliases_record_cap_constant`). `+0x11A` is the live INT stat (`LiveStats::int`), which a level-up mutates. The runtime `999` clamp in `FUN_80042558` is a code constant (`legaia_save::STAT_CAP`), not this field.
 - **`+0x130` is the displayed character level**, read directly and not re-derived from XP. Details below.
 

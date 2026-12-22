@@ -1,24 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; level-up</div>
   <h1>Level-Up</h1>
-  <p class="lede">How Legend of Legaia turns a won fight into levels and stats. The last enemy falls, the spoils window counts out EXP and gold, and sometimes a second window announces that someone's level went up. Underneath, the game splits the EXP among the survivors, compares each one against a threshold curve, and grows eight stats per level crossed. The numbers are tidy: the whole XP curve is a closed form, and every stat's growth is a normalised curve that lands each character exactly on their level-99 ceiling.</p>
+  <p class="lede">After a won fight, the game shares the experience points (EXP or XP) among the party members still standing. It compares each member&rsquo;s total with the amount needed for the next level. For every level reached, eight stats grow, along a curve that brings each stat to a fixed maximum at level 99. This page follows those steps and gives the exact formulas.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Applier</dt><dd><code>FUN_801E9504</code> in the battle overlay (PROT <code>0898</code>) - XP, stat growth and the level bump in one routine, called once per surviving party member.</dd>
-    <dt>Tables</dt><dd>Three static tables in <code>SCUS_942.54</code>: per-level XP deltas, three growth curves, and a per-character parameter block (<a href="#how-we-know">addresses</a>).</dd>
-    <dt>Record fields</dt><dd>Cumulative XP <code>+0x004</code>, stat window <code>+0x11C..+0x12D</code>, displayed level <code>+0x130</code> in the 0x414-byte <a href="../formats/save-record.html#battle-records">character record</a>.</dd>
-    <dt>In the port</dt><dd><code>legaia_game_tables::level_up_tables</code> reads the tables from the user's executable at boot; <code>engine-battle::levelup::LevelUpTracker</code> applies them.</dd>
-    <dt>Confidence</dt><dd>Confirmed - disassembly, byte-exact against a single-level capture.</dd>
-    <dt>Used by</dt><dd><a href="battle.html">Battle</a>, <a href="field-menu.html">Status screen</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> (starting level, EXP scale).</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="what-players-see">
   <h2>From victory to banner</h2>
-  <p>A level-up is the tail of the victory sequence. Six things happen in order between the last enemy falling and the banner:</p>
+  <p>Six things happen in order between the last enemy falling and the banner:</p>
   <ol class="seq">
     <li><strong>Victory:</strong> the end-of-action gate (the check that closes every battle action) sees no living monster</li>
     <li><strong>Spoils:</strong> the EXP pool is scaled by 3/4 and ceiling-divided among the members standing and not Stoned (the rest take nothing and leave the divisor); gold is halved twice; then the level-ups, then the drop</li>
@@ -27,29 +15,43 @@
     <li><strong>Record:</strong> XP, next threshold and the level byte are written - the three fields the Status screen draws</li>
     <li><strong>Windows:</strong> the spoils window, with one level-up line above it naming everyone who levelled</li>
   </ol>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One stat's growth across a character's life: the per-level gain is the stat's range times the curve value for that level divided by 0x24C0, plus jitter. Each curve sums to exactly 0x24C0 over 98 levels, so the gains add up to exactly max minus start and the stat lands on its ceiling at level 99. AGL divides by 0x18C0 instead and reaches its cap early.">
-      <defs><marker id="lv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="20" y="30" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="105" y="54">start, max</text><text class="dg-sub" x="105" y="72">per character, per stat</text>
-      <rect class="dg-node" x="20" y="120" width="170" height="56" rx="5"/>
-      <text class="dg-label" x="105" y="144">growth curve</text><text class="dg-sub" x="105" y="162">one byte per level</text>
-      <rect class="dg-node-accent" x="240" y="74" width="270" height="60" rx="5"/>
-      <text class="dg-label" x="375" y="98">(max - start) x curve[L] / 0x24C0</text><text class="dg-sub" x="375" y="118">+ jitter, at least 1</text>
-      <rect class="dg-node" x="560" y="74" width="120" height="60" rx="5"/>
-      <text class="dg-label" x="620" y="98">stat += gain</text><text class="dg-sub" x="620" y="118">capped</text>
-      <rect class="dg-node-ok" x="720" y="74" width="120" height="60" rx="5"/>
-      <text class="dg-label" x="780" y="98">level 99</text><text class="dg-sub" x="780" y="118">lands on max</text>
-      <path class="dg-edge" d="M190 58 L215 58 L215 96 L238 96" marker-end="url(#lv-arrow)"/>
-      <path class="dg-edge" d="M190 148 L215 148 L215 112 L238 112" marker-end="url(#lv-arrow)"/>
-      <path class="dg-edge" d="M510 104 L558 104" marker-end="url(#lv-arrow)"/>
-      <path class="dg-edge-dim" d="M680 104 L718 104" marker-end="url(#lv-arrow)"/>
-      <path class="dg-edge-dim" d="M620 74 L620 40 L375 40 L375 72" marker-end="url(#lv-arrow)"/>
-      <text class="dg-edge-label" x="497" y="34" text-anchor="middle">once per level crossed</text>
-      <text class="dg-edge-label" x="700" y="160" text-anchor="middle">every curve sums to 0x24C0 over 98 levels</text>
+  <p>For example, take a party at level 1 with no experience, and monsters worth 1,400 EXP together. Three quarters of that is 1,050, and three members are standing, so each gets 350. The thresholds differ by character, so the same share gives Noa one level more than the others.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Experience lines for Vahn, Noa and Gala from 0 to 420, with a vertical line at the 350 experience points each has just been given. Vahn passes 121 but not 365 and is level 2. Noa passes 102 and 336 and is level 3. Gala passes 140 but not 394 and is level 2.">
+      <defs><marker id="lvl-x" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="14" y="80">Vahn</text>
+      <rect class="dg-node" x="131.0" y="60" width="173.4" height="30" rx="3"/>
+      <text class="dg-label" x="217.7" y="80.5">level 1</text>
+      <rect class="dg-node-ok" x="306.4" y="60" width="351.8" height="30" rx="3"/>
+      <text class="dg-label" x="482.3" y="80.5">level 2</text>
+      <rect class="dg-node" x="660.2" y="60" width="92.2" height="30" rx="3"/>
+      <text class="dg-label" x="706.3" y="80.5">3</text>
+      <text class="dg-edge-label" x="305.45" y="105" text-anchor="middle">121</text>
+      <text class="dg-edge-label" x="659.25" y="105" text-anchor="middle">365</text>
+      <text class="dg-label dg-start" x="14" y="142">Noa</text>
+      <rect class="dg-node" x="131.0" y="122" width="145.9" height="30" rx="3"/>
+      <text class="dg-label" x="203.95" y="142.5">level 1</text>
+      <rect class="dg-node" x="278.9" y="122" width="337.3" height="30" rx="3"/>
+      <text class="dg-label" x="447.55" y="142.5">level 2</text>
+      <rect class="dg-node-ok" x="618.2" y="122" width="134.3" height="30" rx="3"/>
+      <text class="dg-label" x="685.35" y="142.5">3</text>
+      <text class="dg-edge-label" x="277.9" y="167" text-anchor="middle">102</text>
+      <text class="dg-edge-label" x="617.2" y="167" text-anchor="middle">336</text>
+      <text class="dg-label dg-start" x="14" y="204">Gala</text>
+      <rect class="dg-node" x="131.0" y="184" width="201.0" height="30" rx="3"/>
+      <text class="dg-label" x="231.5" y="204.5">level 1</text>
+      <rect class="dg-node-ok" x="334.0" y="184" width="366.3" height="30" rx="3"/>
+      <text class="dg-label" x="517.15" y="204.5">level 2</text>
+      <rect class="dg-node" x="702.3" y="184" width="50.2" height="30" rx="3"/>
+      <text class="dg-label" x="727.4" y="204.5">3</text>
+      <text class="dg-edge-label" x="333" y="229" text-anchor="middle">140</text>
+      <text class="dg-edge-label" x="701.3" y="229" text-anchor="middle">394</text>
+      <path d="M637.5 34 V226" stroke="var(--dg-warn, var(--dg-accent))" stroke-width="2" fill="none"/>
+      <text class="dg-label" x="637.5" y="26">350 EXP each</text>
     </svg>
-    <figcaption>Why every stat ends exactly on its ceiling: the curve is normalised, so 98 level-ups hand out exactly <code>max &minus; start</code> before jitter. The jitter averages out but is not corrected for.</figcaption>
+    <figcaption>The example fight. The numbers under each bar are the totals at which that character reaches levels 2 and 3. The green level is the one reached.</figcaption>
   </figure>
+  <div class="dg-alt-narrow"><ul class="bullets"><li><strong>Vahn</strong> needs 121 for level 2 and 365 for level 3: 350 makes him level 2.</li><li><strong>Noa</strong> needs 102 and 336: 350 makes her level 3.</li><li><strong>Gala</strong> needs 140 and 394: 350 makes him level 2.</li></ul></div>
   <p>Two things surprise players:</p>
   <ul class="bullets">
     <li>a level-up raises <strong>maximum</strong> HP and MP but does not heal you (<a href="#record-fields">why</a>);</li>
@@ -98,10 +100,33 @@
     <li>three growth <em>curves</em>, one byte per level, each ramp settling to a plateau;</li>
     <li>a per-character block of eight <code>{start, max, jitter, row}</code> entries, one per stat. <code>row</code> picks the curve.</li>
   </ul>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One stat's growth across a character's life: the per-level gain is the stat's range times the curve value for that level divided by 0x24C0, plus jitter. Each curve sums to exactly 0x24C0 over 98 levels, so the gains add up to exactly max minus start and the stat lands on its ceiling at level 99. AGL divides by 0x18C0 instead and reaches its cap early.">
+      <defs><marker id="lv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="20" y="30" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="105" y="54">start, max</text><text class="dg-sub" x="105" y="72">per character, per stat</text>
+      <rect class="dg-node" x="20" y="120" width="170" height="56" rx="5"/>
+      <text class="dg-label" x="105" y="144">growth curve</text><text class="dg-sub" x="105" y="162">one byte per level</text>
+      <rect class="dg-node-accent" x="240" y="74" width="270" height="60" rx="5"/>
+      <text class="dg-label" x="375" y="98">(max - start) x curve[L] / 0x24C0</text><text class="dg-sub" x="375" y="118">+ jitter, at least 1</text>
+      <rect class="dg-node" x="560" y="74" width="120" height="60" rx="5"/>
+      <text class="dg-label" x="620" y="98">stat += gain</text><text class="dg-sub" x="620" y="118">capped</text>
+      <rect class="dg-node-ok" x="720" y="74" width="120" height="60" rx="5"/>
+      <text class="dg-label" x="780" y="98">level 99</text><text class="dg-sub" x="780" y="118">lands on max</text>
+      <path class="dg-edge" d="M190 58 L215 58 L215 96 L238 96" marker-end="url(#lv-arrow)"/>
+      <path class="dg-edge" d="M190 148 L215 148 L215 112 L238 112" marker-end="url(#lv-arrow)"/>
+      <path class="dg-edge" d="M510 104 L558 104" marker-end="url(#lv-arrow)"/>
+      <path class="dg-edge-dim" d="M680 104 L718 104" marker-end="url(#lv-arrow)"/>
+      <path class="dg-edge-dim" d="M620 74 L620 40 L375 40 L375 72" marker-end="url(#lv-arrow)"/>
+      <text class="dg-edge-label" x="497" y="34" text-anchor="middle">once per level crossed</text>
+      <text class="dg-edge-label" x="700" y="160" text-anchor="middle">every curve sums to 0x24C0 over 98 levels</text>
+    </svg>
+    <figcaption>Why every stat ends exactly on its ceiling: the curve is normalised, so 98 level-ups hand out exactly <code>max &minus; start</code> before jitter. The jitter averages out but is not corrected for.</figcaption>
+  </figure>
 <pre class="formula"><code>core   = (max &minus; start) &times; curve[row][level&minus;1] / 0x24C0        (/ 0x18C0 for AGL)
 jitter = rand() % (2&times;jitter + 1) &minus; jitter                    one BIOS rand() per stat per level
 gain   = max(1, core + jitter)
-then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
+then cap: HP &le; 9999, MP &le; 999, AGL &le; 280, others &le; 999</code></pre>
   <p><strong>Why <code>0x24C0</code>.</strong> Every curve sums to exactly 9408, which is <code>0x24C0</code>. So the gains accumulate to exactly <code>max &minus; start</code> over 98 levels: each stat lands on its ceiling at level 99.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">AGL is the exception</p>
@@ -110,16 +135,17 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
   </aside>
   <h3 id="gain-example">Worked example: Noa, L2 to L3</h3>
   <p>HP: <code>(4500 &minus; 150) &times; 82 / 9408 = 37</code>, jitter &plusmn;4; the capture shows +39. Every one of her eight deltas that battle (MP +5, stats +2/+4/+4/+3/+4/+3) sits inside its core &plusmn; jitter band.</p>
-  <p>Two per-character facts from the captures: Noa also gains +40 max Spirit per level, Gala gains none.</p>
+  <p>The captures also show the current Spirit gauge (<code>+0x10E</code>) change by +40 for Noa and 0 for Gala. That is the gauge being saved at the end of the battle, not a gain per level.</p>
 </section>
 
 <section class="doc-section" id="record-fields">
   <h2>What a level-up writes</h2>
-  <p>The applier touches four places in the character record, and none of them is current HP or MP.</p>
+  <p>The reward code first adds the member&rsquo;s share to the cumulative XP. The applier then compares that total with the threshold and writes the other fields. None of them is current HP or MP.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Field</th><th>Note</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x004</code></td><td>Cumulative XP</td><td>The value the threshold loop compares against; the Status menu draws it as Experience.</td></tr>
+      <tr><td><code>+0x000</code></td><td>Cumulative XP</td><td>The value the threshold loop compares against; the Status menu draws it as Experience.</td></tr>
+      <tr><td><code>+0x004</code></td><td>Next threshold</td><td>The total at which the next level lands, not the difference still missing; drawn as Next Level.</td></tr>
       <tr><td><code>+0x11C..+0x12D</code></td><td>Record-side stat window</td><td>9 u16: HP max, MP max, a constant 100 at <code>+0x120</code>, six stats. Grown first, then mirrored to the live window <code>+0x104..+0x11B</code>.</td></tr>
       <tr><td><code>+0x120</code></td><td>Per-stat cap constant 100</td><td>Constant across every captured save; not Spirit max. The runtime 999 clamp is a code constant.</td></tr>
       <tr><td><code>+0x130</code></td><td>Displayed level</td><td>The byte the Status screen reads as LV and the "Level 99" cheat targets. Incremented once per level-up event, never re-derived from XP.</td></tr>
@@ -165,6 +191,18 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
   <p>So the figures are in the numeral face rather than the dialog font.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+  <dl class="kv">
+    <dt>Applier</dt><dd><code>FUN_801E9504</code> in the battle overlay (PROT <code>0898</code>) - the threshold check, stat growth and the level bump in one routine, called once per surviving party member.</dd>
+    <dt>Tables</dt><dd>Three static tables in <code>SCUS_942.54</code>: per-level XP deltas, three growth curves, and a per-character parameter block (<a href="#how-we-know">addresses</a>).</dd>
+    <dt>Record fields</dt><dd>Cumulative XP <code>+0x000</code>, next threshold <code>+0x004</code>, stat window <code>+0x11C..+0x12D</code>, displayed level <code>+0x130</code> in the 0x414-byte <a href="../formats/save-record.html#battle-records">character record</a>.</dd>
+    <dt>In the port</dt><dd><code>legaia_game_tables::level_up_tables</code> reads the tables from the user's executable at boot; <code>engine-battle::levelup::LevelUpTracker</code> applies them.</dd>
+    <dt>Confidence</dt><dd>Confirmed - disassembly, byte-exact against a single-level capture.</dd>
+    <dt>Used by</dt><dd><a href="battle.html">Battle</a>, <a href="field-menu.html">Status screen</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> (starting level, EXP scale).</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
   <p>The routines and tables each claim above is read from, with the dump file under <code>ghidra/scripts/funcs/</code> where there is one.</p>
@@ -186,7 +224,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
       <table class="data-table">
         <thead><tr><th>Phase</th><th>Window</th><th>Writes</th></tr></thead>
         <tbody>
-          <tr><td>Record write</td><td>pre &rarr; mid&#x2081;</td><td><code>+0x11C..+0x12D</code>, <code>+0x004</code>, <code>+0x130</code> (+1)</td></tr>
+          <tr><td>Record write</td><td>pre &rarr; mid&#x2081;</td><td><code>+0x11C..+0x12D</code>, <code>+0x004</code> (the next threshold), <code>+0x130</code> (+1)</td></tr>
           <tr><td>Live copy</td><td>mid&#x2081; &rarr; mid&#x2082;</td><td><code>+0x104..+0x11B</code> (HP max, MP max, six live stats)</td></tr>
           <tr><td>Settle</td><td>mid&#x2082; &rarr; post</td><td><code>+0x106 / +0x10A / +0x10E</code> - the battle-end resync, not a refill</td></tr>
         </tbody>
