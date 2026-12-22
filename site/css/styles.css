@@ -4570,6 +4570,25 @@ figure.stage-strip > ol > li > span { color: var(--text-muted); }
   figure.stage-strip > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* figure.diagram.screen-map - moments of the game screen drawn as schematics,
+   two to a row and one on a phone. Each child <div> holds one SVG (.sm-screen
+   is the display's outline) and a <p>. A numbered dot is an <a> around
+   .sm-dot + .sm-num and leads to the section on that element. */
+.screen-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.screen-map > figcaption { grid-column: 1 / -1; margin-top: 0 !important; }
+.screen-map p { margin: 0.4rem 0 0; font-size: 0.88rem; line-height: 1.45; color: var(--text-muted); }
+.screen-map p b { color: var(--text-bright); }
+.screen-map .sm-screen { fill: var(--bg); stroke: var(--border-hi); }
+.screen-map .sm-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }
+.screen-map .sm-num { fill: var(--bg); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.screen-map a:is(:hover, :focus-visible) .sm-dot { stroke: var(--text-bright); }
+@media (max-width: 700px) {
+  .screen-map { grid-template-columns: minmax(0, 1fr); }
+  .screen-map svg { font-size: 15px !important; }
+  .screen-map .sm-num { font-size: 14px; }
+  .screen-map .sm-dot { r: 12px; }
+}
+
 /* figure.screenshot - a captured image of an app (Legaia Explorer, the native
    window) with a caption. The frame and caption take their colours from the
    site tokens; the image itself is a picture of the app and is not themed.

@@ -150,6 +150,9 @@
 /subsystems/battle-frame-cost.html
 /subsystems/battle-frame.html
 /subsystems/battle-hud-chrome.html
+/subsystems/battle-hud-glides.html
+/subsystems/battle-hud-numbers.html
+/subsystems/battle-hud-port.html
 /subsystems/battle-hud-tables.html
 /subsystems/battle-hud.html
 /subsystems/battle-internals.html

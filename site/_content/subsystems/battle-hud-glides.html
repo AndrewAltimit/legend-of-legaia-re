@@ -1,0 +1,209 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle HUD &middot; glides</div>
+  <h1>Battle HUD: glides</h1>
+  <p class="lede">When the command menu changes, its plates slide to their new places instead of jumping. This page calls one such slide a <strong>glide</strong>. Every glide is a straight line that takes sixteen vsyncs (display refreshes, about a quarter of a second), and the menu ignores the pad until all of them have finished.</p>
+</header>
+
+<section class="doc-section" id="glide" data-doc="-">
+  <h2>One menu change</h2>
+  <p>Confirming the round prompt runs step 1 of the script, which opens the command ring. All of it happens in the same sixteen vsyncs:</p>
+  <figure class="diagram timing-strip" style="--ticks: 16">
+    <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:4">4</span><span style="--at:8">8</span><span style="--at:12">12</span><span style="--at:16">16</span></div>
+    <div class="ts-lane"><span class="ts-name">Ring chips</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:16">168 px right of their seats &rarr; seats</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Member bar</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:16">y 236 &rarr; seat</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Name plaque</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:16">y -24 &rarr; seat</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">AP plate</span>
+      <span class="ts-bar ts-accent" style="--at:0; --len:16">x 328 &rarr; 208</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name"><code>Begin</code></span>
+      <span class="ts-bar ts-ok" style="--at:0; --len:16">(104, 88) &rarr; (16, 14)</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name"><code>Run</code></span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:16">off the right edge</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Roster panels</span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:16">down, below the screen</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Pad</span>
+      <span class="ts-bar ts-warn" style="--at:0; --len:16">not read</span>
+    </div>
+    <figcaption>One command-menu change on the vsync scale. Solid bars arrive on screen, the green bar moves between two places on it, and dashed bars leave. The pad is read again on the first battle frame after the plates stop, which at the usual three vsyncs a frame is a few vsyncs after the sixteenth.</figcaption>
+  </figure>
+  <p>Glides are the only motion the command menus have. This page covers the script that starts them, the record that stores one, why a button press can be lost while plates move, and how the port reproduces it. The elements themselves are on <a href="battle-hud.html">Battle HUD</a>. A name such as <code>ctx[+0x06]</code> is a byte of the battle context, the struct that holds the fight's state, and <code>FUN_801D0748</code> is the <em>menu SM</em>, the state machine that runs the command surfaces.</p>
+</section>
+
+<section class="doc-section" id="every-steps-glide" data-doc="-">
+  <h2>Kinds of motion</h2>
+  <p>The sub-draw script table has fifty steps and describes all motion in the command HUD. Each pair of a step is one of four kinds:</p>
+  <dl class="kv terms">
+    <dt>In</dt><dd>Spawns on an off-screen seat and lands on screen.</dd>
+    <dt>Out</dt><dd>Goes from where it stands to an off-screen seat.</dd>
+    <dt>Moves</dt><dd>Goes between two on-screen seats.</dd>
+    <dt>Snap</dt><dd>Raised with no glide  (mode bit 1): it stays where the last step left it.</dd>
+  </dl>
+  <p>Step 1, drawn above, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-chrome.html#every-steps-glide">table of steps</a> on the chrome page.</p>
+    <p>The table does not show two things. A step's case code can re-seat a record before it is spawned (the breadcrumb chips, the arts chips, the commit log's rows and the target steps' name plates are seated at run time), and step <code>0x0B</code>, the arts entry's own presses, is empty and holds nothing.</p>
+</section>
+
+<section class="doc-section" id="sub-draw-step" data-doc="-">
+  <h2>The script that starts a glide</h2>
+  <p>The menu SM <code>FUN_801D0748</code> runs <code>FUN_801D388C(step)</code> on every edge of the flow byte <code>ctx[+0x06]</code>. The step indexes the sub-draw script table <code>PTR_DAT_801F4D34</code> (battle overlay rodata, fifty steps), and one entry is:</p>
+<pre class="formula">[count] [anim] [panel]   then count x (placement record, mode)</pre>
+  <p>An <code>anim</code> byte of <code>1</code> or <code>3</code> first clears the handle list (<code>FUN_801D99BC</code>), so any record the step does not list disappears at once. These pages write a pair as <code>record/mode</code> in hex: step 0, which opens the round prompt, is <code>[5][1][2]</code> with pairs <code>00/0 03/0 06/0 4E/0 4F/0</code>.</p>
+    <p>Each pair is one call of the raiser <code>FUN_801D8DE8(record, mode)</code>. The two low bits of the mode select the movement:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Mode bit</th><th>Clear</th><th>Set</th></tr></thead>
+    <tbody>
+      <tr><td>bit 0</td><td>spawn at seat A (<code>+0x02</code> / <code>+0x04</code>), glide to seat B</td><td>spawn at seat B (<code>+0x0A</code> / <code>+0x0C</code>), glide to seat A</td></tr>
+      <tr><td>bit 1</td><td>glide</td><td>no glide: the element stays where it was created (<code>0x801D92E0..0x801D93DC</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Which of a record's two seats is the on-screen one is per record, so &ldquo;mode 0&rdquo; means <em>appear</em> for the active-actor bar and <em>unfold</em> for a chip. The action SM uses the same raiser with the same modes for an action's own elements, so the plaques, the bar and the combo cluster glide too.</p>
+</section>
+
+<section class="doc-section" id="glide-record" data-doc="-">
+  <h2>Glide record and timing</h2>
+  <p>The raiser spawns the text actor at the chosen seat, two rows up (<code>y - 2</code>, the pen), and unless mode bit 1 is set registers a glide to the other seat with <code>FUN_801DB7B0(slot, ctx[+0x1C], ctx[+0x1B], x, y - 2)</code>. <code>ctx[+0x1C]</code>  is the glide's length, <code>0x10</code> (sixteen). The glide is stored in a twelve-byte slot at <code>ctx[+0x11B4 + slot * 0xC]</code>, beside the actor's handle at <code>ctx[+0x1074 + slot * 4]</code>:</p>
+  <div class="byte-map" role="img" aria-label="Glide slot, 12 bytes: total, elapsed, one byte not named here, flag byte, target x and y, start x and y">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">total</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x01</span><span class="bm-name">elapsed</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">-</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x03</span><span class="bm-name">flag</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:5"><span class="bm-off">+0x04</span><span class="bm-name">target x, y</span><span class="bm-size">2 &times; i16</span></div>
+    <div class="bm-cell" style="--w:5"><span class="bm-off">+0x08</span><span class="bm-name">start x, y</span><span class="bm-size">2 &times; i16</span></div>
+  </div>
+  <p class="dg-note">The target is the seat the raiser did not spawn at; the start is read off the spawned text actor, not the placement record. The flag is <code>ctx[+0x1B]</code> at spawn.</p>
+  <p>The stepper <code>FUN_801D9BBC</code> walks the slots once per battle pass and moves each live element along a straight line:</p>
+<pre class="formula">position = start + (target - start) * elapsed / total</pre>
+  <ul class="bullets">
+        <li><code>elapsed</code> grows by the frame step <code>*(0x1F800393)</code> each pass (<code>0x801D9C14..0x801D9C28</code>). A pass lasts that many vsyncs, so a glide takes sixteen vsyncs at any frame rate.</li>
+    <li>On the pass whose remaining <code>total - elapsed</code> is within the frame step,  the element is placed on its target and the slot is freed.</li>
+      <li id="a-retired-record-keeps-its-last-elapsed">Freeing a slot sets only <code>total</code> to zero. A save state taken after a glide still shows its target, its start and its last <code>elapsed</code> value (<a href="battle-hud-chrome.html#a-retired-record-keeps-its-last-elapsed">entry</a>).</li>
+      <li>A new element is created after the stepper has run for that pass. It is drawn once at its start position and moves from the next pass.</li>
+    </ul>
+</section>
+
+<section class="doc-section" id="the-steppers-return-holds-the-pad" data-doc="-">
+  <h2>Input during a glide</h2>
+  <p><code>FUN_801D9BBC</code> returns a value, and the menu SM reads it as &ldquo;a glide is still up&rdquo;. It calls the stepper ahead of its state switch (<code>jal 0x801D9BBC</code> at <code>0x801D0B2C</code>) and returns early while the value is non-zero. During a glide, no state handler runs, the pad is not read, and anything the handler itself draws is missing.</p>
+  <ul class="bullets">
+    <li>The return starts as the first live slot's flag byte, which is <code>1</code> from the round reset.</li>
+    <li>Every slot still in flight after its step  sets it to <code>total - elapsed + 1</code>.</li>
+        <li>A slot that reaches its target does not change it. The value is therefore still non-zero on the pass in which the glide ends, and zero on the next.</li>
+  </ul>
+    <p>The figure applies these rules to one glide at frame step 3, the usual rate in battle.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One sixteen-vsync glide at frame step 3, pass by pass. On the edge pass the state arm runs the sub-draw step and the element spawns at its start seat with elapsed 0. On the next five passes the stepper adds 3 to elapsed, giving 3, 6, 9, 12 and 15, and returns 14, 11, 8, 5 and 2. On the sixth pass the remaining 1 is within the step, so the element snaps to its target, the slot retires and the stepper returns the flag, 1. On the seventh pass the stepper returns 0 and the menu state machine dispatches its state again. The menu returns early on the six passes between. A press made while the return is under 6, the last three of those passes, is parked in ctx[+0x884] and read by the first dispatched pass.">
+      <text class="dg-sub dg-start" x="20" y="24">pass</text>
+      <text class="dg-sub" x="192" y="24">edge</text><text class="dg-sub" x="282" y="24">+1</text><text class="dg-sub" x="372" y="24">+2</text><text class="dg-sub" x="462" y="24">+3</text><text class="dg-sub" x="552" y="24">+4</text><text class="dg-sub" x="642" y="24">+5</text><text class="dg-sub" x="732" y="24">+6</text><text class="dg-sub" x="822" y="24">+7</text>
+      <text class="dg-sub dg-start" x="20" y="70">elapsed</text>
+      <text class="dg-sub dg-start" x="20" y="86">of 16</text>
+      <rect class="dg-node-accent" x="150" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="192" y="68">0</text><text class="dg-sub" x="192" y="86">spawn</text>
+      <rect class="dg-node" x="240" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="282" y="77">3</text>
+      <rect class="dg-node" x="330" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="372" y="77">6</text>
+      <rect class="dg-node" x="420" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="462" y="77">9</text>
+      <rect class="dg-node" x="510" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="552" y="77">12</text>
+      <rect class="dg-node" x="600" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="642" y="77">15</text>
+      <rect class="dg-node-ok" x="690" y="44" width="84" height="56" rx="4"/><text class="dg-label" x="732" y="68">snap</text><text class="dg-sub" x="732" y="86">on target</text>
+      <rect class="dg-group" x="780" y="44" width="84" height="56" rx="4"/><text class="dg-sub" x="822" y="77">retired</text>
+      <text class="dg-sub dg-start" x="20" y="134">stepper</text>
+      <text class="dg-sub dg-start" x="20" y="150">returns</text>
+      <rect class="dg-group" x="150" y="112" width="84" height="50" rx="4"/><text class="dg-sub" x="192" y="142">-</text>
+      <rect class="dg-node" x="240" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="282" y="142">14</text>
+      <rect class="dg-node" x="330" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="372" y="142">11</text>
+      <rect class="dg-node" x="420" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="462" y="142">8</text>
+      <rect class="dg-node-warn" x="510" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="552" y="142">5</text>
+      <rect class="dg-node-warn" x="600" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="642" y="142">2</text>
+      <rect class="dg-node-warn" x="690" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="732" y="136">1</text><text class="dg-sub" x="732" y="153">the flag</text>
+      <rect class="dg-node-ok" x="780" y="112" width="84" height="50" rx="4"/><text class="dg-label" x="822" y="142">0</text>
+      <text class="dg-sub dg-start" x="20" y="204">menu SM</text>
+      <rect class="dg-node-accent" x="150" y="176" width="84" height="50" rx="4"/><text class="dg-sub" x="192" y="198">arm runs</text><text class="dg-sub" x="192" y="214">the step</text>
+      <rect class="dg-node" x="240" y="176" width="534" height="50" rx="4"/><text class="dg-label" x="507" y="198">returns before its state switch</text><text class="dg-sub" x="507" y="215">no arm runs: no pad read, no D-pad glyph</text>
+      <rect class="dg-node-ok" x="780" y="176" width="84" height="50" rx="4"/><text class="dg-sub" x="822" y="198">arm runs</text><text class="dg-sub" x="822" y="214">again</text>
+      <text class="dg-sub dg-start" x="20" y="268">a press</text>
+      <rect class="dg-group" x="240" y="240" width="264" height="50" rx="4"/><text class="dg-sub" x="372" y="270">not read</text>
+      <rect class="dg-node-warn" x="510" y="240" width="264" height="50" rx="4"/><text class="dg-label" x="642" y="262">parked in ctx[+0x884]</text><text class="dg-sub" x="642" y="279">return under 6, one press</text>
+      <rect class="dg-node-ok" x="780" y="240" width="84" height="50" rx="4"/><text class="dg-sub" x="822" y="262">parked</text><text class="dg-sub" x="822" y="278">press read</text>
+      <text class="dg-sub dg-start" x="20" y="316">Each pass is three vsyncs here, so the surface answers the pad again on vsync 21, eighteen after the first move.</text>
+    </svg>
+    <figcaption>A worked example from the stepper's rules, not a capture. The press is parked only under the Battle Command option's directional-buttons value; the first dispatched pass reads the parked press when it has none of its own, and empties the park either way.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li><strong>Edge pass.</strong> The state arm runs the sub-draw step; the element spawns at its start seat with <code>elapsed = 0</code>.</li>
+    <li><strong>Passes +1 to +5.</strong> <code>elapsed</code> reads 3, 6, 9, 12, 15 and the stepper returns 14, 11, 8, 5, 2. The menu SM returns before its state switch each time.</li>
+    <li><strong>Pass +6.</strong> The remaining 1 is within the step: the element snaps onto its target, the slot retires, and the stepper returns the flag, 1. The menu SM still returns early.</li>
+    <li><strong>Pass +7.</strong> The stepper returns 0 and the state's arm runs again.</li>
+    <li><strong>A press</strong> made while the return is under 6 (passes +4 to +6) is parked in <code>ctx[+0x884]</code> and read on pass +7. An earlier one is not read.</li>
+  </ol>
+    <p>There are three further rules:</p>
+  <ul class="bullets">
+    <li><strong>Buffered press.</strong> A press made while the return is under <code>6</code> (the last passes of the glide) is saved in <code>ctx[+0x884]</code> only when the Battle Command option is on its directional-buttons value (<code>_DAT_800846C8 == 0</code>).</li>
+    <li><strong>Second flag.</strong> The menu SM returns early while <code>ctx[+0x26A]</code> is non-zero, whatever the stepper says.</li>
+    <li><strong>Stage modules.</strong> With a stage module paged in (<code>_DAT_8007B64A != 0</code>) the first pass after the glide clears a latch, <code>ctx[+0x6B2]</code>, before the next one dispatches.</li>
+  </ul>
+    <p>The D-pad symbol in the middle of each menu is drawn by the state handler, so it disappears while the plates move and returns when they stop. The pre-dispatch block itself, the port's functions and the port's differences from retail are on the <a href="battle-hud-chrome.html#the-steppers-return-holds-the-pad">chrome page</a>.</p>
+</section>
+
+<section class="doc-section" id="glide-port" data-doc="-">
+  <h2>In the port</h2>
+  <ul class="bullets">
+    <li>The port steps glides by the frame step on the vsync that opens a battle frame, as retail does. At step 3 an element therefore moves once every three vsyncs.</li>
+    <li>All fifty steps are implemented from the disc table. For example, opening the item window slides the other plates of the ring off the right edge, moves the <em>Item</em> plate to the breadcrumb trail, slides the bar and the AP plate away, raises the roster panels and brings the two windows in from either side. Choosing <em>Auto</em> sends off the prompt&rsquo;s plates, the bar and the AP plate, with the chosen plate in gold.</li>
+    <li>A commit, the cancel of a window and the cancel of an empty arts entry each store the next state and start its glide on the same pass. The arts cancel returns to the <em>Auto | Command</em> prompt under the default <em>Select</em> option.</li>
+    <li>The wait for a glide is decided once per battle pass. The first press a surface accepts is on the pass after it has stopped moving.</li>
+  </ul>
+  <p>How this was checked is under <a href="#glide-measurements">case notes</a>.</p>
+</section>
+
+<section class="doc-section" id="case-notes" data-doc="-">
+  <h2>Case notes</h2>
+  <h3 id="glide-measurements">Glides</h3>
+  <ul class="bullets">
+    <li>All fifty steps were run in the interpreter with the glide stepper driven pass by pass. In every step, every record is where the port places it on all seventeen passes.</li>
+    <li>In a frame-by-frame comparison with a PCSX-Redux recording of the same button presses, every tracked element is at retail&rsquo;s position at each step of the glide.</li>
+    <li>When the combo display, the value window and the target plaques were changed from per-vsync to per-pass movement, the scores of every arts recording improved.</li>
+  </ul>
+  <h3 id="plaque-measurements">Plaques and panels</h3>
+  <ul class="bullets">
+    <li>A frame saved on the step in which the action seed ran shows neither the name plaque nor the target plaque, because both are still off screen.</li>
+    <li>Retail films of Bloody Horns and Scythe Wind show no spell name on the seed&rsquo;s frame and the name on the next.</li>
+    <li>In the Dead End Crisis recording, the top edge of the panel is nine rows below its final position on the vsync the action reaches <code>0x6F</code>.</li>
+    <li>A capture saved as a monster&rsquo;s first turn opens can still show the two chips of the confirmation screen at the edges.</li>
+    <li>In Blade Breath, an HP countdown run once per vsync reaches the final value while retail&rsquo;s is still counting.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="glide-entries" data-doc="-">
+  <h2>Entries on the chrome page</h2>
+  <ul class="bullets cols-2">
+    <li id="g-the-round-prompt-opens-on-a-glide" data-doc-sub="the-round-prompt-opens-on-a-glide"><a href="battle-hud-chrome.html#the-round-prompt-opens-on-a-glide">Opening the round prompt</a></li>
+    <li id="g-the-ring-opens-on-a-glide" data-doc-sub="the-ring-opens-on-a-glide"><a href="battle-hud-chrome.html#the-ring-opens-on-a-glide">Opening the ring</a></li>
+    <li id="g-the-rounds-confirm-leaves-on-a-glide" data-doc-sub="the-rounds-confirm-leaves-on-a-glide"><a href="battle-hud-chrome.html#the-rounds-confirm-leaves-on-a-glide">Closing the confirmation screen</a></li>
+    <li id="g-a-spirit-turn-raises-its-gauge-on-a-glide" data-doc-sub="a-spirit-turn-raises-its-gauge-on-a-glide"><a href="battle-hud-chrome.html#a-spirit-turn-raises-its-gauge-on-a-glide">The gauge of a Spirit turn</a></li>
+    <li><a href="battle-hud-chrome.html#a-retired-record-keeps-its-last-elapsed">Freed glide slots</a></li>
+          <li><a href="battle-hud-chrome.html#the-steppers-return-holds-the-pad">Input during a glide</a></li>
+    <li><a href="battle-hud-chrome.html#every-steps-glide">Every step's glide (the fifty-step table)</a></li>
+    <li id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass" data-doc-sub="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"><a href="battle-hud-chrome.html#the-leaving-arm-stores-the-flow-byte-on-its-own-pass">Flow byte on leaving a step</a></li>
+    <li id="g-a-film-against-retail" data-doc-sub="a-film-against-retail"><a href="battle-hud-chrome.html#a-film-against-retail">Comparison with a retail recording</a></li>
+    <li id="g-the-closing-glides-and-the-round-boundary" data-doc-sub="the-closing-glides-and-the-round-boundary"><a href="battle-hud-chrome.html#the-closing-glides-and-the-round-boundary">Closing glides at the round boundary</a></li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-hud.html">Battle HUD</a>
+    <a href="battle-hud-chrome.html#every-steps-glide">Table of all fifty steps</a>
+    <a href="battle-command-flow.html">Battle command flow</a>
+    <a href="battle-frame.html">Battle frame</a>
+  </div>
+</section>

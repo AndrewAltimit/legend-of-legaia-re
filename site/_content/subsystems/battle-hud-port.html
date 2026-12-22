@@ -1,0 +1,86 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle HUD &middot; in the port</div>
+  <h1>Battle HUD: in the port</h1>
+  <p class="lede">The port splits the battle HUD into a model, which knows what is on screen, and a draw builder, which turns the model into sprites and text. The native window and the browser page feed the same builder, so both show the same HUD. This page is for someone changing that code; what the elements mean is on <a href="battle-hud.html">Battle HUD</a>.</p>
+</header>
+
+<section class="doc-section" id="port" data-doc="-">
+  <h2>Model and builder</h2>
+  <p><code>engine-battle-hud</code> (<code>crates/engine-battle-hud/src/lib.rs</code>) is the renderer-agnostic UI state for the in-battle screen: per-slot HP / MP / AP and status state plus a queue of damage popups and battle-event log lines. <code>engine-ui::battle_hud::battle_hud_draws_for</code> turns one <code>BattleHudFrame</code> into draw lists. The native window folds the live actor table into the model each tick in <code>engine-shell</code>'s <code>window/battle.rs::sync_battle_hud_rows</code>; the browser play page runs the same fold in <code>web-play</code>'s <code>play_battle.rs</code>.</p>
+</section>
+
+<section class="doc-section" id="port-events" data-doc="-">
+  <h2>Events</h2>
+  <p>The HUD is fed by <code>World</code> events:</p>
+  <ul class="bullets">
+    <li><code>BattleEvent::ApplyArtStrike</code> &rarr; <code>push_damage</code> / <code>push_heal</code> (a per-strike popup with a fade timer).</li>
+    <li>The round-open Venom / Toxic tick &rarr; its damage numeral over the poisoned body, as retail's ticker pushes it.</li>
+    <li><code>StatusEvent::TickDamage</code> / <code>Cleared</code> &rarr; <code>sync_status</code> (replaces the slot's status set from the <code>StatusEffectTracker</code>).</li>
+    <li>The round boundary &rarr; <code>sync_slot</code> (refreshes HP / MP / AP per round).</li>
+  </ul>
+  <p>Damage popups carry a 60-frame default lifetime and an <code>alpha()</code> helper for fade-out. The log column rings the most recent N entries (default 6).</p>
+
+</section>
+
+<section class="doc-section" id="port-slots" data-doc="-">
+  <h2>Slots, MP and the encounter line</h2>
+  <ul class="bullets">
+    <li><strong>Slot indices are absolute actor-table indices</strong> - party ordinals below <code>party_count</code>, monsters above - and stay absolute through the draw list. The builder derives monster-row Y and popup anchors from the slice position, so a host must not hand it a compacted &ldquo;active slots only&rdquo; list. Inactive slots are passed through as empty-name rows, which the builder skips while still consuming their Y.</li>
+    <li><strong>MP has no ceiling on the battle actor.</strong> <code>World::tables.character_max_mp</code>, keyed by battle ordinal, is the only source, so monster rows carry <code>mp_max = 0</code> and the builder draws them no MP field.</li>
+    <li><strong>The model carries one line retail does not have.</strong> Retail's field-to-battle edge draws no banner, so the port's &ldquo;ENCOUNTER!&rdquo; head line (<code>encounter_banner_label</code>) is off by default: <code>encounter_banner_enabled</code> answers through the same <code>LEGAIA_DIAG_HUD</code> switch as the diagnostic HUD rows, which keeps both hosts on one answer.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="the-drawn-surface" data-doc="-">
+  <h2>The drawn surface</h2>
+  <p><code>battle_hud_draws_for</code> returns two lists (<code>BattleHudDraws</code>): <code>text</code> samples the dialog-font atlas (glyphs plus the solid-texel rects) and <code>sprites</code> samples the resident system-UI atlas. Both hosts composite <code>sprites</code> under <code>text</code> in the slot they already use for dialog and menu chrome.</p>
+  <ul class="bullets">
+    <li><strong>Seats.</strong> Seats, sub-palettes and the 3-slice plate law are pinned in <code>engine-ui::battle_chrome</code>. Name-pen anchors read the kernels directly (<code>engine-vm</code>'s <code>battle_party_panel::panel_anchors</code>, falling back to <code>battle_chrome::panel_seats</code> plus the pinned text inset for the seats retail writes no anchor for); the panel backgrounds carry a local seat mirror, and <code>engine-shell</code>'s HUD tests hold the drawn output to the packet-pinned seats. <code>battle_hud::battle_active_actor</code> picks the plaque's actor.</li>
+    <li><strong>The surface samples the disc's own cells.</strong> The 102x48 marbled panel plate, the blue plate 3-slice, the 8x16 <code>/</code> separator and the 8x12 numerals are baked into the shared sprite atlas and drawn 1:1 - the first three off the system-UI sheet (sub-palettes 0 / 4 / 5), the numerals off the menu-glyph atlas once per ink-staging id, through sub-palettes 6..15 (<code>save_menu_atlas::atlas_rect_hud_digits_ink</code>; 13 is the normal tier). Source rects live in <code>title_pak</code> (<code>crates/ui-formats/src/title_pak.rs</code>) as <code>OVERLAY_SYSTEM_UI_BATTLE_*</code>; atlas seats in <code>save_menu_atlas</code> (<code>crates/engine-menus/src/save_menu_atlas.rs</code>) as <code>ATLAS_RECT_BATTLE_*</code>, all at their natural sheet coordinates except the numeral strip, whose own row the filigree tile holds.</li>
+    <li><strong>Fallback without an atlas.</strong> Plates degrade to a solid interior with a 1-px rim, the labels and the <code>/</code> to tinted text, and the numerals to font glyphs centred on the same 8-px cells - the fallback changes letterforms, never layout. Filled rects need no dedicated pipeline: <code>font_solid_src</code> locates a solid-white texel in the dialog-font atlas and every rect is a <code>TextDraw</code> stretching that 1x1 source under a colour tint.</li>
+    <li><strong>Parked means not drawn.</strong> The port emits no panel draws while retail parks the cluster. The engine stage is 240 lines against retail's 228-line display window, so retail's park row would still be visible.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="diagnostic-surface" data-doc="-">
+  <h2>Diagnostic rows</h2>
+  <p>With <code>LEGAIA_DIAG_HUD</code> set to anything but <code>0</code> / empty, the port draws engine additions retail does not: monster rows with HP numerals and thin gauge bars, the K.O. tag, the per-slot LV / AP tail, and the &ldquo;ENCOUNTER!&rdquo; transition banner. It is off by default on both hosts; the toggle is read from the environment, and on wasm the variable never exists.</p>
+</section>
+
+<section class="doc-section" id="modules" data-doc="-">
+  <h2>Modules by element</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Element</th><th>Port</th></tr></thead>
+    <tbody>
+      <tr><td>Actor-name plaque</td><td><code>battle_chrome::name_plaque</code>, <code>battle_hud::battle_active_actor</code></td></tr>
+      <tr><td>Roster panels</td><td><code>battle_hud::battle_panels_visible</code>, <code>engine-battle-vm::battle_party_panel</code></td></tr>
+      <tr><td>Active-actor bar</td><td><code>battle_hud::battle_readout_bar_slot</code></td></tr>
+      <tr><td>Status badge</td><td><code>BattleSlotHud::status_element</code>, <code>battle_hud_chrome</code></td></tr>
+      <tr><td>Element badge</td><td><code>battle_hud::battle_plaque_element_badge</code></td></tr>
+      <tr><td>Command chips</td><td><code>engine-ui::battle_command_ui</code>, <code>battle_hud::battle_command_chips</code></td></tr>
+      <tr><td>Target-select plaque</td><td><code>BattleHudFrame::target_select</code>, <code>battle_chrome::target_select_plaque_x</code></td></tr>
+      <tr><td>Action target plaque</td><td><code>battle_hud::battle_target_plaque</code></td></tr>
+      <tr><td>Move name</td><td><code>battle_hud::battle_move_name</code></td></tr>
+      <tr><td>Combo cluster (<code>HIT</code> / <code>TOTAL</code>)</td><td><code>engine-battle-vm::battle_value_readout</code>, <code>battle_hud::battle_combo_style</code></td></tr>
+      <tr><td>AP plate</td><td><code>battle_hud::battle_ring_ap_plate_value</code></td></tr>
+      <tr><td>Message banner</td><td><code>engine-ui::battle_hud_chrome</code></td></tr>
+      <tr><td>Intro enemy names</td><td><code>battle_hud::battle_intro_names</code></td></tr>
+      <tr><td>Item window</td><td><code>engine-ui::battle_item_ui</code></td></tr>
+      <tr><td>Magic window</td><td><code>engine-ui::battle_item_ui::battle_spell_window_*</code></td></tr>
+      <tr><td>Arts banner</td><td><code>engine-battle-vm::battle_action::flash_ramp</code>, <code>battle_numerals::arts_banner_prims</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-hud.html">Battle HUD</a>
+    <a href="battle-hud-glides.html#glide-port">Glides in the port</a>
+    <a href="battle-hud-numbers.html#colour-laws">Colour of the figures</a>
+    <a href="renderer-port.html">Renderer in the port</a>
+  </div>
+</section>
