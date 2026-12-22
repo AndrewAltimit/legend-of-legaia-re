@@ -126,8 +126,12 @@ impl World {
             BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
             // The `0x67` arm counts `ctx[+0x6CE]` from its battle-start
-            // zero; only the victory / wipe fade frame seeds it at 2.
-            BattleEndCause::Escaped => VictoryPhase::Exit { phase: 0 },
+            // zero; only the victory / wipe fade frame seeds it at 2. The
+            // sequencer runs behind the action SM (`jal 0x8004E568` at
+            // `0x800470E4`), so the signal's own pass adds the first step.
+            BattleEndCause::Escaped => VictoryPhase::Exit {
+                phase: u16::from(self.battle.pass_step()),
+            },
         };
         let mut seq = VictorySequence {
             cause,
@@ -176,9 +180,10 @@ impl World {
                 // The command-flow escape paths (spell / item) reach here
                 // without the SM's `0x66` arm; give them its fade.
                 if self.presentation.fade.is_none() {
-                    self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
+                    self.spawn_battle_pass_fade(
                         &legaia_engine_system::fade::escape_fade_template(),
-                    ));
+                        0,
+                    );
                 }
             }
         }

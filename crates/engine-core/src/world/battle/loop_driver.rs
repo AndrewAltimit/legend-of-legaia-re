@@ -389,9 +389,15 @@ impl World {
             // - and that pair is the focus case 6's battle-over arm frames
             // (`noa_levelup_banner`: Vahn's pair reads `(78, -15)` off a
             // live `(2, -3)`, 38 frames into pose `0x14`). Skipping it left
-            // the pair on the killing blow's pose. The root-motion half of
-            // the locomotion pass stays with the SM.
-            // REF: FUN_8004998C
+            // the pair on the killing blow's pose. The node ticks' root
+            // motion runs on too: on retail's cadence in the anim pass
+            // (`World::tick_battle_anim_pass`), else here.
+            // REF: FUN_8004998C, FUN_80047430
+            if !self.toggles.battle_sm_frame_cadence {
+                for _ in 0..self.battle.anim_pass_vsyncs {
+                    self.tick_battle_locomotion();
+                }
+            }
             self.refresh_drawn_battle_body_pairs();
             // The battle main dispatcher still runs ahead of the sequencer
             // and steps every tracked widget glide (`FUN_801D9BBC` at

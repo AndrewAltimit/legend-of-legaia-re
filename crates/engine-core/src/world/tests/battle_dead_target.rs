@@ -243,21 +243,17 @@ fn an_item_re_aims_only_when_it_names_a_monster() {
     }
 }
 
-/// The party flees an emptied stage: from the pass after the escape every
-/// seat past the party is off it (`FUN_80047430`, `0x80047484..0x800474C0`),
-/// save in the fight whose first formation cell is Cort's.
+/// The party flees an emptied stage: every seat past the party is off the
+/// first picture that shows the run (`FUN_80047430`,
+/// `0x80047484..0x800474C0`; `rugi_flee`'s recording), save in the fight
+/// whose first formation cell is Cort's.
 #[test]
-fn a_fled_stage_drops_the_monsters_a_pass_later() {
+fn a_fled_stage_drops_the_monsters_from_the_runs_first_picture() {
     for (cell, hidden) in [(0x04, true), (0xB5, false)] {
         let mut world = world_one_vs_three();
         world.actors[1].battle_monster_id = Some(cell);
         world.actors[0].battle.render_color = 0x2008_0200;
         world.stage_party_flee(false);
-        world.clear_fled_stage();
-        assert_eq!(world.actors[1].battle.render_flag, 0, "the escape's pass");
-        for _ in 0..8 {
-            world.clock.display_frames += 1;
-        }
         world.clear_fled_stage();
         assert_eq!(world.actors[1].battle.render_flag == 0xFF, hidden);
         assert_eq!(world.actors[0].battle.render_color, 0x2008_0200);

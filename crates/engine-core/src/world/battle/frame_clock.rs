@@ -3179,6 +3179,14 @@ impl World {
                     rewalk.push(k);
                 }
             }
+        } else if self.battle.victory.is_some() {
+            // The results sequencer took the frame driver's slot, and the
+            // node ticks run on behind it: the root-motion term reads no end
+            // signal, only its range poll does, and answers out of range
+            // (`0x8004E2F8..0x8004E310`). A party that fled keeps running
+            // through the exit fade.
+            // PORT: FUN_80047430 (`0x80047D20..0x80047E18`)
+            self.tick_battle_locomotion_dt(self.battle.anim_pass_vsyncs);
         }
         // The node tick shifts its history ring after the pass's root motion
         // (`0x80047E58`, past `0x80047D20..0x80047E18`), so slot 0 holds the

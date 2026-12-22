@@ -1044,11 +1044,10 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
-    /// The battle frame a successful escape was staged on, which raises the
-    /// survived bit `0x8007BD60 & 0x80`. From the next frame on every seat
-    /// past the party is off the stage (`FUN_80047430`, `0x80047484..
-    /// 0x800474C0`).
-    pub flee_frame: Option<u64>,
+    /// A successful escape is staged, which raises the survived bit
+    /// `0x8007BD60 & 0x80`: every seat past the party is off the stage
+    /// (`FUN_80047430`, `0x80047484..0x800474C0`).
+    pub stage_fled: bool,
     /// The monster seats the flee halted (`World::clear_fled_stage`), a bit a
     /// slot, whose colour word was lit: the halt sets `+0x10` bit `3` on the
     /// node and leaves the seat's `+0x04`, so the separation pass still reads
@@ -2492,7 +2491,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
-            flee_frame: None,
+            stage_fled: false,
             flee_halted: 0,
             separation_frame: None,
             separation_tint_zero: [false; 7],
