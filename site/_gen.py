@@ -1043,6 +1043,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/renderer-port-case-notes.html", "Port renderer: details and case notes", "subsystems/renderer-port-case-notes", "subsystems/renderer-port-case-notes.html"),
     ("subsystems/browser-host.html", "The browser host", "subsystems/browser-host", "subsystems/browser-host.html"),
     ("subsystems/minigame-fishing.html", "Fishing minigame", "subsystems/minigame-fishing", "subsystems/minigame-fishing.html"),
+    ("subsystems/minigame-fishing-presentation.html", "Fishing: presentation and code", "subsystems/minigame-fishing-presentation", "subsystems/minigame-fishing-presentation.html"),
     ("subsystems/minigame-slot-machine.html", "Casino slot machine", "subsystems/minigame-slot-machine", "subsystems/minigame-slot-machine.html"),
     ("subsystems/minigame-slot-machine-presentation.html", "Slot machine: presentation and code", "subsystems/minigame-slot-machine-presentation", "subsystems/minigame-slot-machine-presentation.html"),
     ("subsystems/minigame-baka-fighter.html", "Baka Fighter minigame", "subsystems/minigame-baka-fighter", "subsystems/minigame-baka-fighter.html"),
