@@ -46,6 +46,20 @@ impl World {
         )
     }
 
+    /// The status word the panel's status element reads: the character
+    /// record's copy as the seat's node tick last left it
+    /// ([`legaia_engine_battle_loop::battle_state::BattleState::record_status`]),
+    /// or the live word where no pass has copied one.
+    ///
+    /// REF: FUN_8002C2E4, FUN_80047430
+    pub fn record_status_word(&self, slot: u8) -> u16 {
+        self.battle
+            .record_status
+            .get(usize::from(slot))
+            .copied()
+            .unwrap_or_else(|| self.raw_status_word(slot))
+    }
+
     /// The party rows as the two pool scans read them: liveness halfword plus
     /// [`Self::raw_status_word`], one entry per commandable seat.
     fn command_pool(&self, party_count: u8) -> (Vec<PoolActor>, Vec<u8>) {

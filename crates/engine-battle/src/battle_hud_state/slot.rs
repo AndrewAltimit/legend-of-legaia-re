@@ -64,6 +64,10 @@ pub struct BattleSlotHud {
     /// [`BattleHud::sync_status_word`]. `None` for a host that syncs only the
     /// tracker, which then reads [`Self::status_icons`] alone.
     pub status_word: Option<u16>,
+    /// The character record's copy of the word, which the status element
+    /// reads ([`BattleHud::sync_record_status_word`]). `None` reads
+    /// [`Self::status_word`].
+    pub record_status_word: Option<u16>,
     /// The readout draws `?` cells in place of the HP / MP figures: retail's
     /// readout spawner `FUN_801D8DE8` registers the four number records with
     /// type `5` instead of `2` for present-party character id `4` (Terra),
@@ -203,7 +207,8 @@ impl BattleSlotHud {
     // PORT: FUN_8002C2E4 (the selection; the kernel lives in engine-vm)
     pub fn status_element(&self) -> StatusIcon {
         legaia_engine_battle_vm::status_effects::status_icon(
-            self.status_display_flags(),
+            self.record_status_word
+                .unwrap_or_else(|| self.status_display_flags()),
             self.alive,
         )
     }

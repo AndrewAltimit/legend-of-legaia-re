@@ -194,6 +194,7 @@ impl World {
         self.battle.capture_approach_due = false;
         // No pass has drawn this fight's bodies yet.
         self.battle.readout_trios.clear();
+        self.battle.record_status.clear();
         self.battle.readout_pairs.clear();
         // The battle scene setup re-seeds object-effect row 0
         // (`0x80055DDC..0x80055DF8`).

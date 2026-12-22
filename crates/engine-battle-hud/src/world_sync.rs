@@ -151,9 +151,11 @@ pub fn sync_battle_hud_rows(hud: &mut BattleHud, world: &legaia_engine_core::wor
         );
         hud.sync_level(*slot, row.level);
         hud.sync_hidden_readout(*slot, row.hidden_readout);
-        // The status element and the gauge read the actor's whole word, raw
-        // half included (`FUN_8002C2E4`, `FUN_80046A20` at `0x80046AE0`).
+        // The gauge reads the actor's whole word, raw half included
+        // (`FUN_80046A20` at `0x80046AE0`); the status element reads the
+        // record's copy of it (`FUN_8002C2E4`).
         hud.sync_status_word(*slot, world.raw_status_word(*slot));
+        hud.sync_record_status_word(*slot, world.record_status_word(*slot));
     }
     for slot in cleared {
         hud.clear_slot(slot);

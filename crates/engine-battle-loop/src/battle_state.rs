@@ -1533,6 +1533,12 @@ pub struct BattleState {
     /// in. Taken at the head of each battle-cadence anim pass; empty on the
     /// per-vsync cadence, where the readout reads the live trio.
     pub readout_trios: Vec<Option<[f32; 3]>>,
+    /// Each seat's status word as its node tick last copied it to the
+    /// character record (`FUN_80047430`, `lhu 0x16E` / `sh 0x6F6` at
+    /// `0x80048038..0x80048040`), which the panel's status element reads. A
+    /// status the pass's draw lands (an enemy special's proc in
+    /// `FUN_801E09F8`) shows on the next pass. Empty where no pass has run.
+    pub record_status: Vec<u16>,
     /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
     /// stored it, taken with [`Self::readout_trios`]: what a routine in the
     /// tick passes reads of a body, since only the draw's pose decode
@@ -2599,6 +2605,7 @@ impl BattleState {
             anim_slice_skipped: Vec::new(),
             node_yaw_hold: Vec::new(),
             readout_trios: Vec::new(),
+            record_status: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,

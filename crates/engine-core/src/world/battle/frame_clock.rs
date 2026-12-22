@@ -3129,6 +3129,11 @@ impl World {
         // advance and the hit walk).
         // PORT: FUN_80047430 (the readout ramp's cadence)
         self.tick_battle_hp_bars();
+        // Each seat's status word into its record, ahead of the draw's cast
+        // tick and of a later seat's hit walk (`BattleState::record_status`).
+        self.battle.record_status = (0..self.actors.len())
+            .map(|i| self.raw_status_word(i as u8))
+            .collect();
         // What the previous pass's draw stored, for this frame's readout
         // (`BattleState::readout_trios`).
         self.battle.readout_trios = (0..self.actors.len())
