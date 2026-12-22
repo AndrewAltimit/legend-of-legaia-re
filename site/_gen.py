@@ -1041,7 +1041,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cast-module-effects.html", "Cast modules: hit colour, random draws and clips", "subsystems/cast-module-effects", "subsystems/cast-module-effects.html"),
     ("subsystems/cast-module-routines.html", "Cast modules: routine catalogue", "subsystems/cast-module-routines", "subsystems/cast-module-routines.html"),
     ("subsystems/cast-module-case-notes.html", "Cast modules: case notes", "subsystems/cast-module-case-notes", "subsystems/cast-module-case-notes.html"),
-    ("subsystems/cast-module-rules.html", "Cast modules: terms and shared rules", "subsystems/cast-module-rules", "subsystems/cast-module-rules.html"),
+    ("subsystems/cast-module-rules.html", "Cast modules: spell by spell", "subsystems/cast-module-rules", "subsystems/cast-module-rules.html"),
     ("subsystems/cast-module-summon-directors.html", "Cast modules: how summon directors work", "subsystems/cast-module-summon-directors", "subsystems/cast-module-summon-directors.html"),
     ("subsystems/cast-module-notes.html", "Cast modules: Gimard to Vera", "subsystems/cast-module-notes", "subsystems/cast-module-notes.html"),
     ("subsystems/cast-module-notes-gizam.html", "Cast modules: Gizam to Viguro", "subsystems/cast-module-notes-gizam", "subsystems/cast-module-notes-gizam.html"),

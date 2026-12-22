@@ -88,11 +88,23 @@ List companions in that order. The shell does two things with them:
 - **Each page gets a series box** (`buildSeriesBox()`, `.series-box`): under the
   header of a companion, at the foot of the subject's main page. It lists the
   subject's pages by kind, so a page does not carry its own table of siblings.
+  A list of more than six pages is closed up to 700px wide.
 
 A companion's label is `<subject>: <topic>`. The full label shows wherever it
 stands alone (search, prev / next, breadcrumb); the fold and the series box drop
 the prefix. Name the topic by what the page holds, not by "internals" or "part 2",
 unless the page really is a mixed reference.
+
+A subject with more than about ten companions gets a second level. A row with
+`sub: true` belongs to the companion above it (its hub) and is folded under it,
+in the sidebar and in the index page's list; the series box shows the hub with a
+count, and lists the whole group only on the group's own pages. Make the hub a
+page a reader can start from: *Cast modules: spell by spell* holds the index of
+all spells, *Packs: maps* the outline of a map file.
+
+The index page of each technical section links every page the sidebar lists in
+it, companions included; `check-site-links.py` checks that. All of them use
+`ul.subject-list`.
 
 The explore sidebar is built from `EXPLORE_GROUPS` rather than from `NAV`
 sections. A `'#Name'` entry in a group's `keys` is a subhead row there, the

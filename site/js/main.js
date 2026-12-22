@@ -117,7 +117,7 @@
   };
   function cutStem(w) {
     if (w.length < 5 || /[0-9_.]/.test(w)) return w.length > 3 ? w.replace(/[se]$/, '') : w;
-    return w.replace(/(ations?|ating|ators?|ated?|ings?|ed|e?s|e)$/, (m) => (w.length - m.length >= 4 || m.length < 3 ? '' : m));
+    return w.replace(/(ations?|ating|ators?|ated?|ings?|ed|e?s|e)$/, (m) => (w.length - m.length >= 3 ? '' : m));
   }
 
   /* How well one query word is met by a list of words: the same word, the same
@@ -177,7 +177,7 @@
       if (title === phrase || (e.alt || '').toLowerCase() === phrase) s += e.anchor ? 5 : 12;
       else if (phrase.length > 3 && title.includes(phrase)) s += 4;
       else if (phrase.length > 3 && (e.snippet || '').toLowerCase().includes(phrase)) s += 1.5;
-      if (titled === terms.length) s += 4 * Math.min(1, terms.length / Math.max(1, searchWords(e.title).length));
+      if (titled === terms.length) s += 4 * Math.min(1, terms.length / Math.max(1, searchWords(e.title).filter(w => !SEARCH_STOP.has(w)).length));
       if (!e.anchor) s += titled ? 4 : 0.5; /* the page before a section of it */
       s += 2 * (e.rank || 0);
       if (problem && /^guides\/(troubleshooting|faq)/.test(e.href)) s += 5;

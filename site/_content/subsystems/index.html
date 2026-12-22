@@ -251,15 +251,21 @@
         <li><a href="script-vm-internals.html">Scheduling</a> <span class="subject-kind">In depth</span> When each script runs and for how long: four frames step by step, waits, the order of the walk, scene load, and how one instruction is decoded.</li>
         <li><a href="script-vm-engagement.html">Engagement and targets</a> <span class="subject-kind">In depth</span> What starts and stops a script, and how an instruction acts on another actor, a door or the player.</li>
         <li><a href="script-vm-screens.html">Screens a script opens</a> <span class="subject-kind">In depth</span> Notices, the code lock, name entry and the other screens behind opcode 0x49: how a script waits on one, and how their windows are described.</li>
-        <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> How the game remembers what has happened: one flag followed through two scripts, how a flag is encoded and stored, the kinds of flag, and what writes them besides scripts.</li>
-        <li><a href="script-vm-opcodes.html">Opcodes 0x21-0x42</a> <span class="subject-kind">Reference</span> Every opcode group in order, with operand bytes, sub-ops, branch encodings and notes on each handler.</li>
-        <li><a href="script-vm-opcodes-2.html">Opcodes 0x43-0x4F</a> <span class="subject-kind">Reference</span> The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</li>
-        <li><a href="script-vm-menuctrl.html">Opcode 0x4C in full</a> <span class="subject-kind">Reference</span> An opcode with sixteen sub-dispatchers for unrelated jobs, including walls, the camera, party healing, floor motion and escape timers.</li>
-        <li><a href="script-vm-flag-census.html">Flag census</a> <span class="subject-kind">Reference</span> The tool that lists every script using a flag, what each mark on a row means, and which rows are not real.</li>
+        <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> How the game remembers what has happened: one flag followed through two scripts, how a flag is encoded and stored, the kinds of flag, and what writes them besides scripts.
+          <ul>
+            <li><a href="script-vm-flag-census.html">Flag census</a> <span class="subject-kind">Reference</span> The tool that lists every script using a flag, what each mark on a row means, and which rows are not real.</li>
+            <li><a href="script-vm-flag-cases.html">Flag case notes</a> <span class="subject-kind">Case notes</span> What scenes write on arrival, castle door locks, minigame result flags, and people who move during a visit.</li>
+          </ul>
+        </li>
+        <li><a href="script-vm-opcodes.html">Opcodes 0x21-0x42</a> <span class="subject-kind">Reference</span> Every opcode group in order, with operand bytes, sub-ops, branch encodings and notes on each handler.
+          <ul>
+            <li><a href="script-vm-opcodes-2.html">Opcodes 0x43-0x4F</a> The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</li>
+            <li><a href="script-vm-menuctrl.html">Opcode 0x4C in full</a> An opcode with sixteen sub-dispatchers for unrelated jobs, including walls, the camera, party healing, floor motion and escape timers.</li>
+          </ul>
+        </li>
         <li><a href="script-vm-records.html">Records and contexts</a> <span class="subject-kind">Reference</span> How scripts are stored on the disc, the record headers, and every field of the context record.</li>
         <li><a href="script-vm-decoding.html">Decoder and dump notes</a> <span class="subject-kind">Reference</span> Instruction widths, sub-op tables, BGM ids, movie triggers, and the ways the decompiled code misleads.</li>
         <li><a href="script-vm-overlay-0897.html">Support functions</a> <span class="subject-kind">Reference</span> The field overlay routines catalogued with the VM: which addresses are real functions, the actor-band command loops, roster panels and the passive-ability indicator.</li>
-        <li><a href="script-vm-flag-cases.html">Flag case notes</a> <span class="subject-kind">Case notes</span> What scenes write on arrival, castle door locks, minigame result flags, and people who move during a visit.</li>
       </ul>
     </li>
     <li><a href="motion-vm.html">Motion VMs</a><p>How NPCs wander, follow and turn to face you, and how scripted walks write story flags.</p>
@@ -283,8 +289,8 @@
   <ul class="subject-list">
     <li><a href="battle.html">Battle overview</a><p>Loading a fight, the roster, the round loop, the command ring, and how a battle ends.</p>
       <ul>
-        <li><a href="battle-internals.html">Records and memory</a> <span class="subject-kind">Reference</span> The roster table and actor struct, the battle context, the records the loader reads, the heap budget that limits a formation, and the status bits.</li>
         <li><a href="battle-frame-step.html">How long a frame lasts</a> <span class="subject-kind">In depth</span> The step of one to four screen refreshes, how the game picks it and how the port works it out.</li>
+        <li><a href="battle-internals.html">Records and memory</a> <span class="subject-kind">Reference</span> The roster table and actor struct, the battle context, the records the loader reads, the heap budget that limits a formation, and the status bits.</li>
         <li><a href="history-battle.html">Capture notes</a> <span class="subject-kind">Case notes</span> The save-state comparisons and watchpoint captures that the battle pages are based on.</li>
       </ul>
     </li>
@@ -304,6 +310,11 @@
     <li><a href="battle-action-queue.html">Battle action queue</a><p>The byte string that encodes an action: swing bytes, art starters and art constants, how the builder rewrites combos, and how hit events produce damage.</p>
     </li>
     <li><a href="battle-formulas.html">Battle formulas</a><p>The arithmetic for damage, MP cost, accuracy and escape, and the random number generator.</p>
+      <ul>
+        <li><a href="battle-formulas-physical.html">Physical damage</a> <span class="subject-kind">In depth</span> Every term of a physical hit: which gear counts, juggling, the minimum damage and blocking.</li>
+        <li><a href="battle-formulas-magic.html">Seru magic</a> <span class="subject-kind">In depth</span> A Seru spell reads three combatants. The formula with a worked example, healing spells, and the stat reductions from magic level 3.</li>
+        <li><a href="battle-formulas-rounds.html">Rounds and rewards</a> <span class="subject-kind">In depth</span> Turn order, back attacks, escape, what an action costs and gains, and what a victory pays.</li>
+      </ul>
     </li>
     <li><a href="level-up.html">Level-up</a><p>EXP shared among the surviving members, the XP curve, and the growth curves that bring every stat to its level-99 maximum.</p>
     </li>
@@ -319,29 +330,35 @@
     <li><a href="cast-module.html">Cast modules</a><p>The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</p>
       <ul>
         <li><a href="cast-module-damage.html">Damage</a> <span class="subject-kind">In depth</span> How a module deals damage: the wrapper, the shapes, the per-cast formulas and the result lines.</li>
-        <li><a href="cast-module-effects.html">Hit colour, random draws and clips</a> <span class="subject-kind">In depth</span> What a hit does to the struck body&rsquo;s colour, the random draws of a cast, and when a staged clip starts.</li>
+        <li><a href="cast-module-effects.html">Hit colour, draws, clips</a> <span class="subject-kind">In depth</span> What a hit does to the struck body&rsquo;s colour, the random draws of a cast, and when a staged clip starts.</li>
         <li><a href="cast-module-camera.html">Camera</a> <span class="subject-kind">In depth</span> How a module takes the battle camera for the length of its cast, and what each one does with it.</li>
-        <li><a href="cast-module-port.html">In the port</a> <span class="subject-kind">In depth</span> What the engine executes for a cast in place of a loaded code image, and the measured arm timing it is held to.</li>
-        <li><a href="cast-module-port-rules.html">How the port keeps time</a> <span class="subject-kind">In depth</span> Work done once a frame, the placing of effects, and what each module&rsquo;s effect routine does.</li>
-        <li><a href="cast-module-port-creature.html">The creature in the port</a> <span class="subject-kind">In depth</span> When the summoned creature appears, what is written into its seat, and how its clips run.</li>
-        <li><a href="cast-module-port-screen.html">Fades and washes in the port</a> <span class="subject-kind">In depth</span> How the port finds and runs a module&rsquo;s fades, washes and captions.</li>
-        <li><a href="cast-module-port-timing.html">Measured arm timing</a> <span class="subject-kind">In depth</span> How long each arm of a cast holds, measured on the original game.</li>
+        <li><a href="cast-module-port.html">In the port</a> <span class="subject-kind">In depth</span> What the engine executes for a cast in place of the module's code, and which Rust code stands in for which part.
+          <ul>
+            <li><a href="cast-module-port-rules.html">How the port keeps time</a> Work done once a frame, the placing of effects, and what each module&rsquo;s effect routine does.</li>
+            <li><a href="cast-module-port-creature.html">The creature in the port</a> When the summoned creature appears, what is written into its seat, and how its clips run.</li>
+            <li><a href="cast-module-port-screen.html">Fades and washes in the port</a> How the port finds and runs a module&rsquo;s fades, washes and captions.</li>
+            <li><a href="cast-module-port-timing.html">Measured arm timing</a> How long each arm of a cast holds, measured on the original game.</li>
+          </ul>
+        </li>
         <li><a href="cast-module-internals.html">Image layout and tick</a> <span class="subject-kind">Reference</span> The module image's layout, what the tick routine is handed, the CD-XA cast voice, and the port's model in brief.</li>
         <li><a href="cast-module-voice.html">The cast voice</a> <span class="subject-kind">Reference</span> How a module sends the CD drive to its spoken line, and which line each one speaks.</li>
         <li><a href="cast-module-routines.html">Routine catalogue</a> <span class="subject-kind">Reference</span> The routines the module images share, by role, with addresses and callers.</li>
         <li><a href="cast-module-case-notes.html">Notes by topic</a> <span class="subject-kind">Case notes</span> Findings from individual casts: unusual damage, camera timing, and colour wash and ribbon effects.</li>
-        <li><a href="cast-module-rules.html">Terms and shared rules</a> <span class="subject-kind">Case notes</span> Words used in the notes on single spells, and the rules that hold for many casts: struck fighters, petrified ones, instant kills, enemy casts.</li>
-        <li><a href="cast-module-summon-directors.html">How summon directors work</a> <span class="subject-kind">Case notes</span> What the port&rsquo;s summon directors share: hit arms, waits, camera framing, spawns and stagers.</li>
-        <li><a href="cast-module-notes.html">Gimard to Vera</a> <span class="subject-kind">Case notes</span> Three basic Seru: Gimard, Theeder and Vera.</li>
-        <li><a href="cast-module-notes-gizam.html">Gizam to Viguro</a> <span class="subject-kind">Case notes</span> Four basic Seru: Gizam, Nighto, Zenoir and Viguro.</li>
-        <li><a href="cast-module-notes-swordie.html">Swordie to Nova</a> <span class="subject-kind">Case notes</span> The last four basic Seru: Swordie, Orb, Freed and Nova.</li>
-        <li><a href="cast-module-evolved.html">Gola Gola to Barra</a> <span class="subject-kind">Case notes</span> Stronger summons: Gola Gola, Mushura, Aluru and Barra.</li>
-        <li><a href="cast-module-notes-later.html">Kemaro to Gilium, flutes</a> <span class="subject-kind">Case notes</span> Kemaro, Spoon, Slippery, Iota, Puera and Gilium, with Ultimate Rave and the Spikefish flute.</li>
-        <li><a href="cast-module-summons.html">Juggernaut, Palma to Ozma</a> <span class="subject-kind">Case notes</span> The largest summons: Juggernaut, Palma, Mule, Horn, Jedo, Meta, Terra and Ozma.</li>
-        <li><a href="cast-module-enemy-casts.html">Earthquake to Bloody Horns</a> <span class="subject-kind">Case notes</span> Enemy casts of PROT 0935 to 0952.</li>
-        <li><a href="cast-module-enemy-casts-later.html">Fatal Decision to Death Game</a> <span class="subject-kind">Case notes</span> Enemy casts of PROT 0954 to 0957.</li>
-        <li><a href="cast-module-enemy-casts-last.html">Genocidal Cannon to Evil Seru Magic</a> <span class="subject-kind">Case notes</span> Genocidal Cannon, Element Change and the Rogue attacks, and Evil Seru Magic.</li>
-        <li><a href="cast-module-enemy-casts-other.html">Chaos Breath, Steal, Divide and others</a> <span class="subject-kind">Case notes</span> Enemy casts whose routines are short or built alike.</li>
+        <li><a href="cast-module-rules.html">Spell by spell</a> <span class="subject-kind">Case notes</span> Start here for one spell: the index of all casts, the words the notes use, and the rules many casts share.
+          <ul>
+            <li><a href="cast-module-summon-directors.html">How summon directors work</a> What the port&rsquo;s summon directors share: hit arms, waits, camera framing, spawns and stagers.</li>
+            <li><a href="cast-module-notes.html">Gimard to Vera</a> Three basic Seru: Gimard, Theeder and Vera.</li>
+            <li><a href="cast-module-notes-gizam.html">Gizam to Viguro</a> Four basic Seru: Gizam, Nighto, Zenoir and Viguro.</li>
+            <li><a href="cast-module-notes-swordie.html">Swordie to Nova</a> The last four basic Seru: Swordie, Orb, Freed and Nova.</li>
+            <li><a href="cast-module-evolved.html">Gola Gola to Barra</a> Stronger summons: Gola Gola, Mushura, Aluru and Barra.</li>
+            <li><a href="cast-module-notes-later.html">Kemaro to Gilium, flutes</a> Kemaro, Spoon, Slippery, Iota, Puera and Gilium, with Ultimate Rave and the Spikefish flute.</li>
+            <li><a href="cast-module-summons.html">Juggernaut, Palma to Ozma</a> The largest summons: Juggernaut, Palma, Mule, Horn, Jedo, Meta, Terra and Ozma.</li>
+            <li><a href="cast-module-enemy-casts.html">Earthquake to Bloody Horns</a> Enemy casts of PROT 0935 to 0952.</li>
+            <li><a href="cast-module-enemy-casts-later.html">Fatal Decision to Death Game</a> Enemy casts of PROT 0954 to 0957.</li>
+            <li><a href="cast-module-enemy-casts-last.html">Genocidal Cannon to Evil Seru Magic</a> Genocidal Cannon, Element Change and the Rogue attacks, and Evil Seru Magic.</li>
+            <li><a href="cast-module-enemy-casts-other.html">Chaos Breath, Steal, Divide and others</a> Enemy casts whose routines are short or built alike.</li>
+          </ul>
+        </li>
       </ul>
     </li>
   </ul>
@@ -355,6 +372,8 @@
     </li>
     <li><a href="battle-stage-camera.html">Battle stage and camera</a><p>A procedural ground grid, a half-bowl backdrop drawn twice, ten camera framings and the field-to-battle transition.</p>
       <ul>
+        <li><a href="battle-transition.html">Transition from the field</a> <span class="subject-kind">In depth</span> The few seconds between the field and the fight: five ways the picture breaks apart, the load behind the black screen, and the fade in.</li>
+        <li><a href="battle-smooth-camera.html">Smooth camera</a> <span class="subject-kind">In depth</span> How the port draws the positions between two battle frames, and what it leaves alone.</li>
         <li><a href="battle-stage-camera-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Measurements from individual films and save states: the entry sweep, easing, and the camera between two actions.</li>
       </ul>
     </li>
@@ -362,11 +381,14 @@
     </li>
     <li><a href="battle-hud.html">Battle HUD</a><p>Nameplates, status panels, command chips and banners, and the two static tables and per-phase script that place them.</p>
       <ul>
+        <li><a href="battle-hud-numbers.html">Damage numbers and HP</a> <span class="subject-kind">In depth</span> The number over a struck target, the combo display, and the HP figure that counts down.</li>
+        <li><a href="battle-hud-phases.html">What is on screen when</a> <span class="subject-kind">In depth</span> The script that lists the pieces of each step, how they slide, and every step of choosing commands.</li>
+        <li><a href="battle-hud-action.html">During an action</a> <span class="subject-kind">In depth</span> What shows while a fighter acts: names, the counter of hits and damage, and how they close.</li>
+        <li><a href="battle-hud-glides.html">Glides</a> <span class="subject-kind">In depth</span> How the plates slide between menus: sixteen vsyncs in a straight line, with the pad ignored.</li>
+        <li><a href="battle-hud-port.html">In the port</a> <span class="subject-kind">In depth</span> The model, the draw builder and the code modules behind the HUD on both hosts.</li>
         <li><a href="battle-hud-chrome.html">Plates and chips</a> <span class="subject-kind">Reference</span> The plates, plaques, readouts and command chips in full.</li>
         <li><a href="battle-hud-tables.html">Tables</a> <span class="subject-kind">Reference</span> Where each piece goes and which art it uses: the placement and widget-class tables.</li>
         <li><a href="battle-hud-windows.html">Banners and windows</a> <span class="subject-kind">Reference</span> Message lines, enemy names, the item and spell lists and the Arts banner.</li>
-        <li><a href="battle-hud-phases.html">What is on screen when</a> <span class="subject-kind">In depth</span> The script that lists the pieces of each step, how they slide, and every step of choosing commands.</li>
-        <li><a href="battle-hud-action.html">During an action</a> <span class="subject-kind">In depth</span> What shows while a fighter acts: names, the counter of hits and damage, and how they close.</li>
       </ul>
     </li>
     <li><a href="battle-frame-cost.html">Battle frame cost</a><p>The port's model of how long a battle frame takes: how the work is counted, the price of each unit, and the machines it can model.</p>
@@ -425,14 +447,29 @@
   <p>All five are playable on the <a href="../minigames.html">minigames page</a> and inside the port.</p>
   <ul class="subject-list">
     <li><a href="minigame-fishing.html">Fishing</a><p>Casting, getting a bite by reeling in rhythm, and the tension gauge; how the species is picked, and the prize counter.</p>
+      <ul>
+        <li><a href="minigame-fishing-presentation.html">Presentation and code</a> <span class="subject-kind">Reference</span> How the pond, its HUD and the landed fish are drawn, the music, and the port's side.</li>
+      </ul>
     </li>
     <li><a href="minigame-slot-machine.html">Slot machine</a><p>Three cylinder reels in a 3D scene, five paylines, two random generators and a payout rate that depends on what the machine has taken.</p>
+      <ul>
+        <li><a href="minigame-slot-machine-presentation.html">Presentation and code</a> <span class="subject-kind">Reference</span> The 3D scene, the art pack, the sounds, and the port beside captures of the original.</li>
+      </ul>
     </li>
     <li><a href="minigame-baka-fighter.html">Baka Fighter</a><p>A rock-paper-scissors duel with stat-scaled damage, a hidden ladder unlocked by score, and winnings that can be lost.</p>
+      <ul>
+        <li><a href="minigame-baka-fighter-presentation.html">Presentation and code</a> <span class="subject-kind">Reference</span> The arena, the hits, the HUD and the sounds, the RAM words, and the port's side.</li>
+      </ul>
     </li>
     <li><a href="minigame-dance.html">Dance</a><p>The beat clock, the timing window, chains that score when completed, and the Triangle wildcard with its three uses.</p>
+      <ul>
+        <li><a href="minigame-dance-presentation.html">Presentation and code</a> <span class="subject-kind">Reference</span> The dancers, the HUD, the songs, the camera and the light show, and the port's side.</li>
+      </ul>
     </li>
     <li><a href="minigame-muscle-dome.html">Muscle Dome</a><p>A ladder of ordinary battles run from a contest hub: the score tally and its healing, the prize envelopes and the final settlement.</p>
+      <ul>
+        <li><a href="minigame-muscle-dome-presentation.html">Presentation and code</a> <span class="subject-kind">Reference</span> The screens between fights with their timing and sounds, and the strip shared with the Koru fight.</li>
+      </ul>
     </li>
   </ul>
 </section>
@@ -463,9 +500,21 @@
   <ul class="subject-list">
     <li><a href="engine.html">The engine</a><p>The Rust engine, which runs from the user's own disc image. Its behaviour is measured against the retail game, and each enhancement can be switched off.</p>
       <ul>
-        <li><a href="engine-runtime.html">How a tick runs</a> <span class="subject-kind">In depth</span> What a tick does, the frame model, and the field frame-cost model that decides how many refreshes a game frame spans.</li>
+        <li><a href="engine-runtime.html">How a tick runs</a> <span class="subject-kind">In depth</span> What owns the simulated world, what a tick does, and how a display of any rate drives it.</li>
+        <li><a href="engine-field-frame-cost.html">Field frame cost</a> <span class="subject-kind">In depth</span> How the port estimates how long a field frame would have taken on the console, and so how far it moves.
+          <ul>
+            <li><a href="engine-derived-frame-cost.html">Derived cost model</a> <span class="subject-kind">Reference</span> The price of each unit of work, read from the original's instructions.</li>
+            <li><a href="engine-frame-cost-terms.html">Interrupts, overworld and accuracy</a> <span class="subject-kind">Reference</span> What applies to the frame as a whole: interrupts, music, disc reads and the overworld, and how close the result is.</li>
+          </ul>
+        </li>
         <li><a href="engine-internals.html">Crates and layering</a> <span class="subject-kind">In depth</span> How the crates layer: the nine layers, the dependency table, the layering gate and the crate boundaries.</li>
-        <li><a href="engine-knobs.html">Settings reference</a> <span class="subject-kind">Reference</span> The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</li>
+        <li><a href="engine-view-window.html">Drawn area and camera</a> <span class="subject-kind">In depth</span> Which part of a scene the port draws when the player moves the camera, and what happens during a scripted shot.</li>
+        <li><a href="engine-scene-picker.html">Scene picker</a> <span class="subject-kind">In depth</span> How the port starts in any scene without the door that leads there.</li>
+        <li><a href="engine-knobs.html">Settings reference</a> <span class="subject-kind">Reference</span> Every fidelity and enhancement switch, with its default, its key and what retail mode does with it.
+          <ul>
+            <li><a href="engine-frame-pacing.html">Frame-pacing settings</a> The switches that select how the cost is modelled, for measuring the port.</li>
+          </ul>
+        </li>
       </ul>
     </li>
     <li><a href="renderer-port.html">Port renderer (wgpu)</a><p>How the port draws a frame: the PlayStation traits that are always on, two-pass semi-transparency, enhancement passes, the screen overlay.</p>
@@ -480,12 +529,14 @@
     <li><a href="run-rules.html">Run rules</a><p>Difficulty presets, New Game+, ironman, an in-engine randomizer and Boss Rush, picked on the New Game rules screen.</p>
     </li>
     <li><a href="expansion-modes.html">Expansion game modes</a><p>Poker, Grid Duel, golf, racing, prop hunt and party night: how to start each, the rules of the outdoor games, and the contract that keeps them in step online.</p>
-    </li>
-    <li><a href="expansion-modes-tables.html">Card and poker games</a><p>The rules of Grid Duel and Hold'em, the card collection and its shop, trading, and playing at a table in the world.</p>
+      <ul>
+        <li><a href="expansion-modes-tables.html">Cards and poker</a> <span class="subject-kind">In depth</span> The rules of Grid Duel and Hold'em, the card collection and its shop, trading, and playing at a table in the world.</li>
+      </ul>
     </li>
     <li><a href="netplay.html">Netplay</a><p>Playing together: rooms and the relay, how two machines stay in step, roaming avatars, party nights, security.</p>
-    </li>
-    <li><a href="netplay-protocol.html">Netplay protocol</a><p>The layers of the code, lockstep and host-authoritative sessions in detail, the wire format and its messages.</p>
+      <ul>
+        <li><a href="netplay-protocol.html">Netplay protocol</a> <span class="subject-kind">Reference</span> The layers of the code, lockstep and host-authoritative sessions in detail, the wire format and its messages.</li>
+      </ul>
     </li>
     <li><a href="vr-mode.html">VR mode (WebXR)</a><p>Stand in Rim Elm with a headset: stereo rendering and head tracking over the world overview, the field viewer and the play page.</p>
     </li>

@@ -172,20 +172,20 @@ const NAV = [
       { href: 'subsystems/tile-board.html', text: 'Tile-board grid mode', key: 'subsystems/tile-board' },
       { heading: 'Script engines' },
       { href: 'subsystems/vm-inventory.html', text: 'Inventory of interpreters', key: 'subsystems/vm-inventory' },
-      { href: 'subsystems/script-vm.html', text: 'Field / event VM', key: 'subsystems/script-vm' },
+      { href: 'subsystems/script-vm.html', text: 'Field VM (event scripts)', key: 'subsystems/script-vm' },
       { href: 'subsystems/script-vm-dialogue.html', text: 'Field VM: dialogue', key: 'subsystems/script-vm-dialogue', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-internals.html', text: 'Field VM: scheduling', key: 'subsystems/script-vm-internals', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-engagement.html', text: 'Field VM: engagement and targets', key: 'subsystems/script-vm-engagement', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-screens.html', text: 'Field VM: screens a script opens', key: 'subsystems/script-vm-screens', indent: true, kind: 'more' },
       { href: 'subsystems/script-vm-flag-bank.html', text: 'Field VM: story flags', key: 'subsystems/script-vm-flag-bank', indent: true, kind: 'more' },
+      { href: 'subsystems/script-vm-flag-census.html', text: 'Field VM: flag census', key: 'subsystems/script-vm-flag-census', indent: true, kind: 'ref', sub: true },
+      { href: 'subsystems/script-vm-flag-cases.html', text: 'Field VM: flag case notes', key: 'subsystems/script-vm-flag-cases', indent: true, kind: 'notes', sub: true },
       { href: 'subsystems/script-vm-opcodes.html', text: 'Field VM: opcodes 0x21-0x42', key: 'subsystems/script-vm-opcodes', indent: true, kind: 'ref' },
-      { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true, kind: 'ref' },
-      { href: 'subsystems/script-vm-menuctrl.html', text: 'Field VM: opcode 0x4C in full', key: 'subsystems/script-vm-menuctrl', indent: true, kind: 'ref' },
-      { href: 'subsystems/script-vm-flag-census.html', text: 'Field VM: flag census', key: 'subsystems/script-vm-flag-census', indent: true, kind: 'ref' },
+      { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true, kind: 'ref', sub: true },
+      { href: 'subsystems/script-vm-menuctrl.html', text: 'Field VM: opcode 0x4C in full', key: 'subsystems/script-vm-menuctrl', indent: true, kind: 'ref', sub: true },
       { href: 'subsystems/script-vm-records.html', text: 'Field VM: records and contexts', key: 'subsystems/script-vm-records', indent: true, kind: 'ref' },
       { href: 'subsystems/script-vm-decoding.html', text: 'Field VM: decoder and dump notes', key: 'subsystems/script-vm-decoding', indent: true, kind: 'ref' },
       { href: 'subsystems/script-vm-overlay-0897.html', text: 'Field VM: support functions', key: 'subsystems/script-vm-overlay-0897', indent: true, kind: 'ref' },
-      { href: 'subsystems/script-vm-flag-cases.html', text: 'Field VM: flag case notes', key: 'subsystems/script-vm-flag-cases', indent: true, kind: 'notes' },
       { href: 'subsystems/motion-vm.html', text: 'Motion VMs', key: 'subsystems/motion-vm' },
       { href: 'subsystems/move-vm.html', text: 'Move-table VM', key: 'subsystems/move-vm' },
       { href: 'subsystems/actor-tick.html', text: 'Per-actor animation tick', key: 'subsystems/actor-tick', indent: true, kind: 'more' },
@@ -194,8 +194,8 @@ const NAV = [
       { href: 'subsystems/effect-vm.html', text: 'Effect VM', key: 'subsystems/effect-vm' },
       { heading: 'Battle: rules' },
       { href: 'subsystems/battle.html', text: 'Battle overview', key: 'subsystems/battle' },
-      { href: 'subsystems/battle-internals.html', text: 'Battle: records and memory', key: 'subsystems/battle-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/battle-frame-step.html', text: 'Battle: how long a frame lasts', key: 'subsystems/battle-frame-step', indent: true, kind: 'more' },
+      { href: 'subsystems/battle-internals.html', text: 'Battle: records and memory', key: 'subsystems/battle-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/history-battle.html', text: 'Battle: capture notes', key: 'subsystems/history-battle', indent: true, kind: 'notes' },
       { href: 'subsystems/battle-round-loop.html', text: 'Battle round loop', key: 'subsystems/battle-round-loop' },
       { href: 'subsystems/battle-command-flow.html', text: 'Battle command flow', key: 'subsystems/battle-command-flow' },
@@ -217,26 +217,26 @@ const NAV = [
       { href: 'subsystems/cast-module-effects.html', text: 'Cast modules: hit colour, draws, clips', key: 'subsystems/cast-module-effects', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-camera.html', text: 'Cast modules: camera', key: 'subsystems/cast-module-camera', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-port.html', text: 'Cast modules: in the port', key: 'subsystems/cast-module-port', indent: true, kind: 'more' },
-      { href: 'subsystems/cast-module-port-rules.html', text: 'Cast modules: how the port keeps time', key: 'subsystems/cast-module-port-rules', indent: true, kind: 'more' },
-      { href: 'subsystems/cast-module-port-creature.html', text: 'Cast modules: the creature in the port', key: 'subsystems/cast-module-port-creature', indent: true, kind: 'more' },
-      { href: 'subsystems/cast-module-port-screen.html', text: 'Cast modules: fades and washes in the port', key: 'subsystems/cast-module-port-screen', indent: true, kind: 'more' },
-      { href: 'subsystems/cast-module-port-timing.html', text: 'Cast modules: measured arm timing', key: 'subsystems/cast-module-port-timing', indent: true, kind: 'more' },
+      { href: 'subsystems/cast-module-port-rules.html', text: 'Cast modules: how the port keeps time', key: 'subsystems/cast-module-port-rules', indent: true, kind: 'more', sub: true },
+      { href: 'subsystems/cast-module-port-creature.html', text: 'Cast modules: the creature in the port', key: 'subsystems/cast-module-port-creature', indent: true, kind: 'more', sub: true },
+      { href: 'subsystems/cast-module-port-screen.html', text: 'Cast modules: fades and washes in the port', key: 'subsystems/cast-module-port-screen', indent: true, kind: 'more', sub: true },
+      { href: 'subsystems/cast-module-port-timing.html', text: 'Cast modules: measured arm timing', key: 'subsystems/cast-module-port-timing', indent: true, kind: 'more', sub: true },
       { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: image layout and tick', key: 'subsystems/cast-module-internals', indent: true, kind: 'ref' },
       { href: 'subsystems/cast-module-voice.html', text: 'Cast modules: the cast voice', key: 'subsystems/cast-module-voice', indent: true, kind: 'ref' },
       { href: 'subsystems/cast-module-routines.html', text: 'Cast modules: routine catalogue', key: 'subsystems/cast-module-routines', indent: true, kind: 'ref' },
       { href: 'subsystems/cast-module-case-notes.html', text: 'Cast modules: notes by topic', key: 'subsystems/cast-module-case-notes', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-rules.html', text: 'Cast modules: terms and shared rules', key: 'subsystems/cast-module-rules', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-summon-directors.html', text: 'Cast modules: how summon directors work', key: 'subsystems/cast-module-summon-directors', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: Gimard to Vera', key: 'subsystems/cast-module-notes', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-notes-gizam.html', text: 'Cast modules: Gizam to Viguro', key: 'subsystems/cast-module-notes-gizam', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-notes-swordie.html', text: 'Cast modules: Swordie to Nova', key: 'subsystems/cast-module-notes-swordie', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-evolved.html', text: 'Cast modules: Gola Gola to Barra', key: 'subsystems/cast-module-evolved', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: Kemaro to Gilium, flutes', key: 'subsystems/cast-module-notes-later', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: Juggernaut, Palma to Ozma', key: 'subsystems/cast-module-summons', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-enemy-casts.html', text: 'Cast modules: Earthquake to Bloody Horns', key: 'subsystems/cast-module-enemy-casts', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-enemy-casts-later.html', text: 'Cast modules: Fatal Decision to Death Game', key: 'subsystems/cast-module-enemy-casts-later', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-enemy-casts-last.html', text: 'Cast modules: Genocidal Cannon to Evil Seru Magic', key: 'subsystems/cast-module-enemy-casts-last', indent: true, kind: 'notes' },
-      { href: 'subsystems/cast-module-enemy-casts-other.html', text: 'Cast modules: Chaos Breath, Steal, Divide and others', key: 'subsystems/cast-module-enemy-casts-other', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-rules.html', text: 'Cast modules: spell by spell', key: 'subsystems/cast-module-rules', indent: true, kind: 'notes' },
+      { href: 'subsystems/cast-module-summon-directors.html', text: 'Cast modules: how summon directors work', key: 'subsystems/cast-module-summon-directors', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: Gimard to Vera', key: 'subsystems/cast-module-notes', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-notes-gizam.html', text: 'Cast modules: Gizam to Viguro', key: 'subsystems/cast-module-notes-gizam', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-notes-swordie.html', text: 'Cast modules: Swordie to Nova', key: 'subsystems/cast-module-notes-swordie', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-evolved.html', text: 'Cast modules: Gola Gola to Barra', key: 'subsystems/cast-module-evolved', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: Kemaro to Gilium, flutes', key: 'subsystems/cast-module-notes-later', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: Juggernaut, Palma to Ozma', key: 'subsystems/cast-module-summons', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-enemy-casts.html', text: 'Cast modules: Earthquake to Bloody Horns', key: 'subsystems/cast-module-enemy-casts', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-enemy-casts-later.html', text: 'Cast modules: Fatal Decision to Death Game', key: 'subsystems/cast-module-enemy-casts-later', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-enemy-casts-last.html', text: 'Cast modules: Genocidal Cannon to Evil Seru Magic', key: 'subsystems/cast-module-enemy-casts-last', indent: true, kind: 'notes', sub: true },
+      { href: 'subsystems/cast-module-enemy-casts-other.html', text: 'Cast modules: Chaos Breath, Steal, Divide and others', key: 'subsystems/cast-module-enemy-casts-other', indent: true, kind: 'notes', sub: true },
       { heading: 'Battle: on screen' },
       { href: 'subsystems/battle-frame.html', text: 'Battle frame, step by step', key: 'subsystems/battle-frame' },
       { href: 'subsystems/battle-stage-camera.html', text: 'Battle stage and camera', key: 'subsystems/battle-stage-camera' },
@@ -293,13 +293,13 @@ const NAV = [
       { href: 'subsystems/engine.html', text: 'The engine', key: 'subsystems/engine' },
       { href: 'subsystems/engine-runtime.html', text: 'Engine: how a tick runs', key: 'subsystems/engine-runtime', indent: true, kind: 'more' },
       { href: 'subsystems/engine-field-frame-cost.html', text: 'Engine: field frame cost', key: 'subsystems/engine-field-frame-cost', indent: true, kind: 'more' },
-      { href: 'subsystems/engine-derived-frame-cost.html', text: 'Engine: derived cost model', key: 'subsystems/engine-derived-frame-cost', indent: true, kind: 'ref' },
-      { href: 'subsystems/engine-frame-cost-terms.html', text: 'Engine: interrupts, overworld and accuracy', key: 'subsystems/engine-frame-cost-terms', indent: true, kind: 'ref' },
+      { href: 'subsystems/engine-derived-frame-cost.html', text: 'Engine: derived cost model', key: 'subsystems/engine-derived-frame-cost', indent: true, kind: 'ref', sub: true },
+      { href: 'subsystems/engine-frame-cost-terms.html', text: 'Engine: interrupts, overworld and accuracy', key: 'subsystems/engine-frame-cost-terms', indent: true, kind: 'ref', sub: true },
       { href: 'subsystems/engine-internals.html', text: 'Engine: crates and layering', key: 'subsystems/engine-internals', indent: true, kind: 'more' },
-      { href: 'subsystems/engine-knobs.html', text: 'Engine: settings reference', key: 'subsystems/engine-knobs', indent: true, kind: 'ref' },
-      { href: 'subsystems/engine-frame-pacing.html', text: 'Engine: frame-pacing settings', key: 'subsystems/engine-frame-pacing', indent: true, kind: 'ref' },
       { href: 'subsystems/engine-view-window.html', text: 'Engine: drawn area and camera', key: 'subsystems/engine-view-window', indent: true, kind: 'more' },
       { href: 'subsystems/engine-scene-picker.html', text: 'Engine: scene picker', key: 'subsystems/engine-scene-picker', indent: true, kind: 'more' },
+      { href: 'subsystems/engine-knobs.html', text: 'Engine: settings reference', key: 'subsystems/engine-knobs', indent: true, kind: 'ref' },
+      { href: 'subsystems/engine-frame-pacing.html', text: 'Engine: frame-pacing settings', key: 'subsystems/engine-frame-pacing', indent: true, kind: 'ref', sub: true },
       { href: 'subsystems/renderer-port.html', text: 'Port renderer (wgpu)', key: 'subsystems/renderer-port' },
       { href: 'subsystems/renderer-port-case-notes.html', text: 'Port renderer: pixel rules and cases', key: 'subsystems/renderer-port-case-notes', indent: true, kind: 'notes' },
       { href: 'subsystems/browser-host.html', text: 'Browser host', key: 'subsystems/browser-host' },
@@ -406,15 +406,15 @@ const NAV = [
       { heading: "The port's own formats" },
       { href: 'formats/expansion-pack.html', text: 'Expansion pack format', key: 'formats/expansion-pack' },
       { href: 'formats/expansion-pack-battle.html', text: 'Packs: battles and progression', key: 'formats/expansion-pack-battle', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-boss-scripts.html', text: 'Packs: boss scripts', key: 'formats/expansion-pack-boss-scripts', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-boss-scripts.html', text: 'Packs: boss scripts', key: 'formats/expansion-pack-boss-scripts', indent: true, kind: 'more', sub: true },
       { href: 'formats/expansion-pack-quests.html', text: 'Packs: quests and dialogue', key: 'formats/expansion-pack-quests', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-cutscenes.html', text: 'Packs: cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-maps.html', text: 'Packs: maps', key: 'formats/expansion-pack-maps', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-map-objects.html', text: 'Packs: NPCs and props', key: 'formats/expansion-pack-map-objects', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-map-running.html', text: 'Packs: checking and running a map', key: 'formats/expansion-pack-map-running', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-map-dressing.html', text: 'Packs: map dressing', key: 'formats/expansion-pack-map-dressing', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-map-atmosphere.html', text: 'Packs: light, motion and air', key: 'formats/expansion-pack-map-atmosphere', indent: true, kind: 'more' },
-      { href: 'formats/expansion-pack-map-terrain.html', text: 'Packs: map terrain', key: 'formats/expansion-pack-map-terrain', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-map-objects.html', text: 'Packs: NPCs and props', key: 'formats/expansion-pack-map-objects', indent: true, kind: 'more', sub: true },
+      { href: 'formats/expansion-pack-map-running.html', text: 'Packs: checking and running a map', key: 'formats/expansion-pack-map-running', indent: true, kind: 'more', sub: true },
+      { href: 'formats/expansion-pack-map-dressing.html', text: 'Packs: map dressing', key: 'formats/expansion-pack-map-dressing', indent: true, kind: 'more', sub: true },
+      { href: 'formats/expansion-pack-map-atmosphere.html', text: 'Packs: light, motion and air', key: 'formats/expansion-pack-map-atmosphere', indent: true, kind: 'more', sub: true },
+      { href: 'formats/expansion-pack-map-terrain.html', text: 'Packs: map terrain', key: 'formats/expansion-pack-map-terrain', indent: true, kind: 'more', sub: true },
       { href: 'formats/expansion-pack-items.html', text: 'Packs: items and shops', key: 'formats/expansion-pack-items', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-arts.html', text: 'Packs: arts and Seru', key: 'formats/expansion-pack-arts', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-audio.html', text: 'Packs: audio', key: 'formats/expansion-pack-audio', indent: true, kind: 'more' },
@@ -724,7 +724,8 @@ function buildSidebar(active, depth, zone) {
        the next heading sit in one .sidebar-group, so CSS can draw the group
        as a tree branch (guide rail down the left of its items). */
     let parent = nav;
-    /* The companions of the last unindented row: { row, item, list } */
+    /* The companions of the last unindented row: { row, item, list }, with the
+       last companion (`last`) and the list folded under it (`sub`). */
     let family = null;
     for (const item of section.items) {
       if (!item.indent) family = null;
@@ -751,7 +752,7 @@ function buildSidebar(active, depth, zone) {
       if (item.indent) a.classList.add('nav-child');
       if (item.kind && family) {
         if (!family.list) openFamily(family, section, active);
-        if (family.kind !== item.kind) {
+        if (!item.sub && family.kind !== item.kind) {
           const k = document.createElement('div');
           k.className = 'nav-kind';
           k.textContent = KIND_TITLES[item.kind];
@@ -762,7 +763,19 @@ function buildSidebar(active, depth, zone) {
            label everywhere it stands alone (search, prev / next, breadcrumb). */
         const own = shortLabel(item);
         a.textContent = own.charAt(0).toUpperCase() + own.slice(1);
-        family.list.appendChild(a);
+        if (item.sub) {
+          /* One level deeper: folded under the companion it details. */
+          if (!family.sub) {
+            const subs = subsOf(section.items, family.last.item.key);
+            const inside = family.last.item.key === active || subs.some(k => k.key === active);
+            family.sub = foldUnder(family.last.row, subs.length, family.last.item.text, inside);
+          }
+          family.sub.appendChild(a);
+        } else {
+          family.list.appendChild(a);
+          family.last = { row: a, item };
+          family.sub = null;
+        }
       } else {
         parent.appendChild(a);
       }
@@ -816,33 +829,52 @@ function familyOf(items, key) {
   return { parent: items[head], kids };
 }
 
+/* A list folded behind a button on `row`: the button shows how many pages it
+   holds and opens it. Returns the list, which sits right after the row. */
+function foldUnder(row, count, label, open) {
+  const wrap = document.createElement('div');
+  wrap.className = 'nav-row';
+  row.replaceWith(wrap);
+  wrap.appendChild(row);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'nav-more';
+  btn.setAttribute('aria-label', count + ' more pages: ' + label);
+  const list = document.createElement('div');
+  list.className = 'nav-kids';
+  const set = (on) => {
+    list.hidden = !on;
+    btn.setAttribute('aria-expanded', String(on));
+    btn.textContent = on ? '\u2212' : '+' + count;
+  };
+  set(open);
+  btn.addEventListener('click', () => set(list.hidden));
+  wrap.appendChild(btn);
+  wrap.after(list);
+  return list;
+}
+
+/* The `sub` rows that hang off a companion: the rows right after it. */
+function subsOf(items, key) {
+  const out = [];
+  for (let i = items.findIndex(x => x.key === key) + 1; i < items.length && items[i].sub; i++) out.push(items[i]);
+  return out;
+}
+
+/* The companion a `sub` row hangs off; the row itself for any other. */
+function hubOf(items, item) {
+  let i = items.indexOf(item);
+  while (items[i].sub) i--;
+  return items[i];
+}
+
 /* Fold a parent's companions behind a button on its row. Nearly half the
    subsystem rows are companions, and with all of them listed a newcomer could
    not see the subjects. Open when the reader is on one of the pages. */
 function openFamily(family, section, active) {
   const fam = familyOf(section.items, family.item.key);
   const open = family.item.key === active || fam.kids.some(k => k.key === active);
-  const row = document.createElement('div');
-  row.className = 'nav-row';
-  family.row.replaceWith(row);
-  row.appendChild(family.row);
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'nav-more';
-  btn.textContent = '+' + fam.kids.length;
-  btn.setAttribute('aria-label', fam.kids.length + ' more pages: ' + family.item.text);
-  const list = document.createElement('div');
-  list.className = 'nav-kids';
-  const set = (on) => {
-    list.hidden = !on;
-    btn.setAttribute('aria-expanded', String(on));
-    btn.textContent = on ? '\u2212' : '+' + fam.kids.length;
-  };
-  set(open);
-  btn.addEventListener('click', () => set(list.hidden));
-  row.appendChild(btn);
-  row.after(list);
-  family.list = list;
+  family.list = foldUnder(family.row, fam.kids.length, family.item.text, open);
 }
 
 /* ---------- Series box ----------
@@ -856,34 +888,58 @@ function buildSeriesBox(active, depth) {
   const fam = section && familyOf(section.items, active);
   if (!header || !fam) return;
   const main = fam.parent.key === active;
-  const box = document.createElement('nav');
+  let box = document.createElement('nav');
   box.className = 'series-box';
   box.setAttribute('aria-label', 'Pages on this subject');
   const link = (item) => {
     if (item.key === active) {
       const b = document.createElement('strong');
       b.setAttribute('aria-current', 'page');
-      b.textContent = short(item);
+      b.textContent = item === group ? 'overview' : short(item);
       return b;
     }
     const a = document.createElement('a');
     a.href = resolveHref(item.href, depth);
-    a.textContent = short(item);
+    a.textContent = item === group ? 'overview' : short(item);
     return a;
   };
   /* Inside the box the subject is already named, so the prefix goes. */
   const short = (item) => (item === fam.parent ? item.text : shortLabel(item));
-  const line = (title, items) => {
+  let group = null; /* the companion whose group of pages has a line of its own */
+  const line = (title, items, counts) => {
     if (!items.length) return;
     const dt = document.createElement('dt');
     dt.textContent = title;
     const dd = document.createElement('dd');
-    items.forEach((item) => dd.appendChild(link(item)));
+    items.forEach((item) => {
+      const el = link(item);
+      const subs = counts ? subsOf(section.items, item.key).length : 0;
+      if (subs) {
+        const n = document.createElement('span');
+        n.className = 'series-count';
+        n.textContent = ' +' + subs;
+        n.title = subs + ' more pages under this one';
+        const pair = document.createElement('span');
+        pair.append(el, n);
+        dd.appendChild(pair);
+      } else dd.appendChild(el);
+    });
     list.append(dt, dd);
   };
   const list = document.createElement('dl');
-  if (!main) line('Start with', [fam.parent]);
-  for (const kind of Object.keys(KIND_TITLES)) line(KIND_TITLES[kind], fam.kids.filter(k => k.kind === kind));
+  if (!main) {
+    line('Start with', [fam.parent]);
+    /* The group the page is in, if it hangs off a companion or has pages of
+       its own under it; the other groups show as their first page and a count. */
+    const hub = hubOf(section.items, fam.kids.find(k => k.key === active));
+    const subs = subsOf(section.items, hub.key);
+    if (subs.length) {
+      const name = short(hub);
+      group = hub;
+      line(name.charAt(0).toUpperCase() + name.slice(1), [hub, ...subs]);
+    }
+  }
+  for (const kind of Object.keys(KIND_TITLES)) line(KIND_TITLES[kind], fam.kids.filter(k => k.kind === kind && !k.sub && k !== group), true);
   if (main) {
     const p = document.createElement('p');
     p.className = 'series-title';
@@ -891,8 +947,23 @@ function buildSeriesBox(active, depth) {
     box.appendChild(p);
   }
   box.appendChild(list);
-  if (main) content.appendChild(box);
-  else header.after(box);
+  if (main) {
+    content.appendChild(box);
+    return;
+  }
+  /* A long list closes on a phone, where it would push the page off the first
+     screen; it is open from the width at which its lines run side by side. */
+  if (fam.kids.length > 6) {
+    const fold = document.createElement('details');
+    fold.className = 'series-box';
+    fold.open = window.matchMedia('(min-width: 701px)').matches;
+    const summary = document.createElement('summary');
+    summary.textContent = 'More pages on this subject: ' + fam.parent.text;
+    box.classList.remove('series-box');
+    fold.append(summary, box);
+    box = fold;
+  }
+  header.after(box);
 }
 
 /* ---------- Breadcrumb ----------

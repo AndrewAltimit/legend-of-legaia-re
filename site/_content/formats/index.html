@@ -89,442 +89,257 @@
 <section class="doc-section" id="disc-layer">
   <h2>Disc and archive</h2>
   <p>The sector layout, the archive that holds nearly all data, the text file that names its entries, and the unused slots. The <a href="../disc-map.html">disc map</a> draws every file and every <code>PROT.DAT</code> entry as nested boxes sized by sector count, each linked to its page here.</p>
-  <div class="card-grid">
-    <a class="card" id="disc" href="disc.html">
-      <div class="card-title"><span>PSX disc geometry</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How a PlayStation CD is laid out: 2352-byte Mode2 sectors carrying 2048 bytes of file content, with an ISO9660 filesystem on top. The <code>iso</code> crate hides the sector layer and returns clean user data.</div>
-    </a>
-    <a class="card" id="prot" href="prot.html">
-      <div class="card-title"><span>PROT.DAT TOC</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The disc's single asset archive - 1233 numbered entries holding nearly every texture, model, script, sound bank and code overlay - and the table of contents that indexes it. An entry's size is the gap to the next entry.</div>
-    </a>
-    <a class="card" id="cdname" href="cdname.html">
-      <div class="card-title"><span>CDNAME.TXT name map</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">A developer-left text file naming archive entries with <code>#define name N</code> lines; each define marks a block start and names inherit forward. The numbers are raw TOC indices, two above the extraction numbering.</div>
-    </a>
-    <a class="card" href="dmy.html">
-      <div class="card-title"><span>DMY.DAT (dev fixtures)</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The archive's sibling file: a memory-bus test pattern plus paired random blobs, shipped on the retail disc but never loaded. The patcher uses it as an annex for oversized replacement assets.</div>
-    </a>
-    <a class="card" href="pochi.html">
-      <div class="card-title"><span>Pochi-filler placeholder slots</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Unused placeholder entries padded with the ASCII word "pochi": each one 2048-byte sector of fill with no asset.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="disc"><a href="disc.html">PSX disc geometry</a> <span class="tag tag-done">Confirmed</span><p>How a PlayStation CD is laid out: 2352-byte Mode2 sectors carrying 2048 bytes of file content, with an ISO9660 filesystem on top. The <code>iso</code> crate hides the sector layer and returns clean user data.</p>
+    </li>
+    <li id="prot"><a href="prot.html">PROT.DAT TOC</a> <span class="tag tag-done">Confirmed</span><p>The disc's single asset archive - 1233 numbered entries holding nearly every texture, model, script, sound bank and code overlay - and the table of contents that indexes it. An entry's size is the gap to the next entry.</p>
+    </li>
+    <li id="cdname"><a href="cdname.html">CDNAME.TXT name map</a> <span class="tag tag-done">Confirmed</span><p>A developer-left text file naming archive entries with <code>#define name N</code> lines; each define marks a block start and names inherit forward. The numbers are raw TOC indices, two above the extraction numbering.</p>
+    </li>
+    <li><a href="dmy.html">DMY.DAT (dev fixtures)</a> <span class="tag tag-done">Confirmed</span><p>The archive's sibling file: a memory-bus test pattern plus paired random blobs, shipped on the retail disc but never loaded. The patcher uses it as an annex for oversized replacement assets.</p>
+    </li>
+    <li><a href="pochi.html">Pochi-filler placeholder slots</a> <span class="tag tag-done">Confirmed</span><p>Unused placeholder entries padded with the ASCII word "pochi": each one 2048-byte sector of fill with no asset.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="compression-dispatch">
   <h2>Compression and dispatch</h2>
   <p>How archive bytes become usable assets: the compression scheme, the chunk stream an entry decompresses to, the type-byte dispatcher that routes each chunk, and the pack layout that stores several assets in one block, with its two readers.</p>
-  <div class="card-grid">
-    <a class="card" id="lzs" href="lzs.html">
-      <div class="card-title"><span>Legaia LZS</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The dictionary compression around most bulk assets - a custom LZSS variant with a 4096-byte zero-initialised ring buffer. Random input decodes without error, so the output has to be checked for a known magic number.</div>
-    </a>
-    <a class="card" href="data-field.html">
-      <div class="card-title"><span>DATA_FIELD streaming</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The typed-chunk multi-asset container: a chain of <code>(type &lt;&lt; 24) | size</code> headers each followed by raw, uncompressed data, ended by a zero-size header. Carries the battle-form character / effect run and a family of scene bundles.</div>
-    </a>
-    <a class="card" id="asset-type" href="asset-type.html">
-      <div class="card-title"><span>Asset type dispatcher</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How the game knows what a loaded blob is: an 8-bit type byte (0=TIM, 2=TMD, 4=MES, 5=MOVE, 6=ANM, 7=VDF, 8=SIN, 9=TMD2, B=MOVE2 - the clips ride MOVE, the "ANM" slot holds a CLUT-walk table) routes it to a handler and decides LZS-vs-raw. The type names come from the developers' own error strings.</div>
-    </a>
-    <a class="card" href="asset-descriptor.html">
-      <div class="card-title"><span>Asset descriptor format</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The <code>(type_byte &lt;&lt; 24) | size</code> calling convention the dispatcher takes, and the descriptor-pair walker that only runtime overlays call.</div>
-    </a>
-    <a class="card" id="pack" href="pack.html">
-      <div class="card-title"><span>Pack format</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The simplest multi-asset bundle: <code>u32 count</code> + <code>u32 word_offsets[count]</code>, then assets back-to-back. Used inside DATA_FIELD streaming chunks.</div>
-    </a>
-    <a class="card" id="tim-pack" href="tim-pack.html">
-      <div class="card-title"><span>Standalone TIM-pack</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">A near-identical multi-texture bundle in some standalone PROT entries with different header math (<code>byte_offset = word_index*4 + 4</code>). Includes the boot-UI bundle at the head of the archive.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="lzs"><a href="lzs.html">Legaia LZS</a> <span class="tag tag-done">Confirmed</span><p>The dictionary compression around most bulk assets - a custom LZSS variant with a 4096-byte zero-initialised ring buffer. Random input decodes without error, so the output has to be checked for a known magic number.</p>
+    </li>
+    <li><a href="data-field.html">DATA_FIELD streaming</a> <span class="tag tag-done">Confirmed</span><p>The typed-chunk multi-asset container: a chain of <code>(type &lt;&lt; 24) | size</code> headers each followed by raw, uncompressed data, ended by a zero-size header. Carries the battle-form character / effect run and a family of scene bundles.</p>
+    </li>
+    <li id="asset-type"><a href="asset-type.html">Asset type dispatcher</a> <span class="tag tag-done">Confirmed</span><p>How the game knows what a loaded blob is: an 8-bit type byte (0=TIM, 2=TMD, 4=MES, 5=MOVE, 6=ANM, 7=VDF, 8=SIN, 9=TMD2, B=MOVE2 - the clips ride MOVE, the "ANM" slot holds a CLUT-walk table) routes it to a handler and decides LZS-vs-raw. The type names come from the developers' own error strings.</p>
+    </li>
+    <li><a href="asset-descriptor.html">Asset descriptor format</a> <span class="tag tag-done">Confirmed</span><p>The table of contents of a compressed scene bundle: a count, then one <code>(type_size, data_offset)</code> pair per asset. The game walks it when it loads a town or a dungeon.</p>
+    </li>
+    <li id="pack"><a href="pack.html">Pack format</a> <span class="tag tag-done">Confirmed</span><p>The simplest multi-asset bundle: <code>u32 count</code> + <code>u32 word_offsets[count]</code>, then assets back-to-back. Used inside DATA_FIELD streaming chunks.</p>
+      <ul>
+        <li id="tim-pack"><a href="tim-pack.html">TIM-pack reader</a> <span class="subject-kind">In depth</span> The same pack read together with its 4-byte chunk header: each scene's bundle of textures, and the boot UI sheets at the start of the archive.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="streaming-scene">
   <h2>Scene and battle bundles</h2>
   <p>What a scene or a battle loads as a unit - room geometry, textures, scripts and audio together - plus the records that drive encounters, scene transitions and movies, and the battle side-band slots streamed beside them.</p>
-  <div class="card-grid">
-    <a class="card" href="scene-bundles.html">
-      <div class="card-title"><span>Scene bundles</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The family of per-scene container shapes, each read off its retail walker: battle backdrops, BGM streams, town asset tables, move-VM stager scripts.</div>
-    </a>
-    <a class="card" href="field-map.html">
-      <div class="card-title"><span>Per-scene field map</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Slot 0 of every scene block, <code>0x12000</code> bytes: object descriptors, the collision and floor grid, the per-tile object map and the trigger block.</div>
-    </a>
-    <a class="card" href="scene-v12-table.html">
-      <div class="card-title"><span>scene_v12_table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Per-scene <code>.PCH</code> walk-on trigger sidecar: a four-kind sub-table directory plus inline 4-byte trigger records, one sector in each of the 97 scenes. The stager prescript is the next PROT entry.</div>
-    </a>
-    <a class="card" href="encounter.html">
-      <div class="card-title"><span>Encounter record</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Which monsters you can meet where: three header bytes, a count, and up to four monster ids, armed on a field actor and copied into the battle loader's formation cell.</div>
-    </a>
-    <a class="card" href="camera-regions.html">
-      <div class="card-title"><span>Camera regions</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How the camera looks at each part of a town or dungeon: 18-byte records with a tile box, a mode and the angles, distance and zoom, plus the window that limits how much floor is drawn.</div>
-    </a>
-    <a class="card" href="man-relocation.html">
-      <div class="card-title"><span>MAN relocation</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How to safely resize a record inside a scene's script bundle: fix the partition tables, the section-0 offset, intra-record jump deltas and the external descriptor size. Powers the door randomizer and translation packs.</div>
-    </a>
-    <a class="card" href="world-map-overlay.html">
-      <div class="card-title"><span>World-map slot-4 records</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Slot 4 of each kingdom bundle: the world-map scene's ANM animation bank, the same clip container every field scene carries. Not a mesh library and not the continent terrain.</div>
-    </a>
-    <a class="card" href="world-map-overlay-draw.html">
-      <span class="card-kicker">Companion to Slot-4 records</span>
-      <div class="card-title"><span>World-map animation: from the bank to the screen</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Where the slot-4 bank is loaded, how an actor picks a clip, and the primitive dispatcher and model table that draw it.</div>
-    </a>
-    <a class="card" href="str-fmv-table.html">
-      <div class="card-title"><span>STR FMV table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How the game finds its movies: a 23-slot dispatch table in the cutscene overlay, nine retail slots covering every movie on the disc; per-scene triggers are literal operands in the scene scripts.</div>
-    </a>
-    <a class="card" href="effect.html">
-      <div class="card-title"><span>Effect bundles</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Battle hit sparks and spell flashes: the runtime <code>efect.dat</code> 2-pack (extraction 0873) - a sprite atlas, frame-animation batches and spawn scripts indexed by effect id.</div>
-    </a>
-    <a class="card" href="effect-textures.html">
-      <span class="card-kicker">Companion to Effect bundles</span>
-      <div class="card-title"><span>Battle effects: textures, numerals and models</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Where effect pixels come from, the damage numeral sheet, the effect model library, and the mesh pack 0x02018B0C.</div>
-    </a>
-    <a class="card" href="summon-readef.html">
-      <div class="card-title"><span>summon.dat / readef.DAT</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Battle side-band streaming slots (extraction 893 / 894), <code>0x10800</code> bytes each: per-special-attack palettes, texture pages, summon-creature actor records and the player art-animation "ME" archives.</div>
-    </a>
-    <a class="card" href="summon-readef-playback.html">
-      <span class="card-kicker">Companion to summon.dat / readef.DAT</span>
-      <div class="card-title"><span>Summon and art files: streaming and playback</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Who requests a slot during a battle, how a summoned creature is animated, the archives of the arts, and the groups of the enemies.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="scene-bundles.html">Scene bundles</a> <span class="tag tag-done">Confirmed</span><p>The entries of the archive that make up one place: the table of a town's assets, a battle backdrop, a music track, and the scripts that run at the entrance.</p>
+    </li>
+    <li><a href="field-map.html">Per-scene field map</a> <span class="tag tag-done">Confirmed</span><p>Slot 0 of every scene block, <code>0x12000</code> bytes: object descriptors, the collision and floor grid, the per-tile object map and the trigger block.</p>
+    </li>
+    <li><a href="scene-v12-table.html">scene_v12_table</a> <span class="tag tag-done">Confirmed</span><p>Per-scene <code>.PCH</code> walk-on trigger sidecar: a four-kind sub-table directory plus inline 4-byte trigger records, one sector in each of the 97 scenes. The stager prescript is the next PROT entry.</p>
+    </li>
+    <li><a href="encounter.html">Encounter record</a> <span class="tag tag-done">Confirmed</span><p>Which monsters you can meet where: three header bytes, a count, and up to four monster ids, armed on a field actor and copied into the battle loader's formation cell.</p>
+      <ul>
+        <li><a href="battle-id-expander.html">Battle-id expander</a> <span class="subject-kind">Case notes</span> A second way to choose the enemies of a fight, from one number, which no retail fight is known to use.</li>
+      </ul>
+    </li>
+    <li><a href="camera-regions.html">Camera regions</a> <span class="tag tag-done">Confirmed</span><p>How the camera looks at each part of a town or dungeon: 18-byte records with a tile box, a mode and the angles, distance and zoom, plus the window that limits how much floor is drawn.</p>
+    </li>
+    <li><a href="man-relocation.html">MAN relocation</a> <span class="tag tag-done">Confirmed</span><p>How to safely resize a record inside a scene's script bundle: fix the partition tables, the section-0 offset, intra-record jump deltas and the external descriptor size. Powers the door randomizer and translation packs.</p>
+    </li>
+    <li><a href="world-map-overlay.html">World-map slot-4 records</a> <span class="tag tag-done">Confirmed</span><p>Slot 4 of each kingdom bundle: the world-map scene's ANM animation bank, the same clip container every field scene carries. Not a mesh library and not the continent terrain.</p>
+      <ul>
+        <li><a href="world-map-overlay-draw.html">From the bank to the screen</a> <span class="subject-kind">In depth</span> Where the slot-4 bank is loaded, how an actor picks a clip, and the primitive dispatcher and model table that draw it.</li>
+      </ul>
+    </li>
+    <li><a href="str-fmv-table.html">STR FMV table</a> <span class="tag tag-done">Confirmed</span><p>How the game finds its movies: a 23-slot dispatch table in the cutscene overlay, nine retail slots covering every movie on the disc; per-scene triggers are literal operands in the scene scripts.</p>
+    </li>
+    <li><a href="effect.html">Effect bundles</a> <span class="tag tag-done">Confirmed</span><p>Battle hit sparks and spell flashes: the runtime <code>efect.dat</code> 2-pack (extraction 0873) - a sprite atlas, frame-animation batches and spawn scripts indexed by effect id.</p>
+      <ul>
+        <li><a href="effect-textures.html">Textures, numerals and models</a> <span class="subject-kind">In depth</span> Where effect pixels come from, the damage numeral sheet, the effect model library, and the mesh pack 0x02018B0C.</li>
+      </ul>
+    </li>
+    <li><a href="summon-readef.html">summon.dat / readef.DAT</a> <span class="tag tag-done">Confirmed</span><p>Battle side-band streaming slots (extraction 893 / 894), <code>0x10800</code> bytes each: per-special-attack palettes, texture pages, summon-creature actor records and the player art-animation "ME" archives.</p>
+      <ul>
+        <li><a href="summon-readef-playback.html">Streaming and playback</a> <span class="subject-kind">In depth</span> Who requests a slot during a battle, how a summoned creature is animated, the archives of the arts, and the groups of the enemies.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="graphics">
   <h2>Textures and models</h2>
   <p>What a single texture or mesh looks like once unpacked, and the palette and picture formats that ride beside them.</p>
-  <div class="card-grid">
-    <a class="card" id="tim" href="tim.html">
-      <div class="card-title"><span>PSX TIM</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The PlayStation's standard texture format. 4 / 8 / 15 bpp; palettes (CLUTs) scatter across PROT entries. <code>crates/tim</code> exports to PNG and encodes PNG back to TIM.</div>
-    </a>
-    <a class="card" id="tmd" href="tmd.html">
-      <div class="card-title"><span>Legaia TMD</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The 3D mesh format - a custom variant of stock PSX TMD, magic <code>0x80000002</code>: primitives batched behind an 8-byte group header, with a 6-row shape table setting each record's layout. Most rows carry baked colour; the lit rows shade through the GTE light.</div>
-    </a>
-    <a class="card" href="npc-palette.html">
-      <div class="card-title"><span>Row-479 NPC CLUTs</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">NPC colour palettes: plain PSX TIMs in scene PROT entries whose palette block targets framebuffer row 479. Uploaded with merge-zeros semantics so several scene TIMs share the row.</div>
-    </a>
-    <a class="card" href="save-icon.html">
-      <div class="card-title"><span>Save-slot portrait sheet</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Sixteen 16x16 tiles in one 256x16 strip in the menu overlay, one 16-colour palette per tile. Tile N is the memory-card icon for save N+1.</div>
-    </a>
-    <a class="card" href="ringside-still.html">
-      <div class="card-title"><span>Headerless 16bpp stills</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Two entries that hold a raw BGR555 picture with no header. The 320 &times; 256 rectangle is set by constants in the routine that uploads them, and the party leader's HP selects which of the two is loaded.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="tim"><a href="tim.html">PSX TIM</a> <span class="tag tag-done">Confirmed</span><p>The PlayStation's standard texture format. 4 / 8 / 15 bpp; palettes (CLUTs) scatter across PROT entries. <code>crates/tim</code> exports to PNG and encodes PNG back to TIM.</p>
+    </li>
+    <li id="tmd"><a href="tmd.html">Legaia TMD</a> <span class="tag tag-done">Confirmed</span><p>The 3D mesh format - a custom variant of stock PSX TMD, magic <code>0x80000002</code>: primitives batched behind an 8-byte group header, with a 6-row shape table setting each record's layout. Most rows carry baked colour; the lit rows shade through the GTE light.</p>
+    </li>
+    <li><a href="npc-palette.html">Row-479 NPC CLUTs</a> <span class="tag tag-done">Confirmed</span><p>NPC colour palettes: plain PSX TIMs in scene PROT entries whose palette block targets framebuffer row 479. Uploaded with merge-zeros semantics so several scene TIMs share the row.</p>
+    </li>
+    <li><a href="save-icon.html">Save-slot portrait sheet</a> <span class="tag tag-done">Confirmed</span><p>Sixteen 16x16 tiles in one 256x16 strip in the menu overlay, one 16-colour palette per tile. Tile N is the memory-card icon for save N+1.</p>
+    </li>
+    <li><a href="ringside-still.html">Headerless 16bpp stills</a> <span class="tag tag-done">Confirmed</span><p>Two entries that hold a raw BGR555 picture with no header. The 320 &times; 256 rectangle is set by constants in the routine that uploads them, and the party leader's HP selects which of the two is loaded.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="characters-animation">
   <h2>Characters and animation</h2>
   <p>How the party and the monsters are built and moved: the character meshes, the per-character battle files, the animation clip banks, and the art records that drive a Tactical Art.</p>
-  <div class="card-grid">
-    <a class="card" id="character-mesh" href="character-mesh.html">
-      <div class="card-title"><span>Player-character meshes</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Where Vahn, Noa and Gala's models live. The field form is one pack (PROT 0874); the battle form is assembled per character from the equipment slots of the player battle files.</div>
-    </a>
-    <a class="card" href="character-mesh-battle.html">
-      <span class="card-kicker">Companion to Player-character meshes</span>
-      <div class="card-title"><span>Character meshes: battle form</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">How five equipment sections become one battle model: joining the parts, posing them, and moving textures and palette to the party slot. Also the Baka Fighter copies.</div>
-    </a>
-    <a class="card" href="battle-data-pack.html">
-      <div class="card-title"><span>Player battle files</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The per-character battle files <code>data\battle\PLAYER1..4</code>: an LZS animation record, a descriptor table keyed by equipment item, and one mesh + texture slot per item.</div>
-    </a>
-    <a class="card" href="battle-data-pack-animations.html">
-      <span class="card-kicker">Companion to Player battle files</span>
-      <div class="card-title"><span>Player battle files: battle animations</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The animation record inside each player file: action entries, the runtime action table, swing records, the art-animation bank, and the facial and equipment-variant tracks.</div>
-    </a>
-    <a class="card" href="battle-data-pack-faces.html">
-      <span class="card-kicker">Companion to Player battle files</span>
-      <div class="card-title"><span>Player battle files: faces and part swaps</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The eye and mouth tracks of a battle animation, and the track that swaps a weapon part for its second version.</div>
-    </a>
-    <a class="card" href="battle-data-pack-textures.html">
-      <span class="card-kicker">Companion to Player battle files</span>
-      <div class="card-title"><span>Player battle files: textures</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Which rectangle of video memory each texture block fills, the check against captured video memory, and how to replace a block.</div>
-    </a>
-    <a class="card" href="battle-data-pack-items.html">
-      <span class="card-kicker">Companion to Player battle files</span>
-      <div class="card-title"><span>Player battle files: cutting out an item</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Separating a weapon or a helmet from the body part that wears it, and giving a weapon to another character.</div>
-    </a>
-    <a class="card" id="anm" href="anm.html">
-      <div class="card-title"><span>ANM animation</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The animation container for party, NPCs and props: a frame-by-bone grid of 8-byte entries, each a packed translation and rotation that poses one mesh object directly. Rides asset type 5 (MOVE) despite the name.</div>
-    </a>
-    <a class="card" id="mdt" href="mdt.html">
-      <div class="card-title"><span>MDT - move tables</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The per-scene <code>MOVE</code> buffer the script VM's <code>0x22 EXEC_MOVE</code> plays from - in content, the scene's ANM clip bank. It is loaded per scene from a CDNAME slot.</div>
-    </a>
-    <a class="card" id="monster-animation" href="monster-animation.html">
-      <div class="card-title"><span>Monster animation</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Enemy battle animation inside the monster archive (extraction 0867): per-action rigid-transform keyframes, one part per TMD object. Action 0 is the idle loop; the entry's first byte is an action tag, not an index.</div>
-    </a>
-    <a class="card" href="monster-animation-playback.html">
-      <span class="card-kicker">Companion to Monster animation</span>
-      <div class="card-title"><span>Monster animation: playback</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Which clip an action takes, how the clock becomes a pose between two frames, how a clip ends, and how the port plays it.</div>
-    </a>
-    <a class="card" id="art-data" href="art-data.html">
-      <div class="card-title"><span>Art data - Tactical Arts records</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Per-character Tactical Art records (in each player battle file): command sequence, power bytes, hit-cue timing, impact-effect class. The menu's arrows are a separate table in the executable.</div>
-    </a>
-    <a class="card" href="art-data-cues.html">
-      <span class="card-kicker">Companion to Tactical Arts records</span>
-      <div class="card-title"><span>Tactical Arts: hit effects during play</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The list of sparks, numbers and flashes in an art record, and the routines and tables that play it.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="character-mesh"><a href="character-mesh.html">Player-character meshes</a> <span class="tag tag-done">Confirmed</span><p>Where the models of Vahn, Noa and Gala are. The field form is one pack (PROT <code>0874</code>); the battle form is put together from the equipment slots of the player battle files.</p>
+      <ul>
+        <li><a href="character-mesh-battle.html">Battle form</a> <span class="subject-kind">In depth</span> How five equipment sections become one battle model: joining the parts, posing them, and moving textures and palette to the party slot. Also the Baka Fighter copies.</li>
+      </ul>
+    </li>
+    <li><a href="battle-data-pack.html">Player battle files</a> <span class="tag tag-done">Confirmed</span><p>The per-character battle files <code>data\battle\PLAYER1..4</code>: an LZS animation record, a descriptor table keyed by equipment item, and one mesh + texture slot per item.</p>
+      <ul>
+        <li><a href="battle-data-pack-animations.html">Animations</a> <span class="subject-kind">In depth</span> The animation record inside each player file: action entries, the runtime action table, swing records, the art-animation bank, and the facial and equipment-variant tracks.</li>
+        <li><a href="battle-data-pack-faces.html">Faces and part swaps</a> <span class="subject-kind">In depth</span> The eye and mouth tracks of a battle animation, and the track that swaps a weapon part for its second version.</li>
+        <li><a href="battle-data-pack-textures.html">Textures</a> <span class="subject-kind">In depth</span> Which rectangle of video memory each texture block fills, the check against captured video memory, and how to replace a block.</li>
+        <li><a href="battle-data-pack-items.html">Cutting out an item</a> <span class="subject-kind">In depth</span> Separating a weapon or a helmet from the body part that wears it, and giving a weapon to another character.</li>
+      </ul>
+    </li>
+    <li id="anm"><a href="anm.html">ANM animation</a> <span class="tag tag-done">Confirmed</span><p>The animation container for party, NPCs and props: a frame-by-bone grid of 8-byte entries, each a packed translation and rotation that poses one mesh object directly. Rides asset type 5 (MOVE) despite the name.</p>
+    </li>
+    <li id="mdt"><a href="mdt.html">MDT - move tables</a> <span class="tag tag-done">Confirmed</span><p>The per-scene <code>MOVE</code> buffer the script VM's <code>0x22 EXEC_MOVE</code> plays from - in content, the scene's ANM clip bank. It is loaded per scene from a CDNAME slot.</p>
+    </li>
+    <li id="monster-animation"><a href="monster-animation.html">Monster animation</a> <span class="tag tag-done">Confirmed</span><p>Enemy battle animation inside the monster archive (extraction 0867): per-action rigid-transform keyframes, one part per TMD object. Action 0 is the idle loop; the entry's first byte is an action tag, not an index.</p>
+      <ul>
+        <li><a href="monster-animation-playback.html">Playback</a> <span class="subject-kind">In depth</span> Which clip an action takes, how the clock becomes a pose between two frames, how a clip ends, and how the port plays it.</li>
+      </ul>
+    </li>
+    <li id="art-data"><a href="art-data.html">Art data - Tactical Arts records</a> <span class="tag tag-done">Confirmed</span><p>Per-character Tactical Art records (in each player battle file): command sequence, power bytes, hit-cue timing, impact-effect class. The menu's arrows are a separate table in the executable.</p>
+      <ul>
+        <li><a href="art-data-cues.html">Hit effects during play</a> <span class="subject-kind">In depth</span> The list of sparks, numbers and flashes in an art record, and the routines and tables that play it.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="sound">
   <h2>Sound</h2>
   <p>Instrument banks, music sequences, streamed CD audio, and the tables that route a sound-effect cue to a bank.</p>
-  <div class="card-grid">
-    <a class="card" id="vab" href="vab.html">
-      <div class="card-title"><span>VAB sound bank</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">PSX-standard instrument bank (program / tone / SPU-ADPCM sample). <code>crates/vab</code> extracts and decodes to WAV. The <code>vab_01</code> block (extraction 1070..1192) holds only VABs.</div>
-    </a>
-    <a class="card" id="seq" href="seq.html">
-      <div class="card-title"><span>PsyQ SEQ</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The music sequence format - PsyQ's MIDI-derived <code>pQES</code> container in Legaia's 15-byte-header variant: u32 BE version, PPQN 480, a placeholder tempo the first body event overrides, meta events without a length byte.</div>
-    </a>
-    <a class="card" href="xa.html">
-      <div class="card-title"><span>XA-ADPCM</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">CD-XA Mode 2 Form 2 streaming audio (voice shouts, ambience). <code>crates/xa</code> demuxes per channel and emits one WAV per stream.</div>
-    </a>
-    <a class="card" href="sfx-table.html">
-      <div class="card-title"><span>SFX descriptor table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The sound-effect lookup table in the executable: 100 8-byte rows naming a VAB program / tone, voice count, and the category that selects which of four open banks the cue plays from.</div>
-    </a>
-    <a class="card" href="sfx-table-playback.html">
-      <span class="card-kicker">Companion to SFX descriptor table</span>
-      <div class="card-title"><span>Sound effects: open banks and playback</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Which sound banks are open in each mode of the game, the queue of requests, and how a cue starts hardware voices.</div>
-    </a>
-    <a class="card" href="bse-dat.html">
-      <div class="card-title"><span>bse.dat battle SFX bank</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The runtime half of the sound-effect descriptor table: the rows behind cue ids <code>0x200</code> and up while a battle is on screen, loaded per battle.</div>
-    </a>
-    <a class="card" href="sound-driver.html">
-      <div class="card-title"><span>Sound-driver path strings</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The filename extensions the sound driver appends (<code>.dpk</code>, <code>.spk</code>, <code>.MAP</code>, <code>.PCH</code>) and their consumers. The per-scene <code>.dpk</code> pack holds a VAB + SEQ pair.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="vab"><a href="vab.html">VAB sound bank</a> <span class="tag tag-done">Confirmed</span><p>PSX-standard instrument bank (program / tone / SPU-ADPCM sample). <code>crates/vab</code> extracts and decodes to WAV. The <code>vab_01</code> block (extraction 1070..1192) holds only VABs.</p>
+    </li>
+    <li id="seq"><a href="seq.html">PsyQ SEQ</a> <span class="tag tag-done">Confirmed</span><p>The music sequence format - PsyQ's MIDI-derived <code>pQES</code> container in Legaia's 15-byte-header variant: u32 BE version, PPQN 480, a placeholder tempo the first body event overrides, meta events without a length byte.</p>
+    </li>
+    <li><a href="xa.html">XA-ADPCM</a> <span class="tag tag-done">Confirmed</span><p>CD-XA Mode 2 Form 2 streaming audio (voice shouts, ambience). <code>crates/xa</code> demuxes per channel and emits one WAV per stream.</p>
+    </li>
+    <li><a href="sfx-table.html">SFX descriptor table</a> <span class="tag tag-done">Confirmed</span><p>The sound-effect lookup table in the executable: 100 8-byte rows naming a VAB program / tone, voice count, and the category that selects which of four open banks the cue plays from.</p>
+      <ul>
+        <li><a href="sfx-table-playback.html">Open banks and playback</a> <span class="subject-kind">In depth</span> Which sound banks are open in each mode of the game, the queue of requests, and how a cue starts hardware voices.</li>
+      </ul>
+    </li>
+    <li><a href="bse-dat.html">bse.dat battle SFX bank</a> <span class="tag tag-done">Confirmed</span><p>The runtime half of the sound-effect descriptor table: the rows behind cue ids <code>0x200</code> and up while a battle is on screen, loaded per battle.</p>
+    </li>
+    <li><a href="sound-driver.html">Sound-driver path strings</a> <span class="tag tag-done">Confirmed</span><p>The file extensions the executable uses to build the paths of a scene's sound: <code>.dpk</code>, <code>.spk</code>, <code>.MAP</code>, <code>.PCH</code>. None is a sound format of its own; a <code>.dpk</code> holds a VAB + SEQ pair.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="text">
   <h2>Text</h2>
   <p>Dialog containers, the proportional font they are drawn with, and the place names the map screens show.</p>
-  <div class="card-grid">
-    <a class="card" id="mes" href="mes.html">
-      <div class="card-title"><span>MES dialog</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The dialog-text container, in Compact and Records variants. Message bytes are font-tile indices with two-byte escapes that splice in the hero's name, item and art names at display time.</div>
-    </a>
-    <a class="card" id="dialog-font" href="dialog-font.html">
-      <div class="card-title"><span>Dialog font</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The proportional Latin font the dialog renderer draws with: a 256-entry width table and a 38-entry escape table in the executable, 4bpp glyph bitmaps in VRAM at <code>(896, 0)</code>.</div>
-    </a>
-    <a class="card" href="dialog-font-lines.html">
-      <span class="card-kicker">Companion to Dialog font</span>
-      <div class="card-title"><span>Dialog font: line width and typing speed</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The pixels each text box holds, how a line is measured, and the typewriter speed of dialogue.</div>
-    </a>
-    <a class="card" href="dialog-font-accents.html">
-      <span class="card-kicker">Companion to Dialog font</span>
-      <div class="card-title"><span>Dialog font: accented letters</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The accented cells of the USA and European font sheets, and the font the patcher installs for translations.</div>
-    </a>
-    <a class="card" href="place-names.html">
-      <div class="card-title"><span>Place names</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The three places a place name is stored: the executable's quick-travel cells, the label table trailing every kingdom MAN, and each scene MAN's banner name. Parser <code>legaia_scene_formats::place_names</code>.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li id="mes"><a href="mes.html">MES dialog</a> <span class="tag tag-done">Confirmed</span><p>The dialog-text container, in Compact and Records variants. Message bytes are font-tile indices with two-byte escapes that splice in the hero's name, item and art names at display time.</p>
+      <ul>
+        <li><a href="mes-pager.html">Dialogue window</a> <span class="subject-kind">Reference</span> The window that types, scrolls and pages the text: its states, its box and its timing.</li>
+      </ul>
+    </li>
+    <li id="dialog-font"><a href="dialog-font.html">Dialog font</a> <span class="tag tag-done">Confirmed</span><p>The proportional Latin font the dialog renderer draws with: a 256-entry width table and a 38-entry escape table in the executable, 4bpp glyph bitmaps in VRAM at <code>(896, 0)</code>.</p>
+      <ul>
+        <li><a href="dialog-font-lines.html">Line width and typing speed</a> <span class="subject-kind">In depth</span> The pixels each text box holds, how a line is measured, and the typewriter speed of dialogue.</li>
+        <li><a href="dialog-font-accents.html">Accented letters</a> <span class="subject-kind">In depth</span> The accented cells of the USA and European font sheets, and the font the patcher installs for translations.</li>
+      </ul>
+    </li>
+    <li><a href="place-names.html">Place names</a> <span class="tag tag-done">Confirmed</span><p>The three places a place name is stored: the executable's quick-travel cells, the label table trailing every kingdom MAN, and each scene MAN's banner name. Parser <code>legaia_scene_formats::place_names</code>.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="battle-stat-tables">
   <h2>Static tables</h2>
   <p>Item names, spell stats, equipment bonuses, steal chances and move power are static tables in the main executable <code>SCUS_942.54</code> or in the data segment of the battle and menu overlays. Each table is checked byte for byte against its image.</p>
-  <div class="card-grid">
-    <a class="card" href="item-table.html">
-      <div class="card-title"><span>Item-name table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">256 item ids, 12-byte stride - the id space monster drops, steals and equipment all index. Parser <code>legaia_game_tables::item_names</code>.</div>
-    </a>
-    <a class="card" href="item-effect-table.html">
-      <div class="card-title"><span>Item-effect table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">What each usable item does: 130 4-byte descriptors - effect class, tier, party / field / battle usability flags. Literal HP / MP restore amounts are a separate tier-indexed table beside it; stat-up magnitudes are handler immediates.</div>
-    </a>
-    <a class="card" href="equipment-table.html">
-      <div class="card-title"><span>Equipment stat-bonus table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">8-byte records per equippable item: INT / ATK / UDF / LDF / SPD bonuses, equip-character mask, slot type, Ra-Seru flag. Parser <code>legaia_game_tables::equip_stats</code>.</div>
-    </a>
-    <a class="card" href="accessory-passive-table.html">
-      <div class="card-title"><span>Accessory passive table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">64-slot passive-index space mapping accessories ("Goods") to per-character ability bits, with stat-percent magnitudes inline. Parser <code>legaia_game_tables::accessory_passive</code>.</div>
-    </a>
-    <a class="card" href="spell-table.html">
-      <div class="card-title"><span>Spell table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Static spell stats + name pointers, 12-byte stride. Player Seru-magic block <code>0x81..=0x8B</code>; named monster attacks from <code>0x25</code>. Parser <code>legaia_game_tables::spell_names</code>.</div>
-    </a>
-    <a class="card" href="steal-table.html">
-      <div class="card-title"><span>Steal table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Per-monster <code>[chance, item]</code> pairs - chance first, the reverse of the drop fields. What the Evil God Icon steals. Parser <code>legaia_game_tables::steal_table</code>.</div>
-    </a>
-    <a class="card" id="move-power" href="move-power.html">
-      <div class="card-title"><span>Move-power table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Per-move power + behaviour records (26-byte stride, PROT 0898): damage roll, homing, hit reaction, sound cue and spawned-effect lists, in the same id space as the spell table.</div>
-    </a>
-    <a class="card" href="move-power-effects.html">
-      <span class="card-kicker">Companion to Move-power table</span>
-      <div class="card-title"><span>Move effects</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The effect lists of an enemy special attack, the tables they index, and how an effect number becomes a moving model.</div>
-    </a>
-    <a class="card" href="battle-attack-camera-table.html">
-      <div class="card-title"><span>Battle attack-camera table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Twenty rows of two signed halfwords in the battle overlay: the per-art swing camera offsets. The game chooses between the two columns at random.</div>
-    </a>
-    <a class="card" href="new-game-table.html">
-      <div class="card-title"><span>New-game starting party</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Four 26-byte records (Vahn / Noa / Gala / Terra) that seed the live character records; opening scene <code>town01</code>. Parser <code>legaia_game_tables::new_game</code>.</div>
-    </a>
-    <a class="card" id="save-record" href="save-record.html">
-      <div class="card-title"><span>Per-character save record</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The in-RAM record holding one party member's whole state: <code>0x414</code> bytes per slot. Cheat-database-pinned offsets for stats, level, magic rank, spells, summons and equipment.</div>
-    </a>
-    <a class="card" href="window-script.html">
-      <div class="card-title"><span>Window widget scripts</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The bytecode that opens, moves and closes menu and shop windows. Fixed 4-byte instructions <code>[opcode][window id][operand]</code> in the menu overlay's data segment.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="item-table.html">Item-name table</a> <span class="tag tag-done">Confirmed</span><p>256 item ids, 12-byte stride - the id space monster drops, steals and equipment all index. Parser <code>legaia_game_tables::item_names</code>.</p>
+    </li>
+    <li><a href="item-effect-table.html">Item-effect table</a> <span class="tag tag-done">Confirmed</span><p>What each usable item does: 130 4-byte descriptors - effect class, tier, party / field / battle usability flags. Literal HP / MP restore amounts are a separate tier-indexed table beside it; stat-up magnitudes are handler immediates.</p>
+    </li>
+    <li><a href="equipment-table.html">Equipment stat-bonus table</a> <span class="tag tag-done">Confirmed</span><p>8-byte records per equippable item: INT / ATK / UDF / LDF / SPD bonuses, equip-character mask, slot type, Ra-Seru flag. Parser <code>legaia_game_tables::equip_stats</code>.</p>
+    </li>
+    <li><a href="accessory-passive-table.html">Accessory passive table</a> <span class="tag tag-done">Confirmed</span><p>64-slot passive-index space mapping accessories ("Goods") to per-character ability bits, with stat-percent magnitudes inline. Parser <code>legaia_game_tables::accessory_passive</code>.</p>
+    </li>
+    <li><a href="spell-table.html">Spell table</a> <span class="tag tag-done">Confirmed</span><p>Static spell stats + name pointers, 12-byte stride. Player Seru-magic block <code>0x81..=0x8B</code>; named monster attacks from <code>0x25</code>. Parser <code>legaia_game_tables::spell_names</code>.</p>
+    </li>
+    <li><a href="steal-table.html">Steal table</a> <span class="tag tag-done">Confirmed</span><p>Per-monster <code>[chance, item]</code> pairs - chance first, the reverse of the drop fields. What the Evil God Icon steals. Parser <code>legaia_game_tables::steal_table</code>.</p>
+    </li>
+    <li id="move-power"><a href="move-power.html">Move-power table</a> <span class="tag tag-done">Confirmed</span><p>Per-move power + behaviour records (26-byte stride, PROT 0898): damage roll, homing, hit reaction, sound cue and spawned-effect lists, in the same id space as the spell table.</p>
+      <ul>
+        <li><a href="move-power-effects.html">Move effects</a> <span class="subject-kind">In depth</span> The effect lists of an enemy special attack, the tables they index, and how an effect number becomes a moving model.</li>
+      </ul>
+    </li>
+    <li><a href="battle-attack-camera-table.html">Battle attack-camera table</a> <span class="tag tag-done">Confirmed</span><p>Twenty rows of two signed halfwords in the battle overlay: the per-art swing camera offsets. The game chooses between the two columns at random.</p>
+    </li>
+    <li><a href="new-game-table.html">New-game starting party</a> <span class="tag tag-done">Confirmed</span><p>Four 26-byte records (Vahn / Noa / Gala / Terra) that seed the live character records; opening scene <code>town01</code>. Parser <code>legaia_game_tables::new_game</code>.</p>
+    </li>
+    <li id="save-record"><a href="save-record.html">Per-character save record</a> <span class="tag tag-done">Confirmed</span><p>The in-RAM record holding one party member's whole state: <code>0x414</code> bytes per slot. Cheat-database-pinned offsets for stats, level, magic rank, spells, summons and equipment.</p>
+    </li>
+    <li><a href="window-script.html">Window widget scripts</a> <span class="tag tag-done">Confirmed</span><p>The bytecode that opens, moves and closes menu and shop windows. Fixed 4-byte instructions <code>[opcode][window id][operand]</code> in the menu overlay's data segment.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="overlay-carriers">
   <h2>Code overlays</h2>
   <p>Archive entries that hold code. An overlay is a block of MIPS machine code that the game loads into RAM on demand, and most of the game's logic is in overlays.</p>
-  <div class="card-grid">
-    <a class="card" href="mips-overlay.html">
-      <div class="card-title"><span>MIPS overlay code</span> <span class="tag tag-partial">Inferred</span></div>
-      <div class="card-body">PROT entries carrying MIPS code that loads into the overlay window at <code>0x801C0000+</code>, detected by the function-prologue fingerprint at byte 0.</div>
-    </a>
-    <a class="card" href="overlay-ptr-table.html">
-      <div class="card-title"><span>Overlay pointer-table code</span> <span class="tag tag-partial">Inferred</span></div>
-      <div class="card-body">Sister format: the same overlay-code family, starting with a table of function pointers instead of a prologue. 42 PROT entries, including the ones named after battle special attacks.</div>
-    </a>
-    <a class="card" href="slot-b-module-layout.html">
-      <div class="card-title"><span>Slot-B module layout</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The file layout of the 64 cast / summon modules that share the second overlay window: head table, code, the spawn records for the module's effects, and a tail left over from another image.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="mips-overlay.html">MIPS overlay code</a> <span class="tag tag-partial">Inferred</span><p>PROT entries carrying MIPS code that loads into the overlay window at <code>0x801C0000+</code>, detected by the function-prologue fingerprint at byte 0.</p>
+    </li>
+    <li><a href="overlay-ptr-table.html">Overlay pointer-table code</a> <span class="tag tag-partial">Inferred</span><p>Sister format: the same overlay-code family, starting with a table of function pointers instead of a prologue. 42 PROT entries, including the ones named after battle special attacks.</p>
+    </li>
+    <li><a href="slot-b-module-layout.html">Slot-B module layout</a> <span class="tag tag-done">Confirmed</span><p>The file layout of the 64 cast / summon modules that share the second overlay window: head table, code, the spawn records for the module's effects, and a tail left over from another image.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="ports-own-formats">
   <h2>The port's own formats</h2>
   <p>Formats defined by the port. They contain no disc data and have no confidence level, because each page is the specification. The <a href="../guides/expansion-packs.html">expansion packs hub</a> introduces them.</p>
-  <div class="card-grid">
-    <a class="card" href="expansion-pack.html">
-      <div class="card-title"><span>Expansion packs</span></div>
-      <div class="card-body">A modder's content pack: layout, <code>pack.toml</code>, <code>DiscRef</code> coordinates, the content files, validation and the no-disc-bytes rule, starting from a pack of two files.</div>
-    </a>
-    <a class="card" href="expansion-pack-battle.html">
-      <div class="card-title"><span>Battles and progression</span></div>
-      <div class="card-body">New monsters made from retail ones, formations and waves, random fights, bosses; the XP curve, multipliers and enemy scaling.</div>
-    </a>
-    <a class="card" href="expansion-pack-boss-scripts.html">
-      <div class="card-title"><span>Boss scripts</span></div>
-      <div class="card-body">A battle AI of the pack's own: moves, phases, announced attacks, enrage, immunities, summons and a last stand.</div>
-    </a>
-    <a class="card" href="expansion-pack-quests.html">
-      <div class="card-title"><span>Quests and dialogue</span></div>
-      <div class="card-body">Quests and challenges, pack dialogue on the retail runner, and challenges with rules and a score.</div>
-    </a>
-    <a class="card" href="expansion-pack-saves.html">
-      <div class="card-title"><span>Saves</span></div>
-      <div class="card-body">The <code>LXP1</code> block a save carries: one saved quest byte by byte, the tail records, and when progress is kept or dropped.</div>
-    </a>
-    <a class="card" href="expansion-pack-cutscenes.html">
-      <div class="card-title"><span>Cutscenes</span></div>
-      <div class="card-body">Scripted scenes on the pack's own sequencer: walks, camera moves, fades, lines that branch, parallel tracks, their hooks and the skip.</div>
-    </a>
-    <a class="card" href="expansion-pack-maps.html">
-      <div class="card-title"><span>Maps</span></div>
-      <div class="card-body">A map drawn as rows of characters over a retail base scene: floor heights, walls, exits, triggers, gates, encounter zones and entrances from the retail world.</div>
-    </a>
-    <a class="card" href="expansion-pack-map-objects.html">
-      <div class="card-title"><span>Maps: NPCs and props</span></div>
-      <div class="card-body">Whose model an NPC wears, how it walks and talks, and how a prop blocks the way, can be stood on, or rests on another.</div>
-    </a>
-    <a class="card" href="expansion-pack-map-running.html">
-      <div class="card-title"><span>Maps: checking and running</span></div>
-      <div class="card-body">The validator&rsquo;s rules, size limits, the cost of entering a map, saves made on one, known gaps, and the field image the engine builds.</div>
-    </a>
-    <a class="card" href="expansion-pack-map-dressing.html">
-      <div class="card-title"><span>Maps: dressing</span></div>
-      <div class="card-body">Decoration brushes, meshes from other scenes, pack models, floor decals and animated props.</div>
-    </a>
-    <a class="card" href="expansion-pack-map-atmosphere.html">
-      <div class="card-title"><span>Maps: light, motion and air</span></div>
-      <div class="card-body">Lamps, moods, fog, particles, light beams, animated textures and floors that move, and which of them need enhanced lighting.</div>
-    </a>
-    <a class="card" href="expansion-pack-map-terrain.html">
-      <div class="card-title"><span>Maps: terrain and surroundings</span></div>
-      <div class="card-body">The drop past the floor's edge, pits and water, a ceiling, and a sculpted terrain in place of the tile floor.</div>
-    </a>
-    <a class="card" href="expansion-pack-items.html">
-      <div class="card-title"><span>Items and shops</span></div>
-      <div class="card-body">New consumables and equipment beside the retail id space, sets, pack shops, the equip compare and the save record.</div>
-    </a>
-    <a class="card" href="expansion-pack-audio.html">
-      <div class="card-title"><span>Audio</span></div>
-      <div class="card-body">Retail music and cues by coordinate, the pack's own WAV / Ogg tracks and sounds, music zones that cross-fade, boss-phase music and positional ambient loops.</div>
-    </a>
-    <a class="card" href="expansion-pack-arts.html">
-      <div class="card-title"><span>Arts and Seru</span></div>
-      <div class="card-body">New Tactical Arts on the heroes' retail clips, chains into pack finishers, and Seru magic cast as a retail Seru, learned by capture.</div>
-    </a>
-    <a class="card" href="expansion-pack-modes.html">
-      <div class="card-title"><span>Cards and game modes</span></div>
-      <div class="card-body">Trading cards, boosters and dealers; poker, Grid Duels, golf, races, prop hunt and party nights, on boards of their own or on a pack map.</div>
-    </a>
-    <a class="card" href="expansion-pack-bundle.html">
-      <div class="card-title"><span>Sharing, updating and combining</span></div>
-      <div class="card-body">The <code>.lxpack</code> file byte by byte, the checks a downloaded pack passes, saves across pack versions, and several packs at once.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="expansion-pack.html">Expansion packs</a><p>A modder's content pack: layout, <code>pack.toml</code>, <code>DiscRef</code> coordinates, the content files, validation and the no-disc-bytes rule, starting from a pack of two files.</p>
+      <ul>
+        <li><a href="expansion-pack-battle.html">Battles and progression</a> <span class="subject-kind">In depth</span> New monsters made from retail ones, formations and waves, random fights, bosses; the XP curve, multipliers and enemy scaling.
+          <ul>
+            <li><a href="expansion-pack-boss-scripts.html">Boss scripts</a> A battle AI of the pack's own: moves, phases, announced attacks, enrage, immunities, summons and a last stand.</li>
+          </ul>
+        </li>
+        <li><a href="expansion-pack-quests.html">Quests and dialogue</a> <span class="subject-kind">In depth</span> Quests and challenges, pack dialogue on the retail runner, and challenges with rules and a score.</li>
+        <li><a href="expansion-pack-cutscenes.html">Cutscenes</a> <span class="subject-kind">In depth</span> Scripted scenes on the pack's own sequencer: walks, camera moves, fades, lines that branch, parallel tracks, their hooks and the skip.</li>
+        <li><a href="expansion-pack-maps.html">Maps</a> <span class="subject-kind">In depth</span> A map drawn as rows of characters over a retail base scene: floor heights, walls, exits, triggers, gates, encounter zones and entrances from the retail world.
+          <ul>
+            <li><a href="expansion-pack-map-objects.html">NPCs and props</a> Whose model an NPC wears, how it walks and talks, and how a prop blocks the way, can be stood on, or rests on another.</li>
+            <li><a href="expansion-pack-map-running.html">Checking and running a map</a> The validator&rsquo;s rules, size limits, the cost of entering a map, saves made on one, known gaps, and the field image the engine builds.</li>
+            <li><a href="expansion-pack-map-dressing.html">Map dressing</a> Decoration brushes, meshes from other scenes, pack models, floor decals and animated props.</li>
+            <li><a href="expansion-pack-map-atmosphere.html">Light, motion and air</a> Lamps, moods, fog, particles, light beams, animated textures and floors that move, and which of them need enhanced lighting.</li>
+            <li><a href="expansion-pack-map-terrain.html">Map terrain</a> The drop past the floor's edge, pits and water, a ceiling, and a sculpted terrain in place of the tile floor.</li>
+          </ul>
+        </li>
+        <li><a href="expansion-pack-items.html">Items and shops</a> <span class="subject-kind">In depth</span> New consumables and equipment beside the retail id space, sets, pack shops, the equip compare and the save record.</li>
+        <li><a href="expansion-pack-arts.html">Arts and Seru</a> <span class="subject-kind">In depth</span> New Tactical Arts on the heroes' retail clips, chains into pack finishers, and Seru magic cast as a retail Seru, learned by capture.</li>
+        <li><a href="expansion-pack-audio.html">Audio</a> <span class="subject-kind">In depth</span> Retail music and cues by coordinate, the pack's own WAV / Ogg tracks and sounds, music zones that cross-fade, boss-phase music and positional ambient loops.</li>
+        <li><a href="expansion-pack-modes.html">Cards and game modes</a> <span class="subject-kind">In depth</span> Trading cards, boosters and dealers; poker, Grid Duels, golf, races, prop hunt and party nights, on boards of their own or on a pack map.</li>
+        <li><a href="expansion-pack-bundle.html">Sharing and updating</a> <span class="subject-kind">In depth</span> The <code>.lxpack</code> file byte by byte, the checks a downloaded pack passes, saves across pack versions, and several packs at once.</li>
+        <li><a href="expansion-pack-saves.html">Saves</a> <span class="subject-kind">Reference</span> The <code>LXP1</code> block a save carries: one saved quest byte by byte, the tail records, and when progress is kept or dropped.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="not-formats">
   <h2>Names that are not formats</h2>
   <p>Two names that older notes and tools use for something else. The pages say what the bytes are.</p>
-  <div class="card-grid">
-    <a class="card" href="field-pack.html">
-      <div class="card-title"><span>&ldquo;Field-pack&rdquo;</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</div>
-    </a>
-    <a class="card" href="navmesh.html">
-      <div class="card-title"><span>Per-scene primitive scratch buffer</span> <span class="tag tag-partial">Inferred</span></div>
-      <div class="card-body">A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="field-pack.html">&ldquo;Field-pack&rdquo;</a> <span class="tag tag-done">Confirmed</span><p>The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</p>
+    </li>
+    <li><a href="navmesh.html">Per-scene primitive scratch buffer</a> <span class="tag tag-partial">Inferred</span><p>A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</p>
+    </li>
+  </ul>
 </section>

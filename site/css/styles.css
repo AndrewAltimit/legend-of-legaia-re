@@ -633,6 +633,7 @@ body:has(> .app.no-chrome) { padding-top: 0; }
 }
 .sidebar-nav .nav-kids a.nav-child { padding: 0.22rem 0.5rem 0.22rem 0.7rem; font-size: 0.88em; }
 .sidebar-nav .nav-kids a.nav-child::before { display: none; }
+.nav-kids .nav-kids { margin: 0 0 0.25rem 0.7rem; }
 
 .sidebar-foot {
   margin-top: auto;
@@ -1947,7 +1948,11 @@ kbd {
 .series-box dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0; }
 .series-box dt { color: var(--text-muted); }
 .series-box dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; }
-.series-box dd > strong { color: var(--text-bright); font-weight: 600; }
+.series-box dd strong { color: var(--text-bright); font-weight: 600; }
+.series-box .series-count { color: var(--text-muted); font-size: 0.85em; }
+details.series-box > summary { cursor: pointer; font-weight: 600; color: var(--text-bright); }
+details.series-box[open] > summary { display: none; }
+@media (max-width: 700px) { details.series-box[open] > summary { display: list-item; margin-bottom: 0.5rem; } }
 .page-header + .series-box + .toc-inline { margin-top: -0.4rem; }
 .content > .series-box:not(.page-header + .series-box) { margin-top: 2.5rem; }
 
@@ -4935,6 +4940,7 @@ section.doc-section > ul.subject-list { list-style: none; margin: 1rem 0; paddin
 .subject-list ul { list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border); }
 .subject-list ul > li { margin: 0.25rem 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-muted); }
 .subject-list ul > li > a { font-weight: 500; }
+.subject-list ul ul { margin: 0.2rem 0 0.5rem; border-left-width: 1px; } /* the pages under one companion */
 .doc-section .subject-list li > ul > li::before { content: none; }
 .doc-section .subject-list li > ul > li { padding-left: 0; }
 .subject-kind {
