@@ -578,23 +578,28 @@ def pending_item(state: Path, drive: str) -> str | None:
 
 
 FRAME_STEP = 0x393  # 0x1F800393 in the scratchpad
-PRE_ACTION_TAIL = 1.72  # vsyncs, the middle of what the recordings bound
+PRE_ACTION_TAIL = 1.7  # vsyncs
 
 
 def pre_action_wait(seek: float, step: int, phase: int) -> int:
     """Vsyncs the replay's `0x0A` is held for `seek` vsyncs of physical seek.
 
     `0x0A` polls the drive once a game frame, and leaves on the first frame that
-    opens `PRE_ACTION_TAIL` past the seek's end. Five frame-stepped recordings
-    bound that tail between `1.46` and `1.98`: seeks of `2.54`, `4.02`, `5.79`
-    and `17.20` vsyncs leave on vsync `6`, `6`, `8` and `20` at step `2`, and one
-    of `5.06` on `9` at step `3`. Anywhere inside it they all leave on those
-    frames. A wait a frame short takes one `rand()` draw too few ahead of the
-    action, and every roll of the fight behind it reads another value. The wait is that frame's opening less a vsync, so
-    a gate a vsync off the state's own still leaves on the same frame.
+    opens `PRE_ACTION_TAIL` past the seek's end. Eight frame-stepped recordings
+    bound that tail between `1.45` and `1.97`, and any value in between holds
+    every state for the same vsyncs. The lower bound is Gala's string (a seek of
+    `2.55` vsyncs, which leaves on vsync `6` at step `2` and not on `4`), the
+    upper one `noa_levelup_fight_pre` (`4.03`, on `6`).
+
+    `phase` is how far into its frame the state was saved. It counts towards the
+    frames the seek spans and not towards the hold: the replay's gate opens a
+    fresh frame, so holding it for the same frames keeps the passes, and their
+    `rand()` draws, level with retail's (`overworld_vahn_string_pre`, a vsync in,
+    waits three passes). The hold is a vsync short of the last frame's opening,
+    so a gate a vsync off the state's own still leaves on the same frame.
     """
     frames = math.ceil((seek + PRE_ACTION_TAIL + phase) / step)
-    return max(frames * step - phase - 1, 1)
+    return max(frames * step - 1, 1)
 
 
 def capture_read_left(state: Path) -> int | None:

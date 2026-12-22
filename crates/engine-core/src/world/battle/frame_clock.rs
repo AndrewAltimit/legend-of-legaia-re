@@ -2732,7 +2732,10 @@ impl World {
         // seek, in place of the modelled one. The seek is in flight, so its
         // latch `0x8007BDB0` is up: left idle, the selector's next pass sent a
         // second seek behind the seated one.
+        // It is re-armed first: a drive that landed the command band's read
+        // parked the head before the action was committed.
         if state == S::PreActionWait.as_byte() {
+            self.battle.voice_seek_latch = super::voice_seek::VOICE_SEEK_IDLE;
             self.tick_voice_seek_selector();
             self.idle_voice_seek_drive();
         }

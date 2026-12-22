@@ -207,6 +207,7 @@ impl World {
         if self.battle.round_flow.phase == RoundPhase::Command {
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_read_left = None;
+            self.park_voice_seek_head();
         }
     }
 

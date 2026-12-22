@@ -14,8 +14,8 @@
 //! Where the head starts: every initiative pick raises the side-band stage
 //! `ctx[+0x276]` and reads the picked seat's slot out of `summon.dat`
 //! (`World::seed_sideband_for_pick`), and the selector declines while the
-//! stage is up, so its seek normally leaves from the side-band region
-//! ([`legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA`]). A battle
+//! stage is up, so its seek normally leaves from the end of the pick's last
+//! slot (`World::stand_voice_seek_head_on_sideband`). A battle
 //! CD-XA clip started since stands the head at that clip's file.
 //!
 //! How long a seek takes follows `WorldToggles::battle_cd_timing`, the knob
@@ -43,6 +43,17 @@ const MONSTER_VOICE_CLIP_VA: u32 = 0x8007_87AF;
 /// `0x800754C8`: the spell table, `12` bytes a record, its first byte the
 /// class the Magic arm compares against `0x14`.
 const SPELL_TABLE_VA: u32 = 0x8007_54C8;
+
+/// Vsyncs the port's selector seek runs ahead of [`cd::seek_vsyncs`]' count.
+/// Retail's selector sends the seek inside the pass that reads the side-band
+/// stage down, `0.6` of a vsync before that pass's first blank, and the port's
+/// runs on the vsync behind that pass; the poll sees the seek complete within
+/// one vsync of the head's arrival and not two. Frame-stepped on Mednafen, a
+/// seek of `20.67` vsyncs leaves `0x0A` `22` vsyncs past that pass's first
+/// blank (`battle_gimard_tail_fire_a`, `noa_levelup_fight_pre`,
+/// `overworld_gobu_gobu_strike_pre`) and one of `22.48` leaves it `24` past
+/// (`tetsu_spar_vahn_string_pre`), all on step `2`.
+const SELECTOR_SEEK_LEAD_VSYNCS: u32 = 2;
 
 impl World {
     /// One battle frame of the seek-ahead selector: advance the drive to this
@@ -76,7 +87,11 @@ impl World {
                 }
                 if let Some(lba) = cd::clip_lba(u32::from(clip)) {
                     self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
-                    self.battle.voice_seek_drive.seek(lba);
+                    let drive = &mut self.battle.voice_seek_drive;
+                    drive.seek(lba);
+                    if drive.seek_seat.is_none() {
+                        drive.busy = drive.busy.saturating_sub(SELECTOR_SEEK_LEAD_VSYNCS);
+                    }
                 }
                 Some(clip)
             }
@@ -202,9 +217,14 @@ impl World {
         }
     }
 
-    /// The head after an initiative pick's side-band read: `summon.dat`.
+    /// The head after an initiative pick's side-band read: the end of the last
+    /// slot it streams (`44706..44713` on the recordings' `readef` groups).
     pub(in crate::world) fn stand_voice_seek_head_on_sideband(&mut self) {
-        self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
+        use legaia_engine_battle_vm::battle_action as ba;
+        let base = self.battle_ctx.summon_frame_idx;
+        let slots = u32::from(ba::sideband_slot_count(base));
+        self.battle.voice_seek_drive =
+            cd::CdDrive::at(ba::sideband_slot_lba(base) + slots * ba::SIDEBAND_SLOT_SECTORS);
         self.battle.voice_seek_drive_at = self.clock.display_frames;
     }
 
@@ -223,6 +243,19 @@ impl World {
     pub(in crate::world) fn idle_voice_seek_drive(&mut self) {
         self.battle.voice_seek_drive.busy = 0;
         self.battle.voice_seek_drive_at = self.clock.display_frames;
+    }
+
+    /// Stand the head on the voice file the selector seeks for the picked
+    /// seat, the seek over and its commands paid: where a capture that opens
+    /// past the command band finds the drive.
+    pub(in crate::world) fn park_voice_seek_head(&mut self) {
+        let after_read = self.battle.selector_seek_after_read;
+        self.battle.voice_seek_latch = VOICE_SEEK_IDLE;
+        if self.tick_voice_seek_selector().is_some() {
+            self.battle.selector_seek_cycles = 0;
+            self.battle.selector_seek_after_read = after_read;
+            self.idle_voice_seek_drive();
+        }
     }
 
     fn advance_voice_seek_drive(&mut self) {
@@ -355,13 +388,14 @@ mod tests {
     #[test]
     fn the_pre_action_wait_holds_for_the_selectors_seek() {
         let mut w = pre_action(CdTiming::Console);
+        let head = w.battle.voice_seek_drive.lba;
         assert_eq!(
             w.tick_voice_seek_selector(),
             Some(0),
             "Spirit seeks (slot - 1) * 2"
         );
-        let law = cd::seek_vsyncs(cd::SIDE_BAND_LBA, cd::clip_lba(0).unwrap());
-        assert_eq!(held_vsyncs(&mut w), law);
+        let law = cd::seek_vsyncs(head, cd::clip_lba(0).unwrap());
+        assert_eq!(held_vsyncs(&mut w), law - super::SELECTOR_SEEK_LEAD_VSYNCS);
         // The latch holds: no second seek for the same action.
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, 0);

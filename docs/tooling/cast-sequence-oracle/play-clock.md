@@ -68,12 +68,15 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.941` | `.936` | - | `0` |
 | `theeder_summon_mid_cast` | Seru summon | `.660` | `.748` | `.637` | `0` | `0` |
 | `nighto_summon_mid_cast` | Seru summon | `.896` | `.896` | `.896` | - | `0` |
-| `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `.984` | `.984` | `.792` | `0` | `21` |
-| `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.969` | `.969` | `.969` | `+2` | `0` |
-| `overworld_gobu_gobu_strike_pre` | enemy strike, then Vahn's | `.945` | `.945` | `.945` | `+8` | `0` |
-| `noa_levelup_fight_pre` | battle end with a level-up | `.737` | `.861` | `.737` | `+6.5` | `8` |
+| `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `1.000` | `1.000` | `.808` | `0` | `21` |
+| `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.990` | `.990` | `.990` | `+2` | `0` |
+| `tetsu_spar_vahn_string_pre` | string, then Tetsu's | `.993` | `.993` | `.993` | `+1` | `0` |
+| `overworld_vahn_string_pre` | string, lone member | `1.000` | `1.000` | `1.000` | `0` | `0` |
+| `party_battle_gala_string_pre` | party strike | `.729` | `.729` | `.463` | `0` | `1` |
+| `overworld_gobu_gobu_strike_pre` | enemy strike, then Vahn's | `.969` | `.969` | `.969` | `+8` | `0` |
+| `noa_levelup_fight_pre` | battle end with a level-up | `.773` | `.474` | `.773` | `+2` | `7` |
 | `party_battle_noa_spirit_pre` | Spirit, voiced | `.308` | `.337` | `.935` | - | `4` |
-| `battle_gimard_tail_fire_a` | enemy cast | `.906` | `.906` | `.906` | - | `0` |
+| `battle_gimard_tail_fire_a` | enemy cast | `.973` | `.973` | `.973` | - | `0` |
 | `gizam_summon_mid_cast` | Seru summon | `.965` | `.965` | `.965` | - | `2` |
 | `orb_summon_mid_cast` | Seru summon | `.952` | `.952` | `.952` | - | `0` |
 | `swordie_summon_mid_cast` | Seru summon | `.599` | `.599` | `.695` | - | `0` |
@@ -81,13 +84,26 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.956` | - | `0` |
 | `zenoir_summon_mid_cast` | Seru summon | `.856` | `.856` | `.875` | - | `0` |
 
-Three more films say nothing of pace, because the fights part: `0x20`, the return behind the last
-blow, runs `48` vsyncs on the port against `138`, `132` against `62` and `98` against `48`. They are
-`party_battle_gala_string_pre`, `overworld_vahn_string_pre` and `tetsu_spar_vahn_string_pre`. Gala's
-parts on the hit's roll: the port runs one pass fewer ahead of it, so it draws `rand()` once less
-([party actions](../../subsystems/audio/pcm-cast-core.md#party-actions)); the other two are not traced.
-Every state ahead of `0x20` runs the recording's length to six vsyncs. The battle's opening (`v0_1_battle_start_tetsu`) and running away have
-no action state to pair on, so the tool does not score them.
+`noa_levelup_fight_pre` opens inside a Done band on another `rand()` word than the recording, so its
+hits are its own and its score moves with any change of a pass count. Gala's string rolls retail's
+hits; it loses its steps in the return `0x20`, which runs step `3` on retail (`527` hblanks a pass)
+and falls to `2` on the port (`478`).
+
+The battle's opening (`v0_1_battle_start_tetsu`) and running away have no action state to pair on, so
+the tool does not score them.
+
+### Length of the wait ahead of an action
+
+State `0x0A` waits on the CD drive, and its passes draw from `rand()`. A wait one pass out therefore
+changes the hits that follow. Gala's string rolled `20` damage where retail rolled `37`, so its target
+flinched where retail's was knocked down, and the return `0x20` ran `48` vsyncs against `138`.
+
+- **A state saved inside `0x0A`** hands the port what is left of its seek. The replay's gate opens a
+  fresh frame, so the seat holds the passes retail waits and not the vsyncs (`pre_action_wait` in
+  `audio-pcm.py`).
+- **A later action's wait** is the port's own seek, whose start and length follow the
+  recordings ([seek ahead of the
+  string](../../subsystems/audio/pcm-drive-late.md#seek-ahead-of-the-string)).
 
 ### What sets a string's pace
 
