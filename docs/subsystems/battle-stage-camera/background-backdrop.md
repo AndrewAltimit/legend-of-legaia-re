@@ -287,7 +287,10 @@ backdrop arm hands the prim dispatcher `FUN_80043390` the node's colour word ORe
 `0x40000000` for copy A and with `0x48000000` for a copy whose `+0x5A` reflection bits are up
 (`lui a1,0x4000` at `0x8001B014`, `lui a1,0x4800` at `0x8001AFFC`). Bit `0x08000000` lowers the
 winding mask `0x1F80003C` to `0x7FFFFFFF` (`0x80043520..0x80043540`), which the flat-textured quad
-leaf's two-half `NCLIP` test (`FUN_80044DC8`, `0x80044E68..0x80044EAC`) can then no longer fail.
+leaf's two-half `NCLIP` test (`FUN_80044DC8`, `0x80044E68..0x80044EAC`) then turns no quad away for
+its facing. It still drops one case: a quad whose first three corners enclose no area on screen,
+even when its second half has some
+([the masked flat quad](../renderer/dispatch.md#the-masked-flat-quad)).
 The mist band faces the arena's centre and the battle camera stands outside its ring, so copy A's
 near quads - those between the camera and the combatants - face away and drop out
 (`legaia_engine_scene_host::scene_host::backdrop_copy_nclip`, both hosts' per-draw NCLIP word on

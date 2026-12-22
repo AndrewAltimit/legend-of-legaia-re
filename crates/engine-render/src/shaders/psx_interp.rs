@@ -322,17 +322,19 @@ fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
     nb = normalize(nb);
     // The point the margin away from both edges, held within half a pixel.
     let turn = 1.0 + dot(na, nb);
-    let cut_corner = (k == 1 || k == 2) && !quad_corners_meet(q);
+    let cut_corner = k == 1 || k == 2 || quad_corners_meet(q);
     if (n < 4u || turn >= 0.0005 || cut_corner || quad_folded(qx, qy, n)) {
         return (na + nb) * PCSX_EDGE_MARGIN / max(turn, 0.0005);
     }
     // Held there, a ray's apex left its edges unwidened, and the host skipped the
-    // pixels the stepped edge adds along them: it moves the whole way. Three kinds
+    // pixels the stepped edge adds along them: it moves the whole way. Four kinds
     // of corner stay held. The two a quad's halves share carry the cut between
     // the halves with them. The outline's outside is the inside of one half of a
     // folded quad. And a triangle's colours are read back off the host's plane
     // (`prim_corner_bytes`), a step off once its tip moves that far, where a
-    // quad has its packet's (`split_quad_colour`). `dot(s, s)` is `2 * turn`
+    // quad has its packet's (`split_quad_colour`). A quad closed to a triangle
+    // (two corners in one place) would gain frames of some films and lose a
+    // blended layer in another. `dot(s, s)` is `2 * turn`
     // without the cancellation near-opposite normals bring.
     let s = na + nb;
     return s * 2.0 * PCSX_EDGE_MARGIN / max(dot(s, s), PCSX_MARGIN_MIN_TURN);

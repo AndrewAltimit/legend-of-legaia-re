@@ -1493,7 +1493,13 @@ fn fragment_sample_uv(
             // half that steep still has to read them exactly.
             let slack_u = i32((abs(uv_dx.x) + abs(uv_dy.x)) * PCSX_EDGE_MARGIN + 0.5);
             let slack_v = i32((abs(uv_dx.y) + abs(uv_dy.y)) * PCSX_EDGE_MARGIN + 0.5);
-            if crossed && abs(cu[both.x] - pu[both.x]) <= slack_u && abs(cu[both.y] - pu[both.y]) <= slack_u
+            // The walked half's own fragment needs its third corner read back
+            // as well: a ray's tip moved out in full (`pcsx_edge_margin`)
+            // steepens that plane too.
+            let lone = select(0, 2, second);
+            let whole = crossed
+                || (abs(cu[lone] - pu[lone]) <= slack_u && abs(cv[lone] - pv[lone]) <= slack_v);
+            if whole && abs(cu[both.x] - pu[both.x]) <= slack_u && abs(cu[both.y] - pu[both.y]) <= slack_u
                 && abs(cv[both.x] - pv[both.x]) <= slack_v && abs(cv[both.y] - pv[both.y]) <= slack_v {
                 cu = pu;
                 cv = pv;

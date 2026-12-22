@@ -422,7 +422,8 @@ fn a_fans_doubled_apex_widens_as_one_corner() {
 /// A sharp corner's two edges move out by the margin only when the corner
 /// moves much further. The lone corner of an unfolded quad does (a ray's
 /// tip: the host offers the pixels the stepped edge adds along it); a
-/// triangle's, a folded quad's and a cut's stay within half a pixel.
+/// triangle's, a folded quad's, a closed quad's and a cut's stay within half a
+/// pixel.
 #[test]
 fn a_rays_lone_corner_widens_in_full() {
     let module = parse_wgsl(&crate::shaders::compose_psx_shader(
@@ -454,6 +455,9 @@ fn a_rays_lone_corner_widens_in_full() {
     assert!(len(tip) > 2.0, "the tip moves {}", len(tip));
     // The same tip as a triangle's.
     assert!(len(margin(ray, 3, 0)) <= 0.5);
+    // The ray closed to a triangle: its tip is two of the packet's corners.
+    let closed = [ray[0], ray[0], ray[1], ray[2]];
+    assert!((0..4).all(|k| len(margin(closed, 4, k)) <= 0.5));
     // The ray with its tip on the cut.
     let cut = [ray[1], ray[0], ray[3], ray[2]];
     assert!(len(margin(cut, 4, 1)) <= 0.5);

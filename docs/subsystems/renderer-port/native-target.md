@@ -207,13 +207,17 @@ pixels that way.
 A sharp corner has to move much further than the margin for its two edges to move by the
 margin. The lone corner of a split quad moves the whole way, up to 8 pixels: held to half a
 pixel, the thin rays of Horn's summon (`s9C`) lose the pixels the stepped edge adds along
-their length. Three kinds of corner are held to half a pixel:
+their length. Four kinds of corner are held to half a pixel:
 
 - The two corners a quad's halves share carry the cut between the halves with them.
 - On a folded quad the outside of the outline is the inside of one half, so a longer move
   shrinks that half. `s8F` read a colour step low at `(44, 194)` that way.
 - A triangle's colours are read back off the host's plane, a step off once its tip moves
   that far. A quad has its packet's colours (below).
+- A quad closed to a triangle, two of its corners in one place, stays held too. Moved, such
+  rays give `s9F` about `150` more identical frames, but `s91` loses a blended layer at
+  `(134, 46)` in three frames that were identical (retail vsyncs `1377` to `1381`). The
+  cause of that pixel is open.
 
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
@@ -230,8 +234,9 @@ the second half's host triangle offers the pixel the first half's walk paints. I
 fragment then has the first half's corners but its own plane, and extrapolated to the
 corner that plane does not hold it read the texel beside retail's. A split quad
 therefore stages its four corner UVs (`quad_split_known`, the normal lane the
-outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragment of
-its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
+outline-walked `POLY_FT4` uses), and such a fragment takes them whole. A fragment whose
+plane does not read them back keeps its plane's, which a draw whose vertex stage moves
+its UVs needs.
 `battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
 
 A fragment exactly on the shared edge weighs neither lone corner, so its host triangle
@@ -253,6 +258,7 @@ fragment interpolates the walked half from them (`split_quad_colour`), under the
 guard the UVs take. A fragment of the walked half itself takes them too, once its third
 corner passes the guard: a ray's plane runs its whole colour across a pixel, and read off
 that plane the frames of `garmel_zeto_pre_big_wave__56` had a pixel one step bright.
+Its corner UVs take the same rule.
 
 A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
 the other three. PCSX-Redux walks a flat quad's left and right chains
