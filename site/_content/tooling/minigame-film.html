@@ -99,6 +99,7 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
   <p>Over <code>1600</code> vsyncs of spins, stops and paid lines the state word, balance, net take, feature words, reel positions, payout, winning line and both generators agree on every vsync, and every reel-stop and tally cue lands on retail's vsync. The film runs the retail-faithful machine, where a press reads nothing in the payout state. The minigame itself: <a href="../subsystems/minigame-slot-machine-presentation.html#port">slot machine</a>.</p>
   <h3 id="the-picture-channel">The picture channel</h3>
   <p><code>--shots</code> scores the film's picture on chosen vsyncs: the retail probe keeps the displayed frame, and the engine's is a <code>play-window</code> child a shot, run as the film's session was (the door warp, the machine seated at the aligned tick, the pad train on the same ticks). The displayed frame stands two ticks behind the words it shows; a tick either side reads <code>.89</code> on a spinning reel. A hundred frames across the train read a mean <code>.988</code>, every one between <code>.977</code> and <code>.996</code>: the reels turn, land and pay on retail's rows, and what is left is the 640-wide mode's edges.</p>
+  <p>To compare every frame of a minigame, of any of the five, use the <a href="walk-film.html#picture-films">picture films</a>: one play window runs the whole film, and its passes pair on the words this page's films pair on.</p>
 </section>
 
 <section class="doc-section" id="what-the-hub-film-pins" data-doc="the-hub-film">

@@ -28,7 +28,9 @@ pub(super) struct WalkFilm {
     /// `LEGAIA_SEAT_WALK_RAND=<csv>`: a recording's `rng` word, one a vsync
     /// ([`retail_column`]). The film's word is set to it ahead of every
     /// tick, so a wanderer draws what retail's drew and a difference that
-    /// stays is not its phase.
+    /// stays is not its phase. It ends with the frame that stores the battle
+    /// mode: the intro's init seeds its tiles from the word that frame left,
+    /// and the port runs that init a vsync or two off retail's overlay load.
     rand: Vec<u32>,
     /// `LEGAIA_SEAT_WALK_STEP=<csv>`: the same for the frame step
     /// (`0x1F800393`): each game frame opens on retail's, so a difference
@@ -52,9 +54,12 @@ pub(super) struct WalkFilm {
     out: std::path::PathBuf,
 }
 
+/// Game mode `8`, the battle init the encounter's frame stores.
+const BATTLE_INIT_MODE: u32 = 8;
+
 /// Column `name` of a talk recording (`autorun_field_talk_sweep.lua`'s
 /// `<flat>.p.csv`), row `n` being vsync `n + 1`; empty without the file.
-fn retail_column(var: &str, name: &str, radix: u32) -> Vec<u32> {
+pub(super) fn retail_column(var: &str, name: &str, radix: u32) -> Vec<u32> {
     let Some(text) = std::env::var_os(var).and_then(|p| std::fs::read_to_string(p).ok()) else {
         return Vec::new();
     };
@@ -278,7 +283,14 @@ impl WalkFilm {
             pad_rows,
             pokes,
             page_after,
-            rand: retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16),
+            rand: {
+                let mut rand = retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16);
+                let modes = retail_column("LEGAIA_SEAT_WALK_RAND", "mode", 10);
+                if let Some(at) = modes.iter().position(|&m| m == BATTLE_INIT_MODE) {
+                    rand.truncate(at + 1);
+                }
+                rand
+            },
             steps: retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
             frames: if std::env::var_os("LEGAIA_SEAT_WALK_OPENS").is_some() {
                 // The passes' own draws say when a frame opens.
@@ -422,6 +434,15 @@ impl WalkFilm {
             {
                 seat_player_clip(session, c);
             }
+        }
+        // A placed object the state holds semi-transparent (field-VM `4C D6`,
+        // `chitei2`'s corridor pillars): the walk-on record that raised the
+        // bit ran before the save, and no tile the film crosses runs it again.
+        for &(record, byte) in &retail.object_flags {
+            session
+                .host
+                .world
+                .seed_object_draw_flags(usize::from(record), byte);
         }
         // A placed object the state holds collision-exempt (a door the player
         // pushed open, `+0x10 & 3`) stops blocking from the film's first
@@ -1625,6 +1646,16 @@ impl FilmDrive {
             self.depart_seat = None;
         }
         let t = self.recorded_vsync(&session.host.world, t);
+        // The menu overlay's CD read takes each run its own time: the load
+        // ends on the vsync retail's first menu pass drew, the first draw at
+        // the menu family's frame step of `1`.
+        if !self.film.opens.is_empty() && !self.film.steps.is_empty() {
+            let drew = self.film.opens.iter().any(|&v| u64::from(v) == t);
+            let step = (t as usize)
+                .checked_sub(1)
+                .and_then(|i| self.film.steps.get(i));
+            session.seat_menu_load(drew && step == Some(&1));
+        }
         // Tick `t` runs the frame the recording's vsync `t` shows, so the
         // word it starts on is the row before's and the step it opens on
         // is its own row's.
@@ -1645,6 +1676,10 @@ impl FilmDrive {
             clock.next_frame_step = Some(step.clamp(1, 4) as u8);
         }
         self.seat_open(session, t);
+        if !self.film.opens.is_empty() {
+            let drew = self.film.opens.iter().any(|&v| u64::from(v) + 1 == t);
+            session.host.world.seat_map_display_frame(drew);
+        }
         // Written between two passes, the probe's poke is read by the pass
         // behind its vsync.
         for &Poke { x, z, talk, .. } in self.film.pokes.iter().filter(|p| p.vsync + 1 == t) {

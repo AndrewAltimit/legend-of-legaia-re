@@ -2,7 +2,8 @@
 # displayed frame, scored pixel for pixel. Retail's side is cached under captures/film-retail/motion/<name>/.
 # Each line: the film's name, its state, its kind (`walk`, or a `minigame-film.py` set), its length in
 # vsyncs, its pad (`-`: hands off) and any `key=value` options: `page=N` (page every box N vsyncs after it
-# settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad).
+# settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad),
+# `shift=N` (a minigame's engine pad stands N vsyncs behind retail's, as `minigame-film.py --shift`).
 # A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
 # three vsyncs, every EVERY from FROM. R1 is the run button.
 # Retail states only (no `resident_patch` state). See docs/tooling/walk-film.md, "Picture films".
@@ -22,7 +23,11 @@ tower_walk tower_field_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:
 # A house entered, a house left.
 house_in s4_rimelm_door_transition walk 300 5-120:UP
 house_out mei_house_inside_pcsx walk 300 5-120:DOWN
-# The overworlds, with the camera turned.
+# The overworlds on foot, each leg under the follow camera of its zone.
+map01_foot map01_field_door_hop walk 420 5-120:DOWN,130-220:LEFT,230-310:UP,320-400:RIGHT
+map02_foot map02_field_door_hop walk 420 5-120:DOWN,130-220:LEFT,230-310:UP,320-400:RIGHT
+map03_foot map03_field_door_hop walk 420 5-120:DOWN,130-220:LEFT,230-310:UP,320-400:RIGHT
+# The Map display opened over each (L1), scrolled and left.
 map01_walk map01_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
 map02_walk map02_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
 map03_walk map03_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
@@ -31,7 +36,7 @@ town_menu town01_field_card_boot walk 340 30-33:TRIANGLE,110-113:DOWN,130-133:CR
 npc16_talk town01_npc16_dialogue_first_page walk 360 CROSS@20+24
 # Minigames.
 fishing minigame_fishing_retail_shore fishing 900 - policy=fishing_catch
-baka minigame_baka_fighter_retail_fight baka 600 CROSS/SQUARE@50+20
-slots minigame_slot_machine_retail_reels slots 700 SQUARE/CIRCLE/CROSS@40+20
-dance minigame_dance_retail_ready dance 700 SQUARE/CIRCLE/TRIANGLE@130+16
+baka minigame_baka_fighter_retail_attract baka 1200 30-33:START,CROSS@50+20 shift=2
+slots minigame_slot_machine_retail_reels slots 700 SQUARE/CIRCLE/CROSS@40+20 shift=2
+dance minigame_dance_retail_ready dance 700 SQUARE/CIRCLE/TRIANGLE@130+16 shift=3
 hub minigame_muscle_dome_retail_welcome hub 700 -

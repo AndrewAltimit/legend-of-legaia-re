@@ -156,6 +156,10 @@ A hundred frames across the train read a mean `.988`, every one between `.977` a
 [640-wide mode's edges](retail-compare.md#minigame-states), the at-rest frame's own
 `.997`.
 
+To compare every frame of a minigame, of any of the five, use the [picture
+films](walk-film.md#picture-films): one play window runs the whole film, and its passes pair on the
+words this page's films pair on.
+
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film

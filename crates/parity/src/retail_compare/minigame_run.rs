@@ -166,6 +166,9 @@ pub struct RetailMinigame {
     /// The pond swell's angle in the displayed frame, when the fishing overlay
     /// is resident ([`displayed_fishing_swell`]).
     pub fishing_swell: Option<i32>,
+    /// What the pond's next pass reads: the swell's angle word and the shore
+    /// party's clip cursors after that pass's step. A film runs on from here.
+    pub fishing_clock: Option<(i32, [u16; 3])>,
     /// The shore party's clip cursors in the displayed frame, by model, when
     /// the fishing overlay is resident ([`displayed_fishing_party`]).
     pub fishing_party: Option<[u16; 3]>,
@@ -242,9 +245,15 @@ const FISHING_PARTY: [(i16, i16, i16); 3] = [(2, 16, 0x800), (0xB, 8, 0x680), (0
 /// gate and the span come off the bound clip `+0x4C` (header byte `+1` bit
 /// `0`, divisor `+6`, frame count `+2`).
 fn displayed_fishing_party(ram: &[u8]) -> Option<[u16; 3]> {
-    use crate::retail_compare_battle::display_lag_vsyncs;
+    fishing_party_at(
+        ram,
+        i32::from(crate::retail_compare_battle::display_lag_vsyncs(ram)),
+    )
+}
+
+/// The shore party's clip cursors `lag` vsyncs back of the RAM's.
+fn fishing_party_at(ram: &[u8], lag: i32) -> Option<[u16; 3]> {
     const POOL: std::ops::Range<u32> = 0x8008_0000..0x8009_0000;
-    let lag = i32::from(display_lag_vsyncs(ram));
     let mut out = [None; 3];
     for a in POOL.step_by(4) {
         let h = |off: u32| game_anchors::u16_at(ram, a + off) as i16;
@@ -500,6 +509,15 @@ impl RetailMinigame {
             ),
             fishing_swell: (minigame == Some(MinigameSubId::Fishing))
                 .then(|| displayed_fishing_swell(ram)),
+            fishing_clock: (minigame == Some(MinigameSubId::Fishing))
+                .then(|| {
+                    let step = i32::from(crate::retail_compare_battle::frame_step(ram));
+                    Some((
+                        game_anchors::u32_at(ram, FISHING_SWELL_ANGLE) as i32,
+                        fishing_party_at(ram, -step)?,
+                    ))
+                })
+                .flatten(),
             fishing_party: (minigame == Some(MinigameSubId::Fishing))
                 .then(|| displayed_fishing_party(ram))
                 .flatten(),
@@ -1080,7 +1098,7 @@ fn run_engine_minigame(
         }
     }
     if let Some(film) = film
-        && !super::film_window::hand_over_minigame(&mut session, film, &mg, retail.rand_seed)
+        && !super::film_window::hand_over_minigame(&mut session, film, &mg, retail)
     {
         film.run(
             &mut session,
@@ -1419,6 +1437,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_clock: None,
             fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
@@ -1454,6 +1473,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_clock: None,
             fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
@@ -1480,6 +1500,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_clock: None,
             fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
@@ -1567,6 +1588,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_clock: None,
             fishing_party: None,
             fishing_exchange: Some(words),
             slot_cursor: 0,
@@ -1605,6 +1627,7 @@ mod tests {
         // The help pages and the tackle list, through rows 1 and 2.
         let hub = |state, hub_cursor, tackle_cursor| RetailMinigame {
             fishing_swell: None,
+            fishing_clock: None,
             fishing_party: None,
             fishing_exchange: Some(FishingExchangeWords {
                 hub_cursor,

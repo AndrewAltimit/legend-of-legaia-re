@@ -26,6 +26,9 @@ The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
     scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt \
         --cache captures/film-retail/door-sound --baseline scripts/ci/door-sound-baseline.json --check
 
+The cutscenes' (`film-sets/cutscene-sound.txt`) reads the cutscene films' own cache the same way
+(`--cache captures/film-retail/cutscene --baseline scripts/ci/cutscene-sound-baseline.json`).
+
 A film's row is five groups, and three more where a film has them - `cues` (the cue ring's pushes), `heard` (close,
 stop, attach, first key), `word` (track word, swap, side-band request and
 acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the

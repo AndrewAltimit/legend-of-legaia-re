@@ -748,7 +748,20 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     } else {
         None
     };
-    let scene_res = build_window_scene_resources(&session)?;
+    #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
+    let mut scene_res = build_window_scene_resources(&session)?;
+    // A walk film opens behind the seat's settle, whose palette edits and
+    // VRAM copies stand in the session's own image. A minigame builds its
+    // venue over the scene's.
+    #[cfg(feature = "oracles")]
+    if let Some(res) = session
+        .host
+        .resources
+        .as_ref()
+        .filter(|_| film_window.as_ref().is_some_and(|f| f.walks()))
+    {
+        scene_res.vram = res.vram.clone();
+    }
     log::info!(
         "play-window: scene '{}', {} TMDs, {} TIMs",
         scene,

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use legaia_engine_session::native::NativeSession;
 
-use super::minigame_film::MinigameFilm;
+use super::minigame_film::{MinigameFilm, PolicyPad, columns, values};
 use super::walk_film::{FilmDrive, WalkFilm, pager_state};
 use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
@@ -64,10 +64,13 @@ pub(super) fn hand_over_minigame(
     session: &mut NativeSession,
     film: &MinigameFilm,
     mg: &RetailMinigame,
-    rand_seed: Option<u32>,
+    retail: &RetailObs,
 ) -> bool {
+    // The hall's light show recolours the palettes its cyclers captured on
+    // the way in, which the walk to the door painted.
+    session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
     hand_over(session, || {
-        Film::Minigame(Box::new((film.clone(), *mg, rand_seed)))
+        Film::Minigame(Box::new((film.clone(), *mg, retail.rand_seed)))
     })
 }
 
@@ -84,6 +87,10 @@ pub struct FilmWindow {
     /// The scene stood under its field init on the last tick.
     held: bool,
     passes: std::io::BufWriter<std::fs::File>,
+    /// A minigame's own words after each tick, in `minigame-film.py`'s
+    /// columns, and its closed-loop pad.
+    words: Option<std::io::BufWriter<std::fs::File>>,
+    policy: PolicyPad,
     /// The fog pool each pass was drawn with (`LEGAIA_DIAG_FILM_WINDOW_FOG`).
     fog: Option<std::io::BufWriter<std::fs::File>>,
     frames: std::io::BufWriter<std::fs::File>,
@@ -119,6 +126,9 @@ impl FilmWindow {
             bail!("{label}: the seed reached no film ({reports})");
         };
         *session = seated;
+        // What the window raised on the launch's session.
+        session.set_host_drains_queues(true);
+        session.set_host_owns_pause_menu(true);
         std::fs::create_dir_all(&out)?;
         let file = |name: &str| -> Result<_> {
             Ok(std::io::BufWriter::new(std::fs::File::create(
@@ -148,6 +158,8 @@ impl FilmWindow {
                     Ok(w)
                 })
                 .transpose()?,
+            words: None,
+            policy: PolicyPad::from_env(),
             pixels: file("frames.raw")?,
             drawn: 0,
             offset: 0,
@@ -203,8 +215,17 @@ impl FilmWindow {
                 if self.t == 0 {
                     film.stand(session, mg, *rand_seed);
                     self.t = 1;
+                    if let (Some(sub), Ok(mut w)) =
+                        (mg.minigame_id(), std::fs::File::create(&film.out))
+                    {
+                        let _ = writeln!(w, "vsync,{}", columns(sub).join(","));
+                        self.words = Some(std::io::BufWriter::new(w));
+                        write_words(self.words.as_mut(), 1, mg, session);
+                    }
                 }
-                film.pad_at(self.t + 1)
+                film.seat_pond(session, mg, self.t).unwrap_or_else(|| {
+                    film.pad_at(self.t + 1) | self.policy.answer(&session.host.world)
+                })
             }
         }
     }
@@ -261,6 +282,9 @@ impl FilmWindow {
             }
         }
         self.t += 1;
+        if let Film::Minigame(f) = &self.film {
+            write_words(self.words.as_mut(), self.t, &f.1, session);
+        }
     }
 
     /// Whether the frame about to be shown is a pass's own.
@@ -295,6 +319,11 @@ impl FilmWindow {
         let _ = self.frames.flush();
     }
 
+    /// Whether the film walks a scene, not a minigame.
+    pub fn walks(&self) -> bool {
+        matches!(self.film, Film::Walk(_))
+    }
+
     /// Whether the film has run its ticks.
     pub fn done(&self) -> bool {
         self.t
@@ -303,6 +332,24 @@ impl FilmWindow {
                 Film::Minigame(f) => f.0.ticks,
             }
     }
+}
+
+/// A minigame's row `vsync`: its words behind the tick before it.
+fn write_words(
+    out: Option<&mut std::io::BufWriter<std::fs::File>>,
+    vsync: u64,
+    mg: &RetailMinigame,
+    session: &NativeSession,
+) {
+    let (Some(out), Some(sub)) = (out, mg.minigame_id()) else {
+        return;
+    };
+    let row: Vec<String> = values(sub, &session.host.world)
+        .iter()
+        .map(i64::to_string)
+        .collect();
+    let _ = writeln!(out, "{vsync},{}", row.join(","));
+    let _ = out.flush();
 }
 
 /// The words a pass was drawn with, in the retail recorder's columns.

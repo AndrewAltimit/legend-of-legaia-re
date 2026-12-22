@@ -1,0 +1,72 @@
+# The cutscene sound film set: every record of film-sets/cutscene.txt whose recording carries the
+# sound columns, filmed as field-sound.txt's films are. The player is stood on the record's walk-on
+# tile at vsync 30 on both sides (--poke), each box is paged 16 vsyncs after it settles (--page), and
+# the pad's only press lies past the end. The retail side is the cutscene films' own cache:
+#
+#   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt \
+#       --cache captures/film-retail/cutscene --baseline scripts/ci/cutscene-sound-baseline.json --check
+#
+# See docs/tooling/walk-film.md, "The field sound ratchet".
+bubu1_p2_1 bubu1_field_door_hop 1125 99990-99991:L2 --page 16 --poke 30:9024:1984
+bubu2_p2_2 bubu2_field_door_hop 8000 99990-99991:L2 --page 16 --poke 30:8896:3520
+bylon_p2_17 bylon_field_door_hop 6487 99990-99991:L2 --page 16 --poke 30:12992:4544
+chitei2_p2_13 chitei2_field_card_boot 6328 99990-99991:L2 --page 16 --poke 30:2240:11456
+conc2_p2_11 conc2_field_route_walk 5970 99990-99991:L2 --page 16 --poke 30:11072:6848
+conc2_p2_12 conc2_field_route_walk 3077 99990-99991:L2 --page 16 --poke 30:13760:4416
+conc2_p2_13 conc2_field_route_walk 6632 99990-99991:L2 --page 16 --poke 30:5440:13632
+conc2_p2_19 conc2_field_route_walk 6053 99990-99991:L2 --page 16 --poke 30:15168:14784
+conc2_p2_9 conc2_field_route_walk 1080 99990-99991:L2 --page 16 --poke 30:5184:2240
+conc3_p2_12 conc3_field_inn_night 975 99990-99991:L2 --page 16 --poke 30:4032:1984
+conc3_p2_9 conc3_field_inn_night 980 99990-99991:L2 --page 16 --poke 30:3008:2112
+conc_p2_12 conc_field_card_boot 975 99990-99991:L2 --page 16 --poke 30:4032:1984
+conc_p2_16 conc_field_card_boot 1000 99990-99991:L2 --page 16 --poke 30:3520:1984
+deroa_p2_9 deroa_field_route_walk 8000 99990-99991:L2 --page 16 --poke 30:704:15424
+dohaty_p2_10 dohaty_field_card_walk 2540 99990-99991:L2 --page 16 --poke 30:3008:6592
+dohaty_p2_9 dohaty_field_card_walk 1202 99990-99991:L2 --page 16 --poke 30:3008:5440
+dolk_p2_9 drake_castle_to_worldmap 4470 99990-99991:L2 --page 16 --poke 30:4416:704
+doman_p2_1 doman_field_card_boot 1170 99990-99991:L2 --page 16 --poke 30:9152:11584
+doman_p2_7 doman_field_card_boot 1517 99990-99991:L2 --page 16 --poke 30:5440:10688
+garmel_p2_0 garmel_field_card_boot 860 99990-99991:L2 --page 16 --poke 30:14656:8000
+jiji_p2_10 jiji_field_door_hop 1220 99990-99991:L2 --page 16 --poke 30:9024:9024
+jiji_p2_7 jiji_field_door_hop 2846 99990-99991:L2 --page 16 --poke 30:8640:12224
+jouinb_p2_6 jouinb_field_door_hop 1052 99990-99991:L2 --page 16 --poke 30:1216:4288
+jouinb_p2_7 jouinb_field_door_hop 1015 99990-99991:L2 --page 16 --poke 30:3520:8384
+jouinb_p2_8 jouinb_field_door_hop 1490 99990-99991:L2 --page 16 --poke 30:13888:14272
+jouind_p2_4 jouind_field_card_boot 3410 99990-99991:L2 --page 16 --poke 30:1344:12608
+koin1b_p2_5 koin1b_field_route_walk 8000 99990-99991:L2 --page 16 --poke 30:4544:960
+kor5_p2_3 kor5_field_card_boot 6686 99990-99991:L2 --page 16 --poke 30:4160:5568
+kor_p2_8 kor_field_route_walk 2558 99990-99991:L2 --page 16 --poke 30:3008:832
+korb3_p2_2 korb3_field_walk 5692 99990-99991:L2 --page 16 --poke 30:4800:2880
+nilboa_p2_0 nilboa_field_door_hop 3516 99990-99991:L2 --page 16 --poke 30:9152:2112
+nilboa_p2_1 nilboa_field_door_hop 2275 99990-99991:L2 --page 16 --poke 30:12608:12736
+nilboa_p2_11 nilboa_field_door_hop 7397 99990-99991:L2 --page 16 --poke 30:12096:12992
+nilboa_p2_2 nilboa_field_door_hop 2075 99990-99991:L2 --page 16 --poke 30:10432:14912
+nilboa_p2_20 nilboa_field_door_hop 998 99990-99991:L2 --page 16 --poke 30:12864:14016
+nilboa_p2_33 nilboa_field_door_hop 3627 99990-99991:L2 --page 16 --poke 30:2112:7616
+noaru_p2_29 noaru_field_card_walk 3061 99990-99991:L2 --page 16 --poke 30:12224:2112
+noaru_p2_30 noaru_field_card_walk 4815 99990-99991:L2 --page 16 --poke 30:12224:6208
+noaru_p2_31 noaru_field_card_walk 8000 99990-99991:L2 --page 16 --poke 30:12224:7104
+rayman_p2_14 rayman_field_door_hop 1086 99990-99991:L2 --page 16 --poke 30:14784:1344
+retock_p2_17 retock_field_card_boot 1460 99990-99991:L2 --page 16 --poke 30:5568:1472
+retona_p2_10 retona_field_card_boot 1318 99990-99991:L2 --page 16 --poke 30:9024:10176
+ropeway_p2_31 ropeway_field_route_walk 3970 99990-99991:L2 --page 16 --poke 30:5184:1984
+taiku_p2_13 taiku_field_card_walk 1122 99990-99991:L2 --page 16 --poke 30:1088:1088
+taiku_p2_18 taiku_field_card_walk 2667 99990-99991:L2 --page 16 --poke 30:1344:1344
+taiku_p2_24 taiku_field_card_walk 4848 99990-99991:L2 --page 16 --poke 30:6976:2368
+teien_p2_1 teien_field_run 1875 99990-99991:L2 --page 16 --poke 30:5568:5952
+town01_p2_20 town01_field_card_boot 2641 99990-99991:L2 --page 16 --poke 30:11840:8000
+town01_p2_4 first_town_interactive 3002 99990-99991:L2 --page 16 --poke 30:2880:3392
+town0b_p2_19 town0b_field_door_hop 3470 99990-99991:L2 --page 16 --poke 30:3648:12608
+town0b_p2_28 town0b_field_door_hop 1405 99990-99991:L2 --page 16 --poke 30:4160:10560
+town0e_p2_6 town0e_epilogue_vahn_alone 1486 99990-99991:L2 --page 16 --poke 30:3136:6208
+tunnelc_p2_14 tunnelc_field_route_walk 2483 99990-99991:L2 --page 16 --poke 30:3008:6592
+tunnelc_p2_5 tunnelc_field_route_walk 1248 99990-99991:L2 --page 16 --poke 30:7104:2240
+tunnelc_p2_6 tunnelc_field_route_walk 2593 99990-99991:L2 --page 16 --poke 30:2880:6336
+uru_p2_29 uru_field_run 3703 99990-99991:L2 --page 16 --poke 30:14272:4544
+uru_p2_30 uru_field_run 2200 99990-99991:L2 --page 16 --poke 30:14272:6720
+uru_p2_31 uru_field_run 3160 99990-99991:L2 --page 16 --poke 30:10432:12736
+uru_p2_32 uru_field_run 2170 99990-99991:L2 --page 16 --poke 30:10304:14912
+uru_p2_33 uru_field_run 3066 99990-99991:L2 --page 16 --poke 30:1472:12608
+uru_p2_34 uru_field_run 2337 99990-99991:L2 --page 16 --poke 30:1344:14784
+urudre1_p2_1 urudre1_house_free 4993 99990-99991:L2 --page 16 --poke 30:12480:1344
+urudre1_p2_2 urudre1_house_free 1640 99990-99991:L2 --page 16 --poke 30:4544:3008

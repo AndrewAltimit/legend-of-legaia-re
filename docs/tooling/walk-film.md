@@ -986,6 +986,18 @@ The doors' set ([`door-sound.txt`](../../scripts/ci/film-sets/door-sound.txt)) r
 `door-sound-films`, the same command with its own `--set`, `--cache` and `--baseline`
 (`scripts/ci/door-sound-baseline.json`). Without that file the check prints `[skip]`.
 
+The cutscenes' set ([`cutscene-sound.txt`](../../scripts/ci/film-sets/cutscene-sound.txt)) runs as
+`cutscene-sound-films` on the recordings the [cutscene ratchet](#the-cutscene-ratchet) already keeps,
+which carry the music and cue columns:
+
+```bash
+scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt \
+    --cache captures/film-retail/cutscene --baseline scripts/ci/cutscene-sound-baseline.json --check
+```
+
+It hears what the script ratchet cannot: a beat whose program counter keeps retail's time over the
+wrong track.
+
 A film's row has the groups below (`level` only where an emitter sounds on a recording with the
 `av` column). Each group holds the edges that retail made, how many the
 engine paired (`paired`, which may not fall), the widest offset of a pair in vsyncs, and the edges
@@ -1017,6 +1029,84 @@ each group at the better of baseline and measurement, and `--bless` writes the s
 committed file. A lower value needs a
 [`baseline-loosenings.toml`](../../scripts/ci/baseline-loosenings.toml) entry ([ratchet
 integrity](ratchet-integrity.md)).
+
+## Picture films
+
+The other films on this page compare words. A picture film compares what the two sides draw: every
+frame retail puts on screen while the player walks, opens a menu or plays a minigame, against the
+port's frame of the same pass, at the native 320x240 in PSX mode.
+[`motion.txt`](../../scripts/ci/film-sets/motion.txt) names the films and
+[`motion-films.py`](../../scripts/ci/motion-films.py) runs them:
+
+```bash
+scripts/ci/motion-films.py --iso <scratch disc> --record    # film retail's side of the films with no recording
+scripts/ci/motion-films.py --only town_menu --worst 3       # one film, its three worst passes as pictures
+scripts/ci/motion-films.py --propose /tmp/motion.json       # score the set, write a candidate baseline
+scripts/ci/motion-films.py --check                          # score the set against the baseline
+scripts/ci/motion-films.py --selftest
+```
+
+Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the
+`oracles` feature; `LEGAIA_ENGINE_BIN` names another binary. `--record` never overwrites a recording.
+
+### Which pass drew a frame
+
+The RAM on a vsync belongs to the newest pass, and the frame on screen to an older one. The pacer
+`FUN_80016B6C` puts the display on the page the last `DrawOTag` drew (`PutDispEnv` at `0x80017230`),
+then draws the table this pass built (`DrawOTag` at `0x80017288`).
+[`film_frames.lua`](../../scripts/pcsx-redux/lib/probe/film_frames.lua) counts both calls, so every
+kept frame carries the number of the pass that drew it.
+
+| File | Row |
+|---|---|
+| `passes.csv` | a pass: the vsync it was drawn on, and the words it was drawn with |
+| `frames.csv` | a new picture: its vsync, its pass, and where it lies in `frames.raw` |
+| `frames.raw.gz` | the 15-bit frames |
+
+The two breakpoints need the interpreter, so these films are recorded without `--fast`.
+
+### The engine's side
+
+The headless film seats a session and steps it without drawing. The play window can draw that same
+session: under `LEGAIA_DIAG_FILM_WINDOW` it trades its own session for the seated one
+([`film_window.rs`](../../crates/parity/src/retail_compare/film_window.rs)) and writes the same three
+files, `LEGAIA_DIAG_FILM_WINDOW_OUT` naming the directory. `LEGAIA_DIAG_FILM_WINDOW_FOG` adds the fog
+pool of each pass, as `LEGAIA_FILM_FOG=1` does on retail's side.
+
+A walking film runs on retail's recorded passes, frame steps and `rand()` words
+(`LEGAIA_SEAT_WALK_OPENS`, `LEGAIA_SEAT_WALK_STEP`, `LEGAIA_SEAT_WALK_RAND`), so a picture is judged
+apart from the pacing, which the [frame-cost gates](#the-frame-cost-gates) score. Three waits are read
+from the same recording: the menu overlay's CD read, a scene load, and the frames of the overworld's
+[map display](../subsystems/world-map/map-display.md#frame-rate). The `rand()` seat ends with the
+frame that stores the battle mode, because the battle intro seeds its tiles from the word that frame
+leaves.
+
+### Pairing and score
+
+- **Walking films.** Pass `n` opens on the vsync pass `n - 1` was drawn on, and is paired with the
+  engine's pass that opened on that vsync. Behind a scene load, passes are dated from the first frame
+  the new scene steps.
+- **Minigame films.** The engine runs a minigame on its own clock, so passes pair on the frame of the
+  minigame's own words, by the keys [`minigame-film.py`](minigame-film.md#reading-it) uses.
+
+No offset is searched for on either side. A pass that only one side has is counted (`alone`), and is
+not scored.
+
+| Column | Meaning |
+|---|---|
+| `exact` | mean share of pixels with the same 15-bit colour, over the first 224 rows |
+| `step` | the same, allowing one shade a channel |
+| `worst` | the lowest `step` of any pass, with its vsync |
+| `identical` | passes with every pixel equal |
+| `words off` | passes whose player, camera or heading word differs, by word (walking films) |
+
+Read `words off` first: a camera word that differs moves the whole picture, and the fault is the
+camera's or the seat's. With no word off, `--worst N` writes `retail | engine | difference`
+for the lowest passes.
+
+A baseline row may not fall by more than `0.002` on a share, or at all on the paired and identical
+passes. The row carries a digest of its recording, so a film cannot be scored against another one.
+Without a baseline or a recording the check prints `[skip]`.
 
 ## The rand ratchet
 

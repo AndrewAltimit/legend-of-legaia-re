@@ -116,7 +116,7 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/states/*/gap", "down"),
         ("films/*", "up"),
     ],
-    # A field or door sound film: per edge group, the paired count rises, the widest
+    # A field, door or cutscene sound film: per edge group, the paired count rises, the widest
     # offset and the engine-only count fall; retail's count is the recording's.
     "scripts/ci/field-sound-baseline.json": [
         ("films/*/retail", "skip"),
@@ -129,6 +129,25 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/paired", "up"),
         ("films/*/widest", "down"),
         ("films/*/engine_only", "down"),
+    ],
+    "scripts/ci/cutscene-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/widest", "down"),
+        ("films/*/engine_only", "down"),
+    ],
+    # A picture film: the shares of equal pixels, the worst pass, and the paired
+    # and identical passes rise; the passes either side has alone fall. The
+    # digest names the recording.
+    "scripts/ci/motion-films-baseline.json": [
+        ("films/*/exact", "up"),
+        ("films/*/step", "up"),
+        ("films/*/worst", "up"),
+        ("films/*/passes", "up"),
+        ("films/*/identical", "up"),
+        ("films/*/retail_alone", "down"),
+        ("films/*/engine_alone", "down"),
+        ("films/*", "skip"),
     ],
     # A minigame sound film: per channel, as a field sound film's group; the
     # ring cues that started no voice fall.

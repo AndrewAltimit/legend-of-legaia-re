@@ -200,6 +200,25 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p class="more"><a href="walk-film-sound.html">What the baseline holds and when the check fails</a></p>
 </section>
 
+<section class="doc-section" id="picture-films" data-doc="picture-films">
+  <h2>Picture films</h2>
+  <p>The other films on this page compare words. A picture film compares what the two sides draw: every frame retail puts on screen while the player walks, opens a menu or plays a minigame, against the port's frame of the same pass, at the native 320x240 in PSX mode. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/motion.txt" target="_blank" rel="noopener"><code>motion.txt</code></a> names the films and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/motion-films.py" target="_blank" rel="noopener"><code>motion-films.py</code></a> runs them:</p>
+<pre><code>scripts/ci/motion-films.py --iso &lt;scratch disc&gt; --record    # film retail's side of the films with no recording
+scripts/ci/motion-films.py --only town_menu --worst 3       # one film, its three worst passes as pictures
+scripts/ci/motion-films.py --propose /tmp/motion.json       # score the set, write a candidate baseline
+scripts/ci/motion-films.py --check                          # score the set against the baseline</code></pre>
+  <h3 id="which-pass-drew-a-frame">Which pass drew a frame</h3>
+  <p>The RAM on a vsync belongs to the newest pass, and the frame on screen to an older one. The pacer <code>FUN_80016B6C</code> puts the display on the page the last <code>DrawOTag</code> drew, then draws the table this pass built. The recorder counts both calls, so every kept frame carries the number of the pass that drew it: <code>passes.csv</code> has a row a pass with the words it was drawn with, and <code>frames.csv</code> a row a new picture.</p>
+  <h3 id="the-engines-side">The engine's side</h3>
+  <p>The play window trades its own session for the one the headless film seats (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/parity/src/retail_compare/film_window.rs" target="_blank" rel="noopener"><code>film_window.rs</code></a>) and writes the same files. A walking film runs on retail's recorded passes, frame steps and <code>rand()</code> words, so a picture is judged apart from the pacing, which the <a href="#the-frame-cost-gates">frame-cost gates</a> score. The menu overlay's CD read, a scene load and the frames of the overworld's map display are read from the same recording.</p>
+  <h3 id="pairing-and-score">Pairing and score</h3>
+  <ul class="bullets">
+    <li><strong>Walking films.</strong> Pass <code>n</code> opens on the vsync pass <code>n - 1</code> was drawn on, and is paired with the engine's pass that opened on that vsync. Behind a scene load, passes are dated from the first frame the new scene steps.</li>
+    <li><strong>Minigame films.</strong> The engine runs a minigame on its own clock, so passes pair on the frame of the minigame's own words, by the keys the <a href="minigame-film.html">minigame film</a> uses.</li>
+  </ul>
+  <p>No offset is searched for on either side. The scores are the mean share of equal pixels (<code>exact</code>), the same within one shade (<code>step</code>), the lowest pass (<code>worst</code>) and the passes with every pixel equal (<code>identical</code>). <code>words off</code> counts the passes whose player, camera or heading word differs: read it first, because a camera word that differs moves the whole picture.</p>
+</section>
+
 <section class="doc-section" id="the-rand-ratchet" data-doc="the-rand-ratchet">
   <h2>The rand ratchet</h2>
   <p>This ratchet measures how long a film's random draws agree with retail's, over one idle film for each field state. It shows whether the field makes retail's draws at retail's times.</p>

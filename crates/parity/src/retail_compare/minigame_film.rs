@@ -25,10 +25,13 @@ pub(super) struct MinigameFilm {
     /// `--pad-script` takes names).
     names: Vec<String>,
     pub(super) ticks: u64,
-    out: std::path::PathBuf,
+    pub(super) out: std::path::PathBuf,
     /// `LEGAIA_RC_MINIGAME_FILM_SHOTS`: `retail vsync:engine row` pairs
     /// whose pictures are scored ([`Self::shoot`]).
     shots: Vec<(u64, u64)>,
+    /// `LEGAIA_SEAT_POND_FRAMES=<film csv>`: retail's own pad word, frame
+    /// counter and frame step, vsync by vsync ([`Self::seat_pond`]).
+    pond: [Vec<u32>; 5],
 }
 
 /// Child ticks from the tick that made a film row to the frame that shows
@@ -114,6 +117,8 @@ impl MinigameFilm {
             ticks,
             out,
             shots,
+            pond: ["held", "gframe", "dt", "rng", "repcd"]
+                .map(|c| super::walk_film::retail_column("LEGAIA_SEAT_POND_FRAMES", c, 10)),
         })
     }
 
@@ -224,6 +229,42 @@ impl MinigameFilm {
         Ok(())
     }
 
+    /// Run tick `t`'s pond on retail's frame: it opens on the vsync retail's
+    /// frame counter moved, on retail's step, under the pad word that frame
+    /// read. The frame-cost model and the closed-loop pad are the state
+    /// film's to judge; a picture film compares frame for frame.
+    pub(super) fn seat_pond(
+        &self,
+        session: &mut NativeSession,
+        mg: &RetailMinigame,
+        t: u64,
+    ) -> Option<u16> {
+        let [held, gframe, dt, rng, repcd] = &self.pond;
+        let i = usize::try_from(t).ok()?.checked_sub(1)?;
+        let now = *gframe.get(i)?;
+        // The seat's own idle frame opens on the first vsync: it frames the
+        // shore, and draws a word the recording's next row takes back.
+        let opens = i == 0 || gframe[i - 1] != now;
+        let games = &mut session.host.world.minigames;
+        let pond = games.fishing.as_mut()?;
+        if i == 1 {
+            if let Some(&word) = rng.get(i) {
+                pond.seat_rng(word);
+            }
+            // The pad pump's repeat clock, before this vsync's frame takes
+            // its step.
+            if let Some(&left) = repcd.get(i - usize::from(opens)) {
+                pond.seat_repeat_countdown(left as i32);
+            }
+            if let Some((swell, party)) = mg.fishing_clock {
+                games.fishing_venue.seat_swell_clock(swell);
+                games.fishing_venue.party_seat = Some(party);
+            }
+        }
+        pond.seat_frame(opens.then(|| dt.get(i + 1).or(dt.get(i)).map_or(2, |&s| s as u8)));
+        Some((*held.get(i)? as u16).swap_bytes())
+    }
+
     pub(super) fn pad_at(&self, t: u64) -> u16 {
         self.spans
             .iter()
@@ -318,34 +359,12 @@ impl MinigameFilm {
         if let Some(path) = std::env::var_os("LEGAIA_RC_MINIGAME_FILM_REPLAY") {
             return replay_pond(session, sub, &path, aligned_tick, &mut f);
         }
-        // `LEGAIA_RC_MINIGAME_FILM_POLICY=fishing_catch`: Cross closed-loop on
-        // the pond's own words, the rule the retail probe's policy runs on
-        // retail's (harness).
-        let mut policy = match std::env::var("LEGAIA_RC_MINIGAME_FILM_POLICY").as_deref() {
-            Ok("fishing_catch") => Some(FishingCatchPolicy::default()),
-            // The same to the hook, then Cross held for good: the break.
-            Ok("fishing_snap") => Some(FishingCatchPolicy {
-                snap: true,
-                ..Default::default()
-            }),
-            _ => None,
-        };
-        const POLICY_PAD_LAG: usize = 1;
-        let mut policy_line = std::collections::VecDeque::new();
+        let mut policy = PolicyPad::from_env();
         for t in 1..self.ticks {
             // The tick that writes row `t + 1` holds that row's pad, as
             // retail's row `v` is the vsync the probe held the pad on.
             let mut pad = self.pad_at(t + 1);
-            if let Some(p) = policy.as_mut() {
-                // The probe's press reaches retail's pad words two vsyncs
-                // after it is raised (the slot film's `--shift 2`); the
-                // engine's reaches its next tick, so the policy's answer
-                // waits out the difference.
-                policy_line.push_back(p.cross(&session.host.world));
-                if policy_line.len() > POLICY_PAD_LAG && policy_line.pop_front() == Some(true) {
-                    pad |= 0x4000;
-                }
-            }
+            pad |= policy.answer(&session.host.world);
             session.host.world.input.set_pad(pad);
             session.tick()?;
             let _ = session.step_dance_tail();
@@ -365,6 +384,49 @@ impl MinigameFilm {
             )?;
         }
         Ok(())
+    }
+}
+
+/// The film's closed-loop pad (`LEGAIA_RC_MINIGAME_FILM_POLICY`):
+/// `fishing_catch` or `fishing_snap`, Cross on the pond's own words by the
+/// rule the retail probe's policy runs on retail's, so both sides fight to a
+/// catch on their own clocks.
+#[derive(Default)]
+pub(super) struct PolicyPad {
+    policy: Option<FishingCatchPolicy>,
+    line: std::collections::VecDeque<bool>,
+}
+
+impl PolicyPad {
+    /// A pad the probe raises at the end of one vsync reaches retail's game
+    /// two frame-driver pumps after it is raised (the slot film's
+    /// `--shift 2`); the engine's reaches its next tick, so the policy's
+    /// answer waits one tick here.
+    const LAG: usize = 1;
+
+    pub(super) fn from_env() -> Self {
+        let snap = match std::env::var("LEGAIA_RC_MINIGAME_FILM_POLICY").as_deref() {
+            Ok("fishing_catch") => false,
+            Ok("fishing_snap") => true,
+            _ => return Self::default(),
+        };
+        Self {
+            policy: Some(FishingCatchPolicy {
+                snap,
+                ..Default::default()
+            }),
+            line: Default::default(),
+        }
+    }
+
+    /// The buttons the next tick runs under: Cross, or none.
+    pub(super) fn answer(&mut self, w: &legaia_engine_core::world::World) -> u16 {
+        let Some(p) = self.policy.as_mut() else {
+            return 0;
+        };
+        self.line.push_back(p.cross(w));
+        let cross = self.line.len() > Self::LAG && self.line.pop_front() == Some(true);
+        if cross { 0x4000 } else { 0 }
     }
 }
 
@@ -611,7 +673,7 @@ pub(super) fn columns(sub: MinigameSubId) -> Vec<&'static str> {
 
 /// The session's words in [`columns`]' order; `-1` for a word the session
 /// does not hold this tick.
-fn values(sub: MinigameSubId, w: &legaia_engine_core::world::World) -> Vec<i64> {
+pub(super) fn values(sub: MinigameSubId, w: &legaia_engine_core::world::World) -> Vec<i64> {
     match sub {
         MinigameSubId::Dance => dance_values(w),
         MinigameSubId::MuscleDome => hub_values(w),

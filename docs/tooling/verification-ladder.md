@@ -214,11 +214,13 @@ These values are exact, so each has a baseline:
 | End of battle | `battle-end-films.py --gate` ([battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)) | Cues; and for each battle-end state whether it is reached, its length and its `rand()` value, with `scripts/ci/battle-end-baseline.json`. The image mean has a small tolerance |
 | Field sound | `field-sound-films.py --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | Paired cue and music edges, their widest offset, and edges only the engine makes, with `scripts/ci/field-sound-baseline.json` |
 | Door sound | `field-sound-films.py --set film-sets/door-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over doors, kingdom maps and a fight run from, with `scripts/ci/door-sound-baseline.json` |
+| Cutscene sound | `field-sound-films.py --set film-sets/cutscene-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over the cutscene films' recordings, with `scripts/ci/cutscene-sound-baseline.json` |
+| Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
 | NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
 | Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
 
-In the last four sets, every film has to run. A film that does not record, or
+In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or
 that never reaches the scene or state in its baseline, fails.
 
 ### Finding the cause of a low score

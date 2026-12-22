@@ -254,13 +254,15 @@
       <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle-scores.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
       <tr><td>Field sound</td><td><code>field-sound-films.py --check</code> (<a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a>)</td><td>Paired cue and music edges, their widest offset, and edges only the engine makes, with <code>scripts/ci/field-sound-baseline.json</code></td></tr>
       <tr><td>Door sound</td><td><code>field-sound-films.py --set film-sets/door-sound.txt --check</code></td><td>The field sound groups over doors, kingdom maps and a fight run from</td></tr>
+      <tr><td>Cutscene sound</td><td><code>field-sound-films.py --set film-sets/cutscene-sound.txt --check</code></td><td>The field sound groups over the cutscene films' recordings</td></tr>
+      <tr><td>Pictures in motion</td><td><code>motion-films.py --check</code> (<a href="walk-film.html#picture-films">picture films</a>)</td><td>Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass</td></tr>
       <tr><td>Minigame sound</td><td><code>minigame-sound-films.py --check</code> (<a href="minigame-film.html#the-sound-set">the sound set</a>)</td><td>Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes</td></tr>
       <tr><td>NPC talks</td><td><code>npc-talks.py --check</code> (<a href="walk-film.html#npc-talks">NPC talks</a>)</td><td>The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is <code>scripts/ci/npc-talks-baseline.json</code>; until one is accepted, <code>--check</code> skips</td></tr>
       <tr><td>Cutscenes</td><td><code>cutscene-films.py --check</code> (<a href="walk-film.html#cutscene-films">cutscene films</a>)</td><td>The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with <code>scripts/ci/cutscene-baseline.json</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>In the last four sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
+  <p>In the sound, picture, talk and cutscene sets, every film has to run. A film that does not record, or that never reaches the scene or state in its baseline, fails.</p>
   <h3 id="rung-5-seats">Finding the cause of a low score</h3>
   <p>A film can score low for three reasons: the engine's frames took a different number of vsyncs, it drew different random numbers, or a routine is ported wrong. To tell them apart, a film can be run in up to three configurations (<a href="cast-sequence-oracle.html#running-it">the probe's options</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/cast-sequence-oracle/seru-set.md#the-seru-set-on-three-seats" target="_blank" rel="noopener">an example on the Seru set</a>). Each one takes one more thing from the recording:</p>
   <div class="table-wrap">

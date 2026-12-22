@@ -733,6 +733,34 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "cutscene-sound-films",
+            "retail",
+            "python3 scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt "
+            "--cache captures/film-retail/cutscene --baseline scripts/ci/cutscene-sound-baseline.json "
+            f"--check --no-build --jobs {a.jobs} --out \"{drop('cutscene-sound-films')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:cutscene-sound-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
+            "motion-films",
+            "retail",
+            f"python3 scripts/ci/motion-films.py --check --no-build --out \"{drop('motion-films')}\"",
+            env=engine_env,
+            # The play window draws each film.
+            cpu=2,
+            locks=("display",),
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "minigame-sound-films",
             "retail",
             f"python3 scripts/ci/minigame-sound-films.py --check --no-build --out \"{drop('minigame-sound-films')}\"",
