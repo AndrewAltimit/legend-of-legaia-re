@@ -5,19 +5,7 @@
 </header>
 
 <section class="doc-section" id="pages">
-  <h2>Related pages</h2>
-  <p>The engine is documented on these pages. The overview comes first; the others are reference.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="engine.html">Engine reimplementation</a></td><td>The overview: what the port is, its hosts, what works, a summary of the crate stack and of the runtime, the <a href="engine.html#fidelity">fidelity and enhancement knobs</a>, the ported VMs and gameplay systems, and how the port is checked against the original.</td></tr>
-      <tr><td><a href="engine-knobs.html">Settings reference</a></td><td>The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</td></tr>
-      <tr><td><strong>Crates and layering</strong> (this page)</td><td>The crate layers, the dependency table, the layering gate and the crate boundaries.</td></tr>
-      <tr><td><a href="engine-runtime.html">Runtime architecture</a></td><td><code>World</code>, the mode seat, the frame model, the field frame-cost models and the architectural principles.</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <h2>Terms</h2>
   <p>Three words recur on this page. <strong>Retail</strong> is the original game as it runs on a PlayStation or an emulator; the <strong>port</strong> is this project&rsquo;s engine. A <strong>host</strong> is a program that runs the engine: the native play window, the browser play page, the browser minigames page. <code>World</code> is the struct that holds the whole simulation state; a crate described as <code>World</code>-free never names it.</p>
 </section>
 

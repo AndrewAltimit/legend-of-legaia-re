@@ -4,25 +4,8 @@
   <p class="lede">A low score in the <a href="retail-compare.html">retail comparison corpus</a> usually has one of a small number of recognisable forms, called shapes. The corpus page&rsquo;s <a href="retail-compare.html#divergence">table of shapes</a> names each one and its usual cause. This page has one section per shape, with the states that show it, what was measured, and what the harness or the engine does about it. The sections are independent of each other.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>About this page</h2>
-  <p>The retail comparison corpus is documented on six pages. The first is the tour and stands alone; the other five are reference, in the order the tour introduces their subjects.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>The tour: what the corpus answers, running it, reading the report, the ratchet, the corpus, the channels, and an outline of everything below.</td></tr>
-      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</td></tr>
-      <tr><td><a href="retail-compare-battle-seed.html">What a battle capture holds</a></td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
-      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
-      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
-      <tr><td><strong>Divergence shapes, worked through</strong> (this page)</td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="the-other-framebuffer">
+  <span id="pages"></span>
   <h2>The other framebuffer</h2>
   <p>A state holds two finished pictures: the buffer on screen, and the one the GPU drew last. <code>scripts/ci/retail-compare-buffers.py --report DIR</code> scores a report&rsquo;s engine frames against both, offline. This separates two causes that a single score cannot:</p>
   <ul class="bullets">

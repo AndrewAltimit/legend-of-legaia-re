@@ -4,25 +4,8 @@
   <p class="lede">How the engine&rsquo;s replay of a fight reaches the moment at which a battle capture was saved, after the fight has been entered and its <a href="retail-compare-battle-seed.html">earlier values copied</a>: the plan chosen by the captured command-flow byte, the presses on the engine&rsquo;s own command surfaces, summons replayed as casts, the battle channels, and the music track word. Read the <a href="retail-compare.html#battle">battle states section of the corpus page</a> first; this page uses <a href="retail-compare.html#terms">its terms</a>.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>About this page</h2>
-  <p>The retail comparison corpus is documented on six pages. The first is the overview, and the other five are reference.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>Overview: what the corpus answers, running it, reading the report, the ratchet, the corpus, the channels, and an outline of everything below.</td></tr>
-      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</td></tr>
-      <tr><td><a href="retail-compare-battle-seed.html">What a battle capture holds</a></td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
-      <tr><td><strong>Driving a battle to its phase</strong> (this page)</td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
-      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
-      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="placing-the-phase">
+  <span id="pages"></span>
   <h2>Placing the phase</h2>
   <p>The capture's command-flow byte <code>ctx[+0x06]</code> picks one of five plans (<code>SeedPlan</code>):</p>
   <div class="table-wrap">

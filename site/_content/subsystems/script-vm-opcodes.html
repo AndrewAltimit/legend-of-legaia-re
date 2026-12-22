@@ -4,27 +4,8 @@
   <p class="lede">The entry-by-entry reference for the opcodes of Legend of Legaia&rsquo;s field script interpreter, the bytecode machine that runs every NPC, door, chest and cutscene outside battle. Each opcode from <code>0x21</code> to <code>0x4F</code> is listed with its operand bytes, what it does in the retail game, common misreadings, the addresses it was read from and the Rust symbol that ports it. The reference is split over two pages. This one explains the notation and covers opcodes <code>0x21</code> to <code>0x42</code>; <a href="script-vm-opcodes-2.html">the second page</a> covers <code>0x43</code> to <code>0x4F</code> and ends with a table of every branch encoding. The <a href="script-vm.html">field script VM overview</a> defines the terms script, context and slice.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>Related pages</h2>
-  <p>The field script VM is documented on these pages. The first is the overview; the others are reference.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="script-vm.html">Field / event script VM</a></td><td>Overview: what a script is, where scripts live on the disc, how a touch starts one, the opcode table at a glance, how dialogue works without an opcode.</td></tr>
-      <tr><td><a href="script-vm-internals.html">Script VM internals</a></td><td>Scheduling, the dispatcher&rsquo;s prelude, the context struct, the BGM id table, helper functions and how to read the dump.</td></tr>
-      <tr><td><a href="script-vm-dialogue.html">Dialogue</a></td><td>How a talk runs without a dialogue opcode: the interaction pipeline and its cursor.</td></tr>
-      <tr><td><strong>Opcode reference</strong> (this page)</td><td>Every opcode <code>0x21</code>..<code>0x4F</code> with its operands, sub-ops, traps and provenance, and the branch encodings.</td></tr>
-      <tr><td><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a></td><td>The second half of the opcode reference, and the branch encodings.</td></tr>
-      <tr><td><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a></td><td>The one opcode too large for this page: sixteen sub-dispatchers selected by a nibble.</td></tr>
-      <tr><td><a href="script-vm-flag-bank.html">The story-flag bank</a></td><td>Bytes <code>0x50</code>..<code>0x7F</code>: the persistent flag bank&rsquo;s SET / CLEAR / TEST ops and what the shipped scripts do with them.</td></tr>
-      <tr><td><a href="script-vm-overlay-0897.html">Field overlay support functions</a></td><td>The routines of the field overlay that the opcodes call into: sub-screens, command loops, panel renderers.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="reading">
+  <span id="pages"></span>
   <h2>How to read an entry</h2>
   <p>The interpreter is one retail function, <code>FUN_801DE840</code>, in the field code overlay (PROT entry 0897; an overlay is code the game loads into RAM instead of keeping it in the main executable <code>SCUS_942.54</code>). One call to it executes one instruction and returns the new program counter. Everything on this page is a description of one branch of that function. The entries use the following conventions.</p>
   <dl class="kv terms">

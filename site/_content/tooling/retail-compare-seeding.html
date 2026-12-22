@@ -4,25 +4,8 @@
   <p class="lede">How a retail save state is put back into the engine for the <a href="retail-compare.html">retail comparison corpus</a>: loading the save, the values copied from the state's RAM, and the three kinds of state that need more than a fixed settle window (a field capture inside a running script record, a menu, a minigame). Read the corpus page first; this page uses <a href="retail-compare.html#terms">its terms</a>.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>About this page</h2>
-  <p>The retail comparison corpus is documented on six pages. The first is the overview, and the other five are reference.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>Overview: what the corpus answers, running it, reading the report, the ratchet, the corpus, the channels, and an outline of everything below.</td></tr>
-      <tr><td><strong>Seeding and state kinds</strong> (this page)</td><td>Loading a save state into the engine, the values copied from its RAM, and the mid-script, menu and minigame states.</td></tr>
-      <tr><td><a href="retail-compare-battle-seed.html">What a battle capture holds</a></td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
-      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
-      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
-      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="seeding">
+  <span id="pages"></span>
   <a id="seed-state-channels"></a><a id="what-seeding-does-not-carry"></a><a id="seed-limit-script"></a><a id="seed-limit-timing"></a>
   <h2>The seeding model</h2>
   <p>Each state is compared in two halves. The <strong>headless half</strong> runs the engine without a window and scores the state channels. The <strong>image child</strong> is a <code>play-window</code> process that draws the frame for the image channel. Both start from the state's save and then copy values that the save does not hold from the state's RAM. Each copied value is called a <em>seat</em> on these pages. Seats exist only in the harness, and play never sets one.</p>

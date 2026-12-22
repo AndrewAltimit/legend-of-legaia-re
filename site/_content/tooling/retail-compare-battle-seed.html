@@ -4,25 +4,8 @@
   <p class="lede">A battle save state holds a fight part-way through: combatants standing where earlier rounds left them, HUD plates already risen, effects in flight, hits already landed. The <a href="retail-compare.html">retail comparison corpus</a> replays the fight in the engine from its start, so each of these has to be copied from the capture or taken back, or the score would show a difference that is not a fault of the port. This page lists them, one section each. Read the <a href="retail-compare.html#battle">battle states section of the corpus page</a> first; it has the outline and the table of steps. <a href="retail-compare-battle-drive.html">Driving a battle to its phase</a> describes how the replay reaches the moment of the save. A <em>phase</em> here is that moment in the action state machine, and a <em>seat</em> is a combatant&rsquo;s slot in the fight or, as a verb, a captured value written over the engine&rsquo;s by the harness.</p>
 </header>
 
-<section class="doc-section" id="pages">
-  <h2>About this page</h2>
-  <p>The retail comparison corpus is documented on six pages. The first is the overview, and the other five are reference.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
-    <tbody>
-      <tr><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>Overview: what the corpus answers, running it, reading the report, the ratchet, the corpus, the channels, and an outline of everything below.</td></tr>
-      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</td></tr>
-      <tr><td><strong>What a battle capture holds</strong> (this page)</td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
-      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
-      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
-      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="doc-section" id="seeding-the-fight">
+  <span id="pages"></span>
   <a id="ba-formation"></a><a id="ba-party"></a><a id="ba-stage"></a><a id="ba-arming"></a>
   <h2>Seeding the fight</h2>
   <p>The scene is entered through the card-load path, and the field settles for the same window as a field state. The fight is entered from a running field, as retail's was, so the scene's track has started.</p>
