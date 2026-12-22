@@ -58,10 +58,11 @@
                      layout.js adds the class to a two-column table whose
                      first column is a one-line <code> of 24+ characters;
                      data-no-stack on the table opts out
-     Stack table     table.stack: a table of three or four columns of words;
+     Stack table     table.stack: a table of words (.fields: a byte layout);
                      under 560px each row is a card, the first cell its
                      title and the others under their column header
-                     (layout.js copies it into data-label). Opt-in
+                     (layout.js copies it into data-label). layout.js
+                     adds it to a table that does not fit a phone
      Register cards  table.reg-table (emitted by site/_registers.py): one
                      thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
@@ -4508,7 +4509,8 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
                      .bm-accent / .bm-dim / .bm-pad to a cell to tint it.
    .stage-strip    - numbered stage cards, each with a picture of the screen.
    .dg-note        - muted caption line under a byte-map or table.
-   On phones a figure.diagram scrolls inside its frame; .dg-fit opts out.
+   On phones js/doc-figures.js folds a figure.diagram into parts or a list, or
+   lets it scroll inside its frame; data-fold overrides it, .dg-fit opts out.
 
    Label size: the SVG scales with its column, so a label's size on screen is
    its size here times column / viewBox width. The docs column is about 860px
@@ -4566,7 +4568,11 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 :is(figure.diagram, figure.pipeline) .dg-sub         { fill: var(--dg-ink-dim); text-anchor: middle; font-size: 12.5px; }
 :is(figure.diagram, figure.pipeline) .dg-edge        { fill: none; stroke: var(--dg-accent); stroke-width: 1.5; }
 :is(figure.diagram, figure.pipeline) .dg-edge-dim    { fill: none; stroke: var(--text-dim); stroke-width: 1.2; stroke-dasharray: 4 3; }
-:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 12.5px; }
+:is(figure.diagram, figure.pipeline) .dg-edge-label  { fill: var(--dg-ink-dim); font-size: 12.5px; paint-order: stroke; stroke: var(--bg-raised); stroke-width: 4px; stroke-linejoin: round; }
+/* A drawing 1000 units wide: 13.3 units is 11px on screen in the article column. */
+:is(figure.diagram, figure.pipeline):not(.dg-lg) svg[viewBox^="0 0 1000 "] :is(.dg-sub, .dg-edge-label) { font-size: 13.3px; }
+/* The box border is too faint for a line that carries meaning. */
+:is(figure.diagram, figure.pipeline, figure.overlay-strip) svg { --border: color-mix(in srgb, var(--text-dim) 75%, var(--bg-card)); }
 :is(figure.diagram, figure.pipeline) .dg-arrow path  { fill: var(--dg-accent); }
 :is(figure.diagram, figure.pipeline) .dg-code        { font-family: var(--font-mono); font-size: 0.92em; }
 /* Left-aligned label variants, for text that starts at a node's edge. */
@@ -4846,7 +4852,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 .byte-map .bm-pad    { background: repeating-linear-gradient(135deg, var(--bg-raised) 0 6px, var(--bg-card) 6px 12px); }
 .byte-map .bm-off  { color: var(--text-dim); font-size: 0.68rem; }
 .byte-map .bm-name { color: var(--text-bright); overflow-wrap: anywhere; }
-.byte-map .bm-size { color: var(--text-muted); font-size: 0.68rem; white-space: nowrap; }
+.byte-map .bm-size { color: var(--text-muted); font-size: 0.68rem; }
 
 /* Long procedures: one step per row instead of a wrapping card strip. */
 .steps.steps-vertical { flex-direction: column; }
@@ -4932,6 +4938,8 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
   .timing-strip .ts-axis { margin-left: 0.4rem; }
   .timing-strip.ts-wide { overflow-x: auto; }
   .timing-strip.ts-wide .ts-axis { white-space: nowrap; }
+  /* The lane's name stays in view while its bars scroll. */
+  .timing-strip.ts-wide .ts-lane .ts-name { position: sticky; left: 0; z-index: 1; grid-area: 1 / 1 / 2 / -1; place-self: start; margin-top: -1.45rem; }
   .timing-strip.ts-wide :is(.ts-axis, .ts-lane) { width: calc(var(--ticks) * var(--ts-tick, 4rem)); }
 }
 
@@ -4986,7 +4994,9 @@ td .tag, th .tag { white-space: nowrap; }
   }
   .byte-map .bm-cell:last-child { border-bottom: 0; }
   .byte-map .bm-off { min-width: 3.5rem; }
-  .byte-map .bm-size { margin-left: auto; }
+  .byte-map .bm-size { margin-left: auto; white-space: normal; text-align: right; }
+  .byte-map .bm-name { min-width: max-content; }
+  .byte-map .bm-off { flex: none; white-space: nowrap; }
 }
 
 /* ===================================================================
@@ -5727,9 +5737,10 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
    under its column's header, which layout.js copies into `data-label`
    (write `data-label` by hand to say something else, or `data-label=""`
    for none). From 560px up it is an ordinary table. layout.js adds the class
-   on a phone to a table of two to six columns that does not fit and holds a
-   column of sentences; a byte layout keeps scrolling, and so does a table
-   with `data-no-stack` (one a reader compares down a column). */
+   on a phone to a table of up to ten columns that does not fit and holds a
+   column of phrases or sentences, and `.stack.fields` to a byte layout. A
+   table of numbers keeps scrolling, and so does one with `data-no-stack`
+   (one a reader compares down a column). */
 @media (max-width: 560px) {
   .content .table-wrap > table.stack,
   .content .table-wrap > table.stack > tbody,
@@ -5763,7 +5774,37 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
     color: var(--text-dim);
   }
   .zone-docs .content .table-wrap > table.stack :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+  /* A cell of a word or a number: its label stands beside it. */
+  .content .table-wrap > table.stack:not(.fields) > tbody > tr > td.tc-brief[data-label]:not([data-label=""])::before {
+    display: inline-block;
+    min-width: 7rem;
+    margin: 0 0.6rem 0 0;
+  }
+  .content .table-wrap > table.stack > tbody > tr > td:not(:first-child):empty { display: none; }
+  /* A byte layout: offset, size and type on one line, the meaning under it. */
+  .content .table-wrap > table.stack.fields > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; padding: 0.5rem 0.8rem; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td { padding: 0; white-space: normal; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td::before { content: none !important; }
+  .content .table-wrap > table.stack.fields > tbody > tr > td:last-child { flex: 1 0 100%; }
 }
+
+/* ---------- Closer cells where the column is narrow ----------
+   Many tables miss the width of a tablet or a phone by less than their own
+   padding. The first column of one that still scrolls stays in place
+   (`.pin-first`, js/doc-figures.js), so a row keeps its name. */
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) { font-size: 0.86rem; }
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(th, td) { padding-inline: 0.5rem; }
+.zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(td, th).tc-prose { min-width: 9rem; }
+.zone-docs .content .table-wrap > table.squeeze td.may-wrap { white-space: normal; }
+.zone-docs .content .table-wrap > table.squeeze code.may-break { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) :is(th, td) { padding: 0.45rem 0.4rem; }
+  .zone-docs .content .table-wrap > table.squeeze:not(.stack, .cmd, .keys) th { letter-spacing: 0.02em; }
+}
+.table-wrap.pin-first > table tr > :first-child:not([colspan]) { position: sticky; left: 0; z-index: 1; background: var(--bg-card); box-shadow: 1px 0 0 var(--border-hi); }
+.table-wrap.pin-first > table > tbody > tr:nth-child(even) > :first-child:not([colspan]) { background: linear-gradient(var(--zebra), var(--zebra)) var(--bg-card); }
+.table-wrap.pin-first > table thead tr > :first-child:not([colspan]) { background: var(--bg-raised); }
+.table-wrap.pin-first { --fade-l: 0px !important; }
 
 /* ---------- dl.kv: a code key keeps a readable size ----------
    The uppercase label is set small (0.78rem); a flag or a path in the key
@@ -5797,3 +5838,80 @@ dl.kv:not(.terms) > dt code { font-size: 0.82rem; }
 .sf-bar button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .sf-bar button[aria-pressed="true"] { border-color: var(--accent); }
 @media print { .sf-bar { display: none; } .step-figure .sf-steps > li[hidden] { display: list-item; } }
+
+/* ===================================================================
+   Folded figures and boxes that scroll (js/doc-figures.js)
+   -------------------------------------------------------------------
+   On a phone a wide `figure.diagram` is shown in parts (`.fig-parts`) or as
+   a list of its boxes (`.fig-list`), with a button for the whole drawing.
+   A figure or a table that still scrolls carries `.scrolls`: it fades at
+   the edge that hides something and has a line under it that says so.
+   The width is the script's PHONE query.
+   =================================================================== */
+.fig-fold { display: none; }
+@media screen and (max-width: 720px) {
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip) { padding-inline: 0.7rem; }
+  .fig-fold { display: block; }
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip):not(.dg-fit) > .scroll-x > svg { min-width: 760px; }
+  figure.is-folded:not(.show-whole) > :is(svg, .scroll-x, .scroll-hint) { display: none; }
+  figure.is-folded.show-whole > .fig-fold > :is(.fig-parts, .fig-list) { display: none; }
+  :is(figure.diagram, figure.pipeline, figure.overlay-strip) .fig-parts > svg { min-width: 0; max-width: 100%; margin: 0 auto; }
+  .fig-parts > svg + svg { margin-top: 0.7rem !important; padding-top: 0.7rem; border-top: 1px dashed var(--border-hi); box-sizing: content-box; }
+}
+.fig-whole {
+  display: block;
+  margin: 0.8rem 0 0;
+  padding: 0.55rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-radius: 4px;
+  cursor: pointer;
+}
+:is(.doc-section, .content) ol.fig-list { list-style: none; margin: 0; padding: 0; max-width: none; }
+ol.fig-list li { margin: 0; padding: 0; line-height: 1.4; }
+.content ol.fig-list li:not(.fl-down)::before { content: none; }
+:is(.doc-section, .content) ol.fl-cells { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0 0 0.9rem; padding: 0; max-width: none; }
+ol.fig-list li.fl-box {
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hi);
+  border-left-width: 3px;
+  border-radius: 4px;
+  font-size: 0.86rem;
+}
+ol.fig-list li.fl-plain { border-style: dashed; background: none; }
+ol.fig-list li.fl-accent { border-left-color: var(--accent); }
+ol.fig-list li.fl-warn { border-left-color: var(--warn); }
+ol.fig-list li.fl-ok { border-left-color: var(--ok); }
+.fig-list .fl-box > b { display: block; color: var(--text-bright); font-size: 0.92rem; }
+.fig-list .fl-box > span:not(.fl-to) { display: block; color: var(--text-muted); }
+.fig-list .fl-to { display: block; margin-top: 0.25rem; padding-left: 1.2rem; text-indent: -1.2rem; color: var(--text); }
+/* Said to a screen reader, where the arrow is drawn for the eye. */
+.fig-list .fl-down > .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fig-list .fl-arrow { color: var(--accent); }
+.fig-list .fl-aside { font-size: 0.8rem; }
+.fig-list .fl-dim .fl-arrow { color: var(--text-dim); }
+.fig-list .fl-label { color: var(--text-muted); }
+ol.fig-list > li.fl-down { margin: -0.15rem 0 0.35rem; padding-left: 2.1rem; text-indent: -1.2rem; color: var(--text-muted); font-size: 0.82rem; }
+.content ol.fig-list li.fl-down::before { position: static; content: "\2193"; margin-right: 0.5rem; color: var(--accent); font-size: 1rem; line-height: 1; }
+.content ol.fig-list li.fl-down.fl-dim::before { color: var(--text-dim); }
+ol.fl-cells > li.fl-box { flex: 0 1 auto; margin: 0; padding: 0.35rem 0.55rem; }
+.fig-list :is(li, p).fl-note { margin: 0.5rem 0 0.4rem; color: var(--text-muted); font-size: 0.84rem; }
+
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+:is(figure.diagram, figure.pipeline, figure.overlay-strip):has(> .scroll-x) { overflow-x: visible; }
+.scrolls { --fade-l: 0px; --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+.scrolls.more-left { --fade-l: 2.2rem; }
+.scrolls.more-right { --fade-r: 2.2rem; }
+.scrolls:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; -webkit-mask-image: none; mask-image: none; }
+.content .scroll-hint { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.8rem; line-height: 1.4; text-align: right; }
+.table-wrap.scrolls { margin-bottom: 0; }
+.table-wrap.scrolls + .scroll-hint { margin-bottom: 0.9rem; }
+@media print { .fig-fold, .scroll-hint { display: none !important; } .scrolls { -webkit-mask-image: none; mask-image: none; } }

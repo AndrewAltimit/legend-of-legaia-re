@@ -1094,9 +1094,11 @@ function wrapWideTables() {
  * its columns those widths scrolls inside its `.table-wrap`. Docs zone only,
  * static markup only, and never the register cards (`.reg-table`).
  *
- * A table of two to six columns with one of sentences is marked
+ * A table of up to ten columns with one of phrases or sentences is marked
  * `data-may-stack`; fitTables() gives it `.stack` when it does not fit a
- * phone. Byte layouts and `data-no-stack` tables keep scrolling. */
+ * phone. A byte layout gets `.stack.fields`: offset, size and type on one
+ * line, the meaning under it. Tables of numbers and `data-no-stack` tables
+ * keep scrolling, with their first column held in place (doc-figures.js). */
 const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28, TC_CMD = 24;
 function classifyTableColumns() {
   document.querySelectorAll('.zone-docs .content .table-wrap > table:not(.reg-table)').forEach(table => {
@@ -1139,9 +1141,11 @@ function classifyTableColumns() {
       });
       if (cmd) table.classList.add('cmd');
     }
-    if (cellsByCol.length >= 2 && cellsByCol.length <= 6 && longest.some(n => n >= TC_PROSE) &&
-        !table.matches('.layout, .byte-layout, .keys, .cmd, .stack, .dg-has-alt, [data-no-stack]') &&
-        !table.querySelector('[rowspan]')) table.dataset.mayStack = '';
+    const free = !table.matches('.keys, .cmd, .stack, .dg-has-alt, [data-no-stack]') && !table.querySelector('[rowspan]');
+    if (free && table.matches('.layout, .byte-layout')) {
+      const n = cellsByCol.length;
+      if (n >= 2 && n <= 7) table.dataset.mayStack = n <= 4 && longest[n - 1] >= TC_TEXT ? 'fields' : '';
+    } else if (free && cellsByCol.length >= 2 && cellsByCol.length <= 10 && longest.some(n => n >= TC_TEXT)) table.dataset.mayStack = '';
     /* `table.stack`: each body cell past the first is labelled with its
        column's header, which the phone layout prints above it. A two-column
        table needs none: the second cell reads as the first one's text. */
@@ -1150,7 +1154,10 @@ function classifyTableColumns() {
       for (const body of table.tBodies) {
         for (const row of body.rows) {
           [...row.cells].forEach((cell, col) => {
-            if (col > 0 && !cell.hasAttribute('data-label') && heads[col]) cell.setAttribute('data-label', heads[col]);
+            if (col > 0 && !cell.hasAttribute('data-label') && heads[col]) {
+              cell.setAttribute('data-label', heads[col]);
+              if (cell.textContent.trim().length <= 20) cell.classList.add('tc-brief');
+            }
           });
         }
       }
@@ -1163,6 +1170,8 @@ function classifyTableColumns() {
  * container - and `.table-wrap` is one, by design. So a wrapper is told when
  * its table FITS (`.fits` drops the scroller and turns on the sticky header)
  * and keeps the horizontal scroller only when the table is really too wide.
+ * Before that a phone gets the stacked form where the table allows it, and any
+ * width gets `.squeeze`: closer cells, and long code that may break.
  * Docs zone only: the interactive pages build and size their own tables.
  * Measured against the wrapper's own box, so it stays right across the
  * breakpoints; re-run on resize, once fonts have settled, and whenever a
@@ -1173,7 +1182,16 @@ function fitTables() {
   wraps.forEach(wrap => {
     const table = wrap.querySelector(':scope > table');
     if (!table) return;
-    if (phone && 'mayStack' in table.dataset && wrap.clientWidth > 0 && table.scrollWidth > wrap.clientWidth + 1) table.classList.add('stack');
+    if (phone && 'mayStack' in table.dataset && wrap.clientWidth > 0 && table.scrollWidth > wrap.clientWidth + 1) {
+      table.classList.add('stack');
+      if (table.dataset.mayStack) table.classList.add(table.dataset.mayStack);
+    }
+    /* A long path or signature may break in the middle before the table scrolls. */
+    if (wrap.clientWidth > 0 && table.scrollWidth > wrap.clientWidth + 1 && !table.classList.contains('squeeze')) {
+      table.querySelectorAll('td code').forEach(c => { if (c.textContent.length > 18) c.classList.add('may-break'); });
+      table.querySelectorAll('td').forEach(c => { if (c.textContent.trim().length > 18) c.classList.add('may-wrap'); });
+      table.classList.add('squeeze');
+    }
     wrap.classList.toggle('fits', table.scrollWidth <= wrap.clientWidth + 1);
   });
 }

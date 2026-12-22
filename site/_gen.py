@@ -865,6 +865,10 @@ FONT_LINKS = (
 )
 
 
+# The sections whose pages load js/doc-figures.js.
+DOC_FIGURE_SECTIONS = ("subsystems", "formats", "reference", "tooling", "guides", "writeups")
+
+
 def html_template(page_title: str, depth: int, active_key: str, body: str, extra_head: str = "", head_meta: str = "") -> str:
     css = "../" * depth + "css/styles.css"
     layout_js = "../" * depth + "js/layout.js"
@@ -872,6 +876,10 @@ def html_template(page_title: str, depth: int, active_key: str, body: str, extra
     wasm_js = "../" * depth + "js/wasm-loader.js"
     util_js = "../" * depth + "js/site-util.js"
     favicon = "../" * depth + "img/favicon.svg"
+    # Figures and tables wider than their column: folding on a phone, scroll hints.
+    figures = ""
+    if active_key.split("/")[0] in DOC_FIGURE_SECTIONS:
+        figures = f'\n<script src="{"../" * depth}js/doc-figures.js"></script>'
     if active_key in PROSE_WIDE_PAGES:
         content_cls = "content wide-page prose-page"
     elif active_key in WIDE_PAGES:
@@ -907,7 +915,7 @@ def html_template(page_title: str, depth: int, active_key: str, body: str, extra
 </div>
 <script src="{layout_js}"></script>
 <script>injectLayout({{ active: {active_key!r} }});</script>
-<script src="{main_js}"></script>
+<script src="{main_js}"></script>{figures}
 </body>
 </html>
 """

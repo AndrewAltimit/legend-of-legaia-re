@@ -170,7 +170,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
-| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. `layout.js` adds the class to a table with a column of sentences that does not fit a phone; `data-no-stack` opts out. |
+| Stack table | `table.stack` (+ `.fields`) | A table of words; each row becomes a card on a phone. `layout.js` adds the class to a table that does not fit a phone ([rules](#figures-and-tables-too-wide-for-the-column)); `data-no-stack` opts out. |
 | Case | `p.case-line`, `dl.case` (`dt` the question, `dd` its answer in any blocks), then one `details.disclosure` | One glitch of the write-ups: what you see, how to make it happen, why, useful or harmful, the port; the evidence in the fold. The questions are `dt`, so they stay out of the page rail and the search index. |
 | Setting entry | `details.knob` (`summary` with `h4`, `.knob-what`, `.knob-facts`; `.knob-body`, `.knob-code`), `.knob-find` with `js/knob-filter.js` | A list of settings, or of findings, a reader scans by name and one line; an entry too short to fold is a `div.knob`; opening one shows the text, then the code names. |
 | Row filter | `.knob-find[data-rows]` with `js/table-filter.js` | A box that filters the rows of the tables below it. With `data-regions` it also names the region of a typed address (RAM map). |
@@ -268,13 +268,14 @@ each has a way to steer it.
   the header row is kept for assistive technology but takes no space.
   `class="cmd"` written by hand stacks a table the rule misses, and
   `data-no-stack` on a table keeps its columns.
-- **Stack-table labels.** A `table.stack` is opt-in, for a table of words
-  where a sideways scroll on a phone hides the column the row exists for.
+- **Stack-table labels.** A `table.stack` is for a table of words where a
+  sideways scroll on a phone hides the column the row exists for.
   Under 560px each row is a block: the first cell is its title, and each
   other cell sits beneath under its column's header, which the same pass
   copies into `data-label` (a hand-written `data-label` wins, and an empty
-  one prints none). A two-column table gets no labels. An offset table, or
-  one a reader compares down a column, should keep its columns and scroll.
+  one prints none). The label of a cell of 20 characters or fewer stands beside
+  it. A two-column table gets no labels. A table a reader compares down a
+  column takes `data-no-stack`.
 - **Search and the page rail.** The search index holds a page's `h2` and `h3`
   headings, and an `h4` only when it carries an `id`. The "On this page" rail
   lists `h2` and `h3`. A page is named in the results as it is in the sidebar,
@@ -297,6 +298,48 @@ A query that is a RAM address in any spelling (`0x801E295C`, `FUN_801e295c`,
 `801E295C`) lists every section that names it, from `address-index.json`, which
 `_gen.py` builds from the whole text of the sections and the box loads on the
 first such query. The function directory and the memory map come first.
+
+### Figures and tables too wide for the column
+
+[`js/doc-figures.js`](../../site/js/doc-figures.js) runs on the pages of the doc
+sections. At 720px and below it takes each drawing whose labels would fall under
+11px and tries, in this order:
+
+1. **Parts.** Where empty vertical gaps split the drawing, the slices are set
+   one under another.
+2. **A list.** Boxes joined by arrows, and rows of boxes, are read out of the SVG
+   and written as an ordered list, with each arrow as a line under the box it
+   leaves.
+3. **Parts whose arrows cross the cut.** The arrow stops at the edge of one part
+   and goes on in the next.
+4. **Scrolling**, for scales, byte rulers and drawings that none of these fit.
+
+A folded figure keeps a button that shows the whole drawing. `data-fold` on the
+`<figure>` overrides the choice: `none` scrolls, `list` or `parts` asks for that
+form, and `data-fold="290 575"` cuts at those x positions of the viewBox. Look at
+the result at 390px after drawing a new figure: a list that reads wrongly wants
+`data-fold="none"` or a phone alternate.
+
+Tables go through `fitTables()` in `layout.js`:
+
+- On a phone, a table of up to ten columns with a column of phrases gets
+  `.stack`, and so does a byte layout of up to seven columns. A byte layout that
+  ends in its meaning gets `.stack.fields`: offset, size and type on one line,
+  the meaning below.
+- At any width, a table that still does not fit gets `.squeeze`: closer cells,
+  and code longer than 18 characters may break.
+- A table of numbers scrolls, with its first column held in place where that
+  column is narrow.
+
+What scrolls fades at the edge that has more, carries the line "Scroll sideways
+for the rest" when it is a figure, and takes the focus, so the arrow keys move
+it. `data-no-stack` keeps a table's columns.
+
+[`doc-overflow.mjs`](../../scripts/ci/doc-overflow.mjs) lists every figure and
+table that is wider than its column, per page and per width, grouped by kind.
+`--labels` adds the SVG labels under 11px, overlapping or outside the drawing.
+It needs playwright and a Chromium, which the doc gates' CI job does not have, so
+it is run by hand; `--max 390:140:35` makes it fail above those counts.
 
 ### Looking at a doc page
 
