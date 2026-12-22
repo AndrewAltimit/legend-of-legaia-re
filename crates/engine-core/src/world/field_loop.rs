@@ -1215,10 +1215,27 @@ impl World {
         }
     }
 
+    /// The warp arm's heading store: `_DAT_80073EFC` takes the player's own
+    /// `+0x26`, so the entry script a battle's or a minigame's return re-runs
+    /// applies the heading the player left with. Without it the `4C 3A`
+    /// turned the player to the last door's sector after every fight.
+    ///
+    /// PORT: FUN_8003AEB0 (`0x8003B628..0x8003B638`)
+    pub fn store_arrival_facing_from_player(&mut self) {
+        let Some(actor) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get(usize::from(slot)))
+        else {
+            return;
+        };
+        let retail = actor.move_state.render_26.wrapping_sub(0x800) & 0x0FFF;
+        self.locomotion.arrival_facing = retail;
+    }
+
     /// Capture alignment: stand the player in a retail heading (`+0x26`,
-    /// `0` = -Z) and leave the arrival facing alone, so an entry script's
-    /// `4C 3A` still hands over the scene's own. The battle-end film's
-    /// child only.
+    /// `0` = -Z), with the arrival facing the battle return's loader stored
+    /// from it ([`Self::store_arrival_facing_from_player`]), which the
+    /// re-run entry script applies. The battle-end film's child only.
     pub fn seed_player_heading(&mut self, heading: i16) {
         if let Some(actor) = self
             .player_actor_slot
@@ -1226,6 +1243,7 @@ impl World {
         {
             actor.move_state.render_26 = heading.wrapping_add(0x800) & 0x0FFF;
         }
+        self.store_arrival_facing_from_player();
     }
 
     /// Face the player along a warp-arrival compass sector: arm the arrival
@@ -2215,6 +2233,22 @@ mod arrival_facing_tests {
         w.load_field_script_at(vec![0x4C, 0x3A, 0x21], 0);
         w.step_field();
         assert_eq!(w.actors[0].move_state.render_26, 0x800);
+    }
+
+    /// A battle's return stores the player's own heading ahead of the
+    /// entry script's `4C 3A` (`gimard_solo`'s recording: `-0x200` in both
+    /// words), so the script leaves the player as they stood rather than
+    /// turned to the last door's sector.
+    #[test]
+    fn a_battle_return_keeps_the_players_heading_through_4c_3a() {
+        let mut w = world_with_player();
+        w.face_player_sector(6);
+        w.actors[0].move_state.render_26 = 0x600;
+        w.seat_warp_field_return();
+        assert_eq!(w.locomotion.arrival_facing, 0xE00);
+        w.load_field_script_at(vec![0x4C, 0x3A, 0x21], 0);
+        w.step_field();
+        assert_eq!(w.actors[0].move_state.render_26, 0x600);
     }
 
     /// A door's `dir` sector arms the word through the compass table; the

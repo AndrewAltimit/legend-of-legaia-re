@@ -421,9 +421,15 @@ impl World {
     ///   (`0x8003B524..0x8003B52C`), `_DAT_80084440` into `0x801C6466`. It is
     ///   what the Muscle Dome's lobby prints as the tokens won (escape
     ///   `0xCE 0x0E`).
+    /// - The arrival facing: the same arm copies the player's own heading
+    ///   into `_DAT_80073EFC` (`lh v1,0x26(a0)` / `sw v1,0x3efc(v0)`,
+    ///   `0x8003B628..0x8003B638`), beside the position it returns to, so
+    ///   the entry script's `4C 3A` hands the player back facing the way
+    ///   they stood ([`Self::store_arrival_facing_from_player`]).
     ///
     /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
+        self.store_arrival_facing_from_player();
         self.field_vm.slot_table[3] = self.minigames.winnings as i16;
         self.retire_actors_by_handler(
             legaia_engine_field::actor_handler::ActorHandler::ColourTween,
