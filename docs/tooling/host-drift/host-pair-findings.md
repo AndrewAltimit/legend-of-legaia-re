@@ -63,6 +63,9 @@ differed.
 | The scene pass follows the opposite fill rule | The scene pass and the single-mesh draw draw upside down into a copy as the screen primitives do |
 | A texel boundary falls on a pixel centre | Snapped corners and byte UVs put a texel boundary on many pixel centres; both hosts read `PSX_TEXEL_TIE_BIAS` past the half texel |
 | The ambient-occlusion noise is read upside down | The page's ambient occlusion counts its noise, half-resolution grid and sample rounding from the top row (`flip_row`) |
+| An after-image's edge-on quads are dropped | A Gouraud group's quad on the flat handler bank (`TSB_GOURAUD_BIT` beside `TSB_FLAT_QUAD_BIT`) keeps both halves when one has no area, as on the Gouraud bank: both leaves branch with `bltz` / `bgtz` (`0x80045634`, `0x80045A38`). The window dropped it, one additive layer short along the ghost's edges |
+| A backdrop's untextured fills are truncated | The Gouraud groups of the backdrop's untextured half carry their packet kind (`tag_hybrid_fill_packets`), so a fill of one colour is dithered |
+| Two bodies tie at one ordering-table entry | Bodies, their after-images and their shadows link by seat (`battle_body_link_rank`), not by mesh index: the page held monsters first and party after |
 
 ### Lighting, colour and other passes
 

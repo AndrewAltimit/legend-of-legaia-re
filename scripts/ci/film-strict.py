@@ -82,10 +82,11 @@ GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
     vozz_viguro
 """.split())}
 # Where a film whose line names no recording (`--retail-from`) keeps its own.
-RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail")
+RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail",
+              "captures/film-retail/_w69-battle-end")
 # The shell's settings a film may see; any other would reach the engine and void the score.
 KEPT_ENV = ("LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_EXTRACTED_DIR", "LEGAIA_SAVES_LIBRARY",
-            "LEGAIA_DIAG_PAGE_FILM_GL", "LEGAIA_DIAG_PAGE_FILM_INSPECT")
+            "LEGAIA_DIAG_PAGE_FILM_GL", "LEGAIA_DIAG_PAGE_FILM_INSPECT", "LEGAIA_DIAG_PAGE_FILM_TICKS")
 MARGIN = 0.002
 # How far past a film's worst moment a new one may rank.
 NEW_MOMENT = 0.05

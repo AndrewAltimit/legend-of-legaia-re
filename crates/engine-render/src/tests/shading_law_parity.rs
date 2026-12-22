@@ -2703,8 +2703,10 @@ fn a_folded_quad_takes_its_own_half_on_both_hosts() {
 
 /// Both hosts name the same packets as a Gouraud textured quad with an edge-on
 /// half, which retail links whichever way the other half faces
-/// (`0x80045634..0x80045668`): PSX mode, four corners, the `GT4` tag, and no
-/// area in either half on the stage's whole pixels.
+/// (`0x80045634..0x80045668`, and the flat bank's leaf at
+/// `0x80045A38..0x80045A6C`): PSX mode, four corners, the Gouraud group's tag
+/// with or without the flat packet's, and no area in either half on the stage's
+/// whole pixels.
 #[test]
 fn a_gt4_with_an_edge_on_half_is_kept_on_both_hosts() {
     let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
@@ -2757,7 +2759,7 @@ fn a_gt4_with_an_edge_on_half_is_kept_on_both_hosts() {
                     other => panic!("{other:?}"),
                 }
             };
-            let want = edge_on && tsb == GT4 && n == 4 && snap > 0.0;
+            let want = edge_on && tsb & GT4 != 0 && n == 4 && snap > 0.0;
             let here = format!("{x:?} {y:?} tsb {tsb:#x} n {n} snap {snap}");
             assert_eq!(
                 kept(&mut wgsl, "gt4_half_edge_on", vec![frag]),

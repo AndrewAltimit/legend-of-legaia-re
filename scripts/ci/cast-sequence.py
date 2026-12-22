@@ -54,7 +54,7 @@ EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE /
            ("legaia-page-film" if "--page" in sys.argv else "legaia-engine"))
 # The caller's own environment that names files and steers nothing.
 DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_DIAG_PAGE_FILM_INSPECT",
-              "LEGAIA_DIAG_PAGE_FILM_GL"}
+              "LEGAIA_DIAG_PAGE_FILM_GL", "LEGAIA_DIAG_PAGE_FILM_TICKS"}
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
 HIT_FRAME_DRAWS = 20

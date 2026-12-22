@@ -1259,16 +1259,20 @@ fn quad_halves_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> vec2<bool> {
     return vec2<bool>(quad_turn(a, b, c) == 0.0, quad_turn(b, d, c) == 0.0);
 }
 
-// Whether the fragment's packet is a `POLY_GT4` one of whose halves has no area
-// on the snapped stage. The Gouraud quad leaves drop a quad only when its first
-// half faces away and its second one does too (`bltz` / `bgtz` at
+// Whether the fragment's packet is a Gouraud group's textured quad one of whose
+// halves has no area on the snapped stage. The Gouraud quad leaves drop a quad
+// only when its first half faces away and its second one does too (`bltz` / `bgtz` at
 // `0x80045A38..0x80045A6C`, `0x80045634..0x80045668`), so either half standing
 // edge-on keeps the packet, whichever way the other faces: the two sides of a
 // double-faced sheet are then both drawn. The backdrop's twins are one packet,
 // and the pair rule in `fs_main` keeps one of them.
+// The flat bank's leaf makes the same test (an after-image ghost's quads, tagged
+// `0x4400`); the PCSX-Redux walk decides those by its own spans in
+// `winding_dropped`.
 fn gt4_half_edge_on(in: VsOut) -> bool {
     return u.psx_params.z >= 0.5 && in.prim_n == 4u
-        && (in.cba_tsb.y & 0x4400u) == 0x4000u
+        && (in.cba_tsb.y & 0x4000u) != 0u
+        && (u.psx_params.z < 2.5 || (in.cba_tsb.y & 0x0400u) == 0u)
         && any(quad_halves_edge_on(in.quad_x, in.quad_y));
 }
 

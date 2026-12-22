@@ -1988,8 +1988,10 @@
           rt.play_field_fx_part_flat_rgba(i), r.dynLighting ? rt.play_field_fx_part_normals(i) : null, key);
       }
       const far = rt.play_field_fx_part_far_corner(i);
+      const clip = typeof rt.play_field_fx_part_clip === 'function' ? rt.play_field_fx_part_clip(i) : null;
       draws.push(Object.assign({ meshId, model: Float32Array.from(rt.play_field_fx_part_model(i)),
-        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {}));
+        noOccl: true, nclip: 0 }, far ? { meanDepth: 2, fxFarCorner: true } : {},
+        clip && clip.length === 16 ? { clip } : {}));
     }
 
     /* The parts as merged runs: consecutive parts of one vertex count, one

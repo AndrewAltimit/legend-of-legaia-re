@@ -45,7 +45,8 @@ instrument. So the page is compared with the window drawing the same tick on the
 both are scored against retail on those rules. That retail score is low on both hosts for the emulator's
 reasons; what it shows is whether the page stands further from retail than the window does.
 
-`LEGAIA_DIAG_PAGE_FILM_INSPECT` takes a JavaScript expression over `view` and `tick`. It is evaluated after
+`LEGAIA_DIAG_PAGE_FILM_TICKS=a..b` draws the page on ticks `a` up to `b` only; the window still runs the
+whole film. `LEGAIA_DIAG_PAGE_FILM_INSPECT` takes a JavaScript expression over `view` and `tick`. It is evaluated after
 every frame and printed when its value changes. `LEGAIA_DIAG_PAGE_FILM_GL` picks `egl` (the GPU) or
 `swiftshader`.
 

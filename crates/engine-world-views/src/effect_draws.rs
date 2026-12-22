@@ -472,8 +472,7 @@ impl EyeKind {
 /// stage's read of the camera's `f32` rows, which lands some corners a
 /// pixel off.
 ///
-/// Every kind does on the native window. The browser has no eye path: the
-/// page places every kind through [`FxPlacement::apply`], the float read.
+/// Every kind does, on the native window and on the browser page.
 /// `LEGAIA_DIAG_FX_EYE` narrows it for a measurement: `0` none (every kind
 /// back on the float read), a comma list only the kinds it names
 /// ([`EyeKind::token`], `kind4` for the three draw-kind-4 emitters), `1` all.

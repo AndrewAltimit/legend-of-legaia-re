@@ -172,18 +172,18 @@ pub(crate) struct BattleFxFrame {
     /// (`meanDepth` `2`), built on the first such draw. Its own `far` and
     /// `models` stay empty.
     pub far: Option<Box<BattleFxFrame>>,
-    /// The battle ground shadows, on a frame drawn in link order
-    /// (`camera_frame::prim_link_entries` under PSX mode): retail links each
-    /// with its body (`BattleLinkClass::Body`), ahead of the backdrop and the
-    /// effects this frame's other streams link as. Any other frame bakes them
-    /// into the main stream. Its own sub-streams and `models` stay empty.
-    pub shadow: Option<Box<BattleFxFrame>>,
-    /// The effect pool's billboards, on a frame drawn in link order: retail
-    /// links them ahead of every body (`BattleLinkClass::Pool`, the body draw
-    /// tick's preamble runs the pool's walker), where the nodes this frame's
-    /// main stream bakes link behind the backdrop. Any other frame keeps them
-    /// in the main stream. Its own sub-streams and `models` stay empty.
-    pub pool: Option<Box<BattleFxFrame>>,
+    /// The battle ground shadows of a frame drawn in link order
+    /// (`camera_frame::prim_link_entries` under PSX mode), as the caster's
+    /// seat and an index into [`Self::parts`]: retail links each straight
+    /// after its own body (`camera_frame::battle_body_link_rank`), ahead of
+    /// the next seat's, so each is a stream of its own. Any other frame bakes
+    /// them into the walk's runs.
+    pub shadows: Vec<(usize, u32)>,
+    /// The effect pool's billboards on a frame drawn in link order, as an
+    /// index into [`Self::parts`]: retail links them ahead of every body
+    /// (`BattleLinkClass::Pool`, the body draw tick's preamble runs the
+    /// pool's walker). Any other frame keeps them in the main stream.
+    pub pool: Option<u32>,
     /// The field move-VM parts and draw-kind-4 nodes a frame under a GTE draw
     /// camera (`play_render_gte_camera`) keeps out of the baked streams: each
     /// in its own object frame with its model, as the native field-FX pass
@@ -221,6 +221,23 @@ pub(crate) struct FxPartStream {
     pub model: [f32; 16],
     /// Its primitives link at their farthest corner.
     pub far_corner: bool,
+    /// The draw's whole clip matrix, over corners in eye space
+    /// ([`FxEye::clip`]). `model` still takes the corners to page space, for
+    /// what reads a draw's place in the world.
+    pub clip: Option<[f32; 16]>,
+}
+
+/// The eye space a PSX-mode battle's GTE-placed effects are drawn in, as the
+/// native window draws them (`effect_draws::eye_placed`): each corner is the
+/// whole eye point retail's `RTPS` holds, and the vertex stage only divides.
+/// Through page space and back, a corner read a hair off its eye point and a
+/// flat quad's edge took the next pixel row or column.
+#[derive(Clone, Copy)]
+struct FxEye {
+    /// The camera's projection alone (`ActorGtePlace::eye_projection`).
+    clip: [f32; 16],
+    /// Eye space to page space.
+    model: [f32; 16],
 }
 
 static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
@@ -233,7 +250,7 @@ static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
     page_space_quads: false,
     models: Vec::new(),
     far: None,
-    shadow: None,
+    shadows: Vec::new(),
     pool: None,
     parts: Vec::new(),
     walk: Vec::new(),
@@ -251,21 +268,49 @@ impl BattleFxFrame {
 
     /// The baked run a battle draw joins ([`Self::walk`]): the last one when
     /// the last draw baked under the same link rule, else a new one.
-    fn run_target(&mut self, far_corner: bool) -> &mut BattleFxFrame {
+    fn run_target(&mut self, far_corner: bool, eye: Option<&FxEye>) -> &mut BattleFxFrame {
         let last = match self.walk.last() {
-            Some(&FxWalkStep::Run(i)) if self.parts[i as usize].far_corner == far_corner => i,
+            Some(&FxWalkStep::Run(i))
+                if self.parts[i as usize].far_corner == far_corner
+                    && self.parts[i as usize].clip.is_some() == eye.is_some() =>
+            {
+                i
+            }
             _ => {
-                let i = self.parts.len() as u32;
-                self.parts.push(FxPartStream {
-                    stream: BattleFxFrame::default(),
-                    model: IDENTITY_MODEL,
-                    far_corner,
-                });
+                let i = self.push_part(far_corner, eye);
                 self.walk.push(FxWalkStep::Run(i));
                 i
             }
         };
         &mut self.parts[last as usize].stream
+    }
+
+    /// A new baked stream, in eye space under `eye`, else in page space.
+    fn push_part(&mut self, far_corner: bool, eye: Option<&FxEye>) -> u32 {
+        self.parts.push(FxPartStream {
+            stream: BattleFxFrame::default(),
+            model: eye.map_or(IDENTITY_MODEL, |e| e.model),
+            far_corner,
+            clip: eye.map(|e| e.clip),
+        });
+        self.parts.len() as u32 - 1
+    }
+
+    /// The stream of the ground shadow `seat` casts ([`Self::shadows`]).
+    fn shadow_target(&mut self, seat: usize, eye: Option<&FxEye>) -> &mut BattleFxFrame {
+        let i = self.push_part(false, eye);
+        self.shadows.push((seat, i));
+        &mut self.parts[i as usize].stream
+    }
+
+    /// The pool billboards' own stream ([`Self::pool`]).
+    fn pool_target(&mut self, eye: Option<&FxEye>) -> &mut BattleFxFrame {
+        let i = match self.pool {
+            Some(i) => i,
+            None => self.push_part(false, eye),
+        };
+        self.pool = Some(i);
+        &mut self.parts[i as usize].stream
     }
 
     /// Where a part or an effect model with a library mesh goes: the model
@@ -291,6 +336,7 @@ impl BattleFxFrame {
                 stream: BattleFxFrame::default(),
                 model,
                 far_corner,
+                clip: None,
             });
             let last = self.parts.len() - 1;
             (&mut self.parts[last].stream, IDENTITY_MODEL)
@@ -302,16 +348,6 @@ impl BattleFxFrame {
     /// The far-corner stream, empty when no draw went there.
     fn far_stream(&self) -> &BattleFxFrame {
         self.far.as_deref().unwrap_or(&EMPTY_FX_FRAME)
-    }
-
-    /// The ground shadows' stream, empty when they went elsewhere.
-    fn shadow_stream(&self) -> &BattleFxFrame {
-        self.shadow.as_deref().unwrap_or(&EMPTY_FX_FRAME)
-    }
-
-    /// The pool billboards' stream, empty when they went elsewhere.
-    fn pool_stream(&self) -> &BattleFxFrame {
-        self.pool.as_deref().unwrap_or(&EMPTY_FX_FRAME)
     }
 }
 
@@ -590,6 +626,21 @@ fn push_effect_models(
     }
 }
 
+/// Put a culled mesh on the GTE's corners and return the matrix that bakes
+/// them: into page space, or as they stand when the stream is in eye space.
+fn place_fx(
+    g: &legaia_engine_world_views::effect_draws::FxPlacement,
+    positions: &mut [[f32; 3]],
+    outer: &[f32; 16],
+    cam: &[f32; 16],
+    eye: bool,
+) -> [f32; 16] {
+    if eye && g.apply_eye(positions, cam).is_some() {
+        return IDENTITY_MODEL;
+    }
+    mat4_mul(outer, &g.apply(positions))
+}
+
 /// One summon / move-FX part behind the page's `outer` frame: baked, or a
 /// library mesh in the model list. A part whose render state is not its rest
 /// mesh (armed VDF morph lanes, a render scale, a colour word: the Spirit
@@ -603,14 +654,18 @@ fn push_fx_part(
     outer: &[f32; 16],
     cam: &[f32; 16],
     walked: bool,
+    eye: Option<&FxEye>,
 ) {
     if world.global_tmd(p.draw.model_index as i16).is_none() {
         return;
     }
+    let eye = eye.filter(|_| {
+        p.gte.is_some() && legaia_engine_world_views::effect_draws::eye_placed(p.eye_kind())
+    });
     let target =
         |frame: &mut BattleFxFrame, m: &legaia_tmd::mesh::VramMesh, model, normals: &[_]| {
             let to = if walked {
-                frame.run_target(p.far_corner)
+                frame.run_target(p.far_corner, eye)
             } else {
                 frame.bake_target(p.far_corner)
             };
@@ -627,10 +682,9 @@ fn push_fx_part(
             legaia_engine_world_views::effect_draws::part_seen_mesh(world, p, Some(cam))
     {
         let normals = facet_normals(&m.positions, &m.normals, &m.indices);
-        let model = p
-            .gte
-            .as_ref()
-            .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
+        let model = p.gte.as_ref().map_or(model, |g| {
+            place_fx(g, &mut m.positions, outer, cam, eye.is_some())
+        });
         target(frame, &m, model, &normals);
         return;
     }
@@ -690,7 +744,7 @@ impl LegaiaRuntime {
     /// quads face the camera that actually draws them.
     fn build_battle_fx(&mut self, aspect: f32) {
         use legaia_engine_world_views::effect_draws::{
-            FxWalkDraw, effect_billboards, effect_model_draws_drawn,
+            EyeKind, FxWalkDraw, effect_billboards, effect_model_draws_drawn, eye_placed,
         };
         let mut frame = BattleFxFrame::default();
         if !self.play_battle_active() {
@@ -730,10 +784,23 @@ impl LegaiaRuntime {
             .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose()));
         let by_link = self.page_toggles.psx_render
             && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Battle);
-        for b in effect_billboards(world, s, place.as_ref()) {
-            let corners = b.corners(right, up).map(|c| [c[0] * s, c[1] * s, c[2] * s]);
+        let outer = mat4_scale(s);
+        let eye = place
+            .as_ref()
+            .and_then(|p| p.eye_projection(&cam))
+            .map(|clip| FxEye {
+                clip,
+                model: mat4_mul(&outer, &mat4_mul(&inv, &clip)),
+            });
+        let sprites = effect_billboards(world, s, place.as_ref());
+        let pool_eye = eye.as_ref().filter(|_| {
+            by_link && eye_placed(EyeKind::Billboard) && sprites.iter().all(|b| b.eye.is_some())
+        });
+        for b in sprites {
+            let page = b.corners(right, up).map(|c| [c[0] * s, c[1] * s, c[2] * s]);
+            let corners = b.eye.filter(|_| pool_eye.is_some()).unwrap_or(page);
             let target = if by_link {
-                frame.pool.get_or_insert_with(Default::default)
+                frame.pool_target(pool_eye)
             } else {
                 &mut frame
             };
@@ -752,21 +819,20 @@ impl LegaiaRuntime {
         let lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
             self.battle_draw_plan(i)
         });
-        let outer = mat4_scale(s);
         push_effect_models(&mut frame, &lists, &outer, true);
         for d in lists.walked(true) {
             let (n, shadow) = match d {
                 FxWalkDraw::Part(p) => {
-                    push_fx_part(&mut frame, world, p, &outer, &cam, true);
+                    push_fx_part(&mut frame, world, p, &outer, &cam, true, eye.as_ref());
                     continue;
                 }
                 FxWalkDraw::Node(n) => (n, false),
                 FxWalkDraw::Shadow(n) => (n, by_link),
             };
-            let target = if shadow && !n.far_corner {
-                frame.shadow.get_or_insert_with(Default::default)
-            } else {
-                frame.run_target(n.far_corner)
+            let eye = eye.filter(|_| n.gte.is_some() && eye_placed(n.eye_kind()));
+            let target = match n.seat.filter(|_| shadow) {
+                Some(seat) => frame.shadow_target(seat, eye.as_ref()),
+                None => frame.run_target(n.far_corner, eye.as_ref()),
             };
             let mut model = mat4_mul(&outer, &n.model);
             // A single-sided node keeps retail's front faces only, as the
@@ -784,7 +850,7 @@ impl LegaiaRuntime {
                 }
                 let normals = facet_normals(&m.positions, &m.normals, &m.indices);
                 if let Some(g) = &n.gte {
-                    model = mat4_mul(&outer, &g.apply(&mut m.positions));
+                    model = place_fx(g, &mut m.positions, &outer, &cam, eye.is_some());
                 }
                 bake_mesh_lit(target, &model, &m, &normals);
             } else {
@@ -868,7 +934,7 @@ impl LegaiaRuntime {
         let cull = mat4_mul(&vp, &outer);
         push_effect_models(&mut frame, &lists, &outer, false);
         for p in &lists.parts {
-            push_fx_part(&mut frame, world, p, &outer, &cull, false);
+            push_fx_part(&mut frame, world, p, &outer, &cull, false, None);
         }
         // Field move-VM stager parts resolve against the SCENE's TMD pack
         // (`model_sel` relative to the spawn base = pack slot), not the
@@ -1206,90 +1272,20 @@ impl LegaiaRuntime {
         self.battle_fx.far_stream().normals.clone()
     }
 
-    /// The ground shadows' vertex count ([`BattleFxFrame::shadow`]) on a
-    /// frame drawn in link order, else `0`: the page uploads them as a mesh
-    /// of its own, linked with the bodies.
-    pub fn play_battle_fx_shadow_vertex_count(&self) -> u32 {
-        (self.battle_fx.shadow_stream().positions.len() / 3) as u32
+    /// The battle ground shadows of a frame drawn in link order
+    /// ([`BattleFxFrame::shadows`]), two words each: the caster's seat, and
+    /// the `play_field_fx_part_*` stream holding its shadow, which the page
+    /// links straight after that seat's body. Empty on any other frame.
+    pub fn play_battle_fx_shadow_parts(&self) -> Vec<u32> {
+        let shadows = self.battle_fx.shadows.iter();
+        shadows.flat_map(|&(seat, i)| [seat as u32, i]).collect()
     }
 
-    /// [`Self::play_battle_fx_stamp`] for the ground shadows' stream
-    /// (`play_battle_fx_shadow_*`, laid out as the main stream's).
-    pub fn play_battle_fx_shadow_stamp(&mut self) -> u32 {
-        let key = fx_stream_key(self.battle_fx.shadow_stream());
-        match key {
-            Some(k) => self
-                .exact_stamps
-                .stamp(crate::play::exact_actors::EXACT_SLOT_FX + 2, k),
-            None => 0,
-        }
-    }
-
-    pub fn play_battle_fx_shadow_positions(&self) -> Vec<f32> {
-        self.battle_fx.shadow_stream().positions.clone()
-    }
-
-    pub fn play_battle_fx_shadow_uvs(&self) -> Vec<u8> {
-        self.battle_fx.shadow_stream().uvs.clone()
-    }
-
-    pub fn play_battle_fx_shadow_cba_tsb(&self) -> Vec<u16> {
-        self.battle_fx.shadow_stream().cba_tsb.clone()
-    }
-
-    pub fn play_battle_fx_shadow_indices(&self) -> Vec<u32> {
-        self.battle_fx.shadow_stream().indices.clone()
-    }
-
-    pub fn play_battle_fx_shadow_flat_rgba(&self) -> Vec<u8> {
-        self.battle_fx.shadow_stream().flat.clone()
-    }
-
-    pub fn play_battle_fx_shadow_normals(&self) -> Vec<f32> {
-        self.battle_fx.shadow_stream().normals.clone()
-    }
-
-    /// The pool billboards' vertex count ([`BattleFxFrame::pool`]) on a frame
-    /// drawn in link order, else `0`: the page uploads them as a mesh of its
-    /// own, linked ahead of the bodies.
-    pub fn play_battle_fx_pool_vertex_count(&self) -> u32 {
-        (self.battle_fx.pool_stream().positions.len() / 3) as u32
-    }
-
-    /// [`Self::play_battle_fx_stamp`] for the pool billboards' stream
-    /// (`play_battle_fx_pool_*`, laid out as the main stream's).
-    pub fn play_battle_fx_pool_stamp(&mut self) -> u32 {
-        let key = fx_stream_key(self.battle_fx.pool_stream());
-        match key {
-            Some(k) => self
-                .exact_stamps
-                .stamp(crate::play::exact_actors::EXACT_SLOT_FX_POOL, k),
-            None => 0,
-        }
-    }
-
-    pub fn play_battle_fx_pool_positions(&self) -> Vec<f32> {
-        self.battle_fx.pool_stream().positions.clone()
-    }
-
-    pub fn play_battle_fx_pool_uvs(&self) -> Vec<u8> {
-        self.battle_fx.pool_stream().uvs.clone()
-    }
-
-    pub fn play_battle_fx_pool_cba_tsb(&self) -> Vec<u16> {
-        self.battle_fx.pool_stream().cba_tsb.clone()
-    }
-
-    pub fn play_battle_fx_pool_indices(&self) -> Vec<u32> {
-        self.battle_fx.pool_stream().indices.clone()
-    }
-
-    pub fn play_battle_fx_pool_flat_rgba(&self) -> Vec<u8> {
-        self.battle_fx.pool_stream().flat.clone()
-    }
-
-    pub fn play_battle_fx_pool_normals(&self) -> Vec<f32> {
-        self.battle_fx.pool_stream().normals.clone()
+    /// The `play_field_fx_part_*` stream holding the effect pool's billboards
+    /// on a frame drawn in link order ([`BattleFxFrame::pool`]), which the
+    /// page links ahead of the bodies; `-1` on any other frame.
+    pub fn play_battle_fx_pool_part(&self) -> i32 {
+        self.battle_fx.pool.map_or(-1, |i| i as i32)
     }
 
     /// A battle frame's model, part and node draws in the order they draw
@@ -1321,6 +1317,15 @@ impl LegaiaRuntime {
     pub fn play_field_fx_part_model(&self, i: u32) -> Vec<f32> {
         self.fx_part(i)
             .map(|p| p.model.to_vec())
+            .unwrap_or_default()
+    }
+
+    /// Part `i`'s ready clip matrix, for a part whose corners are in eye space
+    /// ([`FxEye`]); empty for one drawn under the page's `vp` and its model.
+    pub fn play_field_fx_part_clip(&self, i: u32) -> Vec<f32> {
+        self.fx_part(i)
+            .and_then(|p| p.clip)
+            .map(|c| c.to_vec())
             .unwrap_or_default()
     }
 
@@ -1622,11 +1627,11 @@ mod tests {
         };
         let mut f = BattleFxFrame::default();
         for (far, tag) in [(false, 1), (false, 2), (true, 3)] {
-            f.run_target(far).indices.push(tag);
+            f.run_target(far, None).indices.push(tag);
         }
         f.push_model(model(), true);
         for (far, tag) in [(true, 4), (false, 5)] {
-            f.run_target(far).indices.push(tag);
+            f.run_target(far, None).indices.push(tag);
         }
         assert_eq!(f.walk, [Run(0), Run(1), Model(0), Run(2), Run(3)]);
         let runs: Vec<_> = f

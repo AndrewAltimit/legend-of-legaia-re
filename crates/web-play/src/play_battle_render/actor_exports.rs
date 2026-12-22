@@ -182,6 +182,16 @@ impl LegaiaRuntime {
     }
 
     /// Per battle actor (mesh order, as [`Self::play_battle_actor_transforms`])
+    /// its seat in the fight, which orders its primitives inside an
+    /// ordering-table entry (`camera_frame::battle_body_link_rank`).
+    pub fn play_battle_actor_seats(&self) -> Vec<u32> {
+        let Some(br) = self.battle_render.as_ref() else {
+            return Vec::new();
+        };
+        br.actors.iter().map(|a| a.actor_idx as u32).collect()
+    }
+
+    /// Per battle actor (mesh order, as [`Self::play_battle_actor_transforms`])
     /// the body's roll `+0x48` in radians (`BattleActor::render_roll`), `0`
     /// for every body a cast module has not tipped. The page multiplies a
     /// non-zero roll onto the placement model on the mesh side - the native

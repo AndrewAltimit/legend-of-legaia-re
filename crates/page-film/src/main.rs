@@ -21,6 +21,7 @@ use anyhow::{Context, Result, bail, ensure};
 use legaia_engine_shell::window::film_host::{self, FilmFrame};
 use legaia_parity::cast_sequence::read_png_frame;
 use legaia_parity::retail_compare_image::{self, Frame};
+use legaia_render_kernels::ui_tint;
 use legaia_web_play::film_draw::FilmBattle;
 use legaia_web_play::runtime::LegaiaRuntime;
 use server::{Request, Server};
@@ -34,6 +35,11 @@ include!(concat!(env!("OUT_DIR"), "/calls.rs"));
 const SIZE: (usize, usize) = (320, 240);
 
 struct PageFilm {
+    /// The ticks to draw (`LEGAIA_DIAG_PAGE_FILM_TICKS=a..b`), all of them
+    /// unless set.
+    ticks: std::ops::Range<u64>,
+    /// Creatures seated on ticks left out, for the next one drawn.
+    summons: Vec<legaia_engine_session::battle_stage::SummonSeat>,
     rt: LegaiaRuntime,
     server: Server,
     dir: PathBuf,
@@ -47,16 +53,23 @@ struct PageFilm {
 
 impl PageFilm {
     /// Serve the page until it asks for the next frame.
+    ///
+    /// The fill-row switch is one per process: the window holds it on, and the
+    /// page drops it after each of its own compositions. The window gets its
+    /// value back.
     fn serve_until_next(&mut self) -> Result<()> {
-        while self.waiting.is_none() {
+        let rows = ui_tint::fill_rows();
+        let mut served = Ok(());
+        while served.is_ok() && self.waiting.is_none() {
             let r = self.server.next()?;
             if r.path == "next" {
                 self.waiting = Some(r);
             } else {
-                self.serve(r)?;
+                served = self.serve(r);
             }
         }
-        Ok(())
+        ui_tint::set_fill_rows(rows);
+        served
     }
 
     /// Answer one call into the runtime, or take a drawn frame.
@@ -147,13 +160,17 @@ impl PageFilm {
         let Some(vram) = f.battle_vram else {
             return Ok(());
         };
+        self.summons.append(&mut f.summons);
+        if !self.ticks.contains(&f.tick) {
+            return Ok(());
+        }
         self.serve_until_next()?;
         ensure!(self.rt.film_swap_game(f.session), "the page has no session");
         self.rt.film_sync(FilmBattle {
             vram,
             hud: f.battle_hud,
             banner: f.encounter_banner,
-            summons: std::mem::take(&mut f.summons),
+            summons: std::mem::take(&mut self.summons),
         });
         self.window = Some((f.tick, read_png_frame(f.shot)?));
         let next = self.waiting.take().context("no page waiting")?;
@@ -171,7 +188,14 @@ fn main() -> Result<()> {
         let server = Server::start(&dir.join("port"))?;
         let mut pairs = std::fs::File::create(dir.join("pair.csv"))?;
         writeln!(pairs, "tick,exact,step,moved")?;
+        let ticks = std::env::var("LEGAIA_DIAG_PAGE_FILM_TICKS").ok();
+        let ticks = match ticks.as_deref().and_then(|t| t.split_once("..")) {
+            Some((a, b)) => a.parse()?..b.parse()?,
+            None => 0..u64::MAX,
+        };
         let mut film = PageFilm {
+            ticks,
+            summons: Vec::new(),
             window: None,
             pairs,
             rt: LegaiaRuntime::new(),

@@ -361,7 +361,8 @@ on a half of no area, whichever way the other half faces (`bltz` / `bgtz` at
 (`blez` / `bgez` at `0x80044E78..0x80044EAC`). Both reach the GPU as `POLY_FT4` under
 handler bank 2, which the after-image walk and the near-camera ghosts draw through,
 so a Gouraud group's quad keeps `TSB_GOURAUD_BIT` beside the flat tag there
-(`battle_body_blend::apply_flat_bank`). With the loose test on every flat quad,
+(`battle_body_blend::apply_flat_bank`). On the console's rules both hosts keep it by that
+bit alone (`gt4_half_edge_on`). With the loose test on every flat quad,
 Hurricane Kick's close-up held a sliver of some `700` pixels that retail drops. Super Tempest's ghost frame at vsync `755` differed from retail's in
 `284` pixels without the box and in `7` with it, and Multi Cutter's panel matches.
 

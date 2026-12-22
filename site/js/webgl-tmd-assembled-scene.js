@@ -422,7 +422,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (!bits) continue;
         /* A mesh with no CPU copy cannot be keyed; it keeps its own draw. */
         if (!forced && !(m.cpuPositions && m.cpuIndices && m.semiTail)) continue;
-        const rect = semiScreenRect(new Float64Array(4), mulMat4Into(mvp, vp, this._placementModel(p, m)), m.aabb);
+        const rect = semiScreenRect(new Float64Array(4), this._clipInto(mvp, vp, p, this._placementModel(p, m)), m.aabb);
         items.push({ p, m, bits, rect, forced, group: items.length, prims: null });
       }
     }
@@ -448,7 +448,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (it.forced) {
         it.prims = { rects: Float32Array.from(it.rect), bits: Uint8Array.of(it.bits) };
       } else {
-        mulMat4Into(mvp, vp, this._placementModel(it.p, it.m));
+        this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
         it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap);
       }
       return it.prims;
@@ -583,7 +583,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         at++;
         continue;
       }
-      mulMat4Into(mvp, vp, this._placementModel(it.p, it.m));
+      this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
       const rank = (it.p._semiRank || 0) * SPAN;
       if (it.forced) {
         const b = it.m.aabb;
@@ -1083,6 +1083,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * constant. The screen-prim pass reads the flag back. */
     this.lastLogDepth = !!(this.logDepth && cam && cam.yaw != null);
     /* Enhanced lighting (identity unless the play page opted in). */
+    this._ownVp = !!cam && vp === cam.vp;
     this._stageLighting(vp);
     /* The one point of the frame where both this frame's camera and its lights
      * are known: the page settles what it held back until it could tell
@@ -1351,11 +1352,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (!list) { list = []; byMesh.set(p.meshId, list); }
       const b = m.aabb;
       if (cullOff && b) {
-        mulMat4Into(cullMvp, vp, this._placementModel(p, m));
+        this._clipInto(cullMvp, vp, p, this._placementModel(p, m));
         if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve)) continue;
       } else if (cullGte && b) {
         /* The model the draw takes, a coplanar lift included. */
-        mulMat4Into(cullMvp, vp, this._liftedModel(p, this._placementModel(p, m)));
+        this._clipInto(cullMvp, vp, p, this._liftedModel(p, this._placementModel(p, m)));
         if (boxOffScreenGte(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve,
           this.gteSat, PSX_CULL_MARGIN)) continue;
       }
@@ -1673,7 +1674,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
            * a mode at a time, Genocidal Cannon's subtractive ground shadow
            * took its amount off the additive rings drawn first, where the
            * window subtracts it from the frame under them. */
-          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, mulMat4Into(semiMvp, vp, model), m.primPlan,
+          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, this._clipInto(semiMvp, vp, p, model), m.primPlan,
             this._linkDraw(p, m));
           /* The tail rewritten in that order, one draw per change of mode. */
           const src = m.cpuIndices, out = o.sorted;
@@ -2061,13 +2062,23 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return !m.semiBits || semiCommute(m.semiBits, m.semiBits);
   }
 
+  /* A placement's clip matrix into `out`: `vp * model`, or the ready one it
+   * carries (`clip`, the camera's projection alone over eye-space corners),
+   * which holds for the camera the page staged (`cam.vp`) and no other: a
+   * jittered or per-eye one takes the model. */
+  _clipInto(out, vp, p, model) {
+    if (this._ownVp && p.clip) out.set(p.clip);
+    else mulMat4Into(out, vp, model);
+    return out;
+  }
+
   /* A placement's GTE draw words: a merged part run's rows (`partModels`,
    * 16 words a part, `partVerts` vertices a part) up as u_gte_inst, each
    * part's whole-register matrix (`play_gte_draw_matrix`, the call a lone
    * part made) and its model; any other placement's lone matrix. */
   _stagePlacementGte(vp, p, model) {
     if (!p.partModels) {
-      this._stageGteDraw(vp, model, p.gteCell);
+      this._stageGteDraw(vp, model, p.gteCell, this._ownVp && p.clip);
       return;
     }
     const gl = this.gl;

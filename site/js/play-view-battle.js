@@ -10,17 +10,17 @@
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
-    BATTLE_FX_FAR_MESH, BATTLE_FX_SHADOW_MESH, BATTLE_FX_POOL_MESH, uploadFxStream,
+    BATTLE_FX_FAR_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
   /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
    * in. The bodies run a seat at a time inside class 0, a seat's ghosts ahead
-   * of its body (`battle_body_link_rank`). Retail links each ground shadow
-   * straight after its own body; the page bakes them into one stream, linked
-   * behind every body. The effect pool's billboards link ahead of the
-   * bodies (the body draw tick's preamble runs the pool's walker). */
-  const LINK_POOL = -1, LINK_SHADOWS = 0.999, LINK_STAGE = 1, LINK_EFFECT = 2;
-  const linkSeat = (i, ghost) => (3 * i + (ghost ? 1 : 2)) / 4096;
+   * of its body and its ground shadow behind it (`battle_body_link_rank`).
+   * The effect pool's billboards link ahead of the bodies (the body draw
+   * tick's preamble runs the pool's walker). */
+  const LINK_POOL = -1, LINK_STAGE = 1, LINK_EFFECT = 2;
+  const GHOSTS = 0, BODY = 1, SHADOW = 2;
+  const linkSeat = (seat, part) => (1 + 3 * seat + part) / 4096;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -294,6 +294,8 @@
       }
       const S = b.scale;
       const tf = rt.play_battle_actor_transforms();
+      const seats = typeof rt.play_battle_actor_seats === 'function' ? rt.play_battle_actor_seats() : null;
+      const seatOf = (i) => (seats && i < seats.length ? seats[i] : i);
       /* Target-select cursor: the engine resolves `FUN_801DA6B4`'s three
        * render words into a ready [enable, far rgb, max_ir0, model scale] row
        * per actor - the pointed-at monster pulses bright, the rest dim, and
@@ -591,7 +593,7 @@
         const c = (cursor && cursor.length >= (i + 1) * 6) ? i * 6 : -1;
         const roll = (rolls && i < rolls.length) ? rolls[i] : 0;
         draws.push({
-          meshId: drawMeshId, linkClass: linkSeat(i, false),
+          meshId: drawMeshId, linkClass: linkSeat(seatOf(i), BODY),
           /* Retail translation with the frame flip on its Y (`T(F pos)`, like
            * the native actor_model): the battle VP ends in a Y-flip, and the
            * placement model's own flip only turns the mesh, so a body's
@@ -738,7 +740,7 @@
               ? rt.play_battle_actor_ghost_link_pos(i, g) : null;
             const at = link && link.length === 3 ? link : null;
             draws.push({
-              meshId: ghostMeshId, linkClass: linkSeat(i, true),
+              meshId: ghostMeshId, linkClass: linkSeat(seatOf(i), GHOSTS),
               x: (at ? at[0] : gh[j]) * S, y: (at ? at[1] : gh[j + 1]) * S, z: (at ? at[2] : gh[j + 2]) * S,
               rotY: -tf[o + 3],
               scale: at ? S : S * gh[j + 6],
@@ -842,18 +844,20 @@
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL });
       }
       /* In link order the pool's billboards are a stream of their own, linked
-       * ahead of the bodies. Guarded against a cached WASM without the export. */
-      if (typeof rt.play_battle_fx_pool_vertex_count === 'function'
-          && rt.play_battle_fx_pool_vertex_count() > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_POOL_MESH, 'play_battle_fx_pool_');
-        draws.push({ meshId: BATTLE_FX_POOL_MESH, model: IDENTITY_MODEL, linkClass: LINK_POOL });
+       * ahead of the bodies, and each ground shadow one, linked straight after
+       * its caster. Guarded against a cached WASM. */
+      const linked = (part, linkClass) => {
+        const at = draws.length;
+        this._fieldFxPartDraw(rt, draws, part);
+        if (draws.length > at) draws[at].linkClass = linkClass;
+      };
+      if (typeof rt.play_battle_fx_pool_part === 'function') {
+        const pool = rt.play_battle_fx_pool_part();
+        if (pool >= 0) linked(pool, LINK_POOL);
       }
-      /* In link order the ground shadows are a stream of their own, linked
-       * after the bodies and ahead of the backdrop. */
-      if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
-          && rt.play_battle_fx_shadow_vertex_count() > 0) {
-        uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
-        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_SHADOWS });
+      if (typeof rt.play_battle_fx_shadow_parts === 'function') {
+        const shadows = rt.play_battle_fx_shadow_parts();
+        for (let i = 0; i < shadows.length; i += 2) linked(shadows[i + 1], linkSeat(shadows[i], SHADOW));
       }
       /* The parts, the draw-kind-4 nodes and the effect models in the one order
        * the engine walks them, as the native window draws them: a baked run, or

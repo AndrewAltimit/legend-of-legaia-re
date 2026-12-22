@@ -1910,12 +1910,13 @@ float quadTurn(vec2 a, vec2 b, vec2 c) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
-/* Whether the packet is a GT4 with a half of no area on the snapped stage
- * (engine-render's gt4_half_edge_on). The Gouraud quad leaves drop a quad only
+/* Whether the packet is a Gouraud group's textured quad, either handler bank's,
+ * with a half of no area on the snapped stage (engine-render's
+ * gt4_half_edge_on). The Gouraud quad leaves drop a quad only
  * when both halves face away (bltz / bgtz), so an edge-on half keeps the
  * packet whichever way the other faces. */
 bool gt4HalfEdgeOn(uint tsb) {
-  if (u_psx.z < 0.5 || v_prim_n != 4 || (tsb & 0x4400u) != 0x4000u) return false;
+  if (u_psx.z < 0.5 || v_prim_n != 4 || (tsb & 0x4000u) == 0u) return false;
   vec2 a = vec2(v_corner_x.x, v_corner_y.x), b = vec2(v_corner_x.y, v_corner_y.y);
   vec2 c = vec2(v_corner_x.z, v_corner_y.z), d = vec2(v_corner_x.w, v_corner_y.w);
   return quadTurn(a, b, c) == 0.0 || quadTurn(b, d, c) == 0.0;

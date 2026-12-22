@@ -160,12 +160,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * words and one draw's whole-register clip matrix (`u_gte_mvp`), for the
    * draw whose view-projection times model is `vp * model`; `cell` for a
    * terrain or decoration cell. Without a camera, or for a draw off the
-   * grid, the draw keeps u_mvp * model. */
-  _stageGteDraw(vp, model, cell) {
+   * grid, the draw keeps u_mvp * model. `clip` is a ready clip matrix
+   * (`_clipInto`), staged as it stands. */
+  _stageGteDraw(vp, model, cell, clip) {
     const gl = this.gl;
     if (!this.locGteDraw) return;
-    let m = null;
-    if (this.gteDrawMatrix && vp && model) {
+    let m = clip || null;
+    if (!m && this.gteDrawMatrix && vp && model) {
       try {
         const r = this.gteDrawMatrix(mulMat4(vp, model), !!cell);
         if (r && r.length === 16) m = r;

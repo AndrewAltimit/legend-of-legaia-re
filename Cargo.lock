@@ -3107,8 +3107,10 @@ name = "legaia-page-film"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "legaia-engine-session",
  "legaia-engine-shell",
  "legaia-parity",
+ "legaia-render-kernels",
  "legaia-web-play",
  "png",
  "psx-tim",
