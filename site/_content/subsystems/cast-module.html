@@ -115,10 +115,15 @@
         <p class="callout-title">No timeout</p>
     <p>Phase <code>0x70</code> calls the module&rsquo;s tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit condition never becomes true is a softlock (<a href="../reference/re-do-not-re-walk.html">readings already ruled out</a>).</p>
   </div>
+  <details class="disclosure">
+    <summary>Details: the first word of slot B</summary>
+    <div class="disclosure-body">
   <p>While a module is resident, the word at <code>0x801F69D8</code> is the module&rsquo;s own word 0.</p>
     <p>The same address has two other meanings in the dumps: PROT 0900&rsquo;s jump-table head, and the world-map band&rsquo;s <code>FUN_801F69D8</code>.</p>
   <p>A probe watching it sees <code>0x001000E2</code> when slot B is empty (the bytes 0898&rsquo;s own image holds there), then the module&rsquo;s word 0 at paging.</p>
   <p>Word 0 is <strong>not</strong> an entry VA: it is arm 0 of the head jump table where the image has one, and the first instruction where it does not.</p>
+    </div>
+  </details>
     <h3 id="the-three-tables-in-prot-0898">Tables in PROT 0898</h3>
   <p>Two tables name the ticks, one per half of the band, and the third names the stagers:</p>
   <div class="table-wrap">
@@ -342,6 +347,9 @@
   <p>What a module holds as records can be edited as data; what it holds as instructions cannot. The particle layer is a set of records in the module&rsquo;s tail - the summon part-record shape, a model selector followed by move-VM bytecode - each handed to the pool spawner from a hardcoded call site with a constant pointer and a scale literal. Editing the look of a cast can therefore be a data edit; changing who it hits or when is a code edit.</p>
   <span id="what-of-the-choreography-is-data-and-what-is-code"></span>
     <p>For the Delilas signature attacks, the particle effects are records in the same format that player arts select by id. The lift and the camera are module instructions.</p>
+  <details class="disclosure">
+    <summary>Details: the spawn records, arts, and what a reskin can change</summary>
+    <div class="disclosure-body">
   <h4 id="the-spawn-layer-is-data">Spawns</h4>
   <p>Each module reaches the pool spawner <code>FUN_80050ED4</code> from hardcoded <code>jal</code> sites, and at each one <code>a2</code> is a constant module-resident pointer and <code>a3</code> a scale literal:</p>
   <div class="table-wrap">
@@ -372,6 +380,8 @@
   <p>Reskinning a signature move&rsquo;s <strong>fire</strong> is a data edit the art path can drive: duplicate the parameter block into overlay-resident space and repoint one <code>0x801F6324</code> id at it.</p>
   <p>No id is free, so an alias group must be split or an existing id retargeted, and only about 131 contiguous bytes of slack exist.</p>
   <p>Its lift and camera live in the module&rsquo;s phase machine, reachable only through the capture-class <code>0x63</code> action arm, so a full reskin is a module edit.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="anatomy" data-doc-sub="image-anatomy">
@@ -398,7 +408,7 @@
 
 <section class="doc-section" id="module-notes">
   <h2>Notes on single modules</h2>
-  <p>The general rules above do not say what a given module does on a given arm. That is recorded per module, on three pages:</p>
+  <p>The general rules above do not say what a given module does on a given arm. That is recorded per module, on these pages:</p>
   <ul class="bullets">
     <li><a href="cast-module-notes.html">Module notes</a> take the player-Seru and summon images in turn, and the rules several of them share. The <a href="cast-module-notes-later.html">later summons and the flute</a> are on a page of their own.</li>
     <li id="summon-directors"><a href="cast-module-summons.html">Summon directors</a> cover PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920). The port runs these as <strong>directors</strong>, not as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly. The other summon modules run a ported tick body beside their hold tables, and 0926 is a null stub.</li>
@@ -460,7 +470,10 @@
 
 <section class="doc-section" id="terms">
   <h2>Terms</h2>
-  <p>The reference pages use these terms as defined here.</p>
+  <p>The reference pages use these terms as defined here. The ones this page needs are also explained where they first appear.</p>
+  <details class="disclosure">
+    <summary>All terms</summary>
+    <div class="disclosure-body">
   <dl class="kv terms">
     <dt>Cast module</dt><dd>A small overlay program holding one cast&rsquo;s choreography. The 64 modules are <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries <code>0903..=0966</code>.</dd>
     <dt>Image</dt><dd>A module&rsquo;s bytes, as extracted from its PROT entry and as they sit in RAM once paged.  All 64 load at the same address, so an address has to be quoted together with its image.</dd>
@@ -490,6 +503,8 @@
     <dt>Retail, port</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the original game; the <a href="../reference/glossary.html#t-port">port</a> is this project&rsquo;s Rust engine.</dd>
     <dt>Film, recording</dt><dd>A frame-by-frame capture of a retail cast that the port&rsquo;s cast is compared against (<a href="../reference/glossary.html#t-still-film">glossary</a>). Figures such as <code>.964</code> are how closely the port&rsquo;s frames match it.</dd>
   </dl>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -511,6 +526,9 @@
 
 <section class="doc-section" id="provenance">
   <h2>Provenance</h2>
+  <details class="disclosure">
+    <summary>What the claims on this page rest on</summary>
+    <div class="disclosure-body">
   <p>What the claims on this page rest on:</p>
   <ul class="bullets">
     <li>Disassembly of the PROT 958 / 959 / 960 images; the anim commit mirror <code>see ghidra/scripts/funcs/8004ad80.txt</code>.</li>
@@ -518,6 +536,8 @@
     <li>Natural-cast playouts captured per frame under PCSX-Redux (<code>autorun_delilas_enemy_cast_watch.lua</code>) pin the staging walks, the loop counter and the phase-5 confirm gate.</li>
     <li>Patcher mirror: <code>legaia_delilas_party::delilas_cast</code> (expect-verified word edits against these images); staged player rows <code>legaia_party_swap::cast_stage</code>.</li>
   </ul>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="see-also">
