@@ -455,7 +455,10 @@ pub fn popup_value_cells_carried(
 /// renderer's clamp at `0x801DFADC`). There the carried anchor rises through
 /// the clamp in the frame's first vsyncs and holds the rest, so the numeral
 /// moves on a straight line from where the frame began to the row, as the
-/// renderer's two layouts at the frame's ends place it.
+/// renderer's two layouts at the frame's ends place it. `ends` are the
+/// anchor trios those two layouts stand on, the frame before's and this
+/// frame's: laid out on the gliding `trio`, the line's start slid with a body
+/// thrown back by its hit and the last vsync made up the difference at once.
 ///
 /// `gte` is the frame's battle matrix where the host draws the console's
 /// integer projection (PSX mode): a numeral with nothing carried then
@@ -466,6 +469,7 @@ pub fn popup_value_cells_drawn(
     vp: &[f32; 16],
     world_scale: f32,
     trio: [f32; 3],
+    ends: [[f32; 3]; 2],
     amount: u16,
     age: u16,
     step: u8,
@@ -481,14 +485,14 @@ pub fn popup_value_cells_drawn(
     if lag >= 1.0 {
         return carried;
     }
-    let live = popup_value_cells_at_step(vp, world_scale, trio, amount, age, step, None);
+    let live = popup_value_cells_at_step(vp, world_scale, ends[1], amount, age, step, None);
     if live.is_empty() || !live.iter().all(|c| c.y <= vr::RESTING_TOP_Y) {
         return carried;
     }
     let from = popup_value_cells_carried(
         vp,
         world_scale,
-        trio,
+        ends[0],
         amount,
         age,
         step,
@@ -610,17 +614,27 @@ mod tests {
         let age = (3..40)
             .find(|&a| top(a) == vr::RESTING_TOP_Y && top(a - 3) > vr::RESTING_TOP_Y)
             .expect("the run reaches the row");
-        let drawn =
-            |lag: f32| popup_value_cells_drawn(&vp, SCALE, trio, 16, age, 3, 3, lag, None)[0].y;
+        let drawn = |lag: f32| {
+            popup_value_cells_drawn(&vp, SCALE, trio, [trio; 2], 16, age, 3, 3, lag, None)[0].y
+        };
         let from = popup_value_cells_carried(&vp, SCALE, trio, 16, age, 3, 3.0)[0].y;
         assert_eq!(drawn(1.0), from);
         assert_eq!(drawn(0.0), vr::RESTING_TOP_Y);
         let mid = vr::RESTING_TOP_Y as f32 + (from - vr::RESTING_TOP_Y) as f32 * 0.5;
         assert_eq!(drawn(0.5), mid.round() as i32);
+        // A body thrown back over the frame leaves the line straight.
+        let back = [trio[0] - 17.0, trio[1] + 17.0, trio[2] + 33.0];
+        let thrown = |lag: f32| {
+            let at = std::array::from_fn(|k| back[k] + (trio[k] - back[k]) * lag);
+            popup_value_cells_drawn(&vp, SCALE, at, [trio, back], 16, age, 3, 3, lag, None)[0].y
+        };
+        let (start, rest) = (thrown(1.0), thrown(0.0));
+        assert_eq!(rest, vr::RESTING_TOP_Y);
+        assert!((thrown(0.5) - (start + rest) / 2).abs() <= 1);
         // Under the row the carried layout stands.
         let under = age - 3;
         assert_eq!(
-            popup_value_cells_drawn(&vp, SCALE, trio, 16, under, 3, 3, 0.5, None),
+            popup_value_cells_drawn(&vp, SCALE, trio, [trio; 2], 16, under, 3, 3, 0.5, None),
             popup_value_cells_carried(&vp, SCALE, trio, 16, under, 3, 1.5)
         );
     }

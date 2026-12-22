@@ -148,15 +148,28 @@ pub fn battle_value_readout_layout_with(
         // numeral on its first draw has no climb and stands where it spawned.
         // On the frame that brings it onto the resting row it moves on a
         // straight line there (`popup_value_cells_drawn`).
+        let lag = world.battle_draw_lag();
+        let live = world
+            .battle_readout_trio(usize::from(p.slot))
+            .unwrap_or(trio);
+        let ends = if lag > 0.0 {
+            [
+                std::array::from_fn(|k| live[k] + (trio[k] - live[k]) / lag),
+                live,
+            ]
+        } else {
+            [trio; 2]
+        };
         let cells = legaia_engine_ui::battle_numerals::popup_value_cells_drawn(
             vp,
             world_scale,
             trio,
+            ends,
             p.amount,
             age,
             step,
             p.rise_step,
-            world.battle_draw_lag(),
+            lag,
             gte,
         );
         if !cells.is_empty() {
