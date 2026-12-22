@@ -751,7 +751,7 @@ pub fn mark_masked_quads(
 /// Both hosts' vertex stages hold the same test (`masked_flat_quad_dropped`,
 /// `maskedFlatQuadDropped`) on a PSX-mode frame.
 ///
-/// PORT: FUN_80044DC8 (the winding test of a masked quad)
+/// REF: FUN_80044DC8 (the winding test of a masked quad)
 pub fn masked_flat_quad_dropped(a: [i32; 2], b: [i32; 2], c: [i32; 2]) -> bool {
     nclip(a, b, c) & 0x7FFF_FFFF == 0
 }
