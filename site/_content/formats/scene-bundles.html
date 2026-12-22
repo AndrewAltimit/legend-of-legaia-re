@@ -347,7 +347,7 @@
     <div class="disclosure-body">
   <p>They are left over from an earlier PROT entry at the same file offsets. The packer wrote every entry out of one buffer, in TOC order, without clearing it, so the slack at offset <code>k</code> is the byte of the nearest earlier entry whose extent reaches <code>k</code>.</p>
   <p>That prediction reproduces the slack of all 90 bundles byte for byte. The first bundle (<code>town01</code>, extraction 4) has no earlier entry that long, and its slack is zero.</p>
-  <p>An editor that rebuilds a bundle can write zeros there, and a parser should ignore them. Measured by <code>inherited_tail::buffer_run</code> (<code>crates/disc-audit/src/inherited_tail.rs</code>); the disc-wide rule is on <a href="../tooling/byte-accounting.html#packer-buffer">byte accounting</a>.</p>
+  <p>An editor that rebuilds a bundle can write zeros there, and a parser should ignore them. Measured by <code>inherited_tail::buffer_run</code> (<code>crates/disc-audit/src/inherited_tail.rs</code>); the disc-wide rule is on <a href="../tooling/byte-accounting-residue.html#packer-buffer">byte accounting</a>.</p>
     </div>
   </details>
   <h3 id="flag-slot-is-the-pochi-fill-file">FLAG slot</h3>

@@ -484,6 +484,7 @@ const NAV = [
       { href: 'tooling/execution-census.html', text: 'Execution census', key: 'tooling/execution-census' },
       { href: 'tooling/disc-coverage.html', text: 'Disc coverage', key: 'tooling/disc-coverage' },
       { href: 'tooling/byte-accounting.html', text: 'Byte accounting', key: 'tooling/byte-accounting' },
+      { href: 'tooling/byte-accounting-residue.html', text: 'Byte accounting: what the residue was', key: 'tooling/byte-accounting-residue', indent: true, kind: 'notes' },
       { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census' },
       { href: 'tooling/capture-coverage.html', text: 'Capture coverage', key: 'tooling/capture-coverage' },
       { heading: 'Measuring: one routine' },

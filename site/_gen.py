@@ -1303,6 +1303,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/releases.html", "Tagged releases", "tooling/releases", "tooling/releases.html"),
     ("tooling/disc-coverage.html","Disc coverage",                 "tooling/disc-coverage",      "tooling/disc-coverage.html"),
     ("tooling/byte-accounting.html","Byte accounting",              "tooling/byte-accounting",    "tooling/byte-accounting.html"),
+    ("tooling/byte-accounting-residue.html", "Byte accounting: what the residue was", "tooling/byte-accounting-residue", "tooling/byte-accounting-residue.html"),
     ("tooling/address-reference-scan.html","Address-reference scan","tooling/address-reference-scan","tooling/address-reference-scan.html"),
     ("tooling/rom-patcher.html",   "ROM patcher (in browser)",      "tooling/rom-patcher",        "tooling/rom-patcher.html"),
     ("tooling/save-editor.html",   "Save editor (in browser)",      "tooling/save-editor",        "tooling/save-editor.html"),
