@@ -1211,6 +1211,27 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
     })
 }
 
+/// The atlas cell of the page mark a held notice (window 7 when `spell`, 8
+/// when `art`) draws this frame
+/// ([`ui::pause_menu::add_notice_sprites`]).
+pub fn notice_mark_cell(
+    world: &World,
+    rects: &ui::pause_menu::MenuRects,
+    spell: bool,
+    art: bool,
+) -> (u32, u32, u32, u32) {
+    let frame = ui::pause_menu::held_notice(spell, art).map_or(0, |id| {
+        let (x, y) = ui::pause_menu::notice_mark_pos(rects, id);
+        world.pause_page_mark(x, y)
+    });
+    page_mark_cell(frame)
+}
+
+/// The atlas cell of the page mark's `frame`.
+pub fn page_mark_cell(frame: u8) -> (u32, u32, u32, u32) {
+    legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON[usize::from(frame) & 1]
+}
+
 /// Add this frame's idle bob to the hands a pause screen drew. Every hand in
 /// the menu overlay is kind `0` of the cursor primitive `FUN_8002B994`
 /// (`clear a0` ahead of each call in PROT 0899), the Status pager's

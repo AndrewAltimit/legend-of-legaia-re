@@ -60,6 +60,20 @@ pub fn tick_open_subsession(
     // (`PauseItemsSession::use_cue_pending`).
     if let FieldMenuSubsession::Items(s) = active {
         s.use_cue_pending = false;
+        if s.use_held() {
+            if let Some(held) = s.step_held_use() {
+                finish_items_use(
+                    s,
+                    held.slot,
+                    usize::from(held.target),
+                    held.leave_in.is_some(),
+                    0,
+                    world,
+                );
+            }
+            keep_party_cursor(active, world);
+            return None;
+        }
     }
     if step_equip_character_picker(active, edge, world) {
         return None;
@@ -165,13 +179,22 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
                 .and_then(|used| s.inner.targets.iter().position(|t| t.slot == *used))
                 .unwrap_or(0);
             let _ = apply_pause_items_outcome(s, world);
-            let mut next = build_pause_items_session(world);
-            next.focus = s.focus;
-            next.command_cursor = s.command_cursor;
-            next.resume_use(slot, target_row);
-            // The apply screen's `0x25` is the next call's.
-            next.use_cue_pending = true;
-            *s = next;
+            if world.menu.pending_art_notice.is_some() {
+                // Its `0x25` is the notice's first frame's
+                // (`MenuRuntime::notice_blip`).
+                s.hold_use(slot, target_row, None);
+            } else {
+                // The all-party routine applies and consumes on one call
+                // (phase 3), the single-target one on two (phases 2 and 5).
+                let all_party = s
+                    .rows
+                    .iter()
+                    .any(|r| r.slot == slot && s.inner.is_all_party(r.id));
+                let steps = if all_party { 2 } else { 3 };
+                finish_items_use(s, slot, target_row, false, steps, world);
+                // The apply screen's `0x25` is the next call's.
+                s.use_cue_pending = true;
+            }
         }
         FieldMenuSubsession::Spells(s) => {
             use legaia_engine_menus::spell_menu::SpellMenuOutcome;
@@ -203,6 +226,40 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
         }
         _ => {}
     }
+}
+
+/// The Items screen over the bag a use left, on the screen retail goes back
+/// to ([`legaia_engine_menus::pause_screens::PauseItemsSession::resume_use`]):
+/// at once when that is the apply screen again, else after [`USE_LEAVE_FRAMES`] on the spent row when that is not the apply
+/// screen (`waited`: the wait is over). `lead` is the calls retail makes
+/// before its wait counts, less the one this call stands for: `0` after a
+/// notice, whose closing press consumes the item on its own call.
+///
+/// REF: FUN_801D8308 (`0x801D85CC..0x801D8658`), FUN_801D7FF8
+fn finish_items_use(
+    s: &mut legaia_engine_menus::pause_screens::PauseItemsSession,
+    slot: u8,
+    target_row: usize,
+    waited: bool,
+    lead: u8,
+    world: &World,
+) {
+    let mut next = build_pause_items_session(world);
+    next.focus = s.focus;
+    next.command_cursor = s.command_cursor;
+    next.resume_use(slot, target_row);
+    if !waited && !next.target_select() {
+        if let Some(row) = s.rows.iter_mut().find(|r| r.slot == slot) {
+            row.count = next
+                .rows
+                .iter()
+                .find(|r| r.slot == slot)
+                .map_or(0, |r| r.count);
+        }
+        s.hold_use(slot, target_row, Some(USE_LEAVE_FRAMES + lead - 1));
+        return;
+    }
+    *s = next;
 }
 
 /// The window-7 / window-8 notices a use or cast raised while its screen

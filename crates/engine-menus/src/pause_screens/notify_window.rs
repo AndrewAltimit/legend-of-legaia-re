@@ -119,15 +119,15 @@ pub fn patch_notify_template(template: &mut [u8], selector: i16, base: u8) {
 
 /// Expand a patched notify template into display lines: `0xC1 x` splices
 /// the party name `name(x)`, `0xC5 x` the arts name `art(x >> 6, x & 0x3F)`,
-/// the colour escape `0xCF` and every other two-byte token draw nothing, and
-/// `0x7C` breaks the line (`docs/formats/dialog-font.md`). A token the
+/// the colour escape `0xCF n` stays for the draw (the art's name is in ink
+/// `6`), every other two-byte token draws nothing, and `0x7C` breaks the line (`docs/formats/dialog-font.md`). A token the
 /// resolver cannot answer splices nothing.
 pub fn expand_notify_lines(
     patched: &[u8],
     name: impl Fn(u8) -> Option<String>,
     art: impl Fn(u8, u8) -> Option<String>,
-) -> Vec<String> {
-    let mut lines = vec![String::new()];
+) -> Vec<Vec<u8>> {
+    let mut lines = vec![Vec::new()];
     let mut i = 0usize;
     while let Some(&b) = patched.get(i) {
         if b & 0xF0 == 0xC0 {
@@ -137,16 +137,19 @@ pub fn expand_notify_lines(
                 0xC5 => art(arg >> 6, arg & 0x3F),
                 _ => None,
             };
-            if let Some(text) = spliced {
-                lines.last_mut().expect("never empty").push_str(&text);
+            let line = lines.last_mut().expect("never empty");
+            if b == 0xCF {
+                line.extend([b, arg]);
+            } else if let Some(text) = spliced {
+                line.extend(text.bytes());
             }
             i += 2;
             continue;
         }
         if b == 0x7C {
-            lines.push(String::new());
+            lines.push(Vec::new());
         } else if (0x20..0x7F).contains(&b) {
-            lines.last_mut().expect("never empty").push(b as char);
+            lines.last_mut().expect("never empty").push(b);
         }
         i += 1;
     }
@@ -163,6 +166,7 @@ pub struct ArtLearnedNotice {
     pub character: u8,
     /// The art id inserted (retail `_DAT_8007BB78`).
     pub art_id: u8,
-    /// The message, one entry per `0x7C`-separated line.
-    pub lines: Vec<String>,
+    /// The message, one entry per `0x7C`-separated line, `0xCF n` ink
+    /// escapes in place.
+    pub lines: Vec<Vec<u8>>,
 }

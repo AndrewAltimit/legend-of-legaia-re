@@ -306,10 +306,21 @@ impl PlayWindowApp {
         let mut sprites = self.carry_pause_draws(sprites, modal, false, surface_w, surface_h);
         // Windows 7 / 8 - the spell level-up and art-learned notices - are
         // framed over the screen below while the runtime holds their beat.
-        legaia_engine_ui::pause_menu::add_notice_sprites(
-            &self.menu_ctx(surface_w, surface_h),
+        let ctx = self.menu_ctx(surface_w, surface_h);
+        let (spell, art) = (
             self.menu_runtime.spell_level_notice().is_some(),
             self.menu_runtime.art_learned_notice().is_some(),
+        );
+        legaia_engine_ui::pause_menu::add_notice_sprites(
+            &ctx,
+            spell,
+            art,
+            legaia_engine_screens::pause_screens::notice_mark_cell(
+                &self.session.host.world,
+                &ctx.rects,
+                spell,
+                art,
+            ),
             &mut self.pause_sprite_carry.borrow_mut(),
             &mut sprites,
         );

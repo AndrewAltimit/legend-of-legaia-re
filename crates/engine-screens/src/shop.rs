@@ -365,6 +365,18 @@ pub fn shop_window_draws(
     draws
 }
 
+/// The atlas cell of the page mark the Point Card window ends on (kind `1`
+/// of the cursor primitive), stepped where it stands.
+pub(crate) fn toast_page_mark(
+    world: &World,
+    marks: &[PainterSprite],
+) -> Option<(u32, u32, u32, u32)> {
+    let m = marks.iter().find(|m| m.sprite == 1)?;
+    Some(crate::pause_screens::page_mark_cell(
+        world.pause_page_mark(m.x, m.y),
+    ))
+}
+
 /// Window 39 - the **item detail / sell panel** (`FUN_801D5AE8`): the
 /// hovered item's name and description, its halved sell price (or the
 /// "cannot sell" line), and the accessory-passive name + description rows.
@@ -958,7 +970,7 @@ pub fn gold_shop_screen(
     };
     let mut groups = ss::shop_screen_groups(&ctx, &view);
 
-    let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms);
+    let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms, None);
     groups.push((
         None,
         ss::ShopScreenDraws {
@@ -984,7 +996,12 @@ pub fn gold_shop_screen(
         out.sprites
             .extend(ss::shop_window_frames(&ctx, &[ss::WIN_SHOP_POINT_CARD]));
         out.texts.extend(win.toast_texts);
-        let t = ss::shop_marker_draws(&ctx, &win.toast_marks, &[]);
+        let t = ss::shop_marker_draws(
+            &ctx,
+            &win.toast_marks,
+            &[],
+            crate::shop::toast_page_mark(world, &win.toast_marks),
+        );
         out.texts.extend(t.texts);
         out.sprites.extend(t.sprites);
     }

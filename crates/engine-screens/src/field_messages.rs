@@ -192,7 +192,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.incense_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -226,7 +226,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.art_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -257,7 +257,7 @@ pub fn field_message_frame(
                 scale,
             ));
             if let Some((pos, frame)) = world.genesis_notice_mark() {
-                push_notice_mark(
+                ui::push_page_mark(
                     &mut out.sprites,
                     ui::notice_mark_sprite(
                         legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON
@@ -295,15 +295,6 @@ pub fn field_message_frame(
         ));
     }
     out
-}
-
-/// A notice painter's page mark is a `FUN_8002B994` kind-1 call, whose quad
-/// shows 15 texels over 16 pixels (`ui::cursor_prim_texel_span`), as the
-/// pager's own mark does.
-fn push_notice_mark(out: &mut Vec<SpriteDraw>, d: SpriteDraw) {
-    let (body, edge) = ui::cursor_prim_texel_span(d);
-    out.push(body);
-    out.extend(edge);
 }
 
 /// The live dialog source for these inputs
@@ -424,7 +415,7 @@ mod tests {
         // The painter's page mark at `(x + w - 0x10, y - 2)`, on top.
         // It is the cursor primitive's quad: 15 texels over 16 pixels.
         let mut mark = Vec::new();
-        push_notice_mark(
+        ui::push_page_mark(
             &mut mark,
             ui::notice_mark_sprite(
                 legaia_engine_menus::save_menu_atlas::ATLAS_RECT_ADVANCE_ICON[0],

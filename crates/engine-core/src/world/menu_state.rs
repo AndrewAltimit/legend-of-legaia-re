@@ -105,6 +105,11 @@ pub struct MenuState {
     /// The spell-level notice a cast raised while the Magic screen stayed up;
     /// the session's finish path hands it to the host.
     pub pending_spell_notice: Option<legaia_engine_battle::magic_xp::SpellLevelNotice>,
+    /// The window-7 / window-8 notice of an apply screen is up: the screen
+    /// stands on `menu_slide_lock::STEP_NOTICE`, whose programs slide the
+    /// window in and out. Raised and lowered by the menu runtime
+    /// (`MenuRuntime::arm_raised_notices`, `dismiss_menu_notice`).
+    pub apply_notice: bool,
     /// The scene mode the pause menu suspended, while its wipe still draws
     /// that scene: from a pressed open until the menu spawns
     /// ([`crate::world::World::draw_mode`]). Set by the session's menu
@@ -143,6 +148,10 @@ pub struct PauseHands {
     /// Timers per kind to take on the next step
     /// (`World::seat_pause_cursor_timers`).
     pub seat: Option<[i32; 4]>,
+    /// The vsync count at the page mark's last step ([`World::pause_page_mark`]).
+    ///
+    /// [`World::pause_page_mark`]: crate::world::World::pause_page_mark
+    pub mark_stepped_at: Option<u32>,
 }
 
 impl MenuState {
@@ -167,6 +176,7 @@ impl MenuState {
             notify_template: None,
             pending_art_notice: None,
             pending_spell_notice: None,
+            apply_notice: false,
             suspended_mode: None,
             held_frame_mode: None,
             party_cursor: 0,

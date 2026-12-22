@@ -8,7 +8,7 @@ use super::FieldMenuSubsession;
 use legaia_engine_core::world::World;
 use legaia_engine_menus::equip_session::EquipState;
 use legaia_engine_menus::field_menu::{FieldMenuPhase, FieldMenuSession};
-use legaia_engine_menus::menu_slide_lock::MenuScreen;
+use legaia_engine_menus::menu_slide_lock::{MenuScreen, STEP_NOTICE};
 use legaia_engine_menus::pause_screens::{PauseItemsFocus, UseRoute};
 use legaia_engine_menus::save_select::SaveSelectMode;
 use legaia_engine_menus::spell_menu::SpellMenuPhase;
@@ -76,6 +76,24 @@ pub fn subsession_screen(sub: &FieldMenuSubsession) -> MenuScreen {
     }
 }
 
+/// [`pause_screen`] with the notice step: while the notice an apply screen
+/// raised is up ([`World::menu`]`.apply_notice`), the screen stands on
+/// [`STEP_NOTICE`], whose programs open and close the notice's window.
+fn lock_screen(
+    world: &World,
+    menu: &FieldMenuSession,
+    sub: Option<&FieldMenuSubsession>,
+) -> Option<MenuScreen> {
+    let screen = pause_screen(menu, sub)?;
+    Some(
+        if world.menu.apply_notice && matches!(screen.subscreen, 0x0A | 0x10 | 0x11) {
+            MenuScreen::step(screen.subscreen, STEP_NOTICE)
+        } else {
+            screen
+        },
+    )
+}
+
 /// One pause-menu frame of the window-slide input lock: call once per menu
 /// frame, before the root list or the sub-session ticks, and route the pad
 /// only when it answers `true` (every host's pause-menu step does). Retail's
@@ -90,7 +108,7 @@ pub fn pause_slide_gate(
     menu: Option<&FieldMenuSession>,
     sub: Option<&FieldMenuSubsession>,
 ) -> bool {
-    let screen = menu.and_then(|m| pause_screen(m, sub));
+    let screen = menu.and_then(|m| lock_screen(world, m, sub));
     let delta = legaia_engine_menus::menu_slide_lock::MENU_FRAME_DELTA;
     let coin_row =
         world.system_flag_test(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
@@ -117,7 +135,7 @@ pub fn pause_slide_settled(
     if world.menu.widget_scripts.is_none() {
         return true;
     }
-    let screen = menu.and_then(|m| pause_screen(m, sub));
+    let screen = menu.and_then(|m| lock_screen(world, m, sub));
     let lock = &world.menu.pause_slide_lock;
     lock.screen() == screen && !lock.opening_later() && world.menu.widgets.slide_latch() == 0
 }
@@ -134,7 +152,7 @@ pub fn pause_window_origins<const N: usize>(
     sub: Option<&FieldMenuSubsession>,
 ) -> Option<[Option<(i32, i32)>; N]> {
     let scripts = world.menu.widget_scripts.as_ref()?;
-    let screen = pause_screen(menu?, sub)?;
+    let screen = lock_screen(world, menu?, sub)?;
     if screen.subscreen == PORT_ONLY_SUBSCREEN {
         return None;
     }
@@ -186,7 +204,7 @@ pub fn pause_screen_carry(
     sub: Option<&FieldMenuSubsession>,
 ) -> Option<(bool, ClosingWindows)> {
     world.menu.widget_scripts.as_ref()?;
-    let screen = pause_screen(menu?, sub)?;
+    let screen = lock_screen(world, menu?, sub)?;
     if screen.subscreen == PORT_ONLY_SUBSCREEN {
         return None;
     }

@@ -130,7 +130,8 @@ fn open_row(s: &mut NativeSession, row: FieldMenuRow) {
 }
 
 fn close_to_root(s: &mut NativeSession) {
-    for _ in 0..12 {
+    // Long enough for the `0x14` frames a spent stack's apply screen stays up.
+    for _ in 0..24 {
         if s.field_menu_sub.is_none() {
             return;
         }
@@ -481,7 +482,7 @@ fn using_an_art_book_patches_the_learned_art_notice() {
     assert_eq!(notice.character, 0, "the notice names the wrong character");
     assert_eq!(notice.art_id, tier, "the notice names the wrong art");
     assert!(
-        notice.lines.iter().any(|l| !l.trim().is_empty()),
+        notice.lines.iter().any(|l| !l.trim_ascii().is_empty()),
         "the patched template expanded to nothing"
     );
     eprintln!(

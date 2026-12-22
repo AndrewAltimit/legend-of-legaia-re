@@ -307,8 +307,15 @@ impl PlayWindowApp {
     /// `start_closes_menu` is whether this frame's Start closes the menu:
     /// on the root row list it does, inside a sub-screen it does not.
     pub(super) fn fire_menu_cues(&mut self, pressed: u16, start_closes_menu: bool) {
+        if matches!(self.boot_ui, BootUiState::FieldMenu { .. }) && self.menu_runtime.notice_held()
+        {
+            if let Some(blip) = self.menu_runtime.notice_blip(pressed) {
+                self.fire_menu_cue(u16::from(blip.cue()));
+            }
+            return;
+        }
         let sub = match &self.boot_ui {
-            BootUiState::FieldMenu { sub } if !self.menu_runtime.notice_held() => sub.as_ref(),
+            BootUiState::FieldMenu { sub } => sub.as_ref(),
             _ => None,
         };
         if let Some(blip) = legaia_engine_menu_runtime::field_menu_dispatch::pause_frame_blip(
@@ -611,23 +618,17 @@ impl PlayWindowApp {
                     self.boot_ui = BootUiState::Inactive;
                     return true;
                 }
-                // Window 7 (spell level-up notice) owns the pad while armed:
-                // retail's cast sub-screens stall on the confirm | cancel
-                // masks after the widget-VM `[open window 7]` script
-                // (`0x801E4D50` / `0x801E4D78`), and nothing else on the pad
-                // moves. The press both dismisses and is consumed.
-                if self
-                    .menu_runtime
-                    .dismiss_spell_level_notice(cross, circle, triangle)
-                {
-                    return true;
-                }
-                // Window 8 (art learned) - the Items use sub-screen's same
-                // confirm | cancel stall after `[open window 8]`.
-                if self
-                    .menu_runtime
-                    .dismiss_art_learned_notice(cross, circle, triangle)
-                {
+                // Windows 7 (spell level-up) and 8 (art learned) own the pad
+                // while armed: retail's apply sub-screens stall on the
+                // confirm | cancel masks after the widget-VM `[open window
+                // N]` script, and nothing else on the pad moves. The press
+                // both dismisses and is consumed.
+                if self.menu_runtime.dismiss_menu_notice(
+                    &mut self.session.host.world,
+                    cross,
+                    circle,
+                    triangle,
+                ) {
                     return true;
                 }
                 // A bind committed inside the Options sub-session's Key

@@ -257,6 +257,10 @@ pub struct MenuRuntime {
     /// [`legaia_engine_core::world::MenuState::pending_art_notice`] and paint window 8
     /// (`engine-ui`'s `art_learned_notice_draws`) while this is `Some`.
     art_learned_notice: Option<legaia_engine_menus::pause_screens::ArtLearnedNotice>,
+    /// The notice was dismissed and its window is sliding out.
+    notice_leaving: bool,
+    /// The use that raised the notice still owes its `0x25`.
+    notice_use_cue: bool,
     /// Pending operation flagged by the host hooks; consumed inside
     /// [`MenuRuntime::tick`].
     pending: Option<PendingOp>,
@@ -380,6 +384,8 @@ impl MenuRuntime {
             ui_cue: None,
             spell_level_notice: None,
             art_learned_notice: None,
+            notice_leaving: false,
+            notice_use_cue: false,
             pending: None,
             widget_state_seen: 0,
         }

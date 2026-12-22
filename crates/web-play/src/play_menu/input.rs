@@ -128,27 +128,22 @@ impl LegaiaRuntime {
             self.play_menu_sub_session(),
             Some(FieldMenuSubsession::Items(s)) if s.use_cue_pending
         );
-        if (edge != 0 || use_cue_owed) && !save_sub {
+        if (edge != 0 || use_cue_owed || self.menu.notice_held()) && !save_sub {
             let _ = self.play_menu_edge_blip(edge, start_closes_menu);
         }
-        // Window 7 (spell level-up notice) owns the pad while armed: retail's
-        // cast sub-screens stall on the confirm | cancel masks after the
-        // widget-VM `[open window 7]` script (`0x801E4D50` / `0x801E4D78`),
-        // and nothing else on the pad moves. Same pre-empt as the native
-        // window's field-menu arm.
-        if self.menu.dismiss_spell_level_notice(
-            pressed(edge, PadButton::Cross),
-            pressed(edge, PadButton::Circle),
-            pressed(edge, PadButton::Triangle),
-        ) {
-            return;
-        }
-        // Window 8 (art learned): the Items use sub-screen's same stall.
-        if self.menu.dismiss_art_learned_notice(
-            pressed(edge, PadButton::Cross),
-            pressed(edge, PadButton::Circle),
-            pressed(edge, PadButton::Triangle),
-        ) {
+        // Windows 7 (spell level-up) and 8 (art learned) own the pad while
+        // armed: retail's apply sub-screens stall on the confirm | cancel
+        // masks after the widget-VM `[open window N]` script, and nothing
+        // else on the pad moves. Same pre-empt as the native window's
+        // field-menu arm.
+        if let Some(host) = self.scene_host.host_mut()
+            && self.menu.dismiss_menu_notice(
+                &mut host.world,
+                pressed(edge, PadButton::Cross),
+                pressed(edge, PadButton::Circle),
+                pressed(edge, PadButton::Triangle),
+            )
+        {
             return;
         }
         // Sub-screen active: route to its session, then check for exit.

@@ -147,11 +147,22 @@ pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
     // (0x801D8878, `[04 13][01 9]`) and back out (0x801D8978 / 0x801D8A24,
     // `[0A 16][01 13][04 9]`).
     (0x07, 1, 0x801E_4C88, 0x801E_4C94),
+    // FUN_801D8308's art-learned notice: window 8 (0x801D8560 `[01 8]`,
+    // 0x801D85B8 `[04 8]`).
+    (0x0A, STEP_NOTICE, 0x801E_4C60, 0x801E_4C68),
+    // FUN_801D9280 / FUN_801D9594's spell level notice: window 7
+    // (0x801D9460 / 0x801D97CC `[01 7]`, 0x801D94AC / 0x801D9818 `[04 7]`).
+    (0x10, STEP_NOTICE, 0x801E_4D50, 0x801E_4D58),
+    (0x11, STEP_NOTICE, 0x801E_4D78, 0x801E_4D80),
     // FUN_801DC1CC's Yes / No: window 46 slides in on an affordable row
     // (0x801DC408..0x801DC41C, `[01 46]`) and out on No, cancel or the
     // commit (0x801DC4A0..0x801DC4B0 / 0x801DC66C, `[0A 44][04 46]`).
     (0x20, 1, 0x801E_4F2C, 0x801E_4F34),
 ];
+
+/// The step an apply screen (`0x0A`, `0x10`, `0x11`) stands on while the
+/// notice its use raised is up.
+pub const STEP_NOTICE: u8 = 1;
 
 /// The sub-screen program addresses [`MenuWidgetScripts`] resolves for the
 /// lock: every program above.
@@ -411,6 +422,31 @@ mod tests {
         // Leaving the step closes window 46: the same wait.
         let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 13);
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+    }
+
+    /// The notice a cast raises slides in over the target screen and out
+    /// again, and the screen reads no pad meanwhile.
+    #[test]
+    fn a_notice_slides_in_and_out_over_its_apply_screen() {
+        let (mut lock, mut w, mut s) = (MenuSlideLock::default(), widgets(), scripts());
+        s.lock_programs.extend([
+            (0x801E_4D60, vec![0x05, 0, 0, 0, 0x01, 13, 0, 0, 0, 0, 0, 0]),
+            (0x801E_4D78, vec![0x01, 7, 0, 0, 0, 0, 0, 0]),
+            (0x801E_4D80, vec![0x04, 7, 0, 0, 0, 0, 0, 0]),
+        ]);
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 20);
+        let up = MenuScreen::step(0x11, STEP_NOTICE);
+        let open = frames(&mut lock, &mut w, &s, up, 13);
+        assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+        assert!(w.closing_origins().is_empty());
+        let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 4);
+        assert!(open.iter().all(|&o| !o));
+        assert_eq!(
+            w.closing_origins().iter().map(|c| c.0).collect::<Vec<_>>(),
+            [7]
+        );
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x11), 9);
+        assert!(w.closing_origins().is_empty());
     }
 
     /// The Door of Wind's list slides in once the item list has slid out, and

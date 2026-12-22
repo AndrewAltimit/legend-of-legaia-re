@@ -113,13 +113,9 @@ impl MenuRuntime {
             }
             return MenuTickEvent::Stepped;
         }
-        if self.dismiss_spell_level_notice(input.cross, input.circle, input.triangle) {
-            // Window 7 (spell level-up): the cast sub-screens stall on the
-            // same confirm | cancel masks before returning to the list.
-            return MenuTickEvent::Stepped;
-        }
-        if self.dismiss_art_learned_notice(input.cross, input.circle, input.triangle) {
-            // Window 8 (art learned): the Items use sub-screen's same stall.
+        if self.dismiss_menu_notice(world, input.cross, input.circle, input.triangle) {
+            // Windows 7 (spell level-up) and 8 (art learned): the apply
+            // sub-screens stall on the same confirm | cancel masks.
             return MenuTickEvent::Stepped;
         }
         let list_state_before = MenuState::from_byte(self.ctx.state);

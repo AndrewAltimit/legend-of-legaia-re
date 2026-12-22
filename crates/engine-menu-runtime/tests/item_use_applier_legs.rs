@@ -448,7 +448,13 @@ fn a_pause_menu_book_use_composes_the_window_8_notice() {
         .take()
         .expect("a taught art raises the window-8 notice");
     assert_eq!((notice.character, notice.art_id), (1, 5));
-    assert_eq!(notice.lines, vec!["Noa learns", "Noa Five!"]);
+    assert_eq!(
+        notice.lines,
+        vec![
+            b"Noa learns".to_vec(),
+            b"\xCF\x06Noa Five\xCF\x07!".to_vec()
+        ]
+    );
 
     // Contrast: without the overlay template there is no notice at all.
     let mut bare = world_with(&book_rows(), 3);
@@ -534,6 +540,26 @@ fn a_book_notice_draws_over_the_items_screen_not_the_root_list() {
     let FieldMenuSubsession::Items(items) = &sub else {
         panic!("still the Items screen");
     };
+    assert!(
+        items.target_select(),
+        "on the target panel, book row and all"
+    );
+    assert!(items.rows.iter().any(|r| r.id == 0x92));
+    // The notice is closed: the next step takes the book out, and the target
+    // panel stays up for retail's `0x14` frames before the list.
+    let mut held = 0;
+    while matches!(&sub, FieldMenuSubsession::Items(s) if s.use_held()) && held < 64 {
+        let _ = tick_open_subsession(&mut sub, 0, None, &mut world);
+        held += 1;
+    }
+    assert_eq!(held, 0x14);
+    let FieldMenuSubsession::Items(items) = &sub else {
+        panic!("still the Items screen");
+    };
+    assert!(
+        !items.target_select(),
+        "the stack is gone: back to the list"
+    );
     assert!(
         items.rows.iter().all(|r| r.id != 0x92),
         "the book is spent and its row is gone"

@@ -703,6 +703,11 @@ impl InventoryUseSession {
         }
     }
 
+    /// Whether item `id` is used on the whole party in one confirm.
+    pub fn is_all_party(&self, id: u8) -> bool {
+        self.catalog.is_all_party(id)
+    }
+
     /// Advance the session by one input event.
     pub fn input(&mut self, input: InventoryUseInput) {
         match self.state {

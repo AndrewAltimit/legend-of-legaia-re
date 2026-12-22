@@ -74,12 +74,17 @@ pub fn fallback_panel_draws(
             inputs.world,
         );
         out.windows.texts.extend(win.texts);
-        let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms);
+        let marks = ss::shop_marker_draws(&ctx, &win.marks, &win.pictograms, None);
         out.windows.texts.extend(marks.texts);
         out.windows.sprites.extend(marks.sprites);
         // The Point Card toast over the rest.
         out.windows.texts.extend(win.toast_texts);
-        let toast = ss::shop_marker_draws(&ctx, &win.toast_marks, &[]);
+        let toast = ss::shop_marker_draws(
+            &ctx,
+            &win.toast_marks,
+            &[],
+            crate::shop::toast_page_mark(inputs.world, &win.toast_marks),
+        );
         out.windows.texts.extend(toast.texts);
         out.windows.sprites.extend(toast.sprites);
         if matches!(

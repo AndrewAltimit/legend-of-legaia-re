@@ -42,10 +42,13 @@ impl PlayWindowApp {
             rects: rects
                 .with_list_columns(cols)
                 .with_layout_placed(placed)
-                .with_notice(held_notice(
-                    self.menu_runtime.spell_level_notice().is_some(),
-                    self.menu_runtime.art_learned_notice().is_some(),
-                )),
+                .with_notice(
+                    held_notice(
+                        self.menu_runtime.spell_level_notice().is_some(),
+                        self.menu_runtime.art_learned_notice().is_some(),
+                    ),
+                    &self.session.host.world.menu.widgets.closing_origins(),
+                ),
             chrome: self.save_menu.as_ref().map(|a| &a.rects),
             origin,
             scale,

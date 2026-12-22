@@ -168,6 +168,9 @@ pub struct OverlayTrace {
     pub state: u8,
     pub cursor: u8,
     pub phase: Option<legaia_engine_menus::shop::ShopScreenPhase>,
+    /// A window-7 / window-8 notice of the pause menu is up or sliding out
+    /// (`MenuRuntime::notice_held`).
+    pub notice: bool,
 }
 
 /// [`sample`], plus the host's menu-overlay screen.
@@ -183,6 +186,7 @@ pub fn sample_with_overlay<S: AudioSink>(
         state: menu.ctx_state(),
         cursor: menu.cursor(),
         phase: menu.shop_screen_phase(),
+        notice: menu.notice_held(),
     });
     f
 }

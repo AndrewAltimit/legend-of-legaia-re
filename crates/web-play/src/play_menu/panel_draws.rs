@@ -65,10 +65,13 @@ impl LegaiaRuntime {
                 .with_list_columns(cols)
                 .with_goods_slots(world.map_or(3, |w| w.accessory_slots()))
                 .with_layout_placed(placed)
-                .with_notice(legaia_engine_ui::pause_menu::held_notice(
-                    self.menu.spell_level_notice().is_some(),
-                    self.menu.art_learned_notice().is_some(),
-                ));
+                .with_notice(
+                    legaia_engine_ui::pause_menu::held_notice(
+                        self.menu.spell_level_notice().is_some(),
+                        self.menu.art_learned_notice().is_some(),
+                    ),
+                    &world.map_or(Vec::new(), |w| w.menu.widgets.closing_origins()),
+                );
             c
         };
         let ctx = menu_ctx();
@@ -182,6 +185,17 @@ impl LegaiaRuntime {
             &carry_ctx,
             spell.is_some(),
             art.is_some(),
+            world.map_or_else(
+                || pause_screens::page_mark_cell(0),
+                |w| {
+                    pause_screens::notice_mark_cell(
+                        w,
+                        &carry_ctx.rects,
+                        spell.is_some(),
+                        art.is_some(),
+                    )
+                },
+            ),
             &mut menu.sprite_carry.borrow_mut(),
             &mut menu_sprites,
         );

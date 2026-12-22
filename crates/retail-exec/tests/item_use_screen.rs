@@ -52,7 +52,6 @@ const WINDOW_HI: u32 = 0x8007_B5EC;
 const SCREEN: u32 = 0x801E_46A4;
 const STEP: u32 = 0x801E_46AC;
 const TARGET: u32 = 0x801E_46C4;
-const TIMER: u32 = 0x801E_46D0;
 const BUSY: u32 = 0x8007_BB80;
 const LIST_ROW: u32 = 0x8007_BB88;
 const FRAME_STEP: u32 = 0x1F80_0393;
@@ -284,6 +283,13 @@ fn the_apply_screens_use_what_retail_uses_and_land_where_it_lands() {
             legaia_engine_menu_runtime::field_menu_dispatch::take_raised_notices(&mut world);
         let port_notice =
             raised.spell_level_notice.is_some() || raised.art_learned_notice.is_some();
+        // The use's second half runs on after the confirm, or after the press
+        // that closed the notice: the calls it takes to reach the next screen.
+        let mut port_calls = 0;
+        while items(&sub).use_held() && port_calls < 64 {
+            let _ = tick_open_subsession(&mut sub, 0, None, &mut world);
+            port_calls += 1;
+        }
         let port_landing = {
             let s = items(&sub);
             if s.target_select() {
@@ -305,7 +311,9 @@ fn the_apply_screens_use_what_retail_uses_and_land_where_it_lands() {
         let routine = if all { ALL } else { SINGLE };
         let mut retail = None;
         let mut retail_notice = false;
-        for _ in 0..6 {
+        let mut retail_calls = 0;
+        cpu.mem.wr8(FRAME_STEP, 1);
+        for call in 0..64 {
             let step = cpu.mem.rd32(STEP);
             // The level-up notice waits for a press; it is the notice's own
             // window, and the use behind it is what is compared.
@@ -346,12 +354,11 @@ fn the_apply_screens_use_what_retail_uses_and_land_where_it_lands() {
                     "round {round}: {:x?}",
                     cues.borrow()
                 );
+                retail_calls = 0;
                 continue;
             }
-            if (all && step == 5) || (!all && step == 6) {
-                cpu.mem.wr8(FRAME_STEP, 0x14);
-                cpu.mem.wr32(TIMER, 0);
-            }
+            // The confirm's own call is the press the port counts from.
+            retail_calls += u32::from(call > 0);
             assert_eq!(cpu.call(routine, &[]), Stop::Returned, "round {round}");
             let (step2, screen) = (cpu.mem.rd32(STEP), cpu.mem.rd32(SCREEN));
             if screen == 6 {
@@ -397,6 +404,12 @@ fn the_apply_screens_use_what_retail_uses_and_land_where_it_lands() {
         if retail != port_landing {
             failures.push(format!(
                 "{what}: lands retail {retail:?} port {port_landing:?}"
+            ));
+            continue;
+        }
+        if retail != Landing::Again && retail_calls != port_calls {
+            failures.push(format!(
+                "{what}: notice {retail_notice}: lands after {retail_calls} calls, port {port_calls}"
             ));
             continue;
         }

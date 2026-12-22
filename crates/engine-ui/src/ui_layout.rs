@@ -1615,8 +1615,15 @@ pub fn apply_windows_spec(
         .collect();
     // Each draw to the screen of its window: the leaving screen's, or the
     // new one's (with every draw in no window).
+    // A closing notice's draws come after the carried range and leave all the
+    // same; counted with the open screen, the part of the notice past the
+    // stage's bottom edge stretched it and moved every window up.
+    let leaving_modal = |it: &StageItem| {
+        (measure.modals.get(it.0)).is_some_and(|m| m.iter().any(|range| range.contains(&it.1)))
+            && owner(&windows, it).is_some_and(|i| windows[i].role == WindowRole::LeavingModal)
+    };
     let leaving_draw = |it: &StageItem| match leaving.get(it.0) {
-        Some(range) => range.contains(&it.1),
+        Some(range) => range.contains(&it.1) || leaving_modal(it),
         None => owner(&windows, it).is_some_and(|i| windows[i].role.is_leaving()),
     };
     for leaving_set in [false, true] {

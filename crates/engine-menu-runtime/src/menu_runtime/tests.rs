@@ -640,6 +640,39 @@ fn spell_level_notice_holds_until_a_press() {
     assert_eq!(runtime.ctx.state, state_before, "the press is consumed");
 }
 
+/// A book's use keys `0x25` on the notice's first frame and the press that
+/// closes the notice `0x36`, on either mask; the spell notice closes silently.
+#[test]
+fn a_notice_keys_its_own_cues() {
+    use legaia_engine_menus::menu_cues::MenuBlip;
+    use legaia_engine_system::input::PadButton;
+    let mut world = world_with_party(1);
+    let mut runtime = MenuRuntime::new("/tmp/legaia-test");
+    world.menu.pending_art_notice = Some(legaia_engine_menus::pause_screens::ArtLearnedNotice {
+        character: 0,
+        art_id: 1,
+        lines: vec![b"line".to_vec()],
+    });
+    runtime.arm_raised_notices(&mut world);
+    assert_eq!(runtime.notice_blip(0), Some(MenuBlip::Use));
+    assert_eq!(runtime.notice_blip(PadButton::Up.mask()), None);
+    assert_eq!(
+        runtime.notice_blip(PadButton::Circle.mask()),
+        Some(MenuBlip::Pick)
+    );
+    assert!(runtime.dismiss_menu_notice(&mut world, false, true, false));
+    assert!(!runtime.notice_held() && !world.menu.apply_notice);
+
+    runtime.arm_spell_level_notice(legaia_engine_battle::magic_xp::SpellLevelNotice {
+        caster_slot: 0,
+        spell_index: 0,
+        spell_id: 0x83,
+        new_level: 2,
+        line: "line".into(),
+    });
+    assert_eq!(runtime.notice_blip(PadButton::Cross.mask()), None);
+}
+
 /// Without the card in the bag the accrual short-circuits and so does
 /// the beat - retail's case 3 returns straight to sub-screen `0x1B`.
 #[test]

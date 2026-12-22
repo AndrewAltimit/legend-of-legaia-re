@@ -38,7 +38,7 @@ use legaia_engine_menus::list_order::ListOrderSession;
 use legaia_engine_menus::options::{OptionsInput, OptionsSession, OptionsState};
 use legaia_engine_menus::pause_screens::stat_record_from_character;
 use legaia_engine_menus::pause_screens::{ItemDetailText, ItemDisplayText};
-use legaia_engine_menus::pause_screens::{PauseItemRow, PauseItemsSession};
+use legaia_engine_menus::pause_screens::{PauseItemRow, PauseItemsSession, USE_LEAVE_FRAMES};
 use legaia_engine_menus::save_select::{SaveRack, SaveSelectMode, SaveSelectSession, SelectInput};
 use legaia_engine_menus::spell_menu::{
     CasterSlot as SpellCasterSlot, SpellMenuInput, SpellMenuOutcome, SpellMenuSession,

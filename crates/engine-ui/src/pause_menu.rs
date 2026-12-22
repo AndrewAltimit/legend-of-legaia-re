@@ -41,7 +41,7 @@ use crate::{
     PauseThrowConfirmView, SaveMenuAtlasRects, SpellMenuDrawArgs, SpriteDraw, StatusPanelView,
     StatusSatelliteView, TargetPanelView, TextDraw,
 };
-use crate::{MenuWindowPainter, painter_at, painter_rect};
+use crate::{MenuWindowPainter, painter_at};
 use legaia_game_tables::menu_pool::MenuLabel;
 use legaia_game_tables::menu_windows::{MenuWindowTable, window_ids};
 
@@ -236,10 +236,15 @@ impl<'a> MenuRects<'a> {
     }
 
     /// The notice the menu runtime holds over the screen this frame
-    /// ([`WIN_MAGIC_LEVEL_NOTICE`], [`WIN_ART_LEARNED_NOTICE`]), which is not
-    /// on the window list.
-    pub fn with_notice(mut self, notice: Option<usize>) -> Self {
+    /// ([`WIN_MAGIC_LEVEL_NOTICE`], [`WIN_ART_LEARNED_NOTICE`]). A notice the
+    /// window list is `closing` stands where the walker has carried it.
+    pub fn with_notice(mut self, notice: Option<usize>, closing: &[(usize, (i32, i32))]) -> Self {
         self.notice = notice;
+        if let (Some(id), Some(live)) = (notice, self.live.as_mut())
+            && let Some(&(_, at)) = closing.iter().find(|c| c.0 == id)
+        {
+            live[id] = Some(at);
+        }
         self
     }
 
@@ -439,6 +444,7 @@ impl<'a> MenuRects<'a> {
         });
         live.iter()
             .enumerate()
+            .filter(|&(id, _)| !(is_notice_window(id) && going(id)))
             .filter_map(|(id, o)| Some(element(id, (*o)?, WindowRole::Open)))
             .chain(
                 closing
@@ -553,6 +559,11 @@ pub struct ModalTail {
     pub window: usize,
     pub texts: usize,
     pub sprites: usize,
+}
+
+/// The two notices a use or a cast raises over its apply screen.
+pub fn is_notice_window(id: usize) -> bool {
+    [WIN_MAGIC_LEVEL_NOTICE, WIN_ART_LEARNED_NOTICE].contains(&id)
 }
 
 /// Whether window `id` opens over the screen's two columns, which stay where
@@ -2054,16 +2065,19 @@ pub fn equip_screen_compose(ctx: &PauseMenuCtx, input: &EquipComposeInput<'_>) -
 /// current while the shared menu runtime holds the beat a Hyper-Art book use
 /// armed. Same shape and gating as [`spell_level_notice_draws`]: content
 /// only, off the disc-parsed id-8 rect, nothing without the real table.
-pub fn art_learned_notice_draws(ctx: &PauseMenuCtx, lines: &[String]) -> Vec<TextDraw> {
-    let Some((d, _)) = ctx
+pub fn art_learned_notice_draws(ctx: &PauseMenuCtx, lines: &[Vec<u8>]) -> Vec<TextDraw> {
+    let Some(_) = ctx
         .rects
         .table()
         .and_then(|t| painter_at(t, WIN_ART_LEARNED_NOTICE, MenuWindowPainter::NotifyPrompt))
     else {
         return Vec::new();
     };
-    let (mut out, cursor) = notify_prompt_draws_for(ctx.font, painter_rect(d), lines);
-    out.extend(ctx.hand(cursor.x, cursor.y));
+    let rect = ctx.rects.painter_rect(WIN_ART_LEARNED_NOTICE);
+    let (mut out, cursor) = notify_prompt_draws_for(ctx.font, rect, lines);
+    if !ctx.chrome_present() {
+        out.extend(ctx.hand(cursor.x, cursor.y));
+    }
     crate::scale_stage_text_draws(&mut out, ctx.origin, ctx.scale);
     out
 }
@@ -2114,7 +2128,7 @@ pub fn held_notice(spell: bool, art: bool) -> Option<usize> {
 pub fn add_notice_texts(
     ctx: &PauseMenuCtx,
     spell: Option<&[u8]>,
-    art: Option<&[String]>,
+    art: Option<&[Vec<u8>]>,
     carry: &mut PauseScreenCarry,
     texts: &mut Vec<TextDraw>,
 ) {
@@ -2131,19 +2145,39 @@ pub fn add_notice_texts(
     }
 }
 
+/// Where a held notice's painter draws its page mark: `(WX + 0xE6, WY + 0xD)`
+/// for both (`FUN_801DCCB4`, `FUN_801DCD58`), kind `1` of the cursor
+/// primitive in mode `1`.
+pub fn notice_mark_pos(rects: &MenuRects, notice: usize) -> (i32, i32) {
+    let (x, y, _, _) = rects.rect(notice);
+    (x + 0xE6, y + 0x0D)
+}
+
 /// Add the held notices' frames to the menu's sprite list
-/// ([`menu_notice_chrome`]).
+/// ([`menu_notice_chrome`]), each with its page mark `mark`: the atlas cell
+/// of the frame the mark shows.
 pub fn add_notice_sprites(
     ctx: &PauseMenuCtx,
     spell: bool,
     art: bool,
+    mark: (u32, u32, u32, u32),
     carry: &mut PauseScreenCarry,
     sprites: &mut Vec<SpriteDraw>,
 ) {
-    let draws = menu_notice_chrome(ctx, spell, false);
-    carry.push_modal(ctx, WIN_MAGIC_LEVEL_NOTICE, draws, sprites);
-    let draws = menu_notice_chrome(ctx, false, art);
-    carry.push_modal(ctx, WIN_ART_LEARNED_NOTICE, draws, sprites);
+    for (id, (spell, art)) in [
+        (WIN_MAGIC_LEVEL_NOTICE, (spell, false)),
+        (WIN_ART_LEARNED_NOTICE, (false, art)),
+    ] {
+        let mut draws = menu_notice_chrome(ctx, spell, art);
+        if !draws.is_empty() {
+            let pos = notice_mark_pos(&ctx.rects, id);
+            crate::push_page_mark(
+                &mut draws,
+                crate::notice_mark_sprite(mark, pos, ctx.origin, ctx.scale),
+            );
+        }
+        carry.push_modal(ctx, id, draws, sprites);
+    }
 }
 
 /// Drop the glyphs of the screen below that a notice window covers. A host
@@ -2151,8 +2185,8 @@ pub fn add_notice_sprites(
 /// hide the text of the window it opens over; retail draws the notice's
 /// window after the screen's, and its body covers whatever text sat under
 /// it. Run over the screen's text before the notice's own text is added.
-/// A glyph goes when its centre lies inside a held notice's frame
-/// ([`MenuRects::frame_rect`]); the same painter gate as
+/// A glyph keeps what lies outside a held notice's frame
+/// ([`MenuRects::frame_rect`], [`clip_text_under_frame`]); the same painter gate as
 /// [`menu_notice_chrome`], so nothing is hidden behind a frame that does not
 /// draw.
 pub fn occlude_under_menu_notices(
@@ -2183,17 +2217,12 @@ pub fn occlude_under_menu_notices(
     }
     let scale = ctx.scale.max(1) as i32;
     let (ox, oy) = ctx.origin;
-    let surface: Vec<(i32, i32, i32, i32)> = frames
-        .into_iter()
-        .map(|(x, y, w, h)| (ox + x * scale, oy + y * scale, w * scale, h * scale))
-        .collect();
-    texts.retain(|t| {
-        let cx = t.dst.0 + t.dst.2 as i32 / 2;
-        let cy = t.dst.1 + t.dst.3 as i32 / 2;
-        !surface
-            .iter()
-            .any(|&(x, y, w, h)| cx >= x && cx < x + w && cy >= y && cy < y + h)
-    });
+    for (x, y, w, h) in frames {
+        clip_text_under_frame(
+            texts,
+            (ox + x * scale, oy + y * scale, w * scale, h * scale),
+        );
+    }
 }
 
 /// Window 7 - the spell level-up notice, drawn over whichever menu screen is
@@ -2204,15 +2233,18 @@ pub fn occlude_under_menu_notices(
 /// windows it draws only when the real table is present, because the painter
 /// is dispatched on the descriptor's renderer.
 pub fn spell_level_notice_draws(ctx: &PauseMenuCtx, line: &[u8]) -> Vec<TextDraw> {
-    let Some((d, _)) = ctx
+    let Some(_) = ctx
         .rects
         .table()
         .and_then(|t| painter_at(t, WIN_MAGIC_LEVEL_NOTICE, MenuWindowPainter::CharPrompt))
     else {
         return Vec::new();
     };
-    let (mut out, cursor) = char_prompt_draws_for(ctx.font, painter_rect(d), line);
-    out.extend(ctx.hand(cursor.x, cursor.y));
+    let rect = ctx.rects.painter_rect(WIN_MAGIC_LEVEL_NOTICE);
+    let (mut out, cursor) = char_prompt_draws_for(ctx.font, rect, line);
+    if !ctx.chrome_present() {
+        out.extend(ctx.hand(cursor.x, cursor.y));
+    }
     crate::scale_stage_text_draws(&mut out, ctx.origin, ctx.scale);
     out
 }
@@ -2885,6 +2917,20 @@ impl PauseScreenCarry {
         self.modals.clear();
         self.listed.clear();
         self.owners.clear();
+        // A notice's draws are added after this list ([`Self::push_modal`]);
+        // told by its frame, the screen's draws under it would be its own.
+        let origins = origins.map(|mut o| {
+            for id in [WIN_MAGIC_LEVEL_NOTICE, WIN_ART_LEARNED_NOTICE] {
+                o[id] = None;
+            }
+            o
+        });
+        let closing: Vec<(usize, (i32, i32))> = closing
+            .iter()
+            .copied()
+            .filter(|c| !is_notice_window(c.0))
+            .collect();
+        let closing = closing.as_slice();
         let modal = self
             .modal
             .take()

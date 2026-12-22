@@ -368,28 +368,26 @@ fn hand(ctx: &ShopScreenCtx<'_>, at: (i32, i32), out: &mut ShopScreenDraws) {
 /// Resolve the window painters' sprite requests - the hand / pager marks
 /// (`FUN_8002B994` kinds 0 / 2 / 3) and the pictograms (`FUN_8002C488`) -
 /// to atlas sprites, or to ASCII glyphs without the atlas. An id the atlas
-/// carries no cell for falls back to its glyph either way.
+/// carries no cell for falls back to its glyph either way. `page_mark` is the
+/// cell of the frame kind `1` shows, for a list that carries one.
 pub fn shop_marker_draws(
     ctx: &ShopScreenCtx<'_>,
     marks: &[PainterSprite],
     pictograms: &[PainterPictogram],
+    page_mark: Option<(u32, u32, u32, u32)>,
 ) -> ShopScreenDraws {
     let mut out = ShopScreenDraws::default();
     for m in marks {
-        // Kind 1 is the gold-ramp advance hand (the dialog pager's mark,
-        // [`crate::dialog_advance_hand_sprite`]): the same cell, tinted.
         let src = ctx.chrome.and_then(|r| match m.sprite {
-            0 | 1 => Some(r.cursor),
+            0 => Some(r.cursor),
+            1 => page_mark,
             2 => Some(r.pager_left),
             3 => Some(r.pager_right),
             _ => None,
         });
         match src {
             Some(src) => {
-                let mut s = stage_sprite(ctx, src, (m.x, m.y));
-                if m.sprite == 1 {
-                    s.color = [1.0, 0.82, 0.35, 1.0];
-                }
+                let s = stage_sprite(ctx, src, (m.x, m.y));
                 // The primitive's quad shows 15 texels over 16 pixels.
                 let (body, edge) = crate::cursor_prim_texel_span(s);
                 out.sprites.push(body);
@@ -789,7 +787,7 @@ pub fn prize_screen_draws(
                 sprites: shop_window_frames(ctx, &[w.id]),
                 ..Default::default()
             };
-            let m = shop_marker_draws(ctx, &w.marks, &pics);
+            let m = shop_marker_draws(ctx, &w.marks, &pics, None);
             g.texts.extend(m.texts);
             g.sprites.extend(m.sprites);
             (Some(w.id), g)

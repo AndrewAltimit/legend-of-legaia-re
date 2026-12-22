@@ -15,7 +15,7 @@ impl MenuRuntime {
     /// The live spell level-up notice (retail window 7), or `None` when no
     /// menu cast leveled a spell. A host paints the window while this is
     /// `Some` and routes the pad through
-    /// [`Self::dismiss_spell_level_notice`] instead of the screen below.
+    /// [`Self::dismiss_menu_notice`] instead of the screen below.
     pub fn spell_level_notice(&self) -> Option<&legaia_engine_battle::magic_xp::SpellLevelNotice> {
         self.spell_level_notice.as_ref()
     }
@@ -42,6 +42,7 @@ impl MenuRuntime {
         notice: legaia_engine_menus::pause_screens::ArtLearnedNotice,
     ) {
         self.art_learned_notice = Some(notice);
+        self.notice_leaving = false;
     }
 
     /// Arm whichever of the window-7 / window-8 notices a finished pause-menu
@@ -66,29 +67,16 @@ impl MenuRuntime {
     /// drawing under the notice, as retail's apply sub-screens leave it.
     pub fn arm_raised_notices(&mut self, world: &mut World) {
         let raised = crate::field_menu_dispatch::take_raised_notices(world);
+        if raised.spell_level_notice.is_some() || raised.art_learned_notice.is_some() {
+            world.menu.apply_notice = true;
+            self.notice_use_cue = raised.art_learned_notice.is_some();
+        }
         if let Some(n) = raised.spell_level_notice {
             self.arm_spell_level_notice(n);
         }
         if let Some(n) = raised.art_learned_notice {
             self.arm_art_learned_notice(n);
         }
-    }
-
-    /// One frame of the window-8 hold: the confirm or cancel mask closes it.
-    /// Returns `true` while the notice owns the pad.
-    pub fn dismiss_art_learned_notice(
-        &mut self,
-        cross: bool,
-        circle: bool,
-        triangle: bool,
-    ) -> bool {
-        if self.art_learned_notice.is_none() {
-            return false;
-        }
-        if cross || circle || triangle {
-            self.art_learned_notice = None;
-        }
-        true
     }
 
     /// Park a menu-cast level-up on the window-7 beat - the engine's
@@ -99,26 +87,69 @@ impl MenuRuntime {
         notice: legaia_engine_battle::magic_xp::SpellLevelNotice,
     ) {
         self.spell_level_notice = Some(notice);
+        self.notice_leaving = false;
     }
 
-    /// One frame of the window-7 hold: retail's cast sub-screens stall
-    /// until the confirm or cancel mask fires, then close the window and
-    /// return to the list. Returns `true` while the notice owns the pad
-    /// (whether or not this press dismissed it) so the caller skips the
-    /// screen below.
-    pub fn dismiss_spell_level_notice(
+    /// One frame of the notice hold (window 7 or 8). Retail's apply screens
+    /// stall until the confirm or cancel mask fires, then close the window;
+    /// the notice keeps drawing while it slides out. Returns `true` while the notice owns the
+    /// frame, so the caller skips the screen below.
+    ///
+    /// REF: FUN_801D8308, FUN_801D9280, FUN_801D9594
+    pub fn dismiss_menu_notice(
         &mut self,
+        world: &mut World,
         cross: bool,
         circle: bool,
         triangle: bool,
     ) -> bool {
-        if self.spell_level_notice.is_none() {
+        if !self.notice_held() {
+            return false;
+        }
+        if self.notice_leaving {
+            // The screen below steps on while the window slides out; the
+            // slide gate keeps the pad from it.
+            if world.menu.widgets.slide_latch() == 0 {
+                self.notice_leaving = false;
+                self.spell_level_notice = None;
+                self.art_learned_notice = None;
+            }
             return false;
         }
         if cross || circle || triangle {
-            self.spell_level_notice = None;
+            // Off the window list (no overlay, or a notice with no apply
+            // screen under it) there is nothing to slide out.
+            if world.menu.apply_notice && world.menu.widget_scripts.is_some() {
+                self.notice_leaving = true;
+            } else {
+                self.spell_level_notice = None;
+                self.art_learned_notice = None;
+            }
+            world.menu.apply_notice = false;
         }
         true
+    }
+
+    /// What this frame's `pressed` edge sounds while a notice holds the pad
+    /// ([`Self::notice_held`]); called once a frame. A book's use keys its
+    /// `0x25` on the call after the confirm (`0x801D84B8`), which is the
+    /// notice's first. The press that closes the art-learned notice
+    /// keys `0x36` whichever mask it is on (`0x801D85AC`), the one that
+    /// closes the spell notice nothing (`0x801D9474..0x801D94C4`,
+    /// `0x801D97E0..0x801D9830`).
+    pub fn notice_blip(
+        &mut self,
+        pressed: u16,
+    ) -> Option<legaia_engine_menus::menu_cues::MenuBlip> {
+        use legaia_engine_menus::menu_cues::MenuBlip;
+        use legaia_engine_system::input::PadButton;
+        if std::mem::take(&mut self.notice_use_cue) {
+            return Some(MenuBlip::Use);
+        }
+        let closes =
+            PadButton::Cross.mask() | PadButton::Circle.mask() | PadButton::Triangle.mask();
+        (self.art_learned_notice.is_some() && !self.notice_leaving && pressed & closes != 0)
+            .then_some(MenuBlip::Pick)
     }
 
     /// Credit the Point Card for a landed recipient-picker purchase and arm

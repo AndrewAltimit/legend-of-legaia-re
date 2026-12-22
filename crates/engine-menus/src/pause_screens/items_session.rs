@@ -157,7 +157,26 @@ pub struct PauseItemsSession {
     ///
     /// REF: FUN_801D8308, FUN_801D7FF8
     pub use_cue_pending: bool,
+    /// A use whose second half is still to run ([`Self::hold_use`]).
+    held_use: Option<HeldUse>,
 }
+
+/// A use the apply screen is still showing ([`PauseItemsSession::hold_use`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HeldUse {
+    /// The bag slot used.
+    pub slot: u8,
+    /// The target row it landed on.
+    pub target: u8,
+    /// Steps until the screen goes back to the list; `None` while the notice
+    /// over it is up and the next screen is not picked.
+    pub leave_in: Option<u8>,
+}
+
+/// Frames the apply screen stays up once the stack has run out, or the item
+/// would do nothing more (`slti v0,v0,0x14` over `DAT_801E46D0` at
+/// `0x801D8654`).
+pub const USE_LEAVE_FRAMES: u8 = 0x14;
 
 impl PauseItemsSession {
     pub fn new(inner: InventoryUseSession, rows: Vec<PauseItemRow>) -> Self {
@@ -183,6 +202,7 @@ impl PauseItemsSession {
             arrange_pending: false,
             party_cursor: 0,
             use_cue_pending: false,
+            held_use: None,
         }
     }
 
@@ -461,6 +481,65 @@ impl PauseItemsSession {
             let id = self.inner.used_item?;
             self.rows.iter().find(|r| r.id == id).map(|r| r.slot)
         })
+    }
+
+    /// Keep the apply screen as it stands after a use: under the notice the
+    /// use raised, since retail takes the item out of the bag and picks the
+    /// next screen only once the notice is closed (`0x801D85CC..0x801D8630`),
+    /// and for [`USE_LEAVE_FRAMES`] before the screen goes back to the list.
+    /// `target` is the row the use landed on, `leave_in` the steps to the
+    /// list, `None` while that is not decided. The session takes no input
+    /// until [`Self::step_held_use`] hands the use back.
+    ///
+    /// REF: FUN_801D8308, FUN_801D7FF8
+    pub fn hold_use(&mut self, slot: u8, target: usize, leave_in: Option<u8>) {
+        self.held_use = Some(HeldUse {
+            slot,
+            target: target as u8,
+            leave_in,
+        });
+        if self.target_select() {
+            return;
+        }
+        let item_cursor = self.held_item_cursor(slot);
+        if self
+            .rows
+            .iter()
+            .any(|r| r.slot == slot && self.inner.is_all_party(r.id))
+        {
+            self.inner.state = InventoryUseState::AllPartyConfirm { item_cursor };
+            return;
+        }
+        self.inner.state = InventoryUseState::TargetSelect {
+            item_cursor,
+            cursor: target.min(self.inner.targets.len().saturating_sub(1)),
+        };
+    }
+
+    fn held_item_cursor(&self, slot: u8) -> usize {
+        self.rows
+            .iter()
+            .position(|r| r.slot == slot)
+            .and_then(|row| self.inner.filtered_items.iter().position(|&ix| ix == row))
+            .unwrap_or(0)
+    }
+
+    /// Whether a use's second half is still to run: the screen reads no pad.
+    pub fn use_held(&self) -> bool {
+        self.held_use.is_some()
+    }
+
+    /// One step of a held use. Answers it when its second half is due: at
+    /// once with `leave_in` `None`, else on the last step of the wait.
+    pub fn step_held_use(&mut self) -> Option<HeldUse> {
+        let held = self.held_use.as_mut()?;
+        if let Some(left) = held.leave_in.as_mut() {
+            *left = left.saturating_sub(1);
+            if *left > 0 {
+                return None;
+            }
+        }
+        self.held_use.take()
     }
 
     /// Come back from an applied use the way retail does

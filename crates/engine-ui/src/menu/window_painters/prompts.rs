@@ -102,16 +102,12 @@ pub const MENU_STRING_LINE_PITCH: i32 = 0xE;
 pub fn notify_prompt_draws_for(
     font: &legaia_font::Font,
     rect: PainterRect,
-    lines: &[String],
+    lines: &[Vec<u8>],
 ) -> (Vec<TextDraw>, PainterSprite) {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
-        let l = font.layout_ascii(line);
-        out.extend(text_draws_for(
-            &l,
-            (rect.x, rect.y + i as i32 * MENU_STRING_LINE_PITCH),
-            MENU_TEXT_WHITE,
-        ));
+        let pen = (rect.x, rect.y + i as i32 * MENU_STRING_LINE_PITCH);
+        out.extend(crate::incense_notice_text_draws_for(font, pen, line));
     }
     (
         out,
