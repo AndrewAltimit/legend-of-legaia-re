@@ -677,7 +677,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors"
                 )?;
                 Some(w)
             }
@@ -915,6 +915,12 @@ impl WalkFilm {
                     // The talk probe's poke opens the walk-region box to the
                     // whole map, so the cull keeps no placement out.
                     world.terrain.region_attributes.box_bytes = [0, 0, 0x7F, 0x7F];
+                    // It stands the camera's focus on the player too
+                    // (`0x80089118` / `0x80089120`), which a standing
+                    // player's follow camera leaves where it is: left behind,
+                    // the port draws and prices another part of the map.
+                    session.camera.globals.0[6] = -i32::from(x);
+                    session.camera.globals.0[8] = -i32::from(z);
                 }
                 if let Some(a) = world
                     .player_actor_slot
@@ -1189,12 +1195,14 @@ impl WalkFilm {
                 )?;
                 writeln!(
                     w,
-                    ",{},{},{},{},{}",
+                    ",{},{},{},{},{},{},{}",
                     f.sprite_vm_ops,
                     f.default_arm_vm_ops,
                     f.plain_vm_parts,
                     f.static_parts,
                     f.emitter_parts,
+                    f.tick_path_cycles.unwrap_or_default().0,
+                    f.tick_path_cycles.unwrap_or_default().1,
                 )?;
             }
             if session.host.world.active_scene_label != n0_scene {

@@ -718,6 +718,16 @@ pub struct WorldToggles {
     /// leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_EXACT_PATHS=0` / `=1` over the default.
     pub field_cost_exact_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price the actor tick passes by
+    /// what each entry runs, rather than at class means over a count of the
+    /// live channels: every script actor and placed object by its cull,
+    /// height and clip arms, the ambient emitter by its gate, and the pager's
+    /// idle call on a frame with no box
+    /// ([`World::field_tick_path_cycles`](super::World::field_tick_path_cycles)).
+    /// On by default; a timing model like [`Self::field_cost_placed_walk`],
+    /// so [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_TICK_PATHS=0` / `=1` over the default.
+    pub field_cost_tick_paths: bool,
     /// Under [`Self::derived_frame_cost`], price the field party HUD's panel
     /// into the frame whose player tick builds it (`FUN_801D0D38`, a host's
     /// [`World::note_field_hud_drawn`](super::World::note_field_hud_drawn)).
@@ -1585,6 +1595,7 @@ impl WorldToggles {
             field_vram_carry: true,
             field_cost_prim_outcomes: true,
             field_cost_exact_paths: true,
+            field_cost_tick_paths: true,
             field_cost_hud: true,
             field_cost_box: true,
             field_cost_crawl: true,

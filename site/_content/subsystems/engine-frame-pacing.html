@@ -183,6 +183,15 @@
     </div>
   </details>
   <details class="knob">
+    <summary><h4 id="knob-tick-paths">Character updates priced by path</h4><p class="knob-what">Prices each character's update by the branches it takes</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_FIELD_COST_TICK_PATHS</code></li></ul></summary>
+    <div class="knob-body">
+  <p>Under the derived field frame cost, each character and object on the map is charged for the branches its update takes (off screen, on screen, animated or not), not a mean over all of them (<a href="engine-derived-frame-cost.html#term-the-tick-passes">derived cost model: tick passes</a>). A timing model, so <code>--retail</code> leaves it on.</p>
+    <div class="knob-code"><b>In the code</b>
+  <p class="provenance"><code>World::toggles.field_cost_tick_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_TICK_PATHS=0</code> turns it off.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
     <summary><h4 id="knob-exact-paths">Field loops priced by path</h4><p class="knob-what">Prices the scenery, cell, stair and script loops by the path each takes</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_FIELD_COST_EXACT_PATHS</code></li></ul></summary>
     <div class="knob-body">
   <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-derived-frame-cost.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>

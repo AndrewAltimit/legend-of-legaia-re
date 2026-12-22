@@ -44,23 +44,35 @@ pub fn field_actor_culled(
     map_view_fade: bool,
     view: &FieldCullView,
 ) -> bool {
-    if map_view_fade {
-        return false;
-    }
+    !map_view_fade && field_actor_cull_test(x, z, radius, view).is_some()
+}
+
+/// Which of [`field_actor_culled`]'s eight tests an actor fails first, in the
+/// routine's order: the region box's four, then the window's.
+pub(super) fn field_actor_cull_test(
+    x: i16,
+    z: i16,
+    radius: i16,
+    view: &FieldCullView,
+) -> Option<usize> {
     let (x, z) = (i32::from(x), i32::from(z));
     let tx = (x + view.focus_stored[0]) >> 7;
     let tz = (z + view.focus_stored[1]) >> 7;
     let b = view.attr_box.map(|v| i32::from(v) << 7);
     let w = view.window.map(i32::from);
     let r = i32::from(radius);
-    x < b[0]
-        || x >= b[2]
-        || z < b[1]
-        || z >= b[3]
-        || tx >= w[2] + r
-        || tx <= w[0] - r
-        || tz >= w[3] + r
-        || tz <= w[1] - r - 2
+    [
+        x < b[0],
+        x >= b[2],
+        z < b[1],
+        z >= b[3],
+        tx >= w[2] + r,
+        tx <= w[0] - r,
+        tz >= w[3] + r,
+        tz <= w[1] - r - 2,
+    ]
+    .iter()
+    .position(|&fails| fails)
 }
 
 impl World {

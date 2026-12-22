@@ -678,6 +678,10 @@ pub struct FieldFrameFeatures {
     /// The elevation-table scans of the frame's floor samples
     /// (`World::field_floor_scan_cycles`).
     pub floor_scan_cycles: u32,
+    /// The tick passes' script actors, ambient emitter and idle pager by
+    /// their paths, with the count of the script actors
+    /// (`World::field_tick_path_cycles`); `None` prices the class means.
+    pub tick_path_cycles: Option<(u32, u32)>,
     /// The field ripple's band emitter ran this frame (`FUN_801D7EA0`,
     /// armed by `FUN_801D1344` while the op-`4C 4A` / `4C 4B` words are up):
     /// [`World::field_ripple_rows`].
@@ -1332,7 +1336,11 @@ impl World {
     /// inline talk's, a held box between two pages included), its rows and
     /// the glyphs they link (a space and a row break link nothing), whether
     /// a row is still being typed and whether the page mark is up - never on
-    /// a card, whose automatic press is counting. `None` with no box, or with
+    /// a card, whose automatic press is counting. A closed box still folding
+    /// ([`DialogState::closing_box`](legaia_engine_field::dialog_state::DialogState::closing_box))
+    /// draws its rows on the press's own frame and its skin alone after it:
+    /// state `0xA` branches past the rows and the mark (`0x801D966C`).
+    /// `None` with no box, or with
     /// [`WorldToggles::field_cost_box`](super::WorldToggles::field_cost_box)
     /// down.
     ///
@@ -1342,7 +1350,7 @@ impl World {
             return None;
         }
         let card = self.card_pager_panel();
-        let panel = card
+        let live = card
             .or_else(|| self.script_dialog_panel())
             .or_else(|| self.card_held_panel())
             .or_else(|| {
@@ -1351,7 +1359,19 @@ impl World {
                     .panel
                     .as_ref()
                     .or(inline.held_box.as_ref().map(|h| &h.panel))
-            })?;
+            });
+        let folding = live.is_none();
+        let panel = match live {
+            Some(panel) => panel,
+            None => {
+                let ramp = self.dialog.pager_rest.box_ramp()?;
+                let panel = self.dialog.closing_box.as_ref()?;
+                if ramp > 0 {
+                    return Some((0, 0, false, false, 0));
+                }
+                panel
+            }
+        };
         let page = panel.page_bytes();
         let glyphs = page.iter().filter(|&&b| b != b' ' && b != b'|').count() as u32;
         let rows = if page.is_empty() {
@@ -1364,7 +1384,7 @@ impl World {
             rows,
             glyphs,
             typing,
-            card.is_none() && panel.advance_icon().is_some(),
+            card.is_none() && !folding && panel.advance_icon().is_some(),
             panel.typing_row_hidden_glyphs(),
         ))
     }
@@ -2213,6 +2233,10 @@ impl World {
             } else {
                 0
             },
+            tick_path_cycles: self
+                .toggles
+                .field_cost_tick_paths
+                .then(|| self.field_tick_path_cycles()),
             ..FieldFrameFeatures::default()
         };
         let outcome_gte = (self.toggles.derived_frame_cost
@@ -3305,6 +3329,30 @@ pub fn field_xa_loaded_frame_cost(work: u16) -> u16 {
 mod tests {
     use super::*;
     use legaia_engine_field::camera::FieldCullView;
+
+    /// A closed box keeps its rows, without the mark, on the press's own
+    /// frame, its skin alone while it folds, and nothing once it is gone.
+    #[test]
+    fn a_folding_box_is_priced_while_it_is_drawn() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        let bytes = std::sync::Arc::new(b"\x1FHi\0\x48".to_vec());
+        let mut panel = legaia_engine_dialog::dialog::OwnedDialogPanel::at_segment(bytes, 0);
+        for _ in 0..200 {
+            panel.tick();
+        }
+        let held = legaia_engine_field::inline_dialogue::HeldBox::after_press(&panel, Some(0x48));
+        assert!(w.field_cost_dialog_box().is_none());
+        w.dialog.close_box(&held);
+        let press = w.field_cost_dialog_box().expect("the press's own frame");
+        assert_eq!((press.0, press.1, press.3), (1, 2, false));
+        for _ in 0..4 {
+            w.dialog.step_pager_rest(2);
+            assert_eq!(w.field_cost_dialog_box(), Some((0, 0, false, false, 0)));
+        }
+        w.dialog.step_pager_rest(2);
+        assert!(w.field_cost_dialog_box().is_none());
+    }
 
     #[test]
     fn the_gates_count_what_the_view_reaches() {

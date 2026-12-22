@@ -504,7 +504,14 @@ const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
 const TICK_SYSTEM_CYCLES: i64 =
-    TICK_SYSTEM_SCRIPT_CYCLES + 4245 + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
+    TICK_SYSTEM_SCRIPT_CYCLES + TICK_EMITTER_MEAN_CYCLES + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
+/// The ambient emitter's tick `FUN_801D6058`: its mean over the cost states,
+/// and by its gate `_DAT_8007B854` (`0x801D608C`): `110` cycles with it down
+/// (`24` of `66` talk states), else a mean `6751` over the other `42`, whose
+/// floor is `5267`.
+const TICK_EMITTER_MEAN_CYCLES: i64 = 4_245;
+const TICK_EMITTER_OFF_CYCLES: u32 = 110;
+const TICK_EMITTER_ON_CYCLES: u32 = 6_751;
 /// The pager's tick `FUN_801D84D0` in the system actors' sum: its mean over
 /// the cost states, some of which hold a box up. On a frame its box is
 /// priced ([`FieldFrameFeatures::box_drawn`]), the sum carries its idle call
@@ -513,6 +520,79 @@ const TICK_SYSTEM_CYCLES: i64 =
 /// the return, `936` inside the call), and the box adds what it draws.
 const TICK_PAGER_MEAN_CYCLES: i64 = 3_109;
 const TICK_PAGER_IDLE_CYCLES: i64 = 971;
+
+/// One script actor's tick `FUN_8003BC08` by its arms, without its floor
+/// sample's table scan ([`World::field_floor_scan_cycles`](super::World))
+/// or a script running on it.
+///
+/// The figures are the paths' own (`retail-exec actor-ticks` over `66` talk
+/// states, the height arms at their modal cost). The visibility cull at the head
+/// (`jal 0x801D79E8` at `0x8003BC34`) returns from the first test the actor
+/// fails, a rung of [`CULLED_TICK_CYCLES`] each, and ends the height arm.
+/// Past it the actor holds its height (`+0x10 & 0x20000000`), samples the
+/// floor (`0x20200`, or a scene that allows a save) or does neither. What
+/// its clip and its motion program add is [`TickClip`]'s.
+pub(super) fn script_actor_tick_cycles(arm: TickHeightArm, clip: TickClip) -> u32 {
+    let height = match arm {
+        TickHeightArm::Culled(test) => CULLED_TICK_CYCLES[test.min(7)],
+        TickHeightArm::Bare => 371,
+        TickHeightArm::Held => 360,
+        TickHeightArm::Sampled => 573,
+    };
+    height
+        + match clip {
+            TickClip::None => 0,
+            TickClip::Object => 148,
+            TickClip::IdleNpc => 160,
+            TickClip::Npc => 265,
+            TickClip::Advance => 245,
+        }
+}
+
+/// A culled actor's tick by the cull test it fails first: the region box's
+/// four, then the window's.
+const CULLED_TICK_CYCLES: [u32; 8] = [245, 258, 271, 284, 300, 313, 326, 341];
+
+/// What a script actor's tick runs past its height arm: the motion program
+/// (`+0x80`, `FUN_80038158` at `0x8003BD98`) and the clip advance
+/// (`FUN_800204F8`, `0x8003BDA0..0x8003BDC4`). Each adds its class's mean
+/// over the same talk states, less the height arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TickClip {
+    /// No clip (`+0x5C` zero) and `+0x10 & 0x1000` down.
+    None,
+    /// A bound or window object holding one (`344` entries, sd `28`).
+    Object,
+    /// A placement holding one with `+0x10 & 0x0100_0000` raised (`358`,
+    /// sd `38`).
+    IdleNpc,
+    /// Any other placement holding one (`1120`, sd `155`: the clip's wraps
+    /// and the motion program's steps).
+    Npc,
+    /// No clip, `+0x10 & 0x1000` raised (`297`, sd `107`).
+    Advance,
+}
+
+/// The height arm a script actor's tick takes ([`script_actor_tick_cycles`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TickHeightArm {
+    /// Culled, on the test of this index
+    /// ([`field_actor_cull_test`](super::field_npc_cull::field_actor_cull_test)).
+    Culled(usize),
+    Bare,
+    Held,
+    Sampled,
+}
+
+/// The ambient emitter's tick by its gate, and the pager's idle call.
+pub(super) fn standing_system_tick_cycles(emitter_up: bool) -> u32 {
+    TICK_PAGER_IDLE_CYCLES as u32
+        + if emitter_up {
+            TICK_EMITTER_ON_CYCLES
+        } else {
+            TICK_EMITTER_OFF_CYCLES
+        }
+}
 const TICK_SYSTEM_SCRIPT_CYCLES: i64 = 4_452;
 /// The system script's tick `FUN_801DA51C` by the ops its frame runs: the
 /// tick around the runner, a field-VM op, and what an op addressed to another
@@ -1270,32 +1350,33 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         TICK_PLAYER_MOVING_CYCLES
     } else {
         TICK_PLAYER_STILL_CYCLES
-    } + n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
-        + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
-        + TICK_SYSTEM_CYCLES
-        - if f.box_drawn > 0 {
-            TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
-        } else {
-            0
-        }
-        + f.system_ops.map_or(0, |(ops, addressed)| {
-            SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
-                + n(ops) * SYSTEM_OP_CYCLES
-                + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
-        })
-        + if f.sprite_vm_split {
-            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
-                + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
-        } else {
-            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
-        }
-        + if f.default_arm_vm_split {
-            n(f.default_arm_parts) * TICK_SPRITE_PART_WAIT_CYCLES
-                + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
-        } else {
-            n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
-        }
-        + n(f.static_parts) * TICK_STATIC_PART_CYCLES
+    } + if let Some((paths, _)) = f.tick_path_cycles {
+        // The two paths the sum holds stand for the means they replace.
+        n(paths) + TICK_SYSTEM_CYCLES - TICK_EMITTER_MEAN_CYCLES - TICK_PAGER_MEAN_CYCLES
+    } else {
+        n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
+            + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
+            + TICK_SYSTEM_CYCLES
+            - if f.box_drawn > 0 {
+                TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
+            } else {
+                0
+            }
+    } + f.system_ops.map_or(0, |(ops, addressed)| {
+        SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+            + n(ops) * SYSTEM_OP_CYCLES
+            + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+    }) + if f.sprite_vm_split {
+        n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
+            + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
+    } else {
+        n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
+    } + if f.default_arm_vm_split {
+        n(f.default_arm_parts) * TICK_SPRITE_PART_WAIT_CYCLES
+            + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
+    } else {
+        n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
+    } + n(f.static_parts) * TICK_STATIC_PART_CYCLES
         + n(f.cycler_parts) * TICK_PART_CYCLES
         + if f.scroll_fire_split {
             n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES

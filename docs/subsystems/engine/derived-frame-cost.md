@@ -32,7 +32,7 @@ What the frame's state decides is counted per frame:
   A second film holds the rule away from rugi: `kor5` `P2[5]` (`kor5_p2_5_pre_raise`, after Gaza's first fight) walks two raised models along `x` into a slab the row turns onto `-x` (`x` from `2368` to `6464`). Retail's renderer links nothing while their anchors stand at `x 2156` (`170211` cycles over their `11` objects; the model `154000`), part of them with the anchors `12` units short (`143` linked) and most once through (`221`); the engine's keep switches as the anchors cross, on the same frame.
   The beat's frames step `4` on both sides: the rest of the actor pass is the scene's five portal rings, draw-kind-`4` parts on the default arm whose build `FUN_80028158` writes one packet a column, four under a texture mode. Retail's draw walk prices each by its packets (`95072..95215` cycles for a textured 32-column ring, `21914..22057` for a plain one), so the model takes `2450` a ring plus `609` a plain packet and `724` a textured one, where the flat sprite-part price would put the five at `15355` against retail's `258139`.
   The same per-actor split found the party heads overpriced: `FUN_8001E890` caps an active-party slot's group count at `10` (`character_pack::PARTY_LIVE_GROUPS`), so the two equipment templates past it are never drawn, and the cost table walks only the live objects (rugi's Vahn `388` primitives, not `432`).
-- **The tick passes.** Each class's mean over the cost states' `retail-exec actor-ticks` entries: a script actor through `FUN_8003BC08` (`350` on draw kind `5`, `551` on a model's kind `1`), the player's tick (`5071` standing, `31115` walking), the system actors (the ambient emitter `4245`, the pager `3109` and three small ones `257`, each its own mean; the system script's `FUN_801DA51C` by the ops its frame runs, `1197 + 200` an op `+ 147` an op addressed to another actor, `706` cycles rms over the `121` states that tick it, `472..19687`).
+- **The tick passes.** Each class's mean over the cost states' `retail-exec actor-ticks` entries: a script actor through `FUN_8003BC08` (by the path it takes, [below](#script-actor-ticks)), the player's tick (`5071` standing, `31115` walking), the system actors (the ambient emitter `4245`, the pager `3109` and three small ones `257`, each its own mean; the system script's `FUN_801DA51C` by the ops its frame runs, `1197 + 200` an op `+ 147` an op addressed to another actor, `706` cycles rms over the `121` states that tick it, `472..19687`).
   A move-VM part is priced by its tick arm (mode `0` `1303`, the scroller's `4` by whether it fires ([below](#a-scrollers-tick)), the emitter's `5` `1023`, a library mesh on draw kind `5` `1437`, a sprite part `1475` and `870` on the default arm, a cycler `2243` beside its upload terms). The render lists walk the same entries (`59` cycles each).
 - **Move-VM mesh parts.** A part whose record names a library mesh (`record[+0] >= 0`, outside `0x4000` / `0x4001`) keeps the spawn descriptor's draw kind `5` (`0x8007062C + 0x14`, which `FUN_80020DE0` copies to `+0x56`) on mode `1`, and the walk's case `5` draws it through the placed statics' arm: rugi's model-`45` parts cost `5143` cycles each, the model `3565` a draw beside its group and primitives.
 - **Scale-0 static placements.** The animated renderer refuses a zero render scale (`0x8001B9A0`), but the walk's case `5` does not: a static placement (draw kind `5`, which both seaters' spawn descriptors carry at `+0x14`, `field_channels::SEATED_DRAW_KIND`, until op `0x22` hands it a move id) at `+0x72 = 0` takes the box test and dispatches its primitives at scale `0`, skipping the near reject (`0x8001B1B0`). `koin1`'s ten model-162 interaction triggers cost `3172..3879` cycles each that way, and the model prices them as drawn.
@@ -96,6 +96,32 @@ What the frame's state decides is counted per frame:
 - **The narration crawl.** The roller `FUN_80037174` is an actor tick on every frame a crawl is up. Each pass walks the retired pages a byte at a time to reach its first live one (`0x800374F8..0x80037540`, `21` cycles a byte and `4` a page past it) and then draws every text slot whatever the clip window keeps of it: the width measure `FUN_80035F04`, the row printer `FUN_80036888` and a second byte walk of the page.
   `retail-exec actor-ticks` over `27` states of a PCSX-Redux film of `ropeway` `P2[31]`'s fourteen-page crawl (vsyncs `1500..2850`, `captures/film-retail/_w80-x4/ropeway_p2_31_states` keeps vsyncs `1500`, `1900` and `2181..2187`) fits the pass, less the exact walk past the retired pages, at `285` cycles, `3808` a drawn line and `323` a byte of its page (a page is its `0x1F` lead, its text and the terminator), within `1300` cycles on all but one line-step frame (`8909` over);
   Nine full slots run `106000` cycles, `49` hblanks. Retail's ring on that film climbs from `441` to `488` hblanks and back over the crawl, and the term (`FieldFrameFeatures::crawl_*`, `CutsceneNarration::pass_census`, `WorldToggles::field_cost_crawl`, on; `LEGAIA_FIELD_COST_CRAWL=0` lowers it) lands its frames within `1..8` hblanks of it.
+
+## Script actor ticks
+
+`FUN_8003BC08` ticks every context on the actor list, and the model prices each by the path it
+takes (`WorldToggles::field_cost_tick_paths`, on; `LEGAIA_FIELD_COST_TICK_PATHS=0` goes back to the
+class means, `350` on draw kind `5` and `551` on kind `1`). The list walk `FUN_8002519C` tests the
+retire bit alone (`0x800251E8`), so a context whose record has run out still ticks; the placed
+objects the window sweep holds tick beside them.
+
+| Part of the tick | Cycles |
+|---|---|
+| Culled, by the cull test it fails first | `245`, `258`, `271`, `284`, then `300`, `313`, `326`, `341` |
+| On screen, no floor sample; held (`0x20000000`); floor sampled | `371`; `360`; `573` |
+| A clip on an object; on an idle placement (`0x01000000`); on another | `148`; `160`; `265` |
+| No clip, `+0x10 & 0x1000` raised | `245` |
+
+The ambient emitter `FUN_801D6058` costs `110` cycles with its gate `_DAT_8007B854` down and `6751`
+at the mean with it up. That mean hides a spread: it is `5267` on a frame that spawns nothing and
+goes up with each particle, to `15192`, and the model does not count the particles.
+
+Against the interpreter's own ticks on `63` talk states, the actor count is retail's on `62` and the
+passes' cycles are `.9` of a hblank off at the mean, `.2` over at the median. Grade `disassembly`
+for the arms, `capture` (runner) for the cycles.
+
+The dialogue box is priced while it folds shut too: its rows without the page mark on the press's
+own frame, its skin and the pager after that.
 
 ## A scroller's tick
 

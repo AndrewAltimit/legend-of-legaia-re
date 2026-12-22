@@ -540,6 +540,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_EXACT_PATHS",
             &mut toggles.field_cost_exact_paths,
         ),
+        // The actor tick passes by what each entry runs
+        // (`WorldToggles::field_cost_tick_paths`).
+        (
+            "LEGAIA_FIELD_COST_TICK_PATHS",
+            &mut toggles.field_cost_tick_paths,
+        ),
         // The field party HUD's panel in its frame's price
         // (`WorldToggles::field_cost_hud`).
         ("LEGAIA_FIELD_COST_HUD", &mut toggles.field_cost_hud),

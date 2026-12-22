@@ -1097,6 +1097,10 @@ state again for every talk, tries each side of the placement in turn, and presse
 the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each
 time. The recordings are kept in `captures/film-retail/npc-talks/`.
 
+The recorder moves the player to the touch and the camera's focus with it (`0x80089118` /
+`0x80089120`), and the engine side does the same. A focus left behind draws and prices another view
+than the recording's.
+
 A talk agrees when these are all equal:
 
 | Part | Compared |
