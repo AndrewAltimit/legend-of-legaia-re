@@ -2439,8 +2439,13 @@ pub fn retail_morph_weights(
 /// frame step while the finishing bit (`done_mask` bit 31) is clear, and a
 /// peaked lane down by its `+0xC8` velocity once it is set (unless HOLD
 /// `0x0400` or FROZEN `0x8000` stops it). Run backwards over the lag, each
-/// lane retraces its own ramp, clamped to `0 ..= 0x1000`; a phase change
-/// inside the lag is not undone. Gated `jouine` (`cort_evolved_pre_battle`)
+/// lane retraces its own ramp, clamped to `0 ..= 0x1000`. A last lane that
+/// peaked inside the lag goes back onto its climb: the up arm clamps and
+/// marks it (`0x80020928..0x80020944`) and the down arm of the same tick,
+/// reading the mask again at `0x800209b0`, drains it a step, so no frame draws
+/// it at `0x1000`. `jouina_field_door_hop`'s cave walls hold `0xCD0`, two
+/// drains of `408` down, and the screen has the climb's `0xFF0`. The turn at
+/// the bottom is not undone. Gated `jouine` (`cort_evolved_pre_battle`)
 /// is parked six vsyncs ahead of its displayed frame with its flesh-wall
 /// lanes rising `51` / `81` a vsync: seeded on the RAM's weights the wall
 /// was drawn further swollen than the frame on the TV.
@@ -2477,7 +2482,23 @@ pub fn rewind_morph_weights(
             if !next_drained {
                 continue;
             }
-            w + i32::from(down.get(lane).copied().unwrap_or(0)) * per
+            let drain = i32::from(down.get(lane).copied().unwrap_or(0)) * i32::from(step);
+            let climb = i32::from(up.get(lane).copied().unwrap_or(0)) * i32::from(step);
+            let passes = i32::from(frames);
+            // The pass that peaks the last lane drains it too, so a lane
+            // `k` drains under the peak stood on its climb's last step
+            // before it, whole steps off `0`, `k` passes back.
+            let drains = (PEAK - w) / drain.max(1);
+            if lane + 1 == n
+                && drain > 0
+                && climb > 0
+                && drains <= passes
+                && drains * drain == PEAK - w
+            {
+                PEAK / climb * climb - climb * (passes - drains)
+            } else {
+                w + drain * passes
+            }
         } else {
             continue;
         };

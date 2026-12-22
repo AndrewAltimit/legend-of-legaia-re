@@ -63,6 +63,14 @@ fn morph_weights_rewind_their_own_ramp_by_the_display_lag() {
     let mut w = [0x0800u16];
     rewind_morph_weights(&mut w, &[81], &[58], 0x8000_0001, 0x1000, 3, 2);
     assert_eq!(w, [0x0800 + 58 * 6]);
+    // Peaked inside the lag: two drains under the peak is the climb's last
+    // step two passes back, one drain the step before it.
+    let mut w = [0x0CD0u16];
+    rewind_morph_weights(&mut w, &[204], &[204], 0x8000_0001, 0x1015, 2, 2);
+    assert_eq!(w, [0x0FF0]);
+    let mut w = [0x0E68u16];
+    rewind_morph_weights(&mut w, &[204], &[204], 0x8000_0001, 0x1015, 2, 2);
+    assert_eq!(w, [0x0FF0 - 408]);
     // HOLD keeps a peaked lane; FROZEN keeps everything.
     let mut w = [0x1000u16];
     rewind_morph_weights(&mut w, &[81], &[58], 0x8000_0001, 0x0400, 3, 2);
