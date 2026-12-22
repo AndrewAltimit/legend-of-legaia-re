@@ -515,12 +515,13 @@ const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 /// that enters the VM costs `748` and its call (`noaru_field_card_walk`
 /// `1182` over a call of `434`, `s1_newgame_field` `950` over `202`).
 const TICK_STATIC_PART_WAIT_CYCLES: i64 = 733;
-/// Move-VM op `0x40` (`0x80023F3C`): the libgpu `MoveImage` `FUN_80058490`
-/// and its queue, `1380` cycles a call (`retail-exec frame-cost --calls
-/// --funcs 80058490`), on every one of the six `conc2`'s strip part makes a
-/// frame. Past a plain part's own tick they are four hblanks of every
-/// `conc2` frame.
-const MOVE_IMAGE_CYCLES: i64 = 1_380;
+/// Move-VM op `0x40` (`0x80023F3C`): the libgpu `MoveImage` `FUN_80058490`,
+/// whose queue waits the copy out on the GPU's status. With the GPU's DMA
+/// timed as PCSX-Redux times it, a call runs `3833` cycles, seventy status
+/// polls among them, on every one of the six `conc2`'s strip part makes a
+/// frame (`retail-exec frame-cost --interrupts --pad-exchange --gpu-dma
+/// --calls --funcs 80058490`); `1380` are the CPU's own.
+const MOVE_IMAGE_CYCLES: i64 = 3_833;
 /// An attached light's tick `FUN_801E4470`, which draws from the tick: the
 /// parent's position, the projection `FUN_800195A8` and the light pool
 /// `FUN_801E3984`, whose sixteen fan and sixteen ring pieces cost `7930`
@@ -557,8 +558,8 @@ const TICK_SYSTEM_CYCLES: i64 =
     TICK_SYSTEM_SCRIPT_CYCLES + TICK_EMITTER_MEAN_CYCLES + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
 /// The ambient emitter's tick `FUN_801D6058`: its mean over the cost states,
 /// and by its gate `_DAT_8007B854` (`0x801D608C`): `110` cycles with it down
-/// (`24` of `66` talk states), else a mean `6751` over the other `42`, whose
-/// floor is `5267`.
+/// (`24` of `66` talk states), else a mean `6751` over the other `42`, which
+/// only the frame ahead of the emitter's first tick pays.
 const TICK_EMITTER_MEAN_CYCLES: i64 = 4_245;
 const TICK_EMITTER_OFF_CYCLES: u32 = 110;
 const TICK_EMITTER_ON_CYCLES: u32 = 6_751;

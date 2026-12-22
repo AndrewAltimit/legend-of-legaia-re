@@ -276,6 +276,27 @@ mod tests {
         assert_eq!(calls, 0, "_DAT_8007B854 is read before anything else");
     }
 
+    /// A frame with no burst costs the draws alone; `bubu2`'s dearest ticks
+    /// are its bursts (`retail-exec actor-ticks`: `5567` is one burst of one
+    /// puff outside the box, whose call costs `95`).
+    #[test]
+    fn the_scene_arm_costs_its_draws_and_its_bursts() {
+        assert_eq!(AmbientEmitter::scene_cycles(false, 0, 0), 5_267);
+        assert_eq!(AmbientEmitter::scene_cycles(false, 1, 1) + 95, 5_567);
+        assert_eq!(AmbientEmitter::scene_cycles(true, 0, 0), 5_271);
+        let e = AmbientEmitter {
+            state: 1,
+            ..Default::default()
+        };
+        let scene = AmbientScene {
+            enabled: true,
+            ..Default::default()
+        };
+        let mut puffs = 0;
+        let bursts = e.step_with(&scene, &mut || 0, |_, _| puffs += 1);
+        assert_eq!((bursts, puffs), (24, 24));
+    }
+
     #[test]
     fn the_point_arm_spawns_one_particle_on_a_sixteenth_of_frames() {
         let e = AmbientEmitter {

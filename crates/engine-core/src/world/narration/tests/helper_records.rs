@@ -102,6 +102,25 @@ fn a_spawned_record_takes_its_first_slice_in_the_frame_that_spawned_it() {
     assert_eq!(stepped(&w), [false, true]);
 }
 
+/// A modal record whose first field frame runs ahead of it takes its first
+/// slice on the next game frame, not on the vsync behind the owed one.
+#[test]
+fn a_record_behind_an_owed_frame_waits_for_the_next_game_frame() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.clock.game_tick_live = true;
+    w.cutscene.record_frames_owed = 1;
+    w.cutscene.timeline = Some(CutsceneTimeline::new(vec![0x4A, 0xFF, 0x7F], 0));
+    let mut stepped = Vec::new();
+    for fired in [true, false, true] {
+        w.clock.game_tick_fired = fired;
+        w.step_cutscene_timeline();
+        stepped.push(w.cutscene.timeline.as_ref().is_some_and(|t| t.stepped));
+    }
+    assert_eq!(stepped, [false, false, true]);
+}
+
 #[test]
 fn helper_record_honors_c1_one_shot_gate() {
     // C1 blocks the spawn when ANY listed flag is set (the one-shot

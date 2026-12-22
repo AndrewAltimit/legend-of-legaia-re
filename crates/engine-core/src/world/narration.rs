@@ -1457,10 +1457,24 @@ impl World {
             } else {
                 if self.clock.game_tick_fired {
                     self.cutscene.record_frames_owed -= 1;
+                    // The record is on the list the next frame walks, not
+                    // the next vsync: `opurud`'s asks for its track on the
+                    // field's second frame, behind that frame's battle-file
+                    // read, which its walk then waits out.
+                    tl.waits_next_walk = true;
                 }
                 self.cutscene.timeline = Some(tl);
                 return;
             }
+        }
+        // A record that waits for a walk takes its first slice on a game
+        // frame, as a helper's does (`Self::step_helper_contexts`).
+        if tl.waits_next_walk {
+            if !self.clock.script_slice_due() {
+                self.cutscene.timeline = Some(tl);
+                return;
+            }
+            tl.waits_next_walk = false;
         }
         self.cutscene.record_deferred = false;
         // Freeze the timeline while the name-entry overlay it spawned is open:
