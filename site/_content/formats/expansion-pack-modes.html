@@ -140,7 +140,7 @@ chance_percent = 50</code></pre>
     <li>a chance over 100;</li>
     <li>a mode source no <code>modes.toml</code> instance has.</li>
   </ul>
-  <p>It warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is on <a href="../subsystems/expansion-modes.html#trading-cards">game modes</a>.</p>
+  <p>It warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is on <a href="../subsystems/expansion-modes-tables.html#trading-cards">game modes</a>.</p>
 </section>
 
 <section class="doc-section" id="modes-toml">
@@ -379,7 +379,7 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
   </ul>
 
   <h3 id="modes-tables">Card and poker tables on a map</h3>
-  <p>A Grid Duel may name a pack map and a table on it, and is then played on a board laid on that table in the 3D field scene (<a href="../subsystems/expansion-modes.html#grid-duel-at-a-table">Grid Duel at a table</a>). <code>map</code> and <code>spawn</code> work as for golf and races; <code>[card_duels.table]</code> places the table:</p>
+  <p>A Grid Duel may name a pack map and a table on it, and is then played on a board laid on that table in the 3D field scene (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">Grid Duel at a table</a>). <code>map</code> and <code>spawn</code> work as for golf and races; <code>[card_duels.table]</code> places the table:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -390,7 +390,7 @@ pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</
       <tr><td><code>board</code></td><td data-label="type">integer</td><td data-label="default"><code>132</code></td><td>The board's width, world units; its depth is 1.36 times that.</td></tr>
       <tr><td><code>seat_distance</code></td><td data-label="type">integer</td><td data-label="default"><code>120</code></td><td>Each seat's distance from the board's centre. With <code>draw_table</code> it is pushed out to clear the drawn table's edge (<code>DuelTableFrame::from_duel</code>), so no body stands in the top.</td></tr>
       <tr><td><code>draw_table</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Draw the built-in wooden table under the board; off when a prop of the map is the table.</td></tr>
-      <tr><td><code>hide</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Prop ids of the map (<code>[[props]] id</code>) whose draw goes while the duel is seated and comes back when the seat closes: the decor table the built-in one stands in for (<a href="../subsystems/expansion-modes.html#grid-duel-at-a-table">hidden props</a>).</td></tr>
+      <tr><td><code>hide</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Prop ids of the map (<code>[[props]] id</code>) whose draw goes while the duel is seated and comes back when the seat closes: the decor table the built-in one stands in for (<a href="../subsystems/expansion-modes-tables.html#grid-duel-at-a-table">hidden props</a>).</td></tr>
       <tr><td><code>opponent</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td>The map NPC across the board (<a href="#modes-seat-npc">seat NPC keys</a>).</td></tr>
       <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs of the same shape that watch from where they stand: each turns to the board, cheers for the player and slumps against them; a spectator never sits.</td></tr>
       <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>The seat of the chair a seated NPC sits on, world units above the floor.</td></tr>

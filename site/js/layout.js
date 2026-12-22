@@ -285,6 +285,7 @@ const NAV = [
       { href: 'subsystems/gameplay-tweaks.html', text: 'Gameplay tweaks', key: 'subsystems/gameplay-tweaks' },
       { href: 'subsystems/run-rules.html', text: 'Run rules', key: 'subsystems/run-rules' },
       { href: 'subsystems/expansion-modes.html', text: 'Expansion game modes', key: 'subsystems/expansion-modes' },
+      { href: 'subsystems/expansion-modes-tables.html', text: 'Cards and poker', key: 'subsystems/expansion-modes-tables', indent: true, kind: 'more' },
       { href: 'subsystems/netplay.html', text: 'Netplay', key: 'subsystems/netplay' },
       { href: 'subsystems/vr-mode.html', text: 'VR mode (WebXR)', key: 'subsystems/vr-mode' },
       { href: 'subsystems/world-overview-viewer.html', text: 'World-overview viewer', key: 'subsystems/world-overview-viewer' },

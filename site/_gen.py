@@ -1099,6 +1099,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/engine-frame-cost-terms.html", "Engine: interrupts, overworld and accuracy", "subsystems/engine-frame-cost-terms", "subsystems/engine-frame-cost-terms.html"),
     ("subsystems/gameplay-tweaks.html","Gameplay tweaks",           "subsystems/gameplay-tweaks", "subsystems/gameplay-tweaks.html"),
     ("subsystems/expansion-modes.html","Expansion game modes",      "subsystems/expansion-modes", "subsystems/expansion-modes.html"),
+    ("subsystems/expansion-modes-tables.html", "Card and poker games", "subsystems/expansion-modes-tables", "subsystems/expansion-modes-tables.html"),
     ("subsystems/run-rules.html",  "Run rules",                     "subsystems/run-rules",       "subsystems/run-rules.html"),
     ("subsystems/netplay.html",    "Netplay",                       "subsystems/netplay",         "subsystems/netplay.html"),
     ("formats/index.html",         "Formats",                       "formats/index",              "formats/index.html"),
