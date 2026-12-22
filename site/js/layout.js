@@ -213,6 +213,7 @@ const NAV = [
       { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
       { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
       { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true, kind: 'more' },
+      { href: 'subsystems/cast-module-effects.html', text: 'Cast modules: hit colour, draws, clips', key: 'subsystems/cast-module-effects', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-camera.html', text: 'Cast modules: camera', key: 'subsystems/cast-module-camera', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-port.html', text: 'Cast modules: in the port', key: 'subsystems/cast-module-port', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: image layout and tick', key: 'subsystems/cast-module-internals', indent: true, kind: 'ref' },

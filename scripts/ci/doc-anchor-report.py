@@ -97,7 +97,7 @@ SPLITS = {
     "guides/playing-and-viewing": ["guides/playing-and-viewing-options", "guides/launcher",
                                     "guides/troubleshooting", "guides/playing-from-a-terminal"],
     "formats/battle-data-pack": ["formats/battle-data-pack-faces", "formats/battle-data-pack-items", "formats/battle-data-pack-textures", "formats/battle-data-pack-animations"],
-    "subsystems/cast-module": [
+    "subsystems/cast-module": ["subsystems/cast-module-effects", 
         "subsystems/cast-module-summons", "subsystems/cast-module-enemy-casts",
         "subsystems/cast-module-camera", "subsystems/cast-module-damage",
         "subsystems/cast-module-routines", "subsystems/cast-module-port",

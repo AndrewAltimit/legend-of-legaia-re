@@ -137,6 +137,32 @@
   <p>The seed is the ribbon's own <code>rand()</code> stream, so it picks every segment of the arcs that fill the <code>k = 5</code> frame. Left on <code>0x3039</code>, the eight ribbons would draw the same arc.</p>
   <p>A <code>--retail-parts</code> recording against <code>LEGAIA_DIAG_CAST_PARTS</code> holds seeds <code>22226, 22194, ..</code> (one channel-rate step on) where the op's seed reads <code>12349</code>. The port's store is <code>seated_ribbon_seed</code>, which also carries the runs of Ozma and Death Game (<code>ozma_ray_seed</code>) and Gilium's six-ribbon ring (<code>0x801F928C</code>, <code>0x801F6F50</code>).</p>
   <p>With it <code>rugi_rogue_pre_rogue_thunder__B1</code> reads <code>.936</code> against <code>.903</code> (arm <code>0x69</code> <code>.876</code> against <code>.736</code>), and <code>.968</code> against <code>.927</code> on <code>--retail-steps --rand-track</code> (arm <code>0x69</code> <code>.998</code> against <code>.828</code>); <code>s95</code> reads <code>.982</code> against <code>.981</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="element-strikes-burn">Element Strike's burn</h3>
+  <span id="prot-0964-element-strike-tint"></span>
+  <p>PROT 0964's Element Strike body writes through the golem that stands in for the caster (seat 7) and through its hit loops. Its arm 1 branches into Flame (phases <code>2..=7</code>), Wind (<code>0x32..=0x37</code>) and Thunder (<code>0x64..=0x69</code>), and the stores sit on each run's <code>k = 3</code> and <code>k = 4</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Run, arm</th><th>Edge</th><th>Seat</th><th><code>+0x04</code></th><th><code>+0x21C</code></th><th><code>+0x21F</code></th></tr></thead>
+    <tbody>
+      <tr><td>Flame <code>k = 3</code> (<code>0x801F828C..0x801F829C</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>3</code></td><td><code>1</code></td></tr>
+      <tr><td>Flame <code>k = 4</code> (<code>0x801F82D0</code>)</td><td>every pass</td><td>creature</td><td>-</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Flame <code>k = 4</code> (<code>0x801F8608..0x801F8618</code>)</td><td>pass, the hit loop</td><td>party seats with HP</td><td><code>0x3FF</code></td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Wind <code>k = 3</code> (<code>0x801F7AD0</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>8</code></td><td>-</td></tr>
+      <tr><td>Thunder <code>k = 3</code> (<code>0x801F7208..0x801F7218</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>4</code></td><td><code>2</code></td></tr>
+      <tr><td>Thunder <code>k = 4</code> (<code>0x801F7238</code>)</td><td>every pass</td><td>creature</td><td>-</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Thunder <code>k = 4</code> (<code>0x801F7598..0x801F75A8</code>)</td><td>pass, the hit loop</td><td>party seats with HP</td><td><code>0x3FF00000</code></td><td>-</td><td><code>2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>k = 4</code>'s every-pass store reads the prologue's stack word <code>1</code> (<code>lbu t3,0x28(sp)</code>), on Thunder too. The hit loops skip a seat with no HP or with <code>+0x16E &amp; 4</code> ahead of the hit (<code>0x801F850C..0x801F8528</code>); the host reads the HP after the tick's hits and does not read the status bit.</p>
+  <p><strong>What burns.</strong> Seat 7 burns to the arm's end, and the party does not. The golem's <code>+0x21F</code> stays <code>1</code> (the <code>k = 4</code> every-pass store) under a red word <code>0x3FC</code>. Its strike clip <code>1</code> keeps the committed id <code>0x11</code> until its natural end, <code>265</code> vsyncs into the arm, so the after-image walk draws its two ghosts and each emits the body's fire.</p>
+  <p>A party seat's fire is short. Sampled each vsync on <code>battle_rugi_rogue_rogue_flame_mid_cast</code>, its <code>+0x21F</code> is <code>1</code> from the hit loop's pass to the moment its colour word reaches neutral: <code>+0x21C</code> is <code>0</code>, <code>+0x0C</code> is <code>0</code>, and the tint machine's decay arm eases the word from <code>(0x3FF, 0, 0)</code> by <code>32</code> a lane a battle frame (step <code>4</code>) and then retires the selector, <code>16</code> frames on and well before the arm ends. The engine's party seats follow the same rule.</p>
+  <p><strong>The golem's clip.</strong> <code>k = 4</code> stages <code>0</code> without the bump (<code>sb zero,0x1da(v0)</code> at <code>0x801F8378</code>, Wind's at <code>0x801F7B78</code>, Thunder's at <code>0x801F72E4</code>, no <code>+0x1DC</code> store beside it), so the idle waits for the strike clip's end.</p>
+  <p>The port holds the stage to the clip's end (<code>CLIP_GATED_MODULES</code>, the capture band's spell naming the module), and a creature the <code>k = 5</code> pass takes off draws no ghosts from the history it keeps (<code>battle_ghost_draws</code>). Committed at once, the golem would be on its idle from the arm's first pass.</p>
+  <p><strong>Draw counts.</strong> The port still draws fewer words than retail in these arms. With the table's stores the Rogue Flame recording's arm-6 <code>rand()</code> draws read <code>293</code> against retail's <code>645</code> (<code>27</code> without them), and arm 7 <code>791</code> against <code>1590</code>.</p>
+  <p>A rand-word watch of the same cast (<code>--watch 0x80009010</code>, each draw with its caller) shows where retail's go. Through arm 7 retail runs <code>322</code> burning-body emits (<code>0x8004A61C</code>, four draws each, <code>ra</code> <code>0x8004A634</code>, <code>0x8004A670</code>, <code>0x8004A6B0</code>, <code>0x8004A744</code>) over its <code>49</code> passes, some six a pass to the arm's end, beside <code>200</code> draws from <code>0x801E01D4</code> and one frame-driver draw a pass (<code>0x80046D34</code>).</p>
+  <p>On the engine's film arm 7's draws fall from <code>61</code> a pass to <code>11</code> by its fourteenth pass (<code>1178</code> against <code>1632</code>). Retail's ghost walk keeps drawing seat 7 through the arm's first <code>294</code> vsyncs, where the engine's stops twenty ticks in, because the engine's clip ends sooner in the arm. That is the arm's <a href="battle-stage-camera.html#a-frames-span">frame span</a>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 </section>
 
 <section class="doc-section" id="prot-0966-evil-seru-magic">
