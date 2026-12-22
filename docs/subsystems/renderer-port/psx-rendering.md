@@ -159,8 +159,14 @@ halves are small - on the battle stills the image channel moves nowhere, and
 the largest change is `152` pixels of `battle_map03_scale_lizard_earthquake_mid_cast`,
 which close on retail's. A header walk skips a body with no untextured group,
 and a body with one costs a `20`-triangle build a frame (about `35` µs for
-Songi). Not modelled: the after-image ghosts' and a shattering body's
-untextured halves. The dispatcher never writes ABR into an untextured packet
+Songi). An after-image ghost draws its untextured half too, because the walk
+`FUN_80049348` re-runs the body's whole draw: both hosts pose the half with the
+ghost, raise ABE and ABR 1 on every blend word and take the colour to the
+ghost's (`battle_draws::battle_ghost_color_mesh`, the page's
+`play_battle_actor_ghost_color_*`). On a film of Songi's Hyper Attack
+(`battle_retona_approach_m136_0a070708`) retail adds exactly `0x50/0x50/0x30`
+and `0x40/0x40/0x20` there, his two ghosts' colours with no texel. Not modelled:
+a shattering body's untextured half. The dispatcher never writes ABR into an untextured packet
 (`apply_render_state_color` in `summon/part_draw.rs`), so the port's mode `0`
 is the carried mode for each of them.
 

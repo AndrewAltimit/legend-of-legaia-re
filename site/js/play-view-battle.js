@@ -758,6 +758,26 @@
             });
             /* Placed corners are the world-scaled render frame already. */
             if (ghostPlaced) draws[draws.length - 1].model = IDENTITY_MODEL;
+            /* The ghost's untextured half: the walk re-runs the body's whole
+             * draw, so its F / G prims take the ghost word too (the native
+             * window's `BattleGhostUpload::color_mesh`). A shattering ghost
+             * draws none. */
+            const gc = a.color && a.color.ghostMeshIds[g];
+            if (gc && ghostMeshId === a.ghostMeshIds[g]) {
+              const c = a.color;
+              const cm = rt.play_battle_actor_ghost_color_morph(i, g);
+              const csrc = cm.length === c.base.length ? cm : c.base;
+              const cex = ghostPlaced
+                ? rt.play_battle_actor_ghost_exact_positions(i, g, csrc, c.objectIds) : null;
+              if (cex && cex.length === csrc.length) {
+                c.out.set(cex);
+              } else {
+                poseInto(c.out, csrc, c.objectIds, pose, pose.length / 6, 0);
+              }
+              hideObjects(c.out, c.objectIds, hiddenOf(rt, i, g));
+              this.renderer.updateSceneMeshPositions(gc, c.out);
+              draws.push(Object.assign({}, draws[draws.length - 1], { meshId: gc }));
+            }
           }
         }
       }
@@ -1033,7 +1053,19 @@
               meshId: cid, base: cp,
               objectIds: rt.play_battle_actor_color_object_ids(i),
               out: new Float32Array(cp.length),
+              ghostMeshIds: [],
             };
+            /* Its after-image twins, under the ghost word. */
+            if (rec.ghostMeshIds.length
+                && typeof rt.play_battle_actor_ghost_color_cba_tsb === 'function') {
+              for (let g = 0; g < 2; g++) {
+                const gid = BATTLE_MESH_BASE + 80 + i * 2 + g;
+                this.renderer.uploadSceneMesh(gid, cp, new Uint8Array((cp.length / 3) * 2),
+                  rt.play_battle_actor_ghost_color_cba_tsb(i), rt.play_battle_actor_color_indices(i),
+                  rt.play_battle_actor_ghost_color_rgba(i));
+                rec.color.ghostMeshIds.push(gid);
+              }
+            }
           }
         }
         if (rec.color) {

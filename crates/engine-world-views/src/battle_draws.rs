@@ -855,6 +855,48 @@ pub fn battle_body_color_mesh_placed(
     Some(mesh)
 }
 
+/// An after-image ghost's **untextured half**: [`battle_body_color_mesh`]
+/// under the ghost word, posed with `bones` and placed by `place` where the
+/// ghost's textured half is. The walk `FUN_80049348` re-runs the body's own
+/// draw, so the dispatcher hands its `F*` / `G*` groups to their leaves too:
+/// ABE and the word's ABR on every packet, and the DPCS at weight `0x1000`,
+/// which the host's cue takes to the ghost colour.
+/// `retona_approach_m136_0a070708`'s Songi (film) adds exactly his two ghosts'
+/// `0x50/0x50/0x30` and `0x40/0x40/0x20` over the ground there, unmodulated.
+/// `None` for a body with no untextured primitive.
+// PORT: FUN_80048A08 (the object draw under the ghost word)
+pub fn battle_ghost_color_mesh(
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    bones: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+) -> Option<legaia_tmd::mesh::ColorMesh> {
+    if !legaia_tmd::mesh::has_untextured_prims(tmd, raw) {
+        return None;
+    }
+    let mut mesh = match place {
+        Some(f) => legaia_tmd::mesh::tmd_to_color_mesh_posed_with(tmd, raw, bones, f),
+        None => legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, bones),
+    };
+    legaia_tmd::mesh::carry_untextured_abr(
+        &mut mesh.blend,
+        legaia_tmd::mesh::textured_abr(tmd, raw),
+    );
+    ghost_color_words(&mut mesh);
+    (!mesh.is_empty()).then_some(mesh)
+}
+
+/// The ghost word over an untextured half whose blend words carry the body's
+/// texpage ABR: ABE, `GHOST_ABR`, and bank 2's flat packets.
+pub fn ghost_color_words(mesh: &mut legaia_tmd::mesh::ColorMesh) {
+    use legaia_engine_battle::battle_body_blend as bb;
+    bb::apply_body_blend_words(
+        &mut mesh.blend,
+        Some(legaia_engine_battle::battle_afterimage::GHOST_ABR),
+    );
+    bb::apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
+}
+
 /// The actor half of the matrix the battle draw pass `FUN_80048A08` loads
 /// for body `actor_idx`: its drawn root (raw battle units, Y down), its
 /// angle triple (`+0x24` pitch, the facing, `+0x28` roll) and its `+0x72`
@@ -1197,4 +1239,25 @@ fn ghost_model_step(
     }
     t.step(&f.variant_track.windows, f.frame, parts);
     Some(t.drawn_objects(usize::from(parts)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A ghost's untextured packets carry ABE and ABR 1 over whatever rule the
+    /// body's texpage left, and one colour a primitive.
+    #[test]
+    fn a_ghosts_untextured_half_is_additive_and_flat() {
+        let mut mesh = legaia_tmd::mesh::ColorMesh {
+            positions: vec![[0.0; 3]; 3],
+            colors: vec![[8, 9, 10], [20; 3], [30; 3]],
+            indices: vec![0, 1, 2],
+            blend: vec![0, 1 << 5, 0],
+        };
+        ghost_color_words(&mut mesh);
+        let additive = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | 1 << 5;
+        assert_eq!(mesh.blend, [additive; 3]);
+        assert_eq!(mesh.colors, [[8, 9, 10]; 3]);
+    }
 }

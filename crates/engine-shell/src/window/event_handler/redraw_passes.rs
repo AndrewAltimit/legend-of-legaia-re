@@ -445,8 +445,9 @@ impl PlayWindowApp {
     /// word's ABE ORed over the ABR the body's textured packets carry
     /// (`BattleActorDrawPlan::apply_body_blend_color`). Built only for a body
     /// whose TMD holds an untextured group (a header walk), so the frame cost
-    /// is one colour build of those few bodies. A shattering body and the
-    /// after-image ghosts draw no untextured half (not modelled).
+    /// is one colour build of those few bodies. A shattering body draws no
+    /// untextured half (not modelled); the after-image ghosts' halves are
+    /// `build_battle_ghost_uploads`'.
     /// The browser page's twin is `play_battle_actor_color_*`.
     /// The GTE placement this redraw's battle bodies take: PSX mode, a fight
     /// on screen and the drawn camera (`World::battle_draw_pose`, the pose
@@ -1924,6 +1925,31 @@ impl PlayWindowApp {
             if vmesh.indices.is_empty() {
                 continue;
             }
+            // The untextured half at the ghost's pose. The walk re-runs the
+            // body's own draw, whose dispatcher hands the `F*` / `G*` groups
+            // to their leaves under the ghost word like any other: the word's
+            // ABE, its ABR over the texpage's, and the DPCS at full weight.
+            let color_mesh = g
+                .shatter
+                .is_none()
+                .then(|| {
+                    let at = |o: usize, v: [i16; 3]| match place.as_ref() {
+                        Some(p) => p.world(gte.get(o), v),
+                        None => [0.0; 3],
+                    };
+                    legaia_engine_world_views::battle_draws::battle_ghost_color_mesh(
+                        tmd,
+                        raw,
+                        &g.pose.bone_outputs,
+                        exact.then_some(&at as &dyn Fn(usize, [i16; 3]) -> [f32; 3]),
+                    )
+                })
+                .flatten()
+                .and_then(|m| {
+                    r.upload_color_mesh_linked(&m.positions, &m.colors, &m.indices, &m.blend, None)
+                        .inspect_err(|e| log::warn!("ghost colour mesh upload: {e:#}"))
+                        .ok()
+                });
             // The live body's per-slot texture relocation
             // (`build_posed_actor_overrides`), then the ghost word's blend.
             if let Some(slot) = actor.battle_tex_slot {
@@ -2028,6 +2054,7 @@ impl PlayWindowApp {
                     out.push(super::redraw_stage::BattleGhostUpload {
                         seat: i,
                         mesh,
+                        color_mesh,
                         model,
                         ghost_pos: gpos,
                         body_pos: bpos,

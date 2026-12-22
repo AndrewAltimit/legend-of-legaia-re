@@ -161,6 +161,7 @@ impl PlayWindowApp {
             mut color_order_marks,
             body_marks,
             color_body_marks,
+            color_ghost_marks,
             body_seats,
             color_body_seats,
             ghost_start,
@@ -298,8 +299,17 @@ impl PlayWindowApp {
             } else {
                 Vec::new()
             };
+            let own_color: Vec<usize> = if census {
+                color_body_marks
+                    .iter()
+                    .copied()
+                    .chain(color_ghost_marks.iter().map(|&(i, _)| i))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let skip: (&[usize], &[usize]) = if census {
-                (&own, &color_body_marks)
+                (&own, &own_color)
             } else {
                 (&[], &[])
             };
@@ -469,6 +479,9 @@ impl PlayWindowApp {
                 .collect();
             for (&i, seat) in color_body_marks.iter().zip(color_body_seats.iter()) {
                 color[i] = battle_body_link_rank(seat, BodyLink::Body);
+            }
+            for &(i, seat) in &color_ghost_marks {
+                color[i] = battle_body_link_rank(seat, BodyLink::Ghosts);
             }
             r.set_draw_link_rank(textured, color);
         }

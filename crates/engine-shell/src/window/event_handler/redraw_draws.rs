@@ -128,6 +128,9 @@ pub(super) struct DrawLists<'m> {
     /// (`WorldToggles::battle_gpu_census_bodies`).
     pub body_marks: Vec<usize>,
     pub color_body_marks: Vec<usize>,
+    /// The after-images' untextured halves, by colour draw index, with the
+    /// slot each trails.
+    pub color_ghost_marks: Vec<(usize, usize)>,
     /// The actor slots of [`Self::body_marks`] and
     /// [`Self::color_body_marks`], which run in slot order.
     pub body_seats: SeatSet,
@@ -235,6 +238,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks: Vec::new(),
             body_marks: Vec::new(),
             color_body_marks: Vec::new(),
+            color_ghost_marks: Vec::new(),
             body_seats: SeatSet::default(),
             color_body_seats: SeatSet::default(),
             ghost_start: 0,

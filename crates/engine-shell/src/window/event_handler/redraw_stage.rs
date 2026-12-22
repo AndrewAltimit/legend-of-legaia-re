@@ -25,6 +25,8 @@ pub(super) struct BattleGhostUpload {
     /// The actor slot it trails.
     pub seat: usize,
     pub mesh: UploadedVramMesh,
+    /// The body's untextured prims at the ghost's pose, under the same word.
+    pub color_mesh: Option<UploadedColorMesh>,
     pub model: Mat4,
     /// The ghost's historical position and the live body's, for the eye push.
     pub ghost_pos: [f32; 3],
