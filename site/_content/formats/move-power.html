@@ -291,7 +291,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
   <ul class="bullets">
     <li>The prototype records are packed, not a fixed <code>0x20</code> stride (ids <code>0x27</code> / <code>0x28</code> &rarr; <code>0x801F5BBC</code> / <code>0x801F5BDC</code>). How one becomes a running actor: <a href="#spawn-path">the spawn path</a>.</li>
     <li><code>(0x6418 - 0x6324) / 4 = 61</code> entries bound both tables; the runtime's <code>&lt; 100</code> spawn guard is looser than the table.</li>
-    <li>The CLUT source-x byte is <strong>not a sound id</strong>; its readers end in <code>MoveImage</code> (<a href="art-data.html#the-cue-tables">art data</a>).</li>
+    <li>The CLUT source-x byte is <strong>not a sound id</strong>; its readers end in <code>MoveImage</code> (<a href="art-data-cues.html#the-cue-tables">art data</a>).</li>
   </ul>
 
   <h3 id="cue-groups">The cue-group table <code>0x801F6470</code></h3>

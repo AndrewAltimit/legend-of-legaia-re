@@ -4,28 +4,24 @@
   <p class="lede">A Tactical Art is an attack performed by entering a sequence of directions in battle. For Vahn, Noa and Gala the game stores one record per art, holding the input sequence, the damage of each strike, the animation and the timing of the hit effects. This page describes those records, the Miracle Arts (an input that replaces the whole action queue) and the Super Arts (a replacement applied to the end of the queue).</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd>The decoded <code>record0</code> of each <a href="battle-data-pack.html">player battle file</a>: extraction <code>0863</code> Vahn / <code>0864</code> Noa / <code>0865</code> Gala. The art block is reached through <code>record0[+0x58]</code>. Display names, arrows and AP: the arts-name table <code>DAT_80075EC4</code> in <code>SCUS_942.54</code>.</dd>
-    <dt>Size / stride</dt><dd><code>0xD0</code> bytes per record, indexed by action constant: <code>art_block_base + (c - 0x10) * 0xD0</code>. Name-table records are 20 bytes.</dd>
-    <dt>In RAM</dt><dd>First record at <code>0x80160EFC</code> Vahn / <code>0x80176998</code> Noa / <code>0x8018BA54</code> Gala; resident once the Arts menu opens. The runtime copy of <code>record0</code> is at <code>DAT_801C9360[char]</code>.</dd>
-    <dt>Learned Art Constants (RAM)</dt><dd>Vahn <code>0x8008488D</code>, Noa <code>0x80084CA1</code>, Gala <code>0x8008506C</code> (<a href="#learned-art-constant">below</a>).</dd>
-    <dt>Miracle trigger entries</dt><dd>RAM <code>801F</code> segment <code>0x64F4</code> / <code>0x6504</code> / <code>0x6514</code>; record-file offsets <code>0x0CDC</code> / <code>0x0CEC</code> / <code>0x0CFC</code>.</dd>
-    <dt>Super Art tables</dt><dd>Find <code>0x801F6524</code>, replace <code>0x801F65E8</code>, 15 entries.</dd>
-    <dt>Parser</dt><dd><code>crates/art</code> (<code>parse_record</code>, <code>arts_table</code>, <code>tokenize</code>, Miracle / Super matchers); editors <code>legaia_arts_patch::arts_power</code> / <code>super_art_power</code>.</dd>
-    <dt>Confidence</dt><dd>Command prefix, stride, power byte at <code>+0x24</code>, the impact-effect class and the name table are <strong>Confirmed</strong>; the variable-field tail offsets are <strong>Inferred</strong> from external RE work (<a href="#how-we-know">per part</a>).</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/arts-command-gauge.html">Arts gauge</a>, <a href="../arts.html">Arts page</a>, <a href="../tooling/randomizer.html">Randomizer (arts shuffle)</a>.</dd>
-  </dl>
-  <aside class="callout callout-trap" id="glance-the-combo-has-two-copies">
-    <p class="callout-title">Where the button combo is stored</p>
-    <p>The <strong>matcher</strong> - what fires an art - reads the art record's <code>+0</code> run (<code>1=L, 2=R, 3=D, 4=U</code>, 0-terminated). The <strong>menu</strong> draws only its arrows, from the SCUS arts-name table's <code>+8</code> <a href="#name-table-glyphs">glyph string</a>.</p>
-    <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so a faithful edit changes both. The arts-combo <a href="../tooling/randomizer.html">randomizer</a> does.</p>
-  </aside>
-  <aside class="callout callout-trap">
-    <p class="callout-title">The index <code>0x05C4</code></p>
-    <p>"PROT entry <code>0x05C4</code>" is a label external RE work uses for the record file. It is not an archive coordinate: <code>0x05C4</code> = 1476 is past the last PROT index. The <code>0x0CDC</code>-style Miracle offsets above are offsets inside that record file.</p>
-  </aside>
+<section class="doc-section" id="somersault">
+  <h2>Example: Vahn&rsquo;s Somersault</h2>
+  <p>Somersault is entered as up, down, up. It costs 18 AP and hits once. Its record in Vahn&rsquo;s battle file says so:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Selected fields of the record of Vahn's Somersault. Offset 0: 04 03 04 00, up down up. Offset 0x0A: 09, the movement. Offset 0x10: the name. Offset 0x24: 18, one hit of 20 against the upper defence. Offset 0x34: 05, the hit lands on frame 5. Offset 0x9C: 02, the playback rate.">
+      <text class="dg-sub dg-start dg-code" x="14" y="28">+0x00</text><rect class="dg-node-accent" x="76" y="8" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="28">04 03 04 00</text><text class="dg-label dg-start" x="396" y="28">up, down, up, end: the buttons to press</text><text class="dg-sub dg-start dg-code" x="14" y="65">+0x0A</text><rect class="dg-node" x="76" y="45" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="65">09</text><text class="dg-label dg-start" x="396" y="65">movement number 9 of Vahn&rsquo;s archive in readef.DAT</text><text class="dg-sub dg-start dg-code" x="14" y="102">+0x10</text><rect class="dg-node" x="76" y="82" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="102">53 6f 6d 65 72 73 61 75 6c 74 00</text><text class="dg-label dg-start" x="396" y="102">&ldquo;Somersault&rdquo;</text><text class="dg-sub dg-start dg-code" x="14" y="139">+0x24</text><rect class="dg-node-accent" x="76" y="119" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="139">18 00 00 00</text><text class="dg-label dg-start" x="396" y="139">one hit: 20 against the upper defence</text><text class="dg-sub dg-start dg-code" x="14" y="176">+0x34</text><rect class="dg-node-accent" x="76" y="156" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="176">05 00 00 00</text><text class="dg-label dg-start" x="396" y="176">that hit lands on frame 5</text><text class="dg-sub dg-start dg-code" x="14" y="213">+0x9C</text><rect class="dg-node" x="76" y="193" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="213">02</text><text class="dg-label dg-start" x="396" y="213">playback rate 2</text>
+    </svg>
+    <figcaption>Six fields of the 208-byte record of Somersault, action constant <code>0x27</code>, at offset <code>0x55DC</code> of Vahn&rsquo;s unpacked <code>record[0]</code>.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li><code>+0x00</code>: <code>04 03 04 00</code>, up, down, up, end.</li>
+    <li><code>+0x0A</code>: <code>09</code>, movement number 9 of Vahn&rsquo;s archive in <code>readef.DAT</code>.</li>
+    <li><code>+0x10</code>: the name, &ldquo;Somersault&rdquo;.</li>
+    <li><code>+0x24</code>: <code>18</code>, one hit of 20 against the upper defence (<a href="#power-encoding">encoding</a>).</li>
+    <li><code>+0x34</code>: <code>05</code>, the hit lands on frame 5.</li>
+    <li><code>+0x9C</code>: <code>02</code>, playback rate 2.</li>
+  </ul>
+  <p>The AP cost is not in the record. It is in a second table in the game&rsquo;s executable, which the menus use, together with another copy of the name and of the arrows:</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two paths into the arts data. What fires an art: the player file record0 (extraction 0863 to 0865) holds the art block at a 0xD0 stride; its +0 combo feeds the matcher and tokenizer FUN_801EED1C, which writes the action queue at actor+0x1DF; the anim commit FUN_8004AD80 materializes the art record at actor+0x4C; its +0x24 power run feeds the damage kernel FUN_801EC3E4 and its hit run feeds the cue playout FUN_801DEA50. What the menu draws: the SCUS arts-name table DAT_80075EC4 supplies glyphs at +8, AP at +2 and the name at +0xC to the Arts menu display.">
       <defs><marker id="ad-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -57,6 +53,30 @@
     </svg>
     <figcaption>The two places an art lives. The matcher fires off the player-file record and the damage and cues come from the record it materializes; the menu's arrows, AP and name come from the separate SCUS table. If only one is edited, the menu shows the wrong information.</figcaption>
   </figure>
+  <aside class="callout callout-trap" id="glance-the-combo-has-two-copies">
+    <p class="callout-title">Where the button combo is stored</p>
+    <p>The <strong>matcher</strong> - what fires an art - reads the art record's <code>+0</code> run (<code>1=L, 2=R, 3=D, 4=U</code>, 0-terminated). The <strong>menu</strong> draws only its arrows, from the SCUS arts-name table's <code>+8</code> <a href="#name-table-glyphs">glyph string</a>.</p>
+    <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so a faithful edit changes both. The arts-combo <a href="../tooling/randomizer.html">randomizer</a> does.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd>The decoded <code>record0</code> of each <a href="battle-data-pack.html">player battle file</a>: extraction <code>0863</code> Vahn / <code>0864</code> Noa / <code>0865</code> Gala. The art block is reached through <code>record0[+0x58]</code>. Display names, arrows and AP: the arts-name table <code>DAT_80075EC4</code> in <code>SCUS_942.54</code>.</dd>
+    <dt>Size / stride</dt><dd><code>0xD0</code> bytes per record, indexed by action constant: <code>art_block_base + (c - 0x10) * 0xD0</code>. Name-table records are 20 bytes.</dd>
+    <dt>In RAM</dt><dd>First record at <code>0x80160EFC</code> Vahn / <code>0x80176998</code> Noa / <code>0x8018BA54</code> Gala; resident once the Arts menu opens. The runtime copy of <code>record0</code> is at <code>DAT_801C9360[char]</code>.</dd>
+    <dt>Learned Art Constants (RAM)</dt><dd>Vahn <code>0x8008488D</code>, Noa <code>0x80084CA1</code>, Gala <code>0x8008506C</code> (<a href="#learned-art-constant">below</a>).</dd>
+    <dt>Miracle trigger entries</dt><dd>RAM <code>801F</code> segment <code>0x64F4</code> / <code>0x6504</code> / <code>0x6514</code>; record-file offsets <code>0x0CDC</code> / <code>0x0CEC</code> / <code>0x0CFC</code>.</dd>
+    <dt>Super Art tables</dt><dd>Find <code>0x801F6524</code>, replace <code>0x801F65E8</code>, 15 entries.</dd>
+    <dt>Parser</dt><dd><code>crates/art</code> (<code>parse_record</code>, <code>arts_table</code>, <code>tokenize</code>, Miracle / Super matchers); editors <code>legaia_arts_patch::arts_power</code> / <code>super_art_power</code>.</dd>
+    <dt>Confidence</dt><dd>Command prefix, stride, power byte at <code>+0x24</code>, the impact-effect class and the name table are <strong>Confirmed</strong>; the variable-field tail offsets are <strong>Inferred</strong> from external RE work (<a href="#how-we-know">per part</a>).</dd>
+    <dt>Used by</dt><dd><a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/arts-command-gauge.html">Arts gauge</a>, <a href="../arts.html">Arts page</a>, <a href="../tooling/randomizer.html">Randomizer (arts shuffle)</a>.</dd>
+  </dl>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The index <code>0x05C4</code></p>
+    <p>"PROT entry <code>0x05C4</code>" is a label external RE work uses for the record file. It is not an archive coordinate: <code>0x05C4</code> = 1476 is past the last PROT index. The <code>0x0CDC</code>-style Miracle offsets above are offsets inside that record file.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="art-record-layout">
@@ -81,14 +101,14 @@
       <tr><td><code>+0x0A</code></td><td>u8[4]</td><td>stream sources</td><td><code>+0x0A</code> is the record's <code>"ME"</code> stream index; <code>+0x0B..+0x0D</code> chain further records.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x10</code></td><td>0x14</td><td>name</td><td>Fixed slot <code>+0x10..+0x24</code>.</td><td>Confirmed</td></tr>
       <tr><td><code>+0x24</code></td><td>u8[1..=4]</td><td>power</td><td>One damage-power byte per strike (<a href="#power-encoding">encoding</a>).</td><td>Confirmed</td></tr>
-      <tr><td>entry <code>+0x7A</code></td><td>u8</td><td>impact-effect class</td><td><code>0</code> = none, <code>1..=5</code> (<a href="#impact-effect-class">below</a>). Record offset <code>+0x9E</code>.</td><td>Confirmed</td></tr>
+      <tr><td>entry <code>+0x7A</code></td><td>u8</td><td>impact-effect class</td><td><code>0</code> = none, <code>1..=5</code> (<a href="art-data-cues.html#impact-effect-class">the page on hit effects</a>). Record offset <code>+0x9E</code>.</td><td>Confirmed</td></tr>
       <tr><td>rest of <code>0xD0</code></td><td>-</td><td>variable fields</td><td>See <a href="#record-variable-fields">variable fields</a>.</td><td>Inferred</td></tr>
     </tbody>
   </table></div>
   <p>Two of the head fields need more than a row:</p>
   <ul class="bullets">
     <li>Stream sources: a non-zero <code>+0x0B..+0x0D</code> chains the next records into one Hyper Art. Only Noa's Hurricane Kick does (<code>04 05</code>), and the queue builder writes one constant per byte (<a href="../subsystems/battle-action-queue.html#art">Hyper Art arm</a>).</li>
-    <li>Name: the slot is populated for Super Arts, Miracle finishers, starters (<code>"Starter"</code>) and some Hyper Arts. It is zeros for regular arts, which take their name from the SCUS <a href="#arts-name-table">name table</a>.</li>
+    <li>Name: the slot is filled in every record except Gala&rsquo;s two starters and his Miracle Art. For many arts it holds a working name and not the one the player sees: Cyclone is <code>Typhoon Kick</code> here, Power Punch is <code>Vahn Arts 4</code>. The menus take the name from the SCUS <a href="#arts-name-table">name table</a>.</li>
   </ul>
 
   <h3 id="fixed-prefix">Status of the record prefix</h3>
@@ -96,13 +116,13 @@
   <p>Its position for the action constant and <code>anim_index</code> is not pinned against disc records: its test feeds it synthesised bytes, and the confirmed layout above places the name field at a fixed <code>+0x10</code>.</p>
 
   <h3 id="record-variable-fields">Variable fields (Inferred)</h3>
-  <p>The schema documents these fields and their order; their exact byte offsets are not pinned and vary per art.</p>
+  <p>The schema documents these fields and their order; their exact byte offsets are not pinned and vary per art. Three of them match fields of the <a href="battle-data-pack-animations.html#actions-action-entries">action entry</a> embedded at <code>+0x24</code>, which are pinned: Damage Timing is entry <code>+0x10..+0x13</code> (record <code>+0x34</code>), Anim Speed is entry <code>+0x78</code>, and Repeat Frames is entry <code>+0x84..+0x86</code>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Field</th><th>Encoding</th></tr></thead>
     <tbody>
       <tr><td>Damage Timing (&times;4)</td><td>One byte per power byte: the animation frame at which that hit fires.</td></tr>
       <tr><td>Special Effect Cues (&times;2)</td><td>2 words each: half-word effect id, then 3 half-words XYZ. Active iff any field is non-zero.</td></tr>
-      <tr><td>Hit Effect Cues (&times;4)</td><td>Schema shape: a 32-bit word, high half = timing in frames, low half = constant (<code>0x1A</code>, <code>0x4C</code>, &hellip;). The runtime carrier is the 8-byte <a href="#hit-run">hit run</a>.</td></tr>
+      <tr><td>Hit Effect Cues (&times;4)</td><td>Schema shape: a 32-bit word, high half = timing in frames, low half = constant (<code>0x1A</code>, <code>0x4C</code>, &hellip;). The runtime carrier is the 8-byte <a href="art-data-cues.html#hit-run">hit run</a>.</td></tr>
       <tr><td>Identifier</td><td>Byte. Some values trigger special animations (<code>0x67</code> in Heaven's Drop = Thunderbolt).</td></tr>
       <tr><td>Anim Speed</td><td>Byte. Lower = slower playback.</td></tr>
       <tr><td>Effect on Enemy</td><td>Status byte, the entry <code>+0x7A</code> selector (values below).</td></tr>
@@ -433,139 +453,9 @@
 </section>
 
 <section class="doc-section" id="runtime-cue-playout">
-  <h2>Cue playback at run time</h2>
-  <p>The record's cue and timing fields are read at play time by a per-frame driver. The matched art materializes into <code>actor[+0x4C]</code>, and a per-actor <strong>cue cursor</strong> at <code>actor[+0x1F5]</code> walks the hit run, firing one cue per animation frame reached. All readers are in the battle overlay (PROT 0898).</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Function</th><th>Role</th></tr></thead>
-    <tbody>
-      <tr><td><code>FUN_801dea50</code></td><td>arts per-frame hit-cue + damage-marker playout</td></tr>
-      <tr><td><code>FUN_801e09f8</code></td><td>special-attack sibling: same cue tables and numbers, damage through the summon / move-power kernel <code>FUN_801dd0ac</code></td></tr>
-      <tr><td><code>FUN_801e22c8</code></td><td>lighter impact-cue emitter for one art / anim id</td></tr>
-      <tr><td><code>FUN_801e6d84</code></td><td>raises the caster and enemy target banners for a committed action</td></tr>
-    </tbody>
-  </table></div>
-  <p>Dumps: <code>ghidra/scripts/funcs/overlay_battle_action_801dea50.txt</code>, <code>…_801e09f8.txt</code>, <code>…_801e22c8.txt</code>, <code>…_801e6d84.txt</code>.</p>
-
-  <h3 id="hit-run">Hit run (<code>FUN_801dea50</code>)</h3>
-  <p>The hit run is a list of 8-byte entries at <code>art_record + cursor*8 + 0x14</code>, where <code>art_record</code> = <code>actor[+0x4C]</code>, the embedded entry at record <code>+0x24</code>:</p>
-  <div class="byte-map" role="img" aria-label="Hit-run entry, 8 bytes: timing at 0, cue code at 1, X, Y and Z offsets at 2, 4 and 6">
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">timing (frame)</span><span class="bm-size">1 byte</span></div>
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">cue code</span><span class="bm-size">1 byte</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">X offset</span><span class="bm-size">2 bytes</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+4</span><span class="bm-name">Y offset</span><span class="bm-size">2 bytes</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">+6</span><span class="bm-name">Z offset</span><span class="bm-size">2 bytes</span></div>
-  </div>
-  <p>For each entry the driver does the following, then advances <code>actor[+0x1F5]</code> and loops while the cursor is <code>&lt; 8</code>:</p>
-  <ol class="bullets">
-    <li>It places the cue in world space from the actor's position (<code>+0x34</code> / <code>+0x38</code>) rotated by its facing (<code>+0x46</code>).</li>
-    <li>It dispatches on the cue code. A code with the high bit set spawns an <a href="effect.html"><code>efect.dat</code></a> billboard (id <code>&amp; 0x7f</code>, via <code>FUN_801dfdf0</code>, resolved through the <code>pack1</code> descriptor table). A plain code selects a 3D move-VM prototype from <code>0x801F6324</code> (<a href="#the-cue-tables">the cue tables</a>).</li>
-    <li>On the terminator entry it materializes the move-power record for move id <code>actor[+0x1DF]</code> (<code>0x801F4F5C</code>, 26-byte stride; <a href="move-power.html">move power</a>) and lays down that move's own per-hit cue list plus the multi-target markers.</li>
-  </ol>
-
-  <h3 id="impact-cue-emitter">Impact cues (<code>FUN_801e22c8</code>)</h3>
-  <p>It indexes a per-art cue table at <code>0x801F6470</code> (5-byte stride: <code>+0</code> entry count, then cue codes). For each entry it spawns either a number (<code>FUN_801dfdf0</code>) or an effect sprite, decorating the sprite with the caller's texture word (<code>+0x74</code>) unless that is the <code>0x808080</code> sentinel.</p>
-
-  <h3 id="target-banners">Target banners (<code>FUN_801e6d84</code>)</h3>
-  <p>It keys on the active actor's staged fields: target <code>+0x1DD</code>, action-constant category <code>+0x1DE</code>, move / spell id <code>+0x1DF</code>.</p>
-  <ul class="bullets">
-    <li>For Run / Defend (<code>+0x1DE == 5</code>) it returns without raising anything.</li>
-    <li>For an all-target action it enumerates live enemies (slots 3..6, alive flag <code>+0x14C</code>).</li>
-    <li>Otherwise it raises the single-target banner.</li>
-  </ul>
-  <p><code>FUN_801d8de8</code> is the HUD-element / message raiser (port: <code>BattleActionHost::ui_element</code>), not a camera command; the routine's only camera-adjacent writes are the banner-width words <code>DAT_800773AA</code> / <code>DAT_800773B2</code>. The action state machine raises the plan at the tail of its <code>ActionSeed</code> state - see <a href="../subsystems/battle-action.html">battle action</a>.</p>
-
-  <h3 id="the-cue-tables">The cue tables</h3>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Table VA</th><th>Indexed by</th><th>Role</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x801F6418</code></td><td>cue code (1-byte stride)</td><td>CLUT <strong>source x</strong>; a nonzero entry copies a palette row</td></tr>
-      <tr><td><code>0x801F6324</code></td><td>cue code (<code>code*4</code>), 61 entries</td><td>pointer to the effect-sprite descriptor spawned via <code>FUN_80050ed4</code></td></tr>
-      <tr><td><code>0x801F6470</code></td><td>art / anim id (5-byte stride)</td><td>per-art cue list (<code>+0</code> count, then codes), read by <code>FUN_801e22c8</code></td></tr>
-    </tbody>
-  </table></div>
-  <p>The dispatch on a cue code follows these rules:</p>
-  <ul class="bullets">
-    <li>A cue code's high bit (<code>0x80</code>) is the "spawn a digit" flag; the low 7 bits select the glyph.</li>
-    <li><code>FUN_801dea50</code> gates its <code>0x801F6418</code> read on <code>code &lt; 0x32</code> (<code>sltiu</code> at <code>0x801df0d8</code>); <code>FUN_801e22c8</code> consults it for any plain code.</li>
-    <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html#the-per-action-effect-script-fun_801dea50">battle action &sect; the per-action effect script</a>.</li>
-  </ul>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Bounds of the <code>0x801F6324</code> read</p>
-    <p>Neither driver bounds the <code>0x801F6324</code> read against its 61 entries. A plain code past <code>0x3C</code> reads into the next table as a "pointer": the schema's <code>0x4C</code> "hit effect" constant lands on the zero word at <code>0x801F6454</code> and stages a part from a NULL record.</p>
-    <p>So <code>0x4C</code> names no sound and no authored effect; the visible hit comes from the in-range codes, the digit spawns and the impact freeze / tint.</p>
-  </aside>
-  <aside class="callout callout-trap">
-    <p class="callout-title"><code>0x801F6418</code></p>
-    <p>No battle effect id plays a sound. The table holds only <code>0xB0</code> / <code>0xC0</code> / <code>0xD0</code>, which are VRAM x coordinates outside the <code>0x00..=0x63</code> id space of the <a href="sfx-table.html">sound-effect table</a>. Each is the source x of a 16-entry CLUT row copy at VRAM <code>y = 476</code> - the effect's palette.</p>
-    <p>A party Tactical Art's audio is therefore entirely the <strong>CD-XA</strong> layer: the per-swing cue, the shout pool, and for a Hyper the per-<code>(character, action constant)</code> fanfare fired by <code>FUN_8004AD80</code>.</p>
-  </aside>
-  <details class="disclosure">
-    <summary>Provenance: the six readers end in a VRAM copy, and no sound call is in reach</summary>
-    <div class="disclosure-body">
-      <ul class="bullets">
-        <li>The table's six readers end in <code>FUN_80058490</code>, whose string at <code>0x800156EC</code> is <code>MoveImage</code>.</li>
-        <li>The 8 bytes they build are a PsyQ <code>RECT</code>: <code>x = 0x801F6418[code]</code>, <code>y = 0x1DC</code>, <code>w = 0x10</code>, <code>h = 1</code>, copied to <code>(0xE0, 0x1DC)</code>.</li>
-        <li>A <code>jal 0x80058490</code> sweep of the battle overlay returns exactly those six readers, each paired with its <code>0x801F6324</code> spawn.</li>
-        <li>No SPU-cue call (<code>FUN_8004FCC8</code> / <code>FUN_8004FE5C</code> / <code>FUN_80035B50</code> / <code>FUN_8003D53C</code> / <code>FUN_800250D4</code>) appears inside <code>FUN_801DEA50</code> or <code>FUN_801E22C8</code>.</li>
-      </ul>
-    </div>
-  </details>
-
-  <h3 id="impact-effect-class">Impact-effect class (entry <code>+0x7A</code>)</h3>
-  <p>Entry <code>+0x7A</code> is a <code>1..=5</code> selector (<code>0</code> = none), bounded by <code>FUN_801ec3e4</code>'s <code>sltiu v0,v0,6</code>. That routine stores the selector at <code>actor[+0x21F]</code> and the row it indexes out of <code>0x801F53D4</code> at <code>actor[+0x04]</code>. Two renderers read those, and neither consults the cue records:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Reader</th><th>What it draws</th><th>Gate</th></tr></thead>
-    <tbody>
-      <tr><td><code>FUN_8004998c</code></td><td>an element spark streamed along the swing path at random cadence: <code>efect.dat</code> sprite <code>0x0B</code> for selector <code>1</code>, <code>0x10</code> for selector <code>2</code></td><td><code>actor[+0x21F]</code> non-zero</td></tr>
-      <tr><td><code>FUN_80049348</code></td><td>fading afterimage copies of the character mesh, tinted from the per-character table at <code>0x80076908</code></td><td>reached from <code>FUN_800480d8</code> only when <code>actor[+0x04]</code> left a colour word on the node</td></tr>
-    </tbody>
-  </table></div>
-  <p>This byte, not the cue script, makes an art read as its owner's element. On the three 50-AP Hyper Arts it is set only on Vahn's Burning Flare (<code>1</code>); Noa's Vulture Blade and Gala's Explosive Fist are <code>0</code>, and Gala's Thunder Punch is <code>2</code>.</p>
-  <p>A reskin that rewrites the cue records but leaves <code>+0x7A</code> alone still shows the host character's sparks and ghost trail (<a href="../tooling/randomizer.html">randomizer</a>).</p>
-
-  <h4 id="cue-the-afterimage-table-s-channel-order-r-is-byte-0">Afterimage table channel order</h4>
-  <p><code>0x80076908</code> is four 4-byte rows: three party rows and a monster row at <code>0x80076914</code>.</p>
-  <div class="table-wrap"><table class="narrow">
-    <thead><tr><th>Row</th><th>Bytes</th><th>Colour</th></tr></thead>
-    <tbody>
-      <tr><td>Vahn</td><td><code>60 30 30</code></td><td>red</td></tr>
-      <tr><td>Noa</td><td><code>30 60 30</code></td><td>green</td></tr>
-      <tr><td>Gala</td><td><code>30 30 60</code></td><td>blue</td></tr>
-      <tr><td>monsters</td><td><code>50 50 30</code></td><td>olive</td></tr>
-    </tbody>
-  </table></div>
-  <p>The byte order is pinned by register assignment: the word reaches the GTE (the PSX geometry coprocessor) far-colour control registers low byte first, so byte 0 is red. Mirror: <code>engine-battle::battle_afterimage::GHOST_COLOR_PARTY</code>.</p>
-  <details class="disclosure">
-    <summary>Provenance: the path of the tint word from the table to the GTE registers</summary>
-    <div class="disclosure-body">
-      <ol class="bullets">
-        <li><code>FUN_80049348</code> writes the row into the render node's <code>+0x74</code> (<code>0x8004939C..0x800493C4</code>).</li>
-        <li><code>FUN_80048A08</code> stages that word into <code>gp[+0x9D8]</code> (<code>0x80048BEC</code> <code>lw v0,0x74(s0)</code> / <code>0x80048BF8</code> <code>sw v0,0x9d8(gp)</code>).</li>
-        <li>The draw wrapper <code>FUN_80043390</code> takes it as <code>a1</code> and, on the <code>a2 != 0</code> arm, splits it low byte first into the far-colour registers:</li>
-      </ol>
-<pre><code>800434c8  ctc2 s6,cr21     ; RFC &lt;- (a1 &amp; 0xff) &lt;&lt; 4
-800434cc  ctc2 s5,cr22     ; GFC &lt;- ((a1 &gt;&gt; 8) &amp; 0xff) &lt;&lt; 4
-800434d0  ctc2 s4,cr23     ; BFC &lt;- ((a1 &gt;&gt; 16) &amp; 0xff) &lt;&lt; 4</code></pre>
-      <p>The same low-byte-first split feeds <code>cr13</code> / <code>cr14</code> / <code>cr15</code> (<code>RBK</code> / <code>GBK</code> / <code>BBK</code>) at <code>0x80043464..0x8004346C</code>. Move-VM op <code>0x0C</code> builds the same field the same way (<code>+0x74 = (v1&lt;&lt;24 | 0x40000000) + v2 + (v3&lt;&lt;8) + (v4&lt;&lt;16)</code>, <code>v2</code> red).</p>
-    </div>
-  </details>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Byte order of the 2D streak literals</p>
-    <p>The mesh-tint word is red-first into GTE registers; the 2D streak literals are blue-first into GP0 vertex colours. <code>FUN_8005112c</code>'s ribbon literals are not the same field: they are the fourth argument of the 2D streak builder <code>FUN_80048310</code>, which re-packs them unchanged (<code>0x80048460..0x80048474</code>, <code>0x80048540..0x80048580</code>) for <code>FUN_800485BC</code>.</p>
-    <p>That routine lays down a <code>POLY_G4</code> (vertex colours at <code>+0x04</code> / <code>+0x0C</code> / <code>+0x14</code> / <code>+0x1C</code>) and writes <strong>byte 2</strong> of the word to the <code>r</code> slot (<code>0x800487FC..0x80048814</code>), byte 1 to <code>g</code>, byte 0 to <code>b</code>.</p>
-  </aside>
-
-  <h3 id="target-group-encoding">Target-group encoding</h3>
-  <p>Several arts readers share a compact target-group code. <code>FUN_801dea50</code> (staged value) and <code>FUN_801dceac</code> (<code>ghidra/scripts/funcs/overlay_battle_action_801dceac.txt</code>, the centroid / bounding box of a group's actor positions for area-effect aiming) decode it the same way:</p>
-  <div class="table-wrap"><table class="narrow">
-    <thead><tr><th>Code</th><th>Actor slot range <code>[start, end)</code></th><th>Meaning</th></tr></thead>
-    <tbody>
-      <tr><td><code>&lt; 8</code></td><td><code>[code, code+1)</code></td><td>one explicit actor</td></tr>
-      <tr><td><code>8</code></td><td><code>[0, 3)</code></td><td>the party</td></tr>
-      <tr><td><code>9</code></td><td><code>[3, 7)</code></td><td>the enemy row</td></tr>
-      <tr><td><code>0xA</code></td><td><code>[0, 7)</code></td><td>everyone</td></tr>
-    </tbody>
-  </table></div>
+  <h2>Hit effects during play</h2>
+  <p>The sparks, numbers and flashes of an art are read from its record once a frame while the movement plays. The list, the routines and the effect tables are on <a href="art-data-cues.html">Tactical Arts: hit effects during play</a>.</p>
+  <span class="moved-ids" data-moved="art-data-cues.html"><span id="hit-run"></span><span id="impact-cue-emitter"></span><span id="target-banners"></span><span id="the-cue-tables"></span><span id="impact-effect-class"></span><span id="cue-the-afterimage-table-s-channel-order-r-is-byte-0"></span><span id="target-group-encoding"></span></span>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -622,3 +512,4 @@
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/art-data.md">Full doc: art-data.md</a>
   </div>
 </section>
+<script src="../js/moved-ids.js"></script>

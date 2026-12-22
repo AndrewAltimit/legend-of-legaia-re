@@ -349,6 +349,7 @@ const NAV = [
       { href: 'formats/monster-animation.html', text: 'Monster animation', key: 'formats/monster-animation' },
       { href: 'formats/monster-animation-playback.html', text: 'Monster animation: playback', key: 'formats/monster-animation-playback', indent: true, kind: 'more' },
       { href: 'formats/art-data.html', text: 'Art data', key: 'formats/art-data' },
+      { href: 'formats/art-data-cues.html', text: 'Tactical Arts: hit effects during play', key: 'formats/art-data-cues', indent: true, kind: 'more' },
       { heading: 'Sound' },
       { href: 'formats/vab.html', text: 'VAB sound bank', key: 'formats/vab' },
       { href: 'formats/seq.html', text: 'SEQ sequences', key: 'formats/seq' },

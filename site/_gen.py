@@ -1146,6 +1146,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/mdt.html",           "MDT - the MOVE clip bank",                "formats/mdt",                "formats/mdt.html"),
     ("formats/move-power.html",    "Move-power table",              "formats/move-power",         "formats/move-power.html"),
     ("formats/art-data.html",      "Art data",                      "formats/art-data",           "formats/art-data.html"),
+    ("formats/art-data-cues.html", "Tactical Arts: hit effects during play", "formats/art-data-cues", "formats/art-data-cues.html"),
     ("formats/dialog-font.html",   "Dialog font",                   "formats/dialog-font",        "formats/dialog-font.html"),
     ("formats/sfx-table.html",     "SFX descriptor table",          "formats/sfx-table",          "formats/sfx-table.html"),
     ("formats/sound-driver.html",  "Sound-driver paths",            "formats/sound-driver",       "formats/sound-driver.html"),
