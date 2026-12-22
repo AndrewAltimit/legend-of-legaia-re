@@ -1,36 +1,85 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; world map</div>
   <h1>World map</h1>
-  <p class="lede">The world map is the kingdom-sized map the party walks between towns and dungeons. It runs on the same field engine as a town, with the same walk controller, collision grid, script VM and follow camera. It adds random battles, its own ground and horizon renderers, and a map display on L1. This page describes each part. Addresses and register detail are on <a href="world-map-internals.html">world map internals</a>, and notes on particular places are on <a href="world-map-case-notes.html">world map case notes</a>.</p>
+  <p class="lede">The world map is the kingdom-sized map the party walks between towns and dungeons. It runs as one very large field scene, with the same walking, collision and scripts as a town. It adds random battles, a ground and horizon of its own, and a map display on L1.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
-  <h2>At a glance</h2>
-  <p>Terms used on this page:</p>
-  <dl class="kv terms">
-    <dt>Scene</dt><dd>One loadable location, such as a town, a dungeon or a kingdom map, with a short name such as <code>map01</code>.</dd>
-    <dt>PROT, kingdom bundle</dt><dd>PROT is the disc's main archive of numbered entries. A kingdom bundle is the entry that holds one kingdom's textures, landmark meshes and tables.</dd>
-    <dt><code>.MAP</code></dt><dd>A scene's grid of 128-unit tiles: walkability, floor heights and walk-on triggers.</dd>
-    <dt>MAN</dt><dd>A scene's script-and-data bundle. Partition 1 holds placement records (actors on the map) and partition 2 holds event-script records, written <code>P2[n]</code>.</dd>
-    <dt>Overlay</dt><dd>Code loaded into RAM on demand, in addition to the executable that is always resident. A town and a kingdom map both run under the <em>field overlay</em>.</dd>
-    <dt>Vsync</dt><dd>One display refresh, a sixtieth of a second. A game frame lasts a whole number of <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
-    <dt>Play hosts</dt><dd>The two programs that run the port: the native window and the browser page.</dd>
-  </dl>
-  <dl class="kv">
-    <dt>Scenes</dt><dd>Three kingdoms: <code>map01</code> / <code>map02</code> / <code>map03</code> (Drake / Sebucus / Karisto). Kingdom bundles PROT 0086 / 0245 / 0392; the walk <code>.MAP</code> is the first entry of each scene block.</dd>
-    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The game recognises the overworld by its scene name.</dd>
-    <dt>Walking</dt><dd>The <a href="field-locomotion.html">field locomotion</a> code, byte for byte, with the same kind of walkability grid.</dd>
-    <dt>Camera</dt><dd>The field zone camera: per-region pitch and eye distance from the kingdom MAN, projected at a 6x world scale.</dd>
-    <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html#random-engine-port-region-keyed-roll">encounter record</a>).</dd>
-    <dt>Entrances</dt><dd>Walk-on tile triggers spawn scene-script records, each with its own story-flag gates and a named scene change.</dd>
-    <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon is curved by a table; the sea is animated by palette changes from slot 5.</dd>
-    <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both <a href="../reference/glossary.html#t-host">play hosts</a> run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="how-it-works" data-doc="how-a-world-map-frame-runs">
   <h2>Frame overview</h2>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="On the left a map drawn as a grid of 128-unit tiles, with land, sea, two encounter regions with different rates and a town. A dotted line shows the player walking from the lower left to the town, with a dot in every tile entered. On the right, what happens on each new tile: the region lowers the step counter, and at zero a battle starts; then the trigger tables are searched, and on the town tile a script record runs that ends in a scene change.">
+      <defs><marker id="wm-ov" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="16" y="26">The kingdom map, in 128-unit tiles</text>
+      <rect class="dg-node" x="16" y="40" width="480" height="280"/>
+      <rect class="dg-node-accent" x="16" y="40" width="240" height="280"/>
+      <rect class="dg-node-warn" x="256" y="40" width="240" height="280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M56 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M96 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M136 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M176 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M216 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M256 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M296 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M336 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M376 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M416 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M456 40 v280"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 80 h480"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 120 h480"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 160 h480"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 200 h480"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 240 h480"/>
+      <path class="dg-edge-dim" opacity=".45" d="M16 280 h480"/>
+      <text class="dg-sub dg-start" x="26" y="65">region A, low rate</text>
+      <text class="dg-sub dg-start" x="266" y="65">region B, high rate</text>
+      <rect class="dg-node-ok" x="416" y="120" width="40" height="40"/>
+      <path class="dg-edge" d="M76 260 L116 260 L156 260 L156 220 L196 220 L236 220 L276 220 L316 220 L316 180 L356 180 L396 180 L396 140 L436 140" marker-end="url(#wm-ov)"/>
+      <circle class="dg-node" cx="76" cy="260" r="6"/>
+      <circle class="dg-node" cx="116" cy="260" r="6"/>
+      <circle class="dg-node" cx="156" cy="260" r="6"/>
+      <circle class="dg-node" cx="156" cy="220" r="6"/>
+      <circle class="dg-node" cx="196" cy="220" r="6"/>
+      <circle class="dg-node" cx="236" cy="220" r="6"/>
+      <circle class="dg-node" cx="276" cy="220" r="6"/>
+      <circle class="dg-node" cx="316" cy="220" r="6"/>
+      <circle class="dg-node" cx="316" cy="180" r="6"/>
+      <circle class="dg-node" cx="356" cy="180" r="6"/>
+      <circle class="dg-node" cx="396" cy="180" r="6"/>
+      <circle class="dg-node" cx="396" cy="140" r="6"/>
+      <text class="dg-sub dg-start" x="58" y="298">start</text>
+      <text class="dg-sub dg-start" x="416" y="180">town</text>
+      <text class="dg-sub dg-start" x="16" y="348">Each dot is a tile the player has just entered.</text>
+      <text class="dg-label dg-start" x="536" y="26">On every new tile</text>
+      <rect class="dg-node" x="536" y="40" width="150" height="76" rx="5"/>
+      <text class="dg-label" x="611" y="63.5">1 Region roll</text>
+      <text class="dg-sub" x="611" y="83.5">lowers the</text>
+      <text class="dg-sub" x="611" y="103.5">step counter</text>
+      <rect class="dg-node-warn" x="720" y="40" width="144" height="76" rx="5"/>
+      <text class="dg-label" x="792" y="63.5">Battle</text>
+      <text class="dg-sub" x="792" y="83.5">when the counter</text>
+      <text class="dg-sub" x="792" y="103.5">reaches zero</text>
+      <path class="dg-edge" d="M686 78 H718" marker-end="url(#wm-ov)"/>
+      <rect class="dg-node" x="536" y="152" width="150" height="76" rx="5"/>
+      <text class="dg-label" x="611" y="175.5">2 Trigger tables</text>
+      <text class="dg-sub" x="611" y="195.5">is this tile</text>
+      <text class="dg-sub" x="611" y="215.5">a trigger?</text>
+      <rect class="dg-node-ok" x="720" y="152" width="144" height="76" rx="5"/>
+      <text class="dg-label" x="792" y="175.5">Script record</text>
+      <text class="dg-sub" x="792" y="195.5">if its story flags</text>
+      <text class="dg-sub" x="792" y="215.5">allow it</text>
+      <path class="dg-edge" d="M686 190 H718" marker-end="url(#wm-ov)"/>
+      <path class="dg-edge" d="M611 116 V150" marker-end="url(#wm-ov)"/>
+      <rect class="dg-node-ok" x="720" y="264" width="144" height="56" rx="5"/>
+      <text class="dg-label" x="792" y="287.5">Scene change</text>
+      <text class="dg-sub" x="792" y="307.5">the town loads</text>
+      <path class="dg-edge" d="M792 228 V262" marker-end="url(#wm-ov)"/>
+    </svg>
+    <figcaption>Walking across a kingdom. Both checks run when the player enters a tile. The region under the player decides whether a fight begins, and the trigger tables decide whether the tile leads somewhere. The regions here are made up.</figcaption>
+  </figure>
   <p>Every frame the field frame driver runs the walk tick and the locomotion controller, which moves the player. When the player enters a new 128-unit tile, the game makes two checks. The region roll can start a battle through an entity called the carrier. The walk-on trigger tables can start a script record that ends in a scene change.</p>
+  <details class="disclosure">
+    <summary>The routines in one overworld frame</summary>
+    <div class="disclosure-body">
   <figure class="diagram">
     <svg viewBox="0 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Per-frame overworld chain: the field frame driver runs the walk tick and the locomotion controller, which moves the player. Crossing into a new 128-unit tile triggers two checks: the region roll, which can arm the carrier entity, install a formation and switch to battle mode; and the walk-on trigger tables, which spawn a gated script record that ends in a scene change.">
       <defs><marker id="wm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -74,30 +123,33 @@
     </svg>
     <figcaption>One overworld frame. The dashed line leads to the next frame. Battles and town entrances both start from a tile crossing: the region roll decides whether a fight starts, and the trigger tables decide whether a door opens.</figcaption>
   </figure>
+    </div>
+  </details>
+  <p>Addresses and register detail are on <a href="world-map-internals.html">world map internals</a>, and notes on particular places are on <a href="world-map-case-notes.html">world map case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="walking" data-doc="walking-the-overworld">
   <h2>Walking and camera</h2>
   <p>Movement is the same as in a town (<a href="field-locomotion.html">field locomotion</a>): the pad remap, wall sliding, the 2-unit step and the per-axis collision test against the walkability grid. The camera is the town's follow camera. It uses the camera-region records in the kingdom MAN and eases between regions.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the walk camera: the eye sits behind and above the player, looking down at a per-region pitch of roughly 32 to 42 degrees; the focus is the player's position; the world is scaled 6x before projection with distance H 368.">
-      <defs><marker id="wm-arrow3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-edge-dim" d="M20 220 L740 220"/>
-      <text class="dg-edge-label" x="740" y="240" text-anchor="end">ground (heightfield)</text>
-      <rect class="dg-node-accent" x="560" y="186" width="34" height="34" rx="4"/>
-      <text class="dg-label" x="577" y="208">P</text>
-      <text class="dg-sub" x="577" y="256">focus = player X/Z</text>
-      <circle class="dg-node" cx="130" cy="60" r="20"/>
-      <text class="dg-label" x="130" y="65">eye</text>
-      <path class="dg-edge" d="M150 70 L556 196" marker-end="url(#wm-arrow3)"/>
-      <path class="dg-edge-dim" d="M150 60 L330 60"/>
-      <path class="dg-edge-dim" d="M260 60 A 110 110 0 0 1 252 92"/>
-      <text class="dg-edge-label" x="272" y="84">pitch 360..476</text>
-      <text class="dg-edge-label" x="272" y="100">(about 32 to 42 deg)</text>
-      <text class="dg-edge-label" x="20" y="256">eye distance along the sight line: about 8,900 to 11,000</text>
-      <text class="dg-edge-label" x="20" y="130">H = 368</text>
-      <text class="dg-edge-label" x="20" y="148">world scale 6x</text>
-      <text class="dg-edge-label" x="20" y="166">(battle uses 4x)</text>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the walk camera, drawn at the angle of map01. The eye is behind and above the player and looks down at about 33 degrees; the focus is the player position; the world is scaled 6x before projection with distance H 368.">
+      <defs><marker id="wm-cam" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M40 312 H840"/>
+      <path class="dg-edge" d="M170 56 L514.6 280.2" marker-end="url(#wm-cam)"/>
+      <path class="dg-edge-dim" d="M170 56 H350"/>
+      <path class="dg-edge-dim" d="M290 56 A120 120 0 0 1 270.6 121.4"/>
+      <circle class="dg-node" cx="170" cy="56" r="26"/><text class="dg-label" x="170" y="61">eye</text>
+      <rect class="dg-node-accent" x="517" y="268" width="36" height="44" rx="5"/>
+      <text class="dg-label" x="535" y="295.5">P</text>
+      <text class="dg-sub dg-start" x="362" y="70">pitch 360..476</text>
+      <text class="dg-sub dg-start" x="362" y="90">(about 32 to 42 deg)</text>
+      <text class="dg-sub" x="330" y="236" style="text-anchor:end">eye distance along the sight line:</text>
+      <text class="dg-sub" x="330" y="256" style="text-anchor:end">about 8,900 to 11,000</text>
+      <text class="dg-sub dg-start" x="620" y="70">H = 368</text>
+      <text class="dg-sub dg-start" x="620" y="92">world scale 6x</text>
+      <text class="dg-sub dg-start" x="620" y="114">(battle uses 4x)</text>
+      <text class="dg-sub dg-start" x="564.628" y="286.195">focus = player X/Z</text>
+      <text class="dg-sub" x="830" y="334.195" style="text-anchor:end">ground (heightfield)</text>
     </svg>
     <figcaption>Walk camera on the three kingdoms, from live RAM: pitch 370 / 360 / 476 (of 4096 per turn) on <code>map01</code> / <code>map02</code> / <code>map03</code>. The eye is pulled back along the view axis and its height is corrected for the terrain under the player. The 6x scale is part of the rotation matrix, so the world scales about the focus. That is normally the player; a script can move it, as in the walk away from Rim Elm in the credits.</figcaption>
   </figure>
@@ -266,8 +318,14 @@
   </div>
   <p>The same type-6 table is used in twelve bundles, including some that are not kingdoms. The format and timing are on <a href="world-map-internals.html#clut-walk">internals</a>.</p>
 
+  <details class="disclosure">
+    <summary>Overlay terrain renderers</summary>
+    <div class="disclosure-body">
   <h3 id="bulk-continent-terrain-emit-mechanism-pinned">Overlay terrain renderers</h3>
-  <p>With the world-map overlay loaded, a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag makes the per-primitive dispatcher use the overlay's own table. Its eight depth-cued slots point at copies of the executable's renderers with two additions between the projection and the packet write: a depth-cue pass (<code>dpcs</code> / <code>dpct</code> toward the far colour), and a change to the screen Y by depth, read from the curvature table. Because the copies are used, breakpoints on the executable's own handlers are never hit on a kingdom overworld. The table per slot is on <a href="world-map-internals.html#overlay-leaves">internals</a>. The <a href="world-overview-viewer.html">world-overview viewer</a> uses its own approximation of the distance cue.</p>
+  <p>With the world-map overlay loaded, a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag makes the per-primitive dispatcher use the overlay's own table. Its eight depth-cued slots point at copies of the executable's renderers with two additions between the projection and the packet write: a depth-cue pass (<code>dpcs</code> / <code>dpct</code> toward the far colour), and a change to the screen Y by depth, read from the curvature table.</p>
+  <p>Because the copies are used, breakpoints on the executable's own handlers are never hit on a kingdom overworld. The table per slot is on <a href="world-map-internals.html#overlay-leaves">internals</a>. The <a href="world-overview-viewer.html">world-overview viewer</a> uses its own approximation of the distance cue.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="map-display" data-doc="overlay-structure" data-doc-sub="the-map-display---prot-0981">
@@ -336,11 +394,17 @@
   <p>A visible record is projected from its cell, half a tile-height above the plane. Its name is drawn in a window as wide as the text, with the class-0 frame: opaque blue marble under a gold border, also used by the battle message banner and the place-name balloon.</p>
   <p>Both play hosts use one shared module for the display (<code>legaia_engine_field::map_display</code>). The port draws the whole kingdom, where retail applies the survey's visible-tile window.</p>
 
+  <details class="disclosure">
+    <summary>The player pointer, and the port&rsquo;s developer shortcuts</summary>
+    <div class="disclosure-body">
   <h3>Player pointer</h3>
-  <p>The pointer is a move-VM part that the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>. It is the last mesh of the kingdom pack, rotates at a constant rate, and is drawn by both hosts through the field part pass. Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit and use the draw mode left by the rest of the frame, which averages. This gives the dark red seen in retail.</p>
+  <p>The pointer is a move-VM part that the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>. It is the last mesh of the kingdom pack, rotates at a constant rate, and is drawn by both hosts through the field part pass.</p>
+  <p>Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit and use the draw mode left by the rest of the frame, which averages. This gives the dark red seen in retail.</p>
 
   <h3>Developer panel shortcuts</h3>
   <p>The port's developer panel shortcuts (single buttons on Square, L1, L2, R1, R2 and Start) are off unless the dev menu option is enabled on either host. A scene picked by name does not enable them. With them on, L1 whitens the screen and a second press starts the Riremito travel art in place of the map.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="party-readout" data-doc="-">
@@ -415,13 +479,34 @@
   <p>The globals used by the overworld are tabulated with addresses on <a href="world-map-internals.html">world map internals</a>: the debug and view-mode flags, the map-display fade ramp, the per-scene kingdom byte, the camera translation pair, and the horizon emitter&rsquo;s gate and angle. The site&rsquo;s 3D <a href="../world-overview.html">world overview</a>, which draws each kingdom from your disc in WebGL, is documented on the <a href="world-overview-viewer.html">world-overview viewer</a> page.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
+  <h2>At a glance</h2>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Scene</dt><dd>One loadable location, such as a town, a dungeon or a kingdom map, with a short name such as <code>map01</code>.</dd>
+    <dt>PROT, kingdom bundle</dt><dd>PROT is the disc's main archive of numbered entries. A kingdom bundle is the entry that holds one kingdom's textures, landmark meshes and tables.</dd>
+    <dt><code>.MAP</code></dt><dd>A scene's grid of 128-unit tiles: walkability, floor heights and walk-on triggers.</dd>
+    <dt>MAN</dt><dd>A scene's script-and-data bundle. Partition 1 holds placement records (actors on the map) and partition 2 holds event-script records, written <code>P2[n]</code>.</dd>
+    <dt>Overlay</dt><dd>Code loaded into RAM on demand, in addition to the executable that is always resident. A town and a kingdom map both run under the <em>field overlay</em>.</dd>
+    <dt>Vsync</dt><dd>One display refresh, a sixtieth of a second. A game frame lasts a whole number of <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
+    <dt>Play hosts</dt><dd>The two programs that run the port: the native window and the browser page.</dd>
+  </dl>
+  <dl class="kv">
+    <dt>Scenes</dt><dd>Three kingdoms: <code>map01</code> / <code>map02</code> / <code>map03</code> (Drake / Sebucus / Karisto). Kingdom bundles PROT 0086 / 0245 / 0392; the walk <code>.MAP</code> is the first entry of each scene block.</dd>
+    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The game recognises the overworld by its scene name.</dd>
+    <dt>Walking</dt><dd>The <a href="field-locomotion.html">field locomotion</a> code, byte for byte, with the same kind of walkability grid.</dd>
+    <dt>Camera</dt><dd>The field zone camera: per-region pitch and eye distance from the kingdom MAN, projected at a 6x world scale.</dd>
+    <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html#random-engine-port-region-keyed-roll">encounter record</a>).</dd>
+    <dt>Entrances</dt><dd>Walk-on tile triggers spawn scene-script records, each with its own story-flag gates and a named scene change.</dd>
+    <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon is curved by a table; the sea is animated by palette changes from slot 5.</dd>
+    <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both <a href="../reference/glossary.html#t-host">play hosts</a> run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="world-map-internals.html">World map internals</a>
-    <a href="world-map-case-notes.html">World map case notes</a>
-    <a href="history-world-map.html">Chapter-1 hub sweep</a>
     <a href="field-locomotion.html">Field locomotion</a>
     <a href="script-vm.html">Field/event VM</a>
     <a href="world-overview-viewer.html">World-overview viewer</a>
