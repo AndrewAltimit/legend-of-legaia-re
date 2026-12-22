@@ -841,13 +841,12 @@ impl LegaiaRuntime {
                 let mut m = n.mesh.clone();
                 // `cam` is the page's VP with the 4x scale `outer` composed,
                 // so it times the node matrix is the draw's own MVP.
-                if n.single_sided {
-                    legaia_engine_world_views::effect_draws::leaf_front_faces(
-                        &mut m,
-                        n.gte.as_ref(),
-                        &mat4_mul(&cam, &n.model),
-                    );
-                }
+                legaia_engine_world_views::effect_draws::leaf_faces(
+                    &mut m,
+                    n.gte.as_ref(),
+                    &mat4_mul(&cam, &n.model),
+                    n.single_sided,
+                );
                 let normals = facet_normals(&m.positions, &m.normals, &m.indices);
                 if let Some(g) = &n.gte {
                     model = place_fx(g, &mut m.positions, &outer, &cam, eye.is_some());
@@ -1001,13 +1000,12 @@ impl LegaiaRuntime {
         for n in &lists.kind4 {
             if n.single_sided || n.gte.is_some() {
                 let mut m = n.mesh.clone();
-                if n.single_sided {
-                    legaia_engine_world_views::effect_draws::leaf_front_faces(
-                        &mut m,
-                        n.gte.as_ref(),
-                        &mat4_mul(&cull, &n.model),
-                    );
-                }
+                legaia_engine_world_views::effect_draws::leaf_faces(
+                    &mut m,
+                    n.gte.as_ref(),
+                    &mat4_mul(&cull, &n.model),
+                    n.single_sided,
+                );
                 let model = match &n.gte {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => mat4_mul(&outer, &n.model),

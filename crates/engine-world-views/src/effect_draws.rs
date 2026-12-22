@@ -637,17 +637,27 @@ pub fn retail_front_faces(mesh: &mut legaia_tmd::mesh::VramMesh, mvp: &[f32; 16]
 /// above zero or a second below it (`blez` / `bgez` at `0x80044E78` /
 /// `0x80044EAC`), the Gouraud textured one (kind 19) on zero too (`bltz` /
 /// `bgtz` at `0x80045634` / `0x80045668`). A triangle keeps at zero.
-pub fn leaf_front_faces(
+///
+/// A node that is not `single_sided` is drawn under the double-sided mask
+/// (colour word bit `0x08000000`), which makes every area non-negative. A flat
+/// quad whose first half stands edge-on is dropped then, whichever way its
+/// second half faces
+/// ([`legaia_render_kernels::prim_near_reject::masked_flat_quad_dropped`]);
+/// everything else is linked. That test reads whole screen units, so it runs
+/// only where the node is GTE-placed, in PSX mode.
+pub fn leaf_faces(
     mesh: &mut legaia_tmd::mesh::VramMesh,
     gte: Option<&FxPlacement>,
     mvp: &[f32; 16],
+    single_sided: bool,
 ) {
-    use legaia_render_kernels::prim_near_reject::nclip;
     let Some(g) = gte else {
-        return retail_front_faces(mesh, mvp);
+        if single_sided {
+            retail_front_faces(mesh, mvp);
+        }
+        return;
     };
     let sxy = g.screen_points(&mesh.positions);
-    let area = |t: [u32; 3]| nclip(sxy[t[0] as usize], sxy[t[1] as usize], sxy[t[2] as usize]);
     let ix = &mesh.indices;
     let mut keep = Vec::with_capacity(ix.len());
     let mut i = 0;
@@ -658,17 +668,17 @@ pub fn leaf_front_faces(
                 && q == b + 2
                 && ((r, s, t) == (b + 2, b + 1, b + 3) || (r, s, t) == (b + 1, b + 3, b + 2)));
         let n = if quad { 6 } else { 3 };
-        let first = area([ix[i], ix[i + 1], ix[i + 2]]);
+        let flat = quad
+            && mesh.cba_tsb[b as usize][1]
+                & (legaia_tmd::mesh::TSB_FLAT_QUAD_BIT | legaia_tmd::mesh::TSB_GOURAUD_BIT)
+                == legaia_tmd::mesh::TSB_FLAT_QUAD_BIT;
+        let at = |v: u32| sxy[v as usize];
         let front = if quad {
-            let second = area([b + 1, b + 2, b + 3]);
-            let flat = mesh.cba_tsb[b as usize][1] & legaia_tmd::mesh::TSB_FLAT_QUAD_BIT != 0;
-            if flat {
-                first > 0 || second < 0
-            } else {
-                first >= 0 || second <= 0
-            }
+            let corners = [at(b), at(b + 1), at(b + 2), at(b + 3)];
+            leaf_links(&corners, flat, single_sided)
         } else {
-            first >= 0
+            let corners = [at(ix[i]), at(ix[i + 1]), at(ix[i + 2])];
+            leaf_links(&corners, false, single_sided)
         };
         if front {
             keep.extend_from_slice(&ix[i..i + n]);
@@ -676,6 +686,23 @@ pub fn leaf_front_faces(
         i += n;
     }
     mesh.indices = keep;
+}
+
+/// Whether the dispatcher's leaf links the primitive standing on `sxy`, three
+/// corners or a quad's four in packet order: `flat_quad` for a flat-bank
+/// textured quad, `single_sided` for a node not under the double-sided mask
+/// ([`leaf_faces`]).
+fn leaf_links(sxy: &[[i32; 2]], flat_quad: bool, single_sided: bool) -> bool {
+    use legaia_render_kernels::prim_near_reject::{masked_flat_quad_dropped, nclip};
+    let first = nclip(sxy[0], sxy[1], sxy[2]);
+    if !single_sided {
+        return !(flat_quad && masked_flat_quad_dropped(sxy[0], sxy[1], sxy[2]));
+    }
+    match sxy.get(3) {
+        None => first >= 0,
+        Some(&d) if flat_quad => first > 0 || nclip(sxy[1], sxy[2], d) < 0,
+        Some(&d) => first >= 0 || nclip(sxy[1], sxy[2], d) <= 0,
+    }
 }
 
 /// The sweep frame of a battle part's shatter: its GTE matrix under the
@@ -760,7 +787,7 @@ fn shards_in_window_by(mesh: &mut legaia_tmd::mesh::VramMesh, depth: impl Fn([f3
 /// ([`legaia_render_kernels::prim_near_reject::bank3_quad_rejected`]). Its
 /// sixteen triangles then take no winding test, only the near reject the
 /// vertex stage runs. Every other single-sided part drops its back faces
-/// primitive by primitive ([`leaf_front_faces`]).
+/// primitive by primitive ([`leaf_faces`]).
 ///
 /// `None` when the part's mesh is not in the pool; with no `cam` (a host
 /// vantage) the mesh comes back with every face.
@@ -808,9 +835,7 @@ pub fn part_seen_mesh(
         return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
     }
     let mut m = world.part_draw_vram_mesh(&p.draw)?;
-    if p.single_sided {
-        leaf_front_faces(&mut m, p.gte.as_ref(), &mvp);
-    }
+    leaf_faces(&mut m, p.gte.as_ref(), &mvp, p.single_sided);
     Some(m)
 }
 
@@ -925,12 +950,19 @@ impl FxModelDraws {
 /// the winding is read through the draw's model matrix, so a camera-relative
 /// node judges where it stands. Off retail's camera (`part_cam` `None`) every
 /// face stays.
+///
+/// Where the node is GTE-placed, in PSX mode, the area is taken on the whole
+/// pixels `RTPT` writes, as the arm's `NCLIP` takes it. A quad seen all but
+/// edge-on can face the camera on the exact projection and away from it on
+/// whole pixels: Stone Circle's pillars (PROT 0941) show such quads as
+/// one-pixel slivers that retail drops.
 fn far_arm_node_mesh(
     world: &World,
     rb: &legaia_engine_effects::effect_ribbon::RibbonDraw,
     model: &[f32; 16],
     part_cam: Option<&PartCameraPose>,
     battle: bool,
+    place: Option<&FxPlacement>,
 ) -> legaia_tmd::mesh::VramMesh {
     let slab = world.object_effect.node_slab(
         rb.object_effect_kind,
@@ -944,6 +976,10 @@ fn far_arm_node_mesh(
         })
     };
     let front = |corners: [[f32; 3]; 3]| {
+        if let Some(g) = place {
+            let sxy = g.screen_points(&corners);
+            return legaia_render_kernels::prim_near_reject::nclip(sxy[0], sxy[1], sxy[2]) >= 0;
+        }
         part_cam.is_none_or(|cam| {
             let eye = corners.map(|p| cam.eye_point(to_draw(p), battle));
             nclip_area(eye, 256.0) >= 0.0
@@ -1164,7 +1200,11 @@ fn effect_model_draws_at(
         })
         .map(|(mut rb, model)| {
             if rb.object_effect_kind != 0 {
-                rb.mesh = far_arm_node_mesh(world, &rb, &model, part_cam, battle);
+                let place = shared_place.map(|g| {
+                    let scale = (rb.object_effect_scale * 4096.0).round() as u16;
+                    FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale)
+                });
+                rb.mesh = far_arm_node_mesh(world, &rb, &model, part_cam, battle, place.as_ref());
                 // The arm has run its own winding test on the quad.
                 rb.single_sided = false;
             }
@@ -1291,6 +1331,23 @@ mod tests {
             FAR_BUCKET_OTZ
         );
         assert_eq!(quad_link_otz([-5.0; 4]), 0);
+    }
+
+    /// Under the double-sided mask only the flat quad whose first half stands
+    /// edge-on goes: `korb2_aluru_cannon`'s packets on vsync 325 lack this one.
+    #[test]
+    fn a_double_sided_flat_quad_on_an_edge_on_half_is_dropped() {
+        let edge_on = [[144, 35], [129, 15], [147, 39], [133, 20]];
+        let open = [[133, 20], [116, 17], [127, 22], [111, 20]];
+        let away = [open[1], open[0], open[3], open[2]];
+        assert!(!leaf_links(&edge_on, true, false));
+        assert!(leaf_links(&edge_on, false, false), "a GT4 stays");
+        assert!(
+            leaf_links(&edge_on[..3], false, false),
+            "so does a triangle"
+        );
+        assert!(leaf_links(&open, true, false) && leaf_links(&away, true, false));
+        assert_ne!(leaf_links(&open, true, true), leaf_links(&away, true, true));
     }
 
     /// The far quads go, the near quad and every triangle stay.
