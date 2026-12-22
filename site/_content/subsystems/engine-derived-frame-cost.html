@@ -188,13 +188,3 @@
   <p>A fade's first call costs more. With its counter at zero the stepper allocates its scratch, reads both cells back (<code>StoreImage</code>) and builds each channel's delta before the step, <code>10663..10667</code> cycles a call on the frame <code>uru</code> <code>P2[34]</code>'s record arms its second run of twelve (the state at vsync <code>808</code>), in the tick pass that runs the record's ops. That frame passes the <code>0x2D0</code> rung on retail. <code>WorldToggles::field_cost_clut_fade_arm</code> (on) charges the frame a fade is spawned on the set-up call.</p>
   <p>The emitter&rsquo;s parts there build on the default arm&rsquo;s shape <code>3</code> and cost <code>13177</code> cycles each on retail&rsquo;s draw walk (<code>retail-exec actor-draws</code> at vsync <code>446</code>), <code>715</code> a packet against the plain rings&rsquo; <code>609</code>. Priced so, <code>uru</code> <code>P2[30]</code>&rsquo;s last op goes from <code>9</code> vsyncs early to <code>3</code>.</p>
 </section>
-
-<section class="doc-section" id="see-also">
-  <h2>See also</h2>
-  <div class="see-also">
-    <a href="engine-field-frame-cost.html">Field frame cost</a>
-    <a href="engine-frame-cost-terms.html">Interrupts, overworld and accuracy</a>
-    <a href="engine-runtime.html">Engine runtime</a>
-    <a href="engine-frame-pacing.html">Frame-pacing settings</a>
-  </div>
-</section>
