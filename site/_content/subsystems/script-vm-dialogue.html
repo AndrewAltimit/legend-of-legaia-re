@@ -1,5 +1,5 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; <a href="script-vm-internals.html">internals</a> &middot; dialogue</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; dialogue</div>
   <h1>Field dialogue</h1>
   <p class="lede">Talking to an NPC runs that NPC&rsquo;s own script, and the lines of dialogue are stored in it. This page describes how a conversation starts, how its text is found and shown, and what ends it. The <a href="script-vm.html#dialogue">overview</a> has a short version.</p>
 </header>
@@ -241,7 +241,7 @@
   </ul>
 
   <h3 id="two-ops-that-are-not-dialog-openers">Opcodes mistaken for dialogue</h3>
-  <p>Two ops are easy to mistake for a dialog opener and are not. <code>0x3F</code> is the named scene-change, and <code>4C 53</code> / <code>4C 54</code> (<code>FUN_801D65D8</code>) are polls a script waits on (<a href="script-vm-internals.html#the-wait-join-at-0x801e28c4">the wait join</a>), not an open.</p>
+  <p>Two ops are easy to mistake for a dialog opener and are not. <code>0x3F</code> is the named scene-change, and <code>4C 53</code> / <code>4C 54</code> (<code>FUN_801D65D8</code>) are polls a script waits on (<a href="script-vm-decoding.html#the-wait-join-at-0x801e28c4">the wait join</a>), not an open.</p>
 
   <h3 id="engine-wiring">Interaction wiring in the engine</h3>
   <ul class="bullets">

@@ -5733,3 +5733,20 @@ dl.kv:not(.terms) > dt code { font-size: 0.82rem; }
   :is(.doc-section, .notice) ul.bullets.cols-2 > li { break-inside: avoid; }
   :is(.doc-section, .notice) ul.bullets.cols-2 > li:first-child { margin-top: 0; }
 }
+
+/* ---------- Step-through figure: figure.step-figure ----------
+   An ordered list of steps, each a title and a small table. Without scripts
+   the steps are stacked; js/step-figure.js shows one at a time and adds the
+   button bar. */
+.step-figure .sf-steps { margin: 0; padding: 0; list-style: none; }
+.step-figure .sf-steps > li { padding: 0 0 1rem; }
+.step-figure .sf-steps > li[hidden] { display: none; }
+.step-figure .sf-title { margin: 0 0 0.6rem; text-align: left; }
+.step-figure .sf-steps .table-wrap { margin: 0; }
+.step-figure .sf-steps td { text-align: left; }
+.sf-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.8rem; }
+.sf-bar output { color: var(--text-muted); font-size: 0.88rem; }
+.sf-bar button { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
+.sf-bar button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.sf-bar button[aria-pressed="true"] { border-color: var(--accent); }
+@media print { .sf-bar { display: none; } .step-figure .sf-steps > li[hidden] { display: list-item; } }

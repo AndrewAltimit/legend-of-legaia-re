@@ -1,0 +1,313 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event script VM</a> &middot; engagement and targets</div>
+  <h1>Engagement and target actors</h1>
+  <p class="lede">What starts a script, what stops it, and which actor its instructions act on. A script of the <a href="script-vm.html">field / event script VM</a> sleeps until something <em>engages</em> it, such as a touch or another script. While it runs, any of its instructions can name another actor and act on that one instead.</p>
+</header>
+
+<section class="doc-section" id="engagement-and-the-system-script">
+  <h2>Engagement</h2>
+  <p>Every townsperson, door and chest has a script, but most of them are asleep. One bit in the actor&rsquo;s flag word, called <em>engaged</em>, decides whether the actor gets a slice of the frame. The <a href="script-vm-internals.html">scheduling page</a> shows what happens in a slice.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 660 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a script starts and stops. A touch, another script&rsquo;s B1 id 08, or the record spawner sets the engaged bit on an actor. While the bit is set, the actor gets one slice each game frame and the player is held. An executed 21 clears the bit, and the program counter stays just after it.">
+      <defs><marker id="eng-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="10" y="24" width="176" height="46" rx="4"/><text class="dg-label" x="98" y="43.5">the player touches it</text><text class="dg-sub" x="98" y="60.5">FUN_801D5B5C</text>
+      <rect class="dg-node-accent" x="10" y="92" width="176" height="46" rx="4"/><text class="dg-label" x="98" y="111.5">another script runs</text><text class="dg-sub" x="98" y="128.5">B1 id 08</text>
+      <rect class="dg-node" x="10" y="160" width="176" height="46" rx="4"/><text class="dg-label" x="98" y="179.5">a record is spawned</text><text class="dg-sub" x="98" y="196.5">FUN_8003BDE0</text>
+      <rect class="dg-node-accent" x="262" y="76" width="160" height="78" rx="4"/><text class="dg-label" x="342" y="103">engaged</text><text class="dg-sub" x="342" y="120">one slice a frame;</text><text class="dg-sub" x="342" y="137">the pad is held</text>
+      <rect class="dg-node" x="500" y="76" width="150" height="78" rx="4"/><text class="dg-label" x="575" y="103">asleep</text><text class="dg-sub" x="575" y="120">PC stays after</text><text class="dg-sub" x="575" y="137">the 21</text>
+      <path class="dg-edge" d="M186 47 C224 47 224 96 260 100" marker-end="url(#eng-a)"/>
+      <path class="dg-edge" d="M186 115 H260" marker-end="url(#eng-a)"/>
+      <path class="dg-edge" d="M186 183 C224 183 224 134 260 130" marker-end="url(#eng-a)"/>
+      <path class="dg-edge" d="M422 115 H498" marker-end="url(#eng-a)"/>
+      <text class="dg-edge-label" x="460" y="106" text-anchor="middle">runs 21</text>
+      <path class="dg-edge" d="M575 154 V224 H342 V156" marker-end="url(#eng-a)"/>
+      <text class="dg-edge-label" x="458" y="218" text-anchor="middle">engaged again</text>
+    </svg>
+    <figcaption>The life of one script. Three things set the engaged bit, and an executed <code>21</code> clears it. A placement can be engaged again and carries on from where it stopped. A spawned record cannot, because nothing can name it.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>A touch, another script&rsquo;s <code>B1 &lt;id&gt; 08</code> or the record spawner sets the engaged bit.</li>
+    <li>While it is set, the script gets one slice each game frame and the player&rsquo;s pad is held.</li>
+    <li>An executed <code>21</code> clears the bit. The PC stays just after it.</li>
+    <li>A placement that is engaged again carries on from there.</li>
+  </ol>
+  <p>A context runs only while its <code>+0x10 &amp; 0x100</code> (<em>engaged</em>) bit is up. The per-actor tick <code>FUN_8003BC08</code> hands it to the runner <code>FUN_80039B7C</code>, which steps opcodes until one of the three stops of <a href="script-vm-internals.html#the-slice-loop">the slice loop</a>.</p>
+  <p>The runner also ends an engagement, and keeps the player still during it:</p>
+  <ul class="bullets">
+    <li>When the op it just executed is a raw <code>0x21</code> (<code>0x80039E20</code>), it clears <code>0x100</code> and drops the frame count at <code>*(0x801C6EA4)+0xA</code> (<code>0x80039E68..0x80039EE4</code>).</li>
+    <li>When that count reaches zero, it clears the player's <code>+0x10 &amp; 0x80000</code> again.</li>
+    <li>On every frame it steps a context, it raises that player bit (<code>0x80039DB8..0x80039DD4</code>), which blocks the pad while a script runs.</li>
+  </ul>
+  <p>A placement's script is therefore a sequence of <strong>interactions</strong>. Each runs from where the last one's <code>0x21</code> left the PC to the next executed <code>0x21</code>.</p>
+
+  <h3 id="no-field-vm-op-engages-a-placement">Engaged-bit writers</h3>
+  <p>Four places raise <code>+0x10 &amp; 0x100</code>:</p>
+  <table class="data-table">
+    <thead><tr><th>Writer</th><th>Site</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>The touch post <code>FUN_801D5B5C</code></td><td>-</td><td>A touch</td></tr>
+      <tr><td>The record spawner <code>FUN_8003BDE0</code></td><td><code>0x8003C0A4</code></td><td>A new partition-2 context</td></tr>
+      <tr><td>The system state machine <code>FUN_801DA51C</code></td><td><code>0x801DA7B8</code></td><td>A new system-script pass</td></tr>
+      <tr><td>Op <code>0x31</code> CFLAG_SET with bit 8</td><td><code>0x801DED9C..0x801DEDD4</code></td><td>Any script, usually on another actor as <code>B1&nbsp;&lt;id&gt;&nbsp;08</code></td></tr>
+    </tbody>
+  </table>
+  <p>The placement install <code>FUN_8003A1E4</code> raises <code>0x01020000</code> (<code>0x8003A3A4..0x8003A3B4</code>) and leaves <code>0x100</code> down. Op <code>0x31</code> stores the flag word for every bit (<code>0x801DEDB0</code>); for bit 8 it also makes the <code>+0x26 -&gt; +0x5A</code> copy.</p>
+  <p>Every other cross-context op runs on the caller's slice against the target's context and leaves the bit alone. A cutscene that walks or places a townsperson therefore does not run that townsperson's talk body. If it did, <code>dolk2</code>'s Noa (<code>P1[2]</code>) would set <code>0x2FE</code>, and the <code>town01</code> opening's <code>P1[10]</code> / <code>P1[11]</code> would set <code>0x20A</code> / <code>0x23D</code>.</p>
+  <h3 id="a-script-can-engage-another-actor">Engaging another actor</h3>
+  <p>A touch is not the only way to engage a placement. Any script can raise the bit on another actor with a cross-context <code>CFLAG_SET</code> (<code>B1 &lt;id&gt; 08</code>). The write goes to the actor <code>FUN_8003C83C</code> resolves <code>&lt;id&gt;</code> to, and the per-actor tick <code>FUN_8003BC08</code> runs it through <code>FUN_80039B7C</code> from its own PC on the next frame (<code>0x8003BD10..0x8003BD38</code>).</p>
+  <p><code>tunnelc</code>'s Xain is an example:</p>
+  <ol class="seq">
+    <li>His record stages the fight with <code>3E FF 0A</code>, <code>21</code> (<code>+0xC41</code>).</li>
+    <li>On the post-battle pass the system script tests <code>0x361</code> and runs <code>B1 0C 08</code>.</li>
+    <li>That resumes his record at <code>+0xC45</code>: the scene after the fight, where <code>0x1D5</code> is set.</li>
+  </ol>
+  <p>The engine plays the engagement as the touch-resumed interaction timeline (<code>World::drain_placement_engagements</code>), and a talk that ends on an executed <code>0x21</code> leaves the placement context's PC past it, as the shared retail context does.</p>
+  <p>A walk-on record engages the same way. <code>cave01</code> <code>P2[9]</code> (gated on <code>0x15A</code> clear) walks the player to <code>(81, 64)</code>, turns them to Terra and runs <code>B1 03 08</code>. Terra's record then plays its stage-<code>0x159</code> lesson from its interaction cursor, with no button press. The engine queues that engagement from the spawned-record slice as it does from the system script.</p>
+
+  <h3 id="a-spawned-record-ends-for-good">End of a spawned partition-2 record</h3>
+  <p>A spawned partition-2 record is the same kind of context. <code>FUN_8003BDE0</code> allocates it from the template at <code>0x80073E88</code>, whose tick is <code>FUN_8003BC08</code>, and raises its engaged bit itself (<code>0x8003C0A4</code>). The runner's <code>0x21</code> exit clears that bit as it does on a placement.</p>
+  <p>Nothing raises the bit again. The spawn links the context into the list at <code>0x8007C34C</code>, and the id resolver <code>FUN_8003C83C</code> walks <code>0x8007C354</code> (plus the <code>0xF8</code> and <code>0xFB</code> special cases), so no <code>B1 &lt;id&gt; 08</code> reaches it. Bytes after such a stop run only when a jump lands on them.</p>
+  <p><code>rikuroa</code> <code>P2[54]</code> depends on it. The Yes arm of Noa's "take me with you" plays the join and stops on a <code>0x21</code>. The bytes after it are the No arm's brooding and its second ask, which only the first picker's No jump reaches.</p>
+  <p>The No arm's last ask jumps back over its picker until the answer is Yes. A backward jump over a picker is therefore a wait and does not mean that the record has wrapped.</p>
+  <p class="provenance">Port: the slice runner ends any record on an executed <code>0x21</code> (<code>World::run_spawned_record_slice</code>). Disc-gated pins: <code>crates/engine-session/tests/rikuroa_genesis_tree_noa_join_disc.rs</code> and <code>crates/engine-scene/tests/record_stop_marker_disc.rs</code>, which lists the partition-2 records that carry code after a stop.</p>
+
+  <h3 id="a-touch-engages-with-or-without-text">Touching a placement that has no text</h3>
+  <p>A placement with no text still responds to a touch, because nothing on the path reads the script:</p>
+  <ol class="seq">
+    <li>The probe <code>FUN_801CF9F4</code> walks the actor list, skips an actor whose <code>+0x10 &amp; 3</code> is non-zero, box-tests the rest and stores the hit in the player's <code>+0x98</code>. It stores every hit and does not stop early, so where two boxes cover the probe point the later actor in the list responds. Placements are in the list in the spawner's index order, so that is the one with the higher index.</li>
+    <li>The caller posts only when a boxed actor was of the touch class (<code>+0x10 &amp; 0x40020000</code>), and posts to the last actor boxed, whatever its class. A placed object is later in the list, so it takes the touch from a person whose box covers the same point. A retail press against Retock's shop counter shows this: the post lands on the counter, and the counter's record hands the touch on to the shopkeeper behind it.</li>
+    <li>The touch post <code>FUN_801D5B5C</code> (<code>0x801D5BB0..0x801D5BBC</code>) then ORs <code>0x100</code> into that actor's <code>+0x10</code> unconditionally.</li>
+    <li>The context runner <code>FUN_80039B7C</code> steps the record from <code>+0x9E</code> until its <code>0x21</code> stop.</li>
+  </ol>
+  <p>A capture confirms this. In <code>retock_field_card_boot</code>, compare <code>retock</code> <code>P1[32]</code> (a stand-in seated at <code>(121, 14)</code> while <code>0x357</code> is set and <code>0x33B</code> clear) with the text NPCs around it. Their script contexts carry the same context flag word, <code>0x08020886</code>, and the same state: a PC parked one past the spawn section's <code>0x21</code> (<code>+0x24</code> for <code>P1[32]</code>).</p>
+  <p>That record's whole interaction section is <code>76 3C 08 00 44 65 21</code>: a spawn of <code>P2[16]</code>, or with <code>0x63C</code> set of <code>P2[33]</code>, Eliza's Seru-bride scene. The scene raises <code>0x33C</code>, the flag that seats <code>jagaroom</code> P1[8] where the party can reach it.</p>
+  <p>The port installs a text-free placement's interaction when that section (spawn terminator to the next raw <code>0x21</code>) decodes cleanly and holds either a scripted menu press (a save point's <code>49 01</code>) or an op-<code>0x44</code> spawn (<code>man_field_scripts::placement_scripted_menu_record</code>).</p>
+  <p>Beyond the save points, the spawn arm reaches a handful of placements disc-wide, most seated on the parked sentinel <code>(127, 127)</code>, and none of the records they spawn changes scene. The set is printed by <code>crates/engine-scene/tests/field_text_free_spawn_touch_disc.rs</code>.</p>
+
+  <h3 id="the-system-script-is-an-ordinary-context">System script driver</h3>
+  <p>The <strong>scene system script</strong> (ctx <code>0xFB</code>, MAN <code>P1[0]</code>) is an ordinary context too. <code>FUN_8003AB2C</code> binds it to an actor whose tick is the SYSTEM entity state machine <code>FUN_801DA51C</code> (actor descriptor <code>0x80073EA0</code>). That state machine's tail (<code>0x801DA750..0x801DA7C4</code>) is the script's driver:</p>
+  <ul class="bullets">
+    <li>Nothing runs while the entity state <code>+0x8A</code> is non-zero: a committed encounter or scripted battle.</li>
+    <li>A pass already open (<code>0x100</code> up) continues (<code>0x801DA78C</code>).</li>
+    <li>A new pass starts only while the player's <code>+0x10 &amp; 0x80000</code> is down (<code>0x801DA794..0x801DA7AC</code>), i.e. while no other context holds the player.</li>
+  </ul>
+  <p>A scene's system loop therefore does not run during an NPC beat, a spawned record or a cutscene. In <code>town0c</code>, <code>P1[0]</code>'s loop tests <code>0x5C0</code> and spawns the bee fight's outcome record <code>P2[29]</code> (a flag-1 test at its head). <code>P1[21]</code> sets <code>0x5C0</code> eight frames before its <code>3E</code>, and the loop sees it only on the post-battle pass, where flag 1 holds that fight's outcome.</p>
+  <p>A walk-on record does not hold back the system pass of its own first frame, because the runner raises the bit on a frame in which it steps a context (<code>0x80039DB8..0x80039DD4</code>). The tile dispatch spawns it in the player tick, and its first slice runs behind the system node, whose pass opens first.</p>
+  <p>For example, <code>town0e</code>'s <code>P1[0]</code> turns the Village Elder onto the player on every pass (<code>CC 1E 85 00 00 F8</code>, snapped by the placement's own tick at <code>0x80037F04</code>, write-watched on PCSX-Redux), so on the frame the beat first runs the Elder faces the tile where <code>P2[6]</code>'s walk-on placed the player. The port runs the frame's system slice ahead of a record that has not yet stepped (<code>World::step_install_slice_ahead_of_records</code>).</p>
+  <p>The battle intro between the commit and the fight is its own slot-A overlay (PROT 0979, own content <code>0x4000</code>), loaded over the field overlay's head, the field frame pump <code>FUN_801D1344</code> included. So no field context runs during it.</p>
+</section>
+
+<section class="doc-section" id="which-context-an-op-runs-on">
+  <h2>Which context an op runs on</h2>
+  <p>Most instructions act on the actor whose script is running. Setting bit <code>0x80</code> of the opcode changes that: the next byte names another actor, and the instruction acts on it. The same tile move can then be aimed at three different actors:</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>Bytes</th><th>Acts on</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>23&nbsp;0A&nbsp;0C</code></td><td>the running script&rsquo;s own actor</td><td>It stands on tile (10, 12)</td></tr>
+      <tr><td><code>A3&nbsp;05&nbsp;0A&nbsp;0C</code></td><td>the actor with id 5</td><td>Actor 5 stands there; the running script&rsquo;s actor stays where it is</td></tr>
+      <tr><td><code>A3&nbsp;F8&nbsp;0A&nbsp;0C</code></td><td><code>F8</code>, the player</td><td>The player stands there</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>An op aimed at an actor that is walking waits until the walk ends, unless the system script issued it (<a href="script-vm-internals.html#halt-test-reads-the-caller">halt test</a>).</p>
+  <p>In retail, an op always acts on one actor context, whichever runner is executing it. The context runner hands the dispatcher the executing actor's own context, and the prologue swaps an extended op's resolved target into the register <code>s5</code> before the arm runs (<code>0x801DE894..0x801DE8B4</code>). Every arm that touches an actor word addresses it through <code>s5</code>.</p>
+  <p>The system script, a talk, a touched object's record and a spawned record therefore all write the actor that the id byte names. A plain op writes the executing actor, and <code>0xF8</code> names the player object.</p>
+  <h3 id="the-system-script-reaches-objects-and-the-player">System script writes to objects and the player</h3>
+  <p><code>rugi</code>'s <code>P1[0]</code>, once the wall is opened (<code>0x57B</code>), does two things to objects:</p>
+  <ul class="bullets">
+    <li>It freezes the two gate leaves on the first frame of their clips with <code>CC 01 35</code> / <code>CC 02 35</code>. The write is <code>+0x62 = (+0x62 &amp; 0xFF7F) | 0x20A</code>: hold, restart, clamp, which is the lowered pose.</li>
+    <li>It parks partition-0 record 6, the stone block the opening leaves behind, with <code>A3 06 7F 7F</code>.</li>
+  </ul>
+  <p>Both write the objects' actors, whose anim tick and draw read them on the next frame. The engine routes a system-script <code>MOVE_TO</code> to any resolved channel, and the clip-control writes (<code>AB</code> / <code>AC &lt;id&gt; &lt;bit&gt;</code>, <code>CC &lt;id&gt; 35</code> / <code>36</code>) to a resolved object's channel and its prop clip (<code>World::step_field_cross_context_actor_op</code>).</p>
+  <p>A touched object's own record controls other objects the same way. <code>tower</code>'s lift records open and close the partner lift's door one floor away with <code>AC &lt;id&gt; 07</code> / <code>AB &lt;id&gt; 03</code> / <code>B1 &lt;id&gt; 00</code>, and the prop runner steps those words on the partner prop (<code>World::cross_context_object_prop</code>; see <a href="field-locomotion-internals.html#prop-door-rides">prop-door rides</a>).</p>
+  <h4 id="seating-the-player-from-an-entry-script">Placing the player from an entry script</h4>
+  <p>The player is another possible target of the same lookup. <code>FUN_8003C83C(0xF8)</code> returns the player object <code>*0x8007C364</code>, so a system-script <code>A3 F8 &lt;x&gt; &lt;z&gt;</code> places the <strong>player</strong>. The identity compare at <code>0x801DEC7C</code> (the resolved object against <code>*(0x8007C348 + 0x1C)</code>) then takes the player arm, which is the camera re-centre <code>FUN_80017EC8</code> on the operand tile.</p>
+  <p>The inn dreams depend on it:</p>
+  <ol class="seq">
+    <li>An inn that plays a dream raises a return latch and changes scene to <code>dream</code> (<code>retock</code> <code>P1[26]</code>: <code>55 88</code>, then <code>3F .. DREAM 40 40</code>).</li>
+    <li><code>dream</code> <code>P2[5]</code> reads the latch and hands the party back with a <code>0x3F</code> whose entry tile is the off-map <code>(0x7F, 0x7F)</code>.</li>
+    <li>The destination's entry script places the party. <code>retock</code> <code>P1[0]</code> tests <code>0x588</code>, raises <code>0x57F</code>, clears <code>0x588</code> and runs <code>A3 F8 F4 8B</code>, the inn bed at world <code>(14976, 1536)</code>.</li>
+  </ol>
+  <p>The engine steps the op on a player stand-in context (<code>World::step_field_player_move_to</code>). Stepped on the system context, it would write that context's own position, and the party would wake on the hidden tile.</p>
+
+  <h3 id="a-placed-object-is-a-target-like-any-other">Placed objects as targets</h3>
+  <p>A talk's <code>AB</code> / <code>AC</code> / <code>AD &lt;id&gt;</code> (the clip-control word <code>+0x62</code>), <code>CC &lt;id&gt; 35|36|41</code> and the cursor test <code>CC &lt;id&gt; 8C</code> (<code>+0x68</code>) read and write the door or prop <code>&lt;id&gt;</code> names.</p>
+  <p>A door can hand its touch to a guard. In <code>bylon</code>:</p>
+  <ol class="seq">
+    <li>The hall door <code>P0[19]</code> engages the West Voz monk <code>P1[33]</code> with <code>B1 44 08</code> and ends, for as long as <code>0x2A0</code> is clear.</li>
+    <li>Once Maya has given her word (<code>0x29E</code>), his talk tests the door with <code>CC 13 8C 06 00</code>.</li>
+    <li>The door on frame 0 sends it to the opening: <code>52 A0</code>, the door's swing (<code>AC 13 07</code>, <code>AC 13 01</code>, <code>AB 13 03</code>, <code>B1 13 00</code>) and a wait on <code>P0[15]</code>'s end latch (<code>AD 0F 08</code>).</li>
+    <li>From then on the door's own <code>0x2A0</code> arm answers the push.</li>
+  </ol>
+  <p>The port routes those ops onto the object's prop words, as the prop runner and the spawned-record slice do (<code>World::cross_context_object_prop</code>). Running them on the talker's context instead has three effects:</p>
+  <ul class="bullets">
+    <li>The cursor test reads the monk's idle clip instead of the door's.</li>
+    <li>Off frame 0, it ends the talk at its <code>21</code> with <code>0x2A0</code> still clear, so every push replays his lines.</li>
+    <li>On frame 0, the channel poke <code>B1 13 00</code> clears the door's collision but the swing does not reach it, so the player walks through a closed door.</li>
+  </ul>
+  <p><code>retock</code>'s dresser talk (<code>P1[46]</code>, <code>CC 0D 8C 18 00</code>) and <code>ropeway</code>'s paper (<code>P1[21]</code>, <code>CC 07 8C 18 00</code>) drive their objects the same way.</p>
+  <p class="provenance">Disc-gated: <code>crates/engine-scene-host/tests/bylon_west_voz_monk_disc.rs</code>.</p>
+</section>
+
+<section class="doc-section" id="talks" data-doc="-">
+  <h2>Text and conversations</h2>
+  <p>A conversation is not a separate mode. It is one engaged script that shows text, walks actors and waits, under the same rules. The conversation itself is described on <a href="script-vm-dialogue.html">field dialogue</a>.</p>
+  <h3 id="text-is-part-of-the-same-runner">The shared dialog box</h3>
+  <p>Any context can show text, not only a cutscene. When the next byte is a text segment, the loop stops and the context parks on the one shared dialog box (<code>+0x9C = 2</code>) until it closes.</p>
+  <p>The box has one owner at a time:</p>
+  <ul class="bullets">
+    <li>A context that reaches text while the box is taken sits at <code>+0x9C = 1</code>. It claims the box only once the state word <code>0x801F2734</code> reads free (<code>1</code> / <code>4</code> / <code>7</code>, <code>0x80039F9C..0x80039FD8</code>).</li>
+    <li>Every context that is not on text keeps its slice. The runner tests the context's own <code>+0x9C</code>, not the box.</li>
+  </ul>
+  <p>A record spawned by op <code>0x44</code> in free roam shows its lines and runs on past them: <code>town01</code> <code>P2[25]</code>, the FMV hand-off to <code>town0b</code>; <code>town0e</code> <code>P2[5]</code>, the ending's hop to <code>edteien</code>.</p>
+
+  <h3 id="a-conversation-is-the-same-runner">Conversations</h3>
+  <p>A cross-context op inside a conversation resolves its target byte like any other (<code>FUN_8003C83C</code>):</p>
+  <ul class="bullets">
+    <li><code>A3 F8 x z</code> seats the <strong>player</strong>;</li>
+    <li><code>CD F8 ..</code> tests the player's box;</li>
+    <li><code>CC &lt;id&gt; 51 ..</code> walks the placement <code>&lt;id&gt;</code> names, not the talker.</li>
+  </ul>
+  <p>A <code>4A</code> wait parks the talk wherever it occurs, including before its first box.</p>
+  <p><code>town0b</code>'s path out after the mist uses all of these:</p>
+  <ul class="bullets">
+    <li><code>P1[37]</code>'s night-before talk ends <code>A3 F8 20 63</code> then <code>21</code>. That seats Vahn on the walled-in <code>P2[8]</code> tile <code>(32, 99)</code>, so the crossing fires once the talk releases him (the village gathering, which raises <code>0x231</code>).</li>
+    <li>The elder's <code>P1[55]</code> opens every talk with <code>CD F8 1E 5B 21 5C</code>, and only from inside <code>[30..33, 91..92]</code> does its <code>0x231</code> arm run. It waits eight frames, then sets <code>0x141</code> and changes to <code>map01</code>.</li>
+    <li>The south gate stays drawn shut (<code>P1[0]</code>'s <code>4C 71</code> rectangles while <code>0x147</code> is set and <code>0x141</code> clear).</li>
+  </ul>
+
+  <h3 id="a-mid-talk-glide-parks-the-record">Walks during a talk</h3>
+  <p>A mid-talk glide on the talker itself (<code>37</code> / <code>41</code> / <code>47</code> with no target byte) parks the record (<code>+0x10 |= 0x400</code>) until the walk kernel's terminal frame clears the bit (<code>FUN_8003774C</code>).</p>
+  <p>The engine's talk runner plays no walk leg for the talker and takes the step as done. Otherwise the bit stays up and the dispatcher's halted-target early-out ends the talk at the next cross-context op (Xain's second stage, <code>41 07 C1</code> then <code>AC 0C 08</code>).</p>
+  <p>A spawned placement starts disengaged. The spawn pre-run clears <code>0x100</code> before it runs the <code>0x24</code>/<code>0x25</code> spawn section (<code>FUN_801D3F24</code>), and the talk body after that section's <code>0x21</code> waits for a touch.</p>
+  <p>The Rim Elm bee beat (<code>town0c</code> / <code>town0b</code> <code>P1[21]</code>) shows the effect of the boundary. Its body ends <code>50 00</code> (the scripted-loss latch), <code>3E FF 03</code>, <code>21</code>, then jumps back to its flag dispatch. The <code>21</code> ends the interaction in the fight's own frame, so the fight does not fire again until the player touches Nene again.</p>
+</section>
+
+<section class="doc-section" id="port-runners" data-doc="-">
+  <h2>Runners in the port</h2>
+  <p>The port has several runners, and each routes those ops case by case. An op that a runner does not route acts on that runner's current context:</p>
+  <table class="data-table stack">
+    <thead><tr><th>Runner</th><th>Stands on</th><th>Routes onto the named actor</th></tr></thead>
+    <tbody>
+      <tr><td>System script (<code>World::step_field</code>)</td><td>the <code>0xFB</code> context</td><td>seats, class bits, box tests, facings, and every actor-word op (<code>step_on_resolved_channel</code>)</td></tr>
+      <tr><td>Placement pre-run</td><td>the placement's own channel</td><td>every extended op with a resolved channel</td></tr>
+      <tr><td>Object-bind pre-run</td><td>the object's own channel</td><td>nothing</td></tr>
+      <tr><td>Talk (<code>World::step_inline_dialogue</code>)</td><td>a stand-in for the talker</td><td>the listed actor ops, object words, player legs, the talker's own actor words</td></tr>
+      <tr><td>Prop runner</td><td>a stand-in for the object</td><td>NPC actor words, object prop words, player legs</td></tr>
+      <tr><td>Spawned record / interaction</td><td>the record's own context</td><td>every extended op with a resolved channel</td></tr>
+    </tbody>
+  </table>
+  <p>The <em>actor-word ops</em> are the clip <code>22</code>, the clip-control word <code>2B</code> / <code>2C</code> / <code>2D</code>, the morph arm <code>4B</code>, the ambient-tree install <code>34 3x</code> and the resolved-actor <code>4C</code> sub-ops (<a href="script-vm-menuctrl.html#resolved-actor">the op <code>0x4C</code> table</a>).</p>
+  <p>A player-aimed op that no runner models reaches the player through <code>field_step_routed</code> or the VM's <code>player_cflag</code> hook:</p>
+  <ul class="bullets cols-2">
+    <li>the scale <code>CC F8 40</code>;</li>
+    <li>the height and tilt words;</li>
+    <li>the look turn;</li>
+    <li>the clip rate <code>CC F8 41</code>;</li>
+    <li>the party-bank and height-law bits;</li>
+    <li>the shadow-drop bit <code>B1 F8 15</code>;</li>
+    <li>the ambient install <code>B4 F8 3x</code>.</li>
+  </ul>
+
+  <h3 id="the-routing-census">Routing census</h3>
+  <p>The disc-wide routing census (<code>crates/engine-scene-host/tests/field_route_census_disc.rs</code>) does the following and lists each op a runner stepped on its fall-through context:</p>
+  <ul class="bullets">
+    <li>it enters every field scene under a cold bank and a late milestone (or all thirty-six flag states);</li>
+    <li>it lets the system script and spawned records run;</li>
+    <li>it talks every talker to the end of its talk and touches every prop.</li>
+  </ul>
+  <details class="disclosure">
+    <summary>The routes that the census found missing, scene by scene</summary>
+    <div class="disclosure-body">
+  <p>The routes it found missing are covered by tests in <code>crates/engine-scene-host/tests/field_context_routing_disc.rs</code>:</p>
+  <dl class="kv stack terms">
+    <dt>A system script re-staging objects</dt><dd><code>koin1</code> <code>P1[0]</code> re-stages six objects with <code>CC 02..07 50 &lt;model&gt;</code>, the stage's light rig over the hall (models <code>98..103</code>, none of them the mesh its object's <code>.MAP</code> draw carries). If the op ran on the system context, the objects would keep their <code>.MAP</code> meshes and the stage would be dark.</dd>
+    <dt>A system script installing ambient trees</dt><dd><code>town0e</code> <code>P1[0]</code> installs an ambient tree on each of four villagers (<code>B4 07 30 01</code> behind <code>CC 07 8C 05 00</code>). On the system context the trees would appear at that context's position.</dd>
+    <dt>The player's shadow-suppress bit</dt><dd><code>juui2</code>'s entry, <code>tunnelc</code>'s and the opening records of <code>opdeene</code>, <code>town01</code> and <code>cave01</code> raise or drop it (<code>B1</code> / <code>B2 F8 15</code>, read by the shadow gate <code>0x8001BE20..0x8001BE48</code>). Stepped on the issuing context, a collapsed player would keep its shadow. The field initializer allocates a fresh player on a load (<code>FUN_801D6704</code> <code>0x801D6D68..0x801D6D7C</code>), so the bit starts clear in every scene.</dd>
+    <dt>A talk re-pointing another NPC's clip</dt><dd>A talk's <code>A2 &lt;id&gt; &lt;clip&gt;</code> re-points the named NPC's clip (<code>bubu1</code> <code>P1[22]</code> plays its helper's gestures with <code>A2 4F 09</code> / <code>A2 4F 17</code>). Run on the talk's own context, the op would only change a cursor that is not drawn.</dd>
+    <dt>A talk's own look turn</dt><dd><code>bubu1</code> <code>P1[7]</code>, <code>CC 1E 45 ..</code> on its own id, turns the talker's head. Using the stand-in's party-bank bit would turn the player's head.</dd>
+    <dt>A talk's compass walk on the player</dt><dd><code>C1 F8 02 82</code> (<code>bubu1</code> <code>P1[7]</code> and <code>doman</code> <code>P1[15]</code>) glides the player and parks the talk until it lands.</dd>
+    <dt>A talk moving objects</dt><dd><code>suimon</code>'s Water Gate talk (<code>P1[4]</code>) plays the gate's clip with <code>A2 00 02</code> and moves the sluice objects with <code>CC 05..09 42 ..</code>.</dd>
+    <dt>A talk setting the player's clip rate</dt><dd><code>bylon</code> <code>P1[47]</code>'s talk does it with <code>CC F8 41 ..</code>.</dd>
+    <dt>A talk seating an object</dt><dd><code>town0b</code> <code>P1[36]</code>'s talk seats object 8 with <code>CC 08 51 1C ..</code>, as the system script seats an object.</dd>
+    <dt>A talk's clip-control writes on a placement</dt><dd>A talk's <code>AB</code> / <code>AC &lt;id&gt; &lt;bit&gt;</code> on a placement writes that placement's clip-control word, which its clip tick reads every frame, as well as the cursor the talk times its waits on (<code>balden</code> <code>P1[4]</code>, <code>AB 1C 01</code>). With the talker's own id it writes the talker's bridged word, and a seat op with its own id (<code>balden</code> <code>P1[61]</code>, <code>A3 54 61 0F</code>) seats the talker.</dd>
+    <dt>Player class bits</dt><dd>The player-aimed <code>B1 F8 0D</code> (the slow-fall class <code>0x2000</code>, which halves the floor glide; <code>town01</code> <code>P2[3]</code>) and <code>B1 F8 13</code> (the movement lock; <code>conc</code> <code>P1[9]</code> and <code>suimon</code> <code>P1[4]</code>, ahead of a fade and a scene change) land on the player's flag word.</dd>
+    <dt>A talk's own clip rate</dt><dd><code>4C 41</code>, <code>CC &lt;own id&gt; 41</code> (<code>doman</code> <code>P1[15]</code>, <code>koin3</code> <code>P1[25]</code>, <code>ropeway2</code> <code>P1[33]</code>) reaches the talker's channel, whose <code>+0x6A</code> its clip tick reads.</dd>
+  </dl>
+  <p>The only site of this kind that the census still lists is a talk's own <code>31 16</code> / <code>32 16</code> (<code>+0x10 &amp; 0x400000</code>), a bit that nothing in the port reads.</p>
+    </div>
+  </details>
+  <h3 id="port-entry-points">Entry points</h3>
+  <p>The port's entry points for this section:</p>
+  <dl class="kv stack terms">
+    <dt><code>World::step_field_frame_slice</code></dt><dd>The system-script gate (<code>FieldVmState::system_pass_open</code>).</dd>
+    <dt><code>World::field_scripts_held_for_battle</code></dt><dd>The hold while a battle is committed.</dd>
+    <dt><code>CutsceneTimeline::interaction_slot</code></dt><dd>A boss-stager touch resumes the placement's own context and ends at its <code>0x21</code>. It is the same dialog state-machine context, so it takes the state-1 face-the-player snap and holds that pose until the <code>0x21</code> teardown (<code>World::interaction_timeline_holds_talk_facing</code>).</dd>
+    <dt><code>World::drive_script_dialog</code> and <code>World::script_dialog_panel</code></dt><dd>One box for the timeline and the helper contexts.</dd>
+    <dt><code>World::pre_run_field_channel_prologues</code></dt><dd>The only slice in which the engine runs a placement channel's own script.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="engagement-case-notes" data-doc="-">
+  <h2>Case notes</h2>
+  <p>Scenes that depend on one of the rules above, grouped by rule.</p>
+  <details class="disclosure">
+    <summary>The interaction cursor</summary>
+    <div class="disclosure-body">
+      <span id="case-cursor"></span>
+  <ul class="bullets">
+    <li>A minigame door's first text line is the refusal that the failed coin check jumps to. A talk that starts at the record's first opcode goes straight to &ldquo;no tokens&rdquo;.</li>
+    <li>Drake Castle's Platinum Card pickup ends on a silent loop after the grant, as a chest ends on its &ldquo;empty&rdquo; loop. Restarting each talk at the entry would grant the card again. A flag test in a pickup spot also jumps over a terminator, so a scan that stops at the first <code>0x21</code> byte misses the flag, the item and the sound cue.</li>
+    <li>Tetsu's sparring match returns past the terminator of the talk that started it, because the same cursor is used for the return from battle.</li>
+  </ul>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Engagement</summary>
+    <div class="disclosure-body">
+      <span id="case-engagement"></span>
+  <ul class="bullets">
+    <li>One boss's record sets up its fight and stops. After the battle the scene's system script tests a flag and engages him, and his record resumes at the scene that follows the fight.</li>
+    <li>In one town, once a wall is opened, the system script freezes two gate leaves on the first frame of their clips and moves the stone block left by the opening. The writes go to the objects' actors, whose animation and drawing read them on the next frame.</li>
+    <li>A sleeper whose talk raises a counter and engages a spirit says nothing himself. The spirit speaks, one block of text per engagement.</li>
+    <li>Noa's &ldquo;take me with you&rdquo; on Mt. Rikuroa relies on a partition-2 record ending at its first executed <code>0x21</code>. The Yes answer plays the join and stops. The No answer's text and second question come after that byte and are reached only by the picker's jump.</li>
+  </ul>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Instructions that target another actor</summary>
+    <div class="disclosure-body">
+      <span id="case-targets"></span>
+  <ul class="bullets">
+    <li>An inn that plays a dream sends the party to the scene <code>dream</code>, which returns it through a scene change whose arrival tile is off the map. The destination's entry script reads the inn's return flag and runs <code>A3 F8 &lt;x&gt; &lt;z&gt;</code>, which places the player on the inn bed (Ratayu's is <code>A3 F8 F4 8B</code>). See <a href="#seating-the-player-from-an-entry-script">placing the player from an entry script</a>.</li>
+    <li>In Conkram's past plaza (<code>conc2</code>) the light shaft over the clam's pedestal walks a step as it spawns, and the entry script moves it, with the clam, off the map outside the award ceremony. The system script's exemption from the halt test allows this. Without it the shaft stays in place over an empty pedestal.</li>
+    <li>Biron's West Voz door passes its touch to the monk beside it. Once Maya has given her word, his talk tests the door, swings it open and sets the flag that the door answers by itself from then on. The talk therefore has to read the door's clip cursor and not the monk's (<a href="#a-placed-object-is-a-target-like-any-other">placed objects</a>).</li>
+    <li>A talk reaches another actor through these instructions, and the port's conversation runner redirects each of them:<ul class="bullets"><li>the walk <code>C7 &lt;id&gt;</code>,</li><li>the placement <code>A3 &lt;id&gt; x z</code>,</li><li>the flag writes <code>B1</code> / <code>B2 &lt;id&gt; &lt;bit&gt;</code> (bit 8 engages the target),</li><li>the reads <code>CC &lt;id&gt; A0</code> / <code>A1</code></li><li><code>CB &lt;id&gt;</code> starts the target's morph lanes and <code>AB</code> / <code>AC</code> / <code>AD &lt;id&gt;</code> access its envelope word, so a talk that waits on another actor's morph waits on that actor's envelope (<a href="field-ambient-fx.html#a-record-that-drives-its-own-objects-morph">field ambient effects</a>).</li><li>For a placed object, <code>AB</code> / <code>AC</code> / <code>AD &lt;id&gt;</code> and the cursor test <code>CC &lt;id&gt; 8C</code> access the door or prop.</li><li>A talker that names its own id keeps its own context.</li></ul></li>
+    <li>&ldquo;Noa turns to Vahn&rdquo; is <code>CC &lt;noa&gt; 85 &lt;budget&gt; F8</code>.</li>
+  </ul>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="script-vm.html">Field / event VM (overview)</a>
+    <a href="script-vm-internals.html">Script scheduling</a>
+    <a href="script-vm-records.html">Script records and contexts</a>
+    <a href="script-vm-decoding.html">Decoder and dump notes</a>
+    <a href="script-vm-opcodes.html">Opcode reference</a>
+    <a href="script-vm-menuctrl.html">Op 0x4C dispatchers</a>
+    <a href="script-vm-flag-bank.html">Story-flag bank</a>
+    <a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a>
+    <a href="motion-vm.html">Motion VMs</a>
+    <a href="move-vm.html">Move-table VM</a>
+    <a href="field-locomotion.html">Field locomotion</a>
+    <a href="audio-internals.html#swap-handshake">Audio</a>
+    <a href="cutscene.html">Cutscenes</a>
+    <a href="../formats/mes.html">MES dialog</a>
+    <a href="../reference/re-do-not-re-walk.html">Do-not-re-walk</a>
+  </div>
+</section>

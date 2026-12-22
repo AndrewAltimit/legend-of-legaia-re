@@ -248,11 +248,14 @@
     <li><a href="script-vm.html">Field / event VM</a><p>The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</p>
       <ul>
         <li><a href="script-vm-dialogue.html">Dialogue</a> <span class="subject-kind">In depth</span> How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</li>
-        <li><a href="script-vm-internals.html">Scheduling and contexts</a> <span class="subject-kind">In depth</span> The context record, every opcode with its byte width, the sub-op tables, scene examples and notes on reading the dump.</li>
+        <li><a href="script-vm-internals.html">Scheduling</a> <span class="subject-kind">In depth</span> When each script runs and for how long: four frames step by step, waits, the order of the walk, scene load, and how one instruction is decoded.</li>
+        <li><a href="script-vm-engagement.html">Engagement and targets</a> <span class="subject-kind">In depth</span> What starts and stops a script, and how an instruction acts on another actor, a door or the player.</li>
         <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> The persistent story-flag bank: its set, clear and test opcodes, the routines that write flags, and scenes that change on them.</li>
         <li><a href="script-vm-opcodes.html">Opcodes 0x21-0x42</a> <span class="subject-kind">Reference</span> Every opcode group in order, with operand bytes, sub-ops, branch encodings and notes on each handler.</li>
         <li><a href="script-vm-opcodes-2.html">Opcodes 0x43-0x4F</a> <span class="subject-kind">Reference</span> The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</li>
         <li><a href="script-vm-menuctrl.html">Opcode 0x4C in full</a> <span class="subject-kind">Reference</span> An opcode with sixteen sub-dispatchers for unrelated jobs, including walls, the camera, party healing, floor motion and escape timers.</li>
+        <li><a href="script-vm-records.html">Records and contexts</a> <span class="subject-kind">Reference</span> How scripts are stored on the disc, the record headers, and every field of the context record.</li>
+        <li><a href="script-vm-decoding.html">Decoder and dump notes</a> <span class="subject-kind">Reference</span> Instruction widths, sub-op tables, BGM ids, movie triggers, and the ways the decompiled code misleads.</li>
         <li><a href="script-vm-overlay-0897.html">Support functions</a> <span class="subject-kind">Reference</span> The field overlay routines catalogued with the VM: the op 0x49 subsystem actor, the actor-band command loops, roster panels and the passive-ability indicator.</li>
       </ul>
     </li>

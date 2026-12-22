@@ -10,7 +10,7 @@ per frame, dispatching each node through `jalr node[+0x0C]`. Field actors land
 on `FUN_8003BC08`, which routes by the node's flag word `+0x10`: bit `0x100`
 runs the field-VM slice (`FUN_80039B7C`), bit `0x400` the walk kernel
 (`FUN_8003774C`), a non-zero `+0x80` the motion VM (`FUN_80038158`), and
-`+0x5C > 0` / bit `0x1000` the move-table VM.
+`+0x5C > 0` / bit `0x1000` the animation clip driver (`FUN_800204F8`).
 
 A "frame" here is a **game frame**, not a vsync. The walk runs once per pass of
 the frame loop, and a pass spans the adaptive frame step `DAT_1F800393` vsyncs
@@ -305,13 +305,14 @@ contexts), and
 `World::pre_run_field_channel_prologues`, the only slice in which the engine
 runs a placement channel's own script.
 
-No field-VM op engages a placement. The writers of `+0x10 |= 0x100` are the
+The writers of `+0x10 |= 0x100` are op `0x31` with bit 8 (`0x801DED9C..0x801DEDD4`,
+normally cross-context as `B1 <id> 08`; it stores the bit and also makes the
+`+0x26 -> +0x5A` copy), the
 touch post `FUN_801D5B5C`, the record spawner `FUN_8003BDE0`
 (`0x8003C0A4`, a new partition-2 context) and the system SM `FUN_801DA51C`
 (`0x801DA7B8`); the placement install `FUN_8003A1E4` raises `0x01020000`
-(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down, and op `0x31` with bit 8
-is the `+0x26 -> +0x5A` copy, not a set. A cross-context op runs on the
-caller's slice against the target's context. So a cutscene that pokes, walks
+(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down. Any other cross-context op
+runs on the caller's slice against the target's context. So a cutscene that pokes, walks
 or places a townsperson never runs that townsperson's talk body: `dolk2`'s
 Noa (`P1[2]`) would set `0x2FE`, and the `town01` opening's `P1[10]` /
 `P1[11]` `0x20A` / `0x23D`, if it did.

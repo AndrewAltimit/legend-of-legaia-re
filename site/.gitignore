@@ -232,13 +232,16 @@
 /subsystems/run-rules.html
 /subsystems/save-screen-internals.html
 /subsystems/save-screen.html
+/subsystems/script-vm-decoding.html
 /subsystems/script-vm-dialogue.html
+/subsystems/script-vm-engagement.html
 /subsystems/script-vm-flag-bank.html
 /subsystems/script-vm-internals.html
 /subsystems/script-vm-menuctrl.html
 /subsystems/script-vm-opcodes-2.html
 /subsystems/script-vm-opcodes.html
 /subsystems/script-vm-overlay-0897.html
+/subsystems/script-vm-records.html
 /subsystems/script-vm.html
 /subsystems/shading.html
 /subsystems/shop.html

@@ -99,7 +99,7 @@
     <dt>Encoding</dt>
     <dd>The instruction&rsquo;s bytes in stream order, opcode first: <code>23 x z</code> is three bytes. A <code>lo hi</code> pair is a little-endian halfword (<code>lo + hi * 0x100</code>). A typed operand such as <code>d:u16</code>, <code>v:s16</code> or <code>idx:i16</code> is an unsigned or signed halfword; the signed ones are read through the unaligned signed-16 reader <code>FUN_8003CE9C</code>. The widths given are for the plain encoding.</dd>
     <dt>Cross-context form</dt>
-    <dd>An opcode byte with bit <code>0x80</code> set acts on another actor. One extra byte follows the opcode and names the target; the operands come after it, so the instruction is one byte longer. <code>A2</code> is op <code>0x22</code> in this form, <code>B1</code> is <code>0x31</code>, <code>C7</code> is <code>0x47</code>. Target <code>F8</code> is the player and <code>FB</code> is the scene&rsquo;s system script; any other value is a script id. The page also calls this the <em>extended</em> form. The lookup and its refusals are on <a href="script-vm-internals.html">the internals page</a>.</dd>
+    <dd>An opcode byte with bit <code>0x80</code> set acts on another actor. One extra byte follows the opcode and names the target; the operands come after it, so the instruction is one byte longer. <code>A2</code> is op <code>0x22</code> in this form, <code>B1</code> is <code>0x31</code>, <code>C7</code> is <code>0x47</code>. Target <code>F8</code> is the player and <code>FB</code> is the scene&rsquo;s system script; any other value is a script id. The page also calls this the <em>extended</em> form. The lookup and its refusals are on <a href="script-vm-internals.html#top-level-dispatch">the scheduling page</a>.</dd>
     <dt>PC, entry PC, PC delta</dt>
     <dd>The PC is a byte offset into the script. Every arm leaves through a shared epilogue after adding its own width to the PC register <code>s8</code>, usually in a branch-delay slot; &ldquo;PC += 3&rdquo; and &ldquo;exits with <code>addiu s8,s8,3</code>&rdquo; are that width. Register <code>s4</code> keeps the PC the call was entered with.</dd>
     <dt>Halts at PC, waits, spins</dt>
@@ -109,7 +109,7 @@
     <dt>Sub-op</dt>
     <dd>The case an operand selects inside such an opcode. Depending on the opcode the selector is a whole operand byte (<code>0x43</code>, <code>0x49</code>, <code>0x4E</code>), a nibble of one (<code>0x34</code>, <code>0x4C</code>) or a bit field (<code>0x45</code>, <code>0x36</code>). &ldquo;Sub-1&rdquo; is sub-op 1.</dd>
     <dt>Context, <code>ctx[+0x10]</code></dt>
-    <dd>The per-script state record the instruction runs on, and a field of it at that byte offset. The fields are listed under <a href="script-vm-internals.html#context-struct">the context struct</a>. Two pointers recur: <code>_DAT_8007C364</code> is the player&rsquo;s context, which many arms compare against to pick a player path, and <code>_DAT_801C6EA4</code> is the current scene record.</dd>
+    <dd>The per-script state record the instruction runs on, and a field of it at that byte offset. The fields are listed under <a href="script-vm-records.html#context-struct">the context struct</a>. Two pointers recur: <code>_DAT_8007C364</code> is the player&rsquo;s context, which many arms compare against to pick a player path, and <code>_DAT_801C6EA4</code> is the current scene record.</dd>
     <dt>Halt bit</dt>
     <dd>Bit <code>0x400</code> of the context flag word <code>+0x10</code>. An actor carrying it is in the middle of a walk, turn or jump, and cross-context instructions aimed at it wait.</dd>
     <dt><code>P1[7]</code>, <code>+0x93</code></dt>
@@ -268,7 +268,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
       </div>
       <ul class="bullets">
         <li><strong><code>0x33</code>&rsquo;s wait</strong> is at <code>0x801DEE2C..0x801DEE54</code>: <code>s8 += 2</code>, a <code>beq</code> on a zero mask takes the advance, and a set bit restores the entry PC <code>s4</code>.</li>
-        <li><code>0x31</code> with bit 8 does not set a bit. It copies <code>ctx[+0x26]</code> to <code>ctx[+0x5A]</code> and returns immediately.</li>
+        <li><strong><code>0x31</code> with bit 8</strong> sets the bit like any other (<code>0x801DEDB0</code>), which <a href="script-vm-engagement.html">engages</a> the target&rsquo;s script. It then also copies <code>ctx[+0x26]</code> to <code>ctx[+0x5A]</code> (<code>0x801DEDCC..0x801DEDD4</code>).</li>
         <li><strong><code>0x32</code> with bit <code>0x400</code></strong> (clearing the halt bit) is the only opcode that bypasses the halt check the dispatcher&rsquo;s prelude applies to cross-context instructions. It is how a script un-halts an actor that is halted.</li>
       </ul>
     </div>
@@ -447,7 +447,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
   </div>
   <p>Notes on the rows that need more than a cell:</p>
   <ul class="bullets">
-    <li><strong>Sub-1, start.</strong> The op only stores the id. Turning a BGM id into a PROT entry is asynchronous, in <code>FUN_800243F0</code>; see the <a href="script-vm-internals.html#bgm-table">BGM lookup table</a>.</li>
+    <li><strong>Sub-1, start.</strong> The op only stores the id. Turning a BGM id into a PROT entry is asynchronous, in <code>FUN_800243F0</code>; see the <a href="script-vm-decoding.html#bgm-table">BGM lookup table</a>.</li>
     <li>Sub-4, replay, is not a mid-phrase resume. The track plays again from its first event. See <a href="audio.html#the-control-words-stop-pause-replay">the control words</a> on the audio page.</li>
     <li>Sub-5 is not a volume set. The operand is a deadline. The volume the arm applies is a <em>side effect</em> of the libsnd wrapper it tail-calls. The tick half, <code>FUN_800267FC</code>, runs from the frame-begin driver.</li>
     <li><strong>Sub-6.</strong> Sound-flag bit 2 makes the field initialiser <code>FUN_801D6704</code> skip its BGM level ramp and its key-off of voices <code>0x10..0x17</code>. The init clears the bit.</li>
