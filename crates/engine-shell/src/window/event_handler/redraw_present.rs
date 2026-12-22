@@ -2354,6 +2354,13 @@ impl PlayWindowApp {
                 }
             }
         }
+        // With the ring stood on the state's own at the gate
+        // (`LEGAIA_DIAG_FILM_CUE_RING`), what the gate tick itself drained is
+        // the replay's lead-in: retail had played it before the state, and a
+        // cue the state still held comes due on the next tick.
+        if rec.start == Some(tick) && std::env::var_os("LEGAIA_DIAG_FILM_CUE_RING").is_some() {
+            due.clear();
+        }
         for (id, kind) in &due {
             let _ = writeln!(
                 rec.sfx,

@@ -331,6 +331,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "cast-sequence oracle: stands the initiative keys +0x16C a --physical film's state held on the seats at the capture's gate; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FILM_CUE_RING",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the sound cue ring a --physical film's state held on the host's ring at the capture's gate; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FILM_MONSTERS",
         "additive": False,
         "note": "cast-sequence oracle: stands the element and stolen item a --physical film's state held on each monster seat at the capture's gate; draws nothing itself",

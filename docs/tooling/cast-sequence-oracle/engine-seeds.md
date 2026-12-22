@@ -192,6 +192,10 @@ The Done band's re-pick (`FUN_801DABA4`, state `0x50`) takes the highest initiat
 
 Two values a fight changes are not in a fresh one. Rogue's Element Change rewrites the element of his record copy (`0x801C9348[m] + 0x1D`), which sets the affinity of every hit on him: `96` percent for Noa in `battle_rugi_party_noa_1243_vs_168_m168`. A thief's loot sits in the stolen band at `0x801C8FE0`, and his death returns it with a caption that covers the bottom of the frame (`battle_geremi_party_gala_2143_vs_107_67_m107`). The driver reads both off the state (`LEGAIA_DIAG_FILM_MONSTERS`).
 
+### The cue ring at the gate
+
+A state can be saved between a sound cue's push and its drain. Retail then plays the cue on the film's first vsync, while the replay reached the gate on its own clock and has either played it already (`battle_map02_lip_kid_strike`, cue `0x0F`) or still holds one retail had drained (`battle_map03_scale_lizard_strike`, cue `0x13`). The driver reads the four ids `0x8007B6D8` and countdowns `0x8007C338` off the state (`LEGAIA_DIAG_FILM_CUE_RING`, `World::seat_sfx_ring`) and writes all four slots, the empty ones included.
+
 ### Seats the lead-in felled
 
 The replay fights its own round before the gate and can bring a seat there at zero HP that the state holds alive. The gate stands it up on the state's HP and MP (`bar_seeds::revive_felled_seats`). A monster also leaves its defeat fade and comes back up from the floor the fade sank it under (`World::stand_felled_monster`), as the second monster of `battle_taiku_approach_m112_06` does.

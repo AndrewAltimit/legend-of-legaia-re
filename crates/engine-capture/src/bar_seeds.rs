@@ -121,6 +121,24 @@ pub fn seat_state_keys(world: &mut legaia_engine_core::world::World, keys: [u16;
     }
 }
 
+/// Parse the sound cue ring's four `<id>:<countdown>` slots
+/// (`LEGAIA_DIAG_FILM_CUE_RING`), which a film's gate stands on the ring
+/// (`World::seat_sfx_ring`). A state can be saved between a cue's push and its
+/// drain, which the replay reached on its own clock: retail then plays the cue
+/// on the film's first vsync where the replay had played it already
+/// (`battle_map02_lip_kid_strike`), or the replay still holds one retail had
+/// played (`battle_map03_scale_lizard_strike`). A harness seat.
+pub fn parse_cue_ring(v: &str) -> Option<[(i16, i16); 4]> {
+    let slots: Vec<(i16, i16)> = v
+        .split(',')
+        .map_while(|s| {
+            let (id, wait) = s.trim().split_once(':')?;
+            Some((id.parse().ok()?, wait.parse().ok()?))
+        })
+        .collect();
+    slots.try_into().ok()
+}
+
 /// Stand each seeded seat's ailments back on the capture's status word, with
 /// no cure announced: the replay reached its gate through a fight of its own,
 /// and a hit that landed on the way strips what the capture still holds (the

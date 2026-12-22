@@ -1138,6 +1138,21 @@ def state_turn_keys(out: Path) -> str | None:
     return ",".join(keys)
 
 
+def state_cue_ring(out: Path) -> str | None:
+    """The sound cue ring's four ids `0x8007B6D8` and countdowns `0x8007C338` in
+    the state's own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_CUE_RING`. A
+    harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ids = 0x8007B6D8 - RAM_BASE
+    slots = []
+    for i in range(4):
+        cue = int.from_bytes(ram[ids + 2 * i:ids + 2 * i + 2], "little", signed=True)
+        slots.append(f"{cue}:{ram_u32(ram, 0x8007C338 + 4 * i) & 0x7FFF}")
+    return ",".join(slots)
+
+
 def state_monsters(out: Path) -> str | None:
     """Per monster seat, the element of the record copy the battle loader made
     for it (`0x801C9348[m] + 0x1D`, which Rogue's Element Change rewrites) and
@@ -2558,6 +2573,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TURN_KEYS"] = k
     if a.physical and (m := state_monsters(out)) is not None:
         env["LEGAIA_DIAG_FILM_MONSTERS"] = m
+    if a.physical and (q := state_cue_ring(out)) is not None:
+        env["LEGAIA_DIAG_FILM_CUE_RING"] = q
     if a.physical and (m := state_make_way(out)) is not None:
         env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
     if a.physical and (t := state_tint_blends(out, dim=True)) is not None:

@@ -407,7 +407,6 @@ impl World {
             }
         }
         let mut kept = self.retire_action_fx_parts_past(&wanted);
-        let mut seated = false;
         for seed in seeds {
             let k = kept.entry(seed.tag).or_insert(0);
             if *k > 0 {
@@ -420,7 +419,7 @@ impl World {
                     .find(|&&(k, _)| k == o)
                     .map_or(0, |&(_, v)| v)
             };
-            seated |= self.spawn_battle_record_posed(
+            self.spawn_battle_record_posed(
                 seed.tag,
                 [word(0x14) as i16, word(0x16) as i16, word(0x18) as i16],
                 [word(0x24) as i16, word(0x26) as i16, word(0x28) as i16],
@@ -428,12 +427,14 @@ impl World {
             );
         }
         // The seater runs a new part's program before it returns; the seed's
-        // words go over that. A hit's trigger runs its burst there, whose
-        // children the RAM already holds, so the count is taken again.
-        if seated {
-            self.seat_run_battle_fx();
-            self.retire_action_fx_parts_past(&wanted);
-        }
+        // words go over that. The replay's own part can be one its tick has
+        // seated and not run yet (`battle_jagaroom_approach_m137_060608`'s
+        // two footfall rings), which would run its program from the top over
+        // the seed's words, so the run is not kept to the parts spawned here.
+        // A hit's trigger runs its burst there, whose children the RAM
+        // already holds, so the count is taken again.
+        self.seat_run_battle_fx();
+        self.retire_action_fx_parts_past(&wanted);
         self.install_action_fx_part_snapshot(seeds);
         // The gate opens ahead of its own pass's part tick, and the RAM's
         // parts have had theirs: the pass is spent.

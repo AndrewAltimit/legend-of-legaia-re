@@ -772,6 +772,17 @@ impl World {
         ops
     }
 
+    /// Stand the cue ring's four slots (`0x8007B6D8` ids, `0x8007C338`
+    /// countdowns) on a capture's, over whatever the frame has queued. A
+    /// harness seat.
+    pub fn seat_sfx_ring(&mut self, ring: [(i16, i16); 4]) {
+        self.audio.sfx_ring_ops.extend(
+            (0u8..)
+                .zip(ring)
+                .map(|(slot, (id, wait))| SfxRingOp::ArmSlot(slot, id, wait)),
+        );
+    }
+
     /// Keep a copy of every op [`Self::take_sfx_ring_ops`] hands out, for a
     /// harness to read with [`Self::take_sfx_ring_tap`].
     pub fn open_sfx_ring_tap(&mut self) {

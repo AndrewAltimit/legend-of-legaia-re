@@ -300,3 +300,23 @@ fn the_states_element_and_loot_land_on_the_monster_seats() {
     assert_eq!(world.battle.steal.took[0], 2);
     assert_eq!(parse_monster_states("3:1"), []);
 }
+
+/// A film's gate writes all four cue-ring slots off the state, an empty one
+/// included, so a cue the replay still holds goes.
+#[test]
+fn the_states_cue_ring_lands_on_every_slot() {
+    use legaia_engine_system::sound_state::SfxRingOp;
+    let ring = parse_cue_ring("515:0,-1:1,-1:0,18:2").unwrap();
+    let mut world = legaia_engine_core::world::World::new();
+    world.seat_sfx_ring(ring);
+    assert_eq!(
+        world.take_sfx_ring_ops(),
+        [
+            SfxRingOp::ArmSlot(0, 515, 0),
+            SfxRingOp::ArmSlot(1, -1, 1),
+            SfxRingOp::ArmSlot(2, -1, 0),
+            SfxRingOp::ArmSlot(3, 18, 2),
+        ]
+    );
+    assert_eq!(parse_cue_ring("1:0,2:0"), None);
+}

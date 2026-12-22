@@ -308,7 +308,8 @@ impl PlayWindowApp {
     /// (`LEGAIA_DIAG_FILM_APPROACH`), the monster picker's recent-target
     /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the turn keys
     /// (`LEGAIA_DIAG_FILM_TURN_KEYS`), the monsters' elements and stolen items
-    /// (`LEGAIA_DIAG_FILM_MONSTERS`), the make-way step's countdown
+    /// (`LEGAIA_DIAG_FILM_MONSTERS`), the sound cue ring
+    /// (`LEGAIA_DIAG_FILM_CUE_RING`), the make-way step's countdown
     /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`), the flash blends still
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
@@ -323,6 +324,7 @@ impl PlayWindowApp {
                 && sc.film_target_ring.is_none()
                 && sc.film_turn_keys.is_none()
                 && sc.film_monsters.is_empty()
+                && sc.film_cue_ring.is_none()
                 && sc.film_make_way.is_none()
                 && sc.film_tint.is_empty()
         }) || !self.capture_gate_met()
@@ -340,6 +342,7 @@ impl PlayWindowApp {
         let make_way = sc.film_make_way.take();
         let keys = sc.film_turn_keys.take();
         let monsters = std::mem::take(&mut sc.film_monsters);
+        let cue_ring = sc.film_cue_ring.take();
         let tint = std::mem::take(&mut sc.film_tint);
         let world = &mut self.session.host.world;
         if !tint.is_empty() {
@@ -356,6 +359,10 @@ impl PlayWindowApp {
         if let Some(keys) = keys {
             eprintln!("film turn keys: {keys:?}");
             legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
+        if let Some(ring) = cue_ring {
+            eprintln!("film cue ring: {ring:?}");
+            world.seat_sfx_ring(ring);
         }
         if !monsters.is_empty() {
             eprintln!("film monsters: {monsters:?}");
