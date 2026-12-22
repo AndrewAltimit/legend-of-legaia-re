@@ -868,8 +868,13 @@ impl ApplicationHandler for FieldApp {
             }
             WindowEvent::RedrawRequested => {
                 let dt = self.win.advance_tick(1000);
+                let text = self.uploaded_vram.as_ref().zip(self.font_atlas.as_ref());
+                let text = text.map(|(vram, atlas)| (&self.font, atlas, vram));
+                if crate::loading::waiting(&self.win, &self.title, text) {
+                    return;
+                }
                 self.last_dt_ms = dt.as_millis().min(1000) as u32;
-                let target_frames = EngineWindow::frames_for(dt, 8);
+                let target_frames = self.win.drain_ticks(dt, 8);
                 for _ in 0..target_frames {
                     self.tick_field_frame();
                 }

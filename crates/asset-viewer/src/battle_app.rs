@@ -61,10 +61,9 @@ pub(crate) fn run_battle_scene(extracted_root: &Path, queued_action: u8) -> Resu
         tim_count,
         bundle_dirs.len()
     );
-    // Pull TMDs from the same bundle dirs the field viewer pulls from a
-    // scene; cap at the 8-slot battle actor table.
+    // The bundle's own models, cut at the 8-slot battle actor table.
     let mut tmd_paths: Vec<PathBuf> = Vec::new();
-    for dir in &bundle_dirs {
+    for dir in Bundle::Battle.tmd_dirs(extracted_root) {
         let entries = std::fs::read_dir(dir).ok();
         if let Some(entries) = entries {
             for e in entries.flatten() {
@@ -401,8 +400,13 @@ impl ApplicationHandler for BattleSceneApp {
             }
             WindowEvent::RedrawRequested => {
                 let dt = self.win.advance_tick(1000);
+                let text = self.uploaded_vram.as_ref().zip(self.font_atlas.as_ref());
+                let text = text.map(|(vram, atlas)| (&self.font, atlas, vram));
+                if crate::loading::waiting(&self.win, &self.title, text) {
+                    return;
+                }
                 self.last_dt_ms = dt.as_millis().min(1000) as u32;
-                let target_frames = EngineWindow::frames_for(dt, 8);
+                let target_frames = self.win.drain_ticks(dt, 8);
                 self.handle_edges();
                 for _ in 0..target_frames {
                     self.tick_battle_frame();

@@ -295,7 +295,10 @@ impl ApplicationHandler for WorldApp {
             } => evl.exit(),
             WindowEvent::RedrawRequested => {
                 let dt = self.win.advance_tick(1000);
-                let target_frames = EngineWindow::frames_for(dt, 8);
+                if crate::loading::waiting(&self.win, &self.title, None) {
+                    return;
+                }
+                let target_frames = self.win.drain_ticks(dt, 8);
                 for _ in 0..target_frames {
                     self.world.tick();
                 }

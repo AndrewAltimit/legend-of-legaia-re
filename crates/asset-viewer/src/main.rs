@@ -53,6 +53,7 @@ mod field_app;
 mod first_run;
 mod goto;
 mod loaders;
+mod loading;
 mod mesh_bounds;
 mod pad_keymap;
 mod scene_files;
@@ -480,6 +481,10 @@ fn main() -> std::process::ExitCode {
     // the PROT browser builds its own window and asks for it there.
     if let Some((rgba, w, h)) = window_icon_rgba() {
         legaia_engine_render::window::set_app_icon(rgba, w, h);
+    }
+    // The game's own cache: a scene the game has drawn opens without a build.
+    if let Some(dir) = legaia_app_theme::portable::pipeline_cache_dir(dirs::cache_dir()) {
+        legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
     }
     // Whether the view came from the desktop dialog: then a failure is said
     // in a dialog too, there being no terminal to print it in.

@@ -272,12 +272,6 @@ impl EngineWindow {
         count
     }
 
-    /// How many game ticks correspond to `dt` at 60 Hz, capped at `max_ticks`.
-    /// Simpler alternative to `drain_ticks` when fixed-timestep isn't needed.
-    pub fn frames_for(dt: Duration, max_ticks: u32) -> u32 {
-        ((dt.as_secs_f32() * 60.0).round() as u32).min(max_ticks)
-    }
-
     pub fn request_redraw(&self) {
         if let Some(w) = &self.window {
             w.request_redraw();

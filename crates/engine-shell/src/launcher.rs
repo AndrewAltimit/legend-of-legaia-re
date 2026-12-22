@@ -101,19 +101,9 @@ fn saves_left_in(old: &Path, new: &Path) -> Option<PathBuf> {
 }
 
 /// Where the game keeps its Vulkan pipeline cache
-/// (`legaia_engine_render::set_pipeline_cache_dir_unguarded`): the platform
-/// cache dir (`~/.cache/legaia-engine/pipeline-cache` on Linux,
-/// `%LOCALAPPDATA%\legaia-engine\pipeline-cache` on Windows,
-/// `~/Library/Caches/legaia-engine/pipeline-cache` on macOS), or
-/// `cache/pipeline-cache` in a portable program folder's data, made if
-/// missing. Its data is the driver's own, checked against the adapter and
-/// driver on load, so a stale file costs a cold start and nothing else.
+/// ([`portable::pipeline_cache_dir`]).
 pub fn pipeline_cache_dir() -> Option<PathBuf> {
-    let dir = portable::dir("cache")
-        .or_else(|| dirs::cache_dir().map(|d| d.join(APP_DIR)))?
-        .join("pipeline-cache");
-    std::fs::create_dir_all(&dir).ok()?;
-    Some(dir)
+    portable::pipeline_cache_dir(dirs::cache_dir())
 }
 
 fn env_dir(var: &str) -> Option<PathBuf> {

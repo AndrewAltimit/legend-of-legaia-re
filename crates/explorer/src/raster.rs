@@ -9,6 +9,7 @@
 //! PSX GPU does.
 
 use psx_tim::Vram;
+use rayon::prelude::*;
 
 /// A triangulated TMD ready to draw.
 pub struct Model {
@@ -397,8 +398,6 @@ pub fn render_on(
     if w == 0 || h == 0 {
         return rgba;
     }
-    let mut depth = vec![f32::INFINITY; w * h];
-
     let near = model.radius * 0.01;
 
     let project = |p: [f32; 3]| project_point(model, cam, w, h, p);
@@ -418,41 +417,40 @@ pub fn render_on(
         }
         return rgba;
     }
-    let mut frame = Frame {
-        model,
-        vram,
-        cam,
-        shading,
-        w,
-        h,
-        near,
-        screen: &screen,
-        rgba: &mut rgba,
-        depth: &mut depth,
-        backdrop,
-    };
-    let mut semi = Vec::new();
-    for tri in model.indices.as_chunks::<3>().0 {
-        if frame.draw(tri, Pass::Opaque) {
-            semi.push(*tri);
-        }
-    }
-    // Far to near by the triangle's mean view depth, as the engine's blend
-    // pass orders its prims; a stable sort keeps the mesh order on ties.
-    let key = |t: &[u32; 3]| -> f32 {
-        t.iter()
-            .map(|&k| screen.get(k as usize).map_or(0.0, |p| p[2]))
-            .sum()
-    };
-    semi.sort_by(|a, b| key(b).total_cmp(&key(a)));
-    for tri in &semi {
-        frame.draw(tri, Pass::Blend);
-    }
+    let rows = band_rows(h);
+    rgba.par_chunks_mut(rows * w * 4)
+        .enumerate()
+        .for_each(|(n, rgba)| {
+            let mut depth = vec![f32::INFINITY; rgba.len() / 4];
+            Frame {
+                model,
+                vram,
+                cam,
+                shading,
+                w,
+                h,
+                top: n * rows,
+                near,
+                screen: &screen,
+                rgba,
+                depth: &mut depth,
+                backdrop,
+            }
+            .run();
+        });
     rgba
 }
 
-/// One frame being rasterised: the inputs and the colour and depth
-/// buffers both passes write.
+/// How many rows one band of a `h`-row frame has: the frame is rasterised in
+/// full-width bands in parallel, a few to each worker, so a band the model
+/// crowds into does not hold the rest up. Each band draws every triangle that
+/// reaches it in the frame's order, so the picture does not depend on them.
+fn band_rows(h: usize) -> usize {
+    h.div_ceil(rayon::current_num_threads() * 4).max(8)
+}
+
+/// One band of a frame being rasterised: the inputs, and the band's rows of
+/// the colour and depth buffers both passes write.
 struct Frame<'a> {
     model: &'a Model,
     vram: &'a Vram,
@@ -460,6 +458,8 @@ struct Frame<'a> {
     shading: Shading,
     w: usize,
     h: usize,
+    /// The band's first row in the frame.
+    top: usize,
     near: f32,
     screen: &'a [[f32; 3]],
     rgba: &'a mut [u8],
@@ -468,6 +468,28 @@ struct Frame<'a> {
 }
 
 impl Frame<'_> {
+    /// Both passes over the band.
+    fn run(mut self) {
+        let mut semi = Vec::new();
+        for tri in self.model.indices.as_chunks::<3>().0 {
+            if self.draw(tri, Pass::Opaque) {
+                semi.push(*tri);
+            }
+        }
+        // Far to near by the triangle's mean view depth, as the engine's blend
+        // pass orders its prims; a stable sort keeps the mesh order on ties.
+        let screen = self.screen;
+        let key = |t: &[u32; 3]| -> f32 {
+            t.iter()
+                .map(|&k| screen.get(k as usize).map_or(0.0, |p| p[2]))
+                .sum()
+        };
+        semi.sort_by(|a, b| key(b).total_cmp(&key(a)));
+        for tri in &semi {
+            self.draw(tri, Pass::Blend);
+        }
+    }
+
     /// Rasterise one triangle in `pass`. Returns whether it is
     /// semi-transparent and still has pixels for the blend pass.
     fn draw(&mut self, tri: &[u32; 3], pass: Pass) -> bool {
@@ -479,6 +501,13 @@ impl Frame<'_> {
         }
         let s = [self.screen[i[0]], self.screen[i[1]], self.screen[i[2]]];
         if s.iter().any(|p| p[2] < self.near) {
+            return false;
+        }
+        // Most triangles miss the band: tell those first.
+        let end = self.top + self.depth.len() / w;
+        let lo = s.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+        let hi = s.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        if hi.ceil() < self.top as f32 || lo.floor() >= end as f32 {
             return false;
         }
         let area =
@@ -522,22 +551,12 @@ impl Frame<'_> {
             .fold(f32::MIN, f32::max)
             .ceil()
             .min(w as f32 - 1.0);
-        let min_y = s
-            .iter()
-            .map(|p| p[1])
-            .fold(f32::MAX, f32::min)
-            .floor()
-            .max(0.0) as usize;
-        let max_y = s
-            .iter()
-            .map(|p| p[1])
-            .fold(f32::MIN, f32::max)
-            .ceil()
-            .min(h as f32 - 1.0);
+        let min_y = (lo.floor().max(0.0) as usize).max(self.top);
+        let max_y = hi.ceil().min(h as f32 - 1.0);
         if max_x < 0.0 || max_y < 0.0 {
             return false;
         }
-        let (max_x, max_y) = (max_x as usize, max_y as usize);
+        let (max_x, max_y) = (max_x as usize, (max_y as usize).min(end - 1));
 
         let lit = if shading == Shading::Lit {
             lit_factor(model, i, self.cam)
@@ -564,7 +583,7 @@ impl Frame<'_> {
                     continue;
                 }
                 let z = w0 * s[0][2] + w1 * s[1][2] + w2 * s[2][2];
-                let di = y * w + x;
+                let di = (y - self.top) * w + x;
                 if z >= self.depth[di] {
                     continue;
                 }
