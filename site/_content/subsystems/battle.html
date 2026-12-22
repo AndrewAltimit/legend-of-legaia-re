@@ -1,8 +1,82 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle</div>
   <h1>Battle subsystem</h1>
-  <p class="lede">How the game runs a battle, from the encounter to the results screen. When a battle starts, the town code is paged out of RAM and the <strong>battle <a href="../reference/glossary.html#t-overlay">overlay</a></strong>, a block of code loaded from disc on demand, takes its place. The field scene stays loaded and is drawn as the battle's backdrop. This page covers the general flow. The per-field tables and the notes on individual fights are on <a href="battle-internals.html">battle internals</a>; the captures are on <a href="history-battle.html">capture notes</a>.</p>
+  <p class="lede">Battles in Legend of Legaia are turn-based. In each round the player picks a command for every party member, then all combatants act one at a time, in an order drawn from their speed. This page follows one battle from the encounter to the results screen, names the code that runs each stage, and links to the page that covers it in detail. The tables of addresses and record fields are on <a href="battle-internals.html">battle internals</a>.</p>
 </header>
+
+<section class="doc-section" id="how-it-works" data-doc="-">
+  <h2>Overview</h2>
+  <p>A battle passes through six stages. The first three run once; the prompt and the actions repeat every round.</p>
+  <figure class="diagram stage-strip">
+    <ol>
+      <li><img src="../img/docs/battle-stage-walk.jpg" width="480" height="360" loading="lazy" alt="The hero walking on the world map"><b>Encounter</b><span>A step on a dangerous tile, or a script, picks a group of monsters.</span></li>
+      <li><img src="../img/docs/battle-stage-shatter.jpg" width="480" height="360" loading="lazy" alt="The field picture breaking into flying pieces"><b>Transition</b><span>The field picture breaks apart while the battle's models and music are read from the disc.</span></li>
+      <li><img src="../img/docs/battle-stage-intro.jpg" width="480" height="360" loading="lazy" alt="A boss facing the camera under a banner with its name"><b>Introduction</b><span>The camera shows the monsters under a banner with their names.</span></li>
+      <li><img src="../img/docs/battle-stage-prompt.jpg" width="480" height="360" loading="lazy" alt="The Begin and Run prompt above the party's HP plates"><b>Commands</b><span>The player begins the round or runs, then picks a command for each member.</span></li>
+      <li><img src="../img/docs/battle-stage-action.jpg" width="480" height="360" loading="lazy" alt="Vahn hitting an Acid Slime for 79 damage"><b>Actions</b><span>Each living combatant acts in turn; faster ones tend to go first.</span></li>
+      <li><svg viewBox="0 0 160 120" role="img" aria-label="Sketch of the results window: experience, gold and an item"><rect width="160" height="120" fill="var(--bg-card)"/><rect x="18" y="26" width="124" height="68" rx="3" fill="var(--accent-soft)" stroke="var(--accent-line)" stroke-width="1.5"/><text x="80" y="50" text-anchor="middle" font-size="11" font-family="var(--font-body)" fill="var(--text-bright)">EXP</text><text x="80" y="66" text-anchor="middle" font-size="11" font-family="var(--font-body)" fill="var(--text-bright)">Gold</text><text x="80" y="82" text-anchor="middle" font-size="11" font-family="var(--font-body)" fill="var(--text-bright)">Item</text></svg><b>Results</b><span>A win pays out EXP, gold and at most one item, and the field returns.</span></li>
+    </ol>
+    <figcaption>The stages of a battle, in pictures from the port. The last card is a sketch.</figcaption>
+  </figure>
+
+  <h3 id="three-machines">The code behind the stages</h3>
+  <p>Three state machines do most of the work, and they take turns:</p>
+  <ul class="bullets">
+    <li>The <strong>scene loader</strong> reads the stage, effect and monster files off the disc.</li>
+    <li>The <strong>menu state machine</strong> takes the player's input: the Begin / Run prompt, the command ring and the target cursor.</li>
+    <li>The <a href="../reference/glossary.html#t-action-state-machine"><strong>action state machine</strong></a> plays each chosen command over many frames (wind-up, strike, damage numbers, recovery) and then passes the turn to the next combatant.</li>
+  </ul>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Time runs left to right. The scene loader works while the battle is entered. In each round the menu state machine runs first and collects the commands, then the action state machine plays one action per living combatant and counts the living after each one. Rounds repeat until one side has nobody left standing or the party escapes, and the results follow.">
+      <defs><marker id="bt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="20" y="28">Entry</text>
+      <rect class="dg-group" x="272" y="10" width="330" height="300" rx="6"/>
+      <text class="dg-label dg-start" x="284" y="31">Round 1</text>
+      <rect class="dg-group" x="614" y="10" width="140" height="300" rx="6"/>
+      <text class="dg-label dg-start" x="626" y="31">Round 2</text>
+      <text class="dg-label dg-start" x="20" y="86">Scene loader</text>
+      <text class="dg-sub dg-start" x="20" y="106">reads the disc</text>
+      <path class="dg-edge-dim" d="M150 126 H860"/>
+      <text class="dg-label dg-start" x="20" y="166">Menu machine</text>
+      <text class="dg-sub dg-start" x="20" y="186">takes the input</text>
+      <path class="dg-edge-dim" d="M150 206 H860"/>
+      <text class="dg-label dg-start" x="20" y="246">Action machine</text>
+      <text class="dg-sub dg-start" x="20" y="266">plays the turns</text>
+      <path class="dg-edge-dim" d="M150 286 H860"/>
+      <rect class="dg-node" x="152" y="62" width="108" height="56" rx="5"/>
+      <text class="dg-label" x="206" y="95.5">load</text>
+      <rect class="dg-node-accent" x="284" y="142" width="130" height="56" rx="5"/>
+      <text class="dg-label" x="349" y="165.5">prompt and</text>
+      <text class="dg-sub" x="349" y="185.5">commands</text>
+      <rect class="dg-node-accent" x="424" y="222" width="37" height="56" rx="5"/>
+      <text class="dg-label" x="442.5" y="255.5">1</text>
+      <rect class="dg-node-accent" x="467" y="222" width="37" height="56" rx="5"/>
+      <text class="dg-label" x="485.5" y="255.5">2</text>
+      <rect class="dg-node-accent" x="510" y="222" width="37" height="56" rx="5"/>
+      <text class="dg-label" x="528.5" y="255.5">3</text>
+      <rect class="dg-node-accent" x="553" y="222" width="37" height="56" rx="5"/>
+      <text class="dg-label" x="571.5" y="255.5">4</text>
+      <rect class="dg-node-accent" x="626" y="142" width="56" height="56" rx="5"/>
+      <text class="dg-label" x="654" y="175.5">...</text>
+      <rect class="dg-node-accent" x="690" y="222" width="56" height="56" rx="5"/>
+      <text class="dg-label" x="718" y="255.5">...</text>
+      <path class="dg-edge" d="M206 118 V170 H282" marker-end="url(#bt-arrow)"/>
+      <path class="dg-edge" d="M349 198 V250 H422" marker-end="url(#bt-arrow)"/>
+      <path class="dg-edge" d="M592 250 H604 V170 H624" marker-end="url(#bt-arrow)"/>
+      <path class="dg-edge" d="M654 198 V250 H688" marker-end="url(#bt-arrow)"/>
+      <rect class="dg-node-ok" x="766" y="62" width="104" height="216" rx="5"/>
+      <text class="dg-label" x="818" y="155.5">Results</text>
+      <text class="dg-sub" x="818" y="175.5">win, wipe</text>
+      <text class="dg-sub" x="818" y="195.5">or escape</text>
+      <path class="dg-edge" d="M746 250 H764" marker-end="url(#bt-arrow)"/>
+      <text class="dg-sub dg-start" x="20" y="338">Numbered boxes are single actions, one per living combatant, in initiative order.</text>
+      <text class="dg-sub dg-start" x="20" y="362">After every action the living on each side are counted. The battle ends when one side has none.</text>
+    </svg>
+    <figcaption>Which state machine is active as the battle goes on. The menu machine finishes before the first action starts, so all commands of a round are fixed in advance.</figcaption>
+  </figure>
+  <p>Two smaller interpreters run underneath. The <a href="effect-vm.html">effect VM</a> draws sparks and spell visuals and has no effect on the outcome. The <a href="move-vm.html">move VM</a> turns a Tactical Arts input into animation keyframes.</p>
+  <p>The battle code is an <a href="../reference/glossary.html#t-overlay">overlay</a>, a block of code read from the disc when it is needed. It is loaded over the town code, so the two are never in memory together. The field scene's data stays loaded and is drawn as the battle's backdrop.</p>
+</section>
 
 <section class="doc-section" id="at-a-glance" data-doc="where-things-live,at-a-glance">
   <h2>At a glance</h2>
@@ -15,54 +89,6 @@
     <dt>Confidence</dt><dd>Loader, roster, seats, flow states, wipe path: Confirmed (disassembly + live captures). Some actor-struct fields: Inferred.</dd>
     <dt>Used by</dt><dd><a href="battle-action.html">Action state machine</a> &middot; <a href="battle-formulas.html#seru-side-effects">Battle formulas</a> &middot; <a href="arts-command-gauge.html">Arts gauge</a> &middot; <a href="../formats/encounter.html">Encounter record</a> &middot; <a href="../monsters.html">Monster viewer</a></dd>
   </dl>
-</section>
-
-<section class="doc-section" id="how-it-works" data-doc="-">
-  <h2>Overview</h2>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow of one battle: encounter, load, seat the roster, then a round loop of prompt, command ring, action state machine and end-of-action gate, ending in victory, escape or wipe and a return to the field">
-      <defs><marker id="bt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-group" x="8" y="112" width="826" height="80" rx="6"/>
-      <text class="dg-edge-label" x="16" y="128">round loop</text>
-      <rect class="dg-node" x="20" y="20" width="170" height="52" rx="4"/>
-      <rect class="dg-node" x="230" y="20" width="170" height="52" rx="4"/>
-      <rect class="dg-node" x="440" y="20" width="170" height="52" rx="4"/>
-      <rect class="dg-node-accent" x="20" y="134" width="170" height="48" rx="4"/>
-      <rect class="dg-node-accent" x="230" y="134" width="170" height="48" rx="4"/>
-      <rect class="dg-node-accent" x="440" y="134" width="170" height="48" rx="4"/>
-      <rect class="dg-node-accent" x="650" y="134" width="170" height="48" rx="4"/>
-      <rect class="dg-node-warn" x="650" y="246" width="170" height="52" rx="4"/>
-      <rect class="dg-node-ok" x="440" y="246" width="170" height="52" rx="4"/>
-      <text class="dg-label" x="105" y="42">Encounter</text><text class="dg-sub" x="105" y="60">step roll or script</text>
-      <text class="dg-label" x="315" y="42">Load the fight</text><text class="dg-sub" x="315" y="60">overlay + assets</text>
-      <text class="dg-label" x="525" y="42">Seat the roster</text><text class="dg-sub" x="525" y="60">8-slot actor table</text>
-      <text class="dg-label" x="105" y="154">Begin / Run</text><text class="dg-sub" x="105" y="171">every round opens here</text>
-      <text class="dg-label" x="315" y="154">Command ring</text><text class="dg-sub" x="315" y="171">D-pad, per member</text>
-      <text class="dg-label" x="525" y="154">Action SM</text><text class="dg-sub" x="525" y="171">plays each command</text>
-      <text class="dg-label" x="735" y="154">End-of-action gate</text><text class="dg-sub" x="735" y="171">counts living actors</text>
-      <text class="dg-label" x="735" y="268">Battle ends</text><text class="dg-sub" x="735" y="286">win, flee or wipe</text>
-      <text class="dg-label" x="525" y="268">Field resumes</text><text class="dg-sub" x="525" y="286">title screen on a wipe</text>
-      <path class="dg-edge" d="M190 46 L228 46" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M400 46 L438 46" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M525 72 L525 94 L105 94 L105 132" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M190 158 L228 158" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M400 158 L438 158" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M610 158 L648 158" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge-dim" d="M735 182 L735 216 L60 216 L60 184" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M820 158 L856 158 L856 272 L822 272" marker-end="url(#bt-arrow)"/>
-      <path class="dg-edge" d="M650 272 L612 272" marker-end="url(#bt-arrow)"/>
-      <text class="dg-edge-label" x="240" y="232">both sides standing: next round</text>
-      <text class="dg-edge-label" x="850" y="230" text-anchor="end">a side is down</text>
-    </svg>
-    <figcaption>The stages of one battle. The load runs once. The round loop repeats until every combatant on one side is down or the party escapes.</figcaption>
-  </figure>
-  <p>Three state machines do most of the work:</p>
-  <ul class="bullets">
-    <li>The <strong>scene loader</strong> reads the stage, effect and monster assets off the disc.</li>
-    <li>The <strong>menu state machine</strong> takes the player's input: the Begin / Run prompt, the command ring and the target cursor.</li>
-    <li>The <a href="../reference/glossary.html#t-action-state-machine"><strong>action state machine</strong></a> plays each chosen command over many frames (wind-up, strike, damage numbers, recovery) and then passes the turn to the next combatant.</li>
-  </ul>
-  <p>Two smaller interpreters run underneath. The <a href="effect-vm.html">effect VM</a> draws sparks and spell visuals and has no effect on the outcome. The <a href="move-vm.html">move VM</a> turns a Tactical Arts input into animation keyframes.</p>
 </section>
 
 <section class="doc-section" id="encounter-trigger-runtime" data-doc="-">
@@ -81,19 +107,22 @@
 
 <section class="doc-section" id="scene-loader" data-doc="battle-scene-loader-fun_800520f0,battle-archive-loaders-fun_80052fa0--fun_800542c8">
   <h2>Loading</h2>
-  <p>The loader is an asynchronous state machine. Before the first prompt it steps through the states below, each of which reads one or more entries of <code>PROT.DAT</code>, the disc's main archive:</p>
-  <ol class="steps">
-    <li><b>Stage pack</b><span>the paired battle stage pack &middot; PROT 0869 / 0875</span></li>
-    <li><b>Texture pack</b><span><code>etim.dat</code>, the effect textures &middot; raw TOC 872</span></li>
-    <li><b>Model + VDF packs</b><span>one read: <code>etmd.dat</code> into the effect window, <code>vdf</code> into its pointer table &middot; raw TOC 873 + 874</span></li>
-    <li><b>Effect scripts</b><span><code>efect.dat</code>, then the runtime effect 2-pack &middot; raw TOC 875</span></li>
-    <li><b>Stage overlay</b><span>only for a non-zero stage id; contains code, no geometry &middot; PROT 967..969</span></li>
-    <li><b>Side-band streams</b><span><code>summon.dat</code> / <code>readef.DAT</code> for arts poses and summons &middot; PROT 893 / 894</span></li>
-    <li><b>Party + monsters</b><span>party meshes assembled from equipment; one archive slot per distinct species &middot; PLAYER1..4, PROT 867</span></li>
-  </ol>
+  <p>The loader is asynchronous: it works in steps spread over several frames. Every file comes out of <code>PROT.DAT</code>, the disc's main archive, and is named by its entry number there. In order, the loader reads:</p>
+  <table class="data-table stack">
+    <thead><tr><th>Step</th><th>What it is</th><th>Archive entry</th></tr></thead>
+    <tbody>
+      <tr><td>Stage pack</td><td>The paired battle stage pack</td><td>PROT 0869 / 0875</td></tr>
+      <tr><td>Texture pack</td><td>The effect textures, <code>etim.dat</code></td><td>raw TOC 872</td></tr>
+      <tr><td>Model and VDF packs</td><td>One read: <code>etmd.dat</code> goes to the effect window, <code>vdf</code> to its pointer table</td><td>raw TOC 873 + 874</td></tr>
+      <tr><td>Effect scripts</td><td><code>efect.dat</code>, then the runtime effect 2-pack</td><td>raw TOC 875</td></tr>
+      <tr><td>Stage overlay</td><td>Code for special battles, no geometry; only for a non-zero stage id</td><td>PROT 967..969</td></tr>
+      <tr><td>Side-band streams</td><td>Arts poses and summons: <code>summon.dat</code> / <code>readef.DAT</code></td><td>PROT 893 / 894</td></tr>
+      <tr><td>Party and monsters</td><td>Party meshes assembled from equipment; one archive slot per distinct species</td><td>PLAYER1..4, PROT 867</td></tr>
+    </tbody>
+  </table>
   <aside class="callout callout-trap">
     <p class="callout-title">Raw TOC and extraction indices</p>
-    <p>The loader's <code>li</code> constants are <strong>raw TOC</strong> indices, and the list above uses them for the <code>befect_data</code> entries. The extraction index of the same file is two lower, so raw 872..875 are extraction 870..873: <code>etim</code>, <code>etmd</code>, <code>vdf</code> and <code>efect</code>. If a raw index is read as an extraction index, the <code>vdf</code> pack is confused with the character pack, which is extraction entry 874.</p>
+    <p>The loader's <code>li</code> constants are <strong>raw TOC</strong> indices, and the table above uses them for the <code>befect_data</code> entries. The extraction index of the same file is two lower, so raw 872..875 are extraction 870..873: <code>etim</code>, <code>etmd</code>, <code>vdf</code> and <code>efect</code>. If a raw index is read as an extraction index, the <code>vdf</code> pack is confused with the character pack, which is extraction entry 874.</p>
   </aside>
 
   <h3>Party meshes</h3>
@@ -120,6 +149,40 @@
 
   <h3>Seats</h3>
   <p>A <strong>seat</strong> is the stage position where a combatant stands. Two static tables hold <code>(x, y, z)</code> entries for each possible number of combatants, and setup copies the matching row into the actors. The party faces +Z and the monsters face -Z.</p>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top view of the battle stage with three party members and three monsters. X runs left to right and Z runs up. The party stands near z minus 800 facing up and the monsters near z plus 800 facing down, 600 units apart sideways, with the origin half way between the rows.">
+      <defs><marker id="bt-seat" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M60 215 H600 M330 20 V410"/>
+      <circle class="dg-node-warn" cx="210" cy="50" r="17"/>
+      <path class="dg-edge" d="M210 70 v26" marker-end="url(#bt-seat)"/>
+      <circle class="dg-node-warn" cx="330" cy="65" r="17"/>
+      <path class="dg-edge" d="M330 85 v26" marker-end="url(#bt-seat)"/>
+      <circle class="dg-node-warn" cx="450" cy="50" r="17"/>
+      <path class="dg-edge" d="M450 70 v26" marker-end="url(#bt-seat)"/>
+      <circle class="dg-node-accent" cx="330" cy="380" r="17"/>
+      <path class="dg-edge" d="M330 360 v-26" marker-end="url(#bt-seat)"/>
+      <circle class="dg-node-accent" cx="450" cy="370" r="17"/>
+      <path class="dg-edge" d="M450 350 v-26" marker-end="url(#bt-seat)"/>
+      <circle class="dg-node-accent" cx="210" cy="370" r="17"/>
+      <path class="dg-edge" d="M210 350 v-26" marker-end="url(#bt-seat)"/>
+      <text class="dg-sub dg-code dg-start" x="470" y="52">(600, 825)</text>
+      <text class="dg-sub dg-code dg-start" x="352" y="64">(0, 750)</text>
+      <text class="dg-sub dg-code" x="186" y="52" style="text-anchor:end">(-600, 825)</text>
+      <text class="dg-sub dg-code dg-start" x="470" y="372">(600, -775)</text>
+      <text class="dg-sub dg-code dg-start" x="352" y="390">(0, -825)</text>
+      <text class="dg-sub dg-code" x="186" y="372" style="text-anchor:end">(-600, -775)</text>
+      <text class="dg-sub dg-start" x="604" y="220">+X</text>
+      <text class="dg-sub dg-start" x="338" y="30">+Z</text>
+      <text class="dg-sub dg-start" x="340" y="237">origin (0, 0)</text>
+      <circle class="dg-node-warn" cx="690" cy="130" r="11"/>
+      <text class="dg-sub dg-start" x="712" y="135">monster seat</text>
+      <circle class="dg-node-accent" cx="690" cy="170" r="11"/>
+      <text class="dg-sub dg-start" x="712" y="175">party seat</text>
+      <path class="dg-edge" d="M680 210 h22" marker-end="url(#bt-seat)"/>
+      <text class="dg-sub dg-start" x="712" y="215">facing</text>
+    </svg>
+    <figcaption>The seats for three party members against three monsters, seen from above and labelled <code>(x, z)</code>. The camera orbits the origin.</figcaption>
+  </figure>
   <table class="data-table">
     <thead><tr><th>Count</th><th>Party seats (x, z)</th><th>Monster seats (x, z)</th></tr></thead>
     <tbody>
@@ -148,7 +211,7 @@
 <section class="doc-section" id="actor-table" data-doc="battle-context-struct,battle-actor-record,monster-init-fun_80054cb0,character-record-layout,stat-aggregator-fun_80042558">
   <h2>Combatant data</h2>
   <p>Each combatant is represented by an <strong>actor struct</strong>, reached through an 8-entry pointer table. Battle code identifies a combatant by its slot number in that table for the whole battle. Four kinds of record are involved:</p>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Record</th><th>What it holds</th><th>Where it comes from</th><th>Tables</th></tr></thead>
     <tbody>
       <tr><td>Actor struct</td><td>Position, HP / MP / AGL pairs, status halfword, action queue, mesh pointer</td><td>Built at setup from the records below</td><td><a href="battle-internals.html#actor-struct">actor struct</a></td></tr>
@@ -165,7 +228,7 @@
   <h2>Round structure</h2>
   <p>A round has two halves. In the first, the menu state machine collects a command for each party member. In the second, the action state machine plays every combatant's action in initiative order.</p>
   <p>The menu is a sequence of three small D-pad menus and the windows they open. The menu state machine tracks its position in a flow byte, and every round starts at the Begin / Run prompt:</p>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Flow state</th><th>On screen</th><th>What the player does</th></tr></thead>
     <tbody>
       <tr><td><code>0x0A</code> / <code>0x0B</code></td><td>Party plates + formation banner</td><td>Waits out the intro timer (a back attack skips the party's first round)</td></tr>
@@ -195,40 +258,58 @@
 
   <h3 id="per-frame">Per-frame order</h3>
   <p><code>FUN_80046A20</code> calls the battle routines in the order shown in the upper row. A second routine, <code>FUN_8004CE2C</code>, goes over every actor in four steps.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The battle tick FUN_80046A20 runs one order every battle frame: the scene loader, the seat stager and the party-file loader while the fight loads; then the menu dispatcher on the flow byte, the action state machine on the action byte, the pairwise separation pass, and the actor presentation tick. Beside it, the SCUS sweep FUN_8004CE2C walks every actor in four passes: guard accessories, clip-tag impact arms, per-boss hooks, and the palette-row status recolour.">
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The battle tick FUN_80046A20 runs the same routines in the same order every battle frame: load and seat, menu dispatcher, action state machine, separation, presentation. A second routine, FUN_8004CE2C, goes over every actor in four steps: guard accessories, clip-tag effects, boss hooks and palette recolour.">
       <defs><marker id="bt-pf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-group" x="10" y="10" width="860" height="130" rx="6"/>
-      <text class="dg-sub dg-start" x="24" y="30">FUN_80046A20, once a battle frame</text>
-      <rect class="dg-node" x="24" y="44" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="99" y="67">Load + seat</text><text class="dg-sub" x="99" y="85">loader, stager, party</text>
-      <rect class="dg-node-accent" x="196" y="44" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="271" y="67">Menu dispatcher</text><text class="dg-sub" x="271" y="85">flow byte ctx+0x06</text>
-      <rect class="dg-node-accent" x="368" y="44" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="443" y="67">Action SM</text><text class="dg-sub" x="443" y="85">action byte ctx+0x07</text>
-      <rect class="dg-node" x="540" y="44" width="150" height="56" rx="4"/>
-      <text class="dg-label" x="615" y="67">Separation</text><text class="dg-sub" x="615" y="85">push pairs apart</text>
-      <rect class="dg-node" x="712" y="44" width="144" height="56" rx="4"/>
-      <text class="dg-label" x="784" y="67">Presentation</text><text class="dg-sub" x="784" y="85">tint and fade SM</text>
-      <path class="dg-edge" d="M174 72 L194 72" marker-end="url(#bt-pf-arrow)"/>
-      <path class="dg-edge" d="M346 72 L366 72" marker-end="url(#bt-pf-arrow)"/>
-      <path class="dg-edge" d="M518 72 L538 72" marker-end="url(#bt-pf-arrow)"/>
-      <path class="dg-edge" d="M690 72 L710 72" marker-end="url(#bt-pf-arrow)"/>
-      <rect class="dg-group" x="10" y="160" width="860" height="128" rx="6"/>
-      <text class="dg-sub dg-start" x="24" y="180">FUN_8004CE2C, a sweep over every actor</text>
-      <rect class="dg-node" x="24" y="196" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="119" y="219">1. Guard accessories</text><text class="dg-sub" x="119" y="237">clear blocked statuses</text>
-      <rect class="dg-node" x="236" y="196" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="331" y="219">2. Clip-tag arms</text><text class="dg-sub" x="331" y="237">tint / freeze / status</text>
-      <rect class="dg-node-warn" x="448" y="196" width="190" height="56" rx="4"/>
-      <text class="dg-label" x="543" y="219">3. Boss hooks</text><text class="dg-sub" x="543" y="237">four formation ids</text>
-      <rect class="dg-node" x="660" y="196" width="196" height="56" rx="4"/>
-      <text class="dg-label" x="758" y="219">4. Palette recolour</text><text class="dg-sub" x="758" y="237">Stone grey, Rot limb blue</text>
-      <path class="dg-edge" d="M214 224 L234 224" marker-end="url(#bt-pf-arrow)"/>
-      <path class="dg-edge" d="M426 224 L446 224" marker-end="url(#bt-pf-arrow)"/>
-      <path class="dg-edge" d="M638 224 L658 224" marker-end="url(#bt-pf-arrow)"/>
+      <text class="dg-sub dg-code dg-start" x="16" y="26">FUN_80046A20</text>
+      <text class="dg-sub dg-start" x="146" y="26">once every battle frame</text>
+      <rect class="dg-node" x="16" y="40" width="156" height="86" rx="5"/>
+      <text class="dg-label" x="94" y="68.5">Load, seat</text>
+      <text class="dg-sub" x="94" y="88.5">loader, stager,</text>
+      <text class="dg-sub" x="94" y="108.5">party files</text>
+      <path class="dg-edge" d="M172 83 h15" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node-accent" x="189" y="40" width="156" height="86" rx="5"/>
+      <text class="dg-label" x="267" y="68.5">Menu</text>
+      <text class="dg-sub" x="267" y="88.5">state byte</text>
+      <text class="dg-sub" x="267" y="108.5">ctx+0x06</text>
+      <path class="dg-edge" d="M345 83 h15" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node-accent" x="362" y="40" width="156" height="86" rx="5"/>
+      <text class="dg-label" x="440" y="68.5">Action</text>
+      <text class="dg-sub" x="440" y="88.5">state byte</text>
+      <text class="dg-sub" x="440" y="108.5">ctx+0x07</text>
+      <path class="dg-edge" d="M518 83 h15" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node" x="535" y="40" width="156" height="86" rx="5"/>
+      <text class="dg-label" x="613" y="68.5">Separation</text>
+      <text class="dg-sub" x="613" y="88.5">push actors</text>
+      <text class="dg-sub" x="613" y="108.5">apart</text>
+      <path class="dg-edge" d="M691 83 h15" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node" x="708" y="40" width="156" height="86" rx="5"/>
+      <text class="dg-label" x="786" y="68.5">Appearance</text>
+      <text class="dg-sub" x="786" y="88.5">tint and</text>
+      <text class="dg-sub" x="786" y="108.5">fade</text>
+      <text class="dg-sub dg-code dg-start" x="16" y="186">FUN_8004CE2C</text>
+      <text class="dg-sub dg-start" x="146" y="186">for every actor</text>
+      <rect class="dg-node" x="16" y="200" width="200" height="86" rx="5"/>
+      <text class="dg-label" x="116" y="228.5">1. Accessories</text>
+      <text class="dg-sub" x="116" y="248.5">clear blocked</text>
+      <text class="dg-sub" x="116" y="268.5">statuses</text>
+      <path class="dg-edge" d="M216 243 h14" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node" x="232" y="200" width="200" height="86" rx="5"/>
+      <text class="dg-label" x="332" y="228.5">2. Clip tags</text>
+      <text class="dg-sub" x="332" y="248.5">tint, freeze</text>
+      <text class="dg-sub" x="332" y="268.5">or status</text>
+      <path class="dg-edge" d="M432 243 h14" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node" x="448" y="200" width="200" height="86" rx="5"/>
+      <text class="dg-label" x="548" y="228.5">3. Boss hooks</text>
+      <text class="dg-sub" x="548" y="248.5">four boss</text>
+      <text class="dg-sub" x="548" y="268.5">formations</text>
+      <path class="dg-edge" d="M648 243 h14" marker-end="url(#bt-pf-arrow)"/>
+      <rect class="dg-node" x="664" y="200" width="200" height="86" rx="5"/>
+      <text class="dg-label" x="764" y="228.5">4. Recolour</text>
+      <text class="dg-sub" x="764" y="248.5">Stone grey,</text>
+      <text class="dg-sub" x="764" y="268.5">Rot limb blue</text>
     </svg>
-    <figcaption>The per-frame battle routines. The separation pass pushes apart any two living actors whose bodies overlap. The presentation pass changes only how actors look and does not touch HP, MP or any stat.</figcaption>
+    <figcaption>The per-frame battle routines. Separation pushes apart any two living actors whose bodies overlap. The appearance step changes only how actors look and does not touch HP, MP or any stat.</figcaption>
   </figure>
   <p>The four steps of the per-actor routine are:</p>
   <ol class="steps">
@@ -243,7 +324,7 @@
 <section class="doc-section" id="battle-end" data-doc="-">
   <h2>Battle end</h2>
   <p>A battle ends in victory, escape or a party wipe. Victory and wipe are detected by the end-of-action gate, which counts the living combatants on each side after every action. Seru capture is also listed here because it is rolled on a killing blow.</p>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Outcome</th><th>Trigger</th><th>Result</th></tr></thead>
     <tbody>
       <tr><td><a href="#battle-rewards"><strong>Victory</strong></a></td><td>End-of-action gate finds no living monster</td><td>Gold, EXP and at most one drop; win pose; return to the field</td></tr>
@@ -333,6 +414,7 @@
 
 <section class="doc-section" id="how-we-know" data-doc="-">
   <h2>How we know</h2>
+  <p>The flow on this page is read from the disassembly and checked against captures of the running game. The table lists the routine behind each claim.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump / probe</th></tr></thead>
@@ -363,22 +445,22 @@
   <p>Save-state diffs (overlay residency, actor-table window, stat-growth deltas) are on <a href="history-battle.html">capture notes</a>. Interpretations that were tested and rejected are listed on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>
 
-<section class="doc-section" id="full-reference" data-doc="see-also,moved-sections">
-  <h2>Full reference</h2>
-  <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md" target="_blank" rel="noopener"><code>docs/subsystems/battle.md</code></a>, which covers the loader, context struct, actor record, seats, monster record and archive, heap budget, character record and the per-frame actor passes.</p>
-  <p>The other battle topics have their own pages:</p>
-  <ul class="bullets">
-    <li>the <a href="battle-command-flow.html">command flow</a> (sparring tutorial, boss stage modules, commit log);</li>
-    <li>the <a href="battle-action.html">action state machine</a> and its <a href="battle-action-helpers.html">helpers</a> and <a href="battle-action-queue.html">queue</a>;</li>
-    <li>the <a href="battle-stage-camera.html">stage and camera</a> (ground grid, backdrop, entry sweep, intro curtain);</li>
-    <li><a href="battle-actor-rendering.html">actor rendering</a> (staged-anim channel, tint pixel path, weapon trails);</li>
-    <li>the <a href="battle-hud.html">HUD</a>;</li>
-    <li>the <a href="battle-round-loop.html">round loop</a> (encounters, status, AI, capture, results, wipe).</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="see-also" data-doc="-">
-  <h2>See also</h2>
+<section class="doc-section" id="see-also" data-doc="see-also,moved-sections">
+  <h2 id="full-reference">Where to read next</h2>
+  <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md" target="_blank" rel="noopener"><code>docs/subsystems/battle.md</code></a>, which covers the loader, context struct, actor record, seats, monster record and archive, heap budget, character record and the per-frame actor passes. Each stage of a battle has its own page:</p>
+  <table class="data-table">
+    <thead><tr><th>To learn about</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Encounters, status effects, monster AI, capture, results, wipe</td><td><a href="battle-round-loop.html">Round loop</a></td></tr>
+      <tr><td>The menus, the sparring tutorial, boss stage modules</td><td><a href="battle-command-flow.html">Command flow</a></td></tr>
+      <tr><td>How one action plays</td><td><a href="battle-action.html">Action state machine</a>, its <a href="battle-action-helpers.html">helpers</a> and <a href="battle-action-queue.html">queue</a></td></tr>
+      <tr><td>A spell from the menu to the last effect</td><td><a href="cast-pipeline.html">A cast, end to end</a></td></tr>
+      <tr><td>Damage, escape and reward arithmetic</td><td><a href="battle-formulas.html">Battle formulas</a></td></tr>
+      <tr><td>Ground, backdrop, entry sweep, intro curtain</td><td><a href="battle-stage-camera.html">Stage and camera</a></td></tr>
+      <tr><td>Animation staging, tints, weapon trails</td><td><a href="battle-actor-rendering.html">Actor rendering</a></td></tr>
+      <tr><td>Plates, menus and numbers on screen</td><td><a href="battle-hud.html">Battle HUD</a></td></tr>
+    </tbody>
+  </table>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-internals.html">Battle internals</a>
