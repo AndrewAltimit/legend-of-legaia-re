@@ -431,9 +431,12 @@ impl World {
         // seated and not run yet (`battle_jagaroom_approach_m137_060608`'s
         // two footfall rings), which would run its program from the top over
         // the seed's words, so the run is not kept to the parts spawned here.
-        // A hit's trigger runs its burst there, whose children the RAM
-        // already holds, so the count is taken again.
+        // A hit's trigger calls its burst there, whose children the RAM
+        // already holds, so the call it queues is dropped (run on the next
+        // tick, it dealt `jou_gala_chain_mid` a second dozen sparks) and the
+        // count is taken again.
         self.seat_run_battle_fx();
+        self.casting.pending_bursts.clear();
         self.retire_action_fx_parts_past(&wanted);
         self.install_action_fx_part_snapshot(seeds);
         // The gate opens ahead of its own pass's part tick, and the RAM's
