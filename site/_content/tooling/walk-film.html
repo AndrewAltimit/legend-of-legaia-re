@@ -474,7 +474,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
 
 <section class="doc-section" id="cutscene-films" data-doc="cutscene-films">
   <h2>Cutscene films</h2>
-  <p>A cutscene can be filmed from any state of its scene. <code>--poke V:X:Z</code> places the player at a world position on vsync <code>V</code> on both sides (<code>LEGAIA_POKE</code>, <code>LEGAIA_RC_WALK_POKE</code>), so a beat opens through its own walk-on tile and its own flag gates, with nothing else written. <code>--page N</code> presses Cross once the pager has been on a state that waits for the pad for <code>N</code> vsyncs. Do not page on a fixed grid: a press every eight vsyncs aliases with frames of four, and <code>korb3</code> <code>P2[2]</code> looked like a softlock under it.</p>
+  <p>A cutscene can be filmed from any state of its scene. <code>--poke V:X:Z</code> places the player at a world position on vsync <code>V</code> on both sides (<code>LEGAIA_POKE</code>, <code>LEGAIA_RC_WALK_POKE</code>), so a beat opens through its own walk-on tile and its own flag gates, with nothing else written. The recorder takes a fourth field, <code>V:X:Z:H</code>, for the heading. <code>--page N</code> presses Cross once the pager has been on a state that waits for the pad for <code>N</code> vsyncs; <code>LEGAIA_PAGE_TO</code> is the recorder's last vsync for those presses, for a screen a scripted pad then drives. Do not page on a fixed grid: a press every eight vsyncs aliases with frames of four, and <code>korb3</code> <code>P2[2]</code> looked like a softlock under it.</p>
 <pre><code>scripts/ci/cutscene-films.py                                  # every beat with a cached retail side
 scripts/ci/cutscene-films.py --only jiji_p2_7 --ops           # one beat, each op its lag changes on
 scripts/ci/cutscene-films.py --record --iso DISC              # record the retail sides the cache lacks</code></pre>
@@ -592,7 +592,19 @@ scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline</c
   </table>
   </div>
   <p>The vsyncs on which the first page opens and the last one closes are reported beside them. <code>--check</code> fails a talk that differs in a part it used to agree in, or whose box opens or closes further from retail than before.</p>
-  <p>Three kinds of difference are not faults. A placement that wanders on random draws can be elsewhere on its path once the two random sequences part. A press that lands on the vsync a game frame opens can be read one frame apart. The recorder leaves a shop or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a talk is not compared.</p>
+  <p>A talk that differs is filmed again with one input taken from the recording, and the table names the input that makes it agree:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Cause</th><th>What the second film takes from retail</th></tr></thead>
+    <tbody>
+      <tr><td><code>rand</code></td><td>The random word of every vsync (<code>LEGAIA_SEAT_WALK_RAND</code>)</td></tr>
+      <tr><td><code>step</code></td><td>The frame step of every vsync (<code>LEGAIA_SEAT_WALK_STEP</code>)</td></tr>
+      <tr><td><code>press</code></td><td>The vsync of the press, moved by the distance the two boxes opened apart</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A <code>+</code> joins two inputs taken together. A row with a cause stays in the count of differing talks. <code>rand</code> is a wandering placement on another random draw. <code>step</code> is a frame the engine paces differently from retail, which is work for the <a href="#the-frame-cost-gates">frame-cost model</a>. <code>press</code> is a press on the vsync a game frame opens, read one frame apart. A row without a cause is an engine or seating difference that is still open.</p>
+  <p><code>lag</code> counts the vsyncs a placement runs behind retail on the same path. The recorder leaves a shop or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a talk is not compared.</p>
 </section>
 
 <section class="doc-section" id="the-frame-cost-gates" data-doc="the-frame-cost-gates">

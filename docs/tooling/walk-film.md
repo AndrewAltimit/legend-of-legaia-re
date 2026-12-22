@@ -897,8 +897,10 @@ others:
 
 A cutscene can be filmed from any state of its scene. `--poke V:X:Z` places the player at a world
 position on vsync `V` on both sides (`LEGAIA_POKE`, `LEGAIA_RC_WALK_POKE`), so a beat opens
-through its own walk-on tile and its own flag gates, with nothing else written. `--page N` presses
-Cross once the pager has been on a state that waits for the pad for `N` vsyncs. Do not page on a
+through its own walk-on tile and its own flag gates, with nothing else written. The recorder takes a
+fourth field, `V:X:Z:H`, for the heading. `--page N` presses Cross once the pager has been on a state
+that waits for the pad for `N` vsyncs; `LEGAIA_PAGE_TO` is the recorder's last vsync for those
+presses, for a screen a scripted pad then drives. Do not page on a
 fixed grid: a press every eight vsyncs aliases with frames of four, and `korb3` `P2[2]` looked
 like a softlock under it.
 
@@ -1110,10 +1112,23 @@ The vsyncs on which the first page opens and the last one closes are reported be
 fails a talk that differs in a part it used to agree in, or whose box opens or closes further from
 retail than before. A talk with a new recording is reported until its row is proposed again.
 
-Three kinds of difference are not faults. A placement that wanders on random draws can be elsewhere
-on its path once the two random sequences part. A press that lands on the vsync a game frame opens
-can be read one frame apart. The recorder leaves a shop or a coin counter that a record opens on
-screen, and so does the engine's film, so the rest of such a talk is not compared.
+A talk that differs is filmed again with one input taken from the recording, and the table names the
+input that makes it agree:
+
+| Cause | What the second film takes from retail |
+|---|---|
+| `rand` | The random word of every vsync (`LEGAIA_SEAT_WALK_RAND`) |
+| `step` | The frame step of every vsync (`LEGAIA_SEAT_WALK_STEP`) |
+| `press` | The vsync of the press, moved by the distance the two boxes opened apart |
+
+A `+` joins two inputs taken together. A row with a cause stays in the count of differing talks. `rand` is a wandering placement on another
+random draw. `step` is a frame the engine paces differently from retail, which is work for the
+[frame-cost model](#the-frame-cost-gates). `press` is a press on the vsync a game frame opens, read
+one frame apart. A row without a cause is an engine or seating difference that is still open.
+
+`lag` counts the vsyncs a placement runs behind retail on the same path. The recorder leaves a shop
+or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a
+talk is not compared.
 
 ## The frame-cost gates
 
