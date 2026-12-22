@@ -153,7 +153,7 @@ impl MotionOp {
 pub enum StepResult {
     /// Script consumed all the per-frame speed budget; resume next tick.
     Yield,
-    /// Script reached a terminal opcode (default arm or 0x43 NoOp explicit
-    /// done flag); engines clear the bytecode cursor.
+    /// The op at the cursor finished, or is one the VM has no arm for.
+    /// [`MotionOp::Hold`] never answers this.
     Done,
 }

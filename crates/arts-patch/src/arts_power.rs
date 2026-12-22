@@ -20,7 +20,7 @@
 //!
 //! ```text
 //! +0x00  u8[]  combo (1=L,2=R,3=D,4=U), 0-terminated   (the matcher key)
-//! +0x10  char  art name field (dev/JP name; absent -> zeros for regular arts)
+//! +0x10  char  art name field (often a working name; menus read the SCUS table)
 //! +0x24  u8[3..=4]  DAMAGE POWER BYTES  <- what this module edits
 //! ```
 //!
