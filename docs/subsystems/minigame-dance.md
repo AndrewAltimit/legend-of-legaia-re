@@ -264,6 +264,8 @@ On the combo slot the move is worth about `8.3x` its value elsewhere plus one la
 
 The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by **kind**, which selects their row of the two [scoring tables](#scoring-tables). A CPU dancer therefore hits every note of its own lane, so its gauge rises and moves it to a higher lane. It receives the unweighted table bonus for each closed chain and uses its groovy moves on the disc's schedule. Its cadence is limited by the same latch as the human's plus the move clip it is playing, and only those: it presses again as soon as both allow, several times a beat.
 
+A rival that repeats its press while the window is open closes more chains than a player who presses once per note. On the retail qualifier chart, with no missed notes, the port ends at 960 and 864 for the rivals. The human ends at 448 with one press per note, 628 with three on-slot Triangles in lane 2 added, 796 with two presses per note four game frames apart, and 990 with both (`DanceGame::from_overlay`, stepped at the hall's frame delta of 3).
+
 The feed sits inside the award routine, so its schedule pauses while a move plays, but advances whatever the latch and the stock are. A triangle that is due while the latch is set is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
 
 All of the Disco King's move clips are his own loop, so a judged press holds him for no time.

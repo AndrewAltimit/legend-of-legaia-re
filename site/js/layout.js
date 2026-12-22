@@ -248,6 +248,7 @@ const NAV = [
       { href: 'subsystems/minigame-slot-machine.html', text: 'Slot machine', key: 'subsystems/minigame-slot-machine' },
       { href: 'subsystems/minigame-baka-fighter.html', text: 'Baka Fighter', key: 'subsystems/minigame-baka-fighter' },
       { href: 'subsystems/minigame-dance.html', text: 'Dance', key: 'subsystems/minigame-dance' },
+      { href: 'subsystems/minigame-dance-presentation.html', text: 'Dance: presentation and code', key: 'subsystems/minigame-dance-presentation', indent: true, kind: 'ref' },
       { href: 'subsystems/minigame-muscle-dome.html', text: 'Muscle Dome', key: 'subsystems/minigame-muscle-dome' },
       { heading: 'Sound and picture' },
       { href: 'subsystems/renderer.html', text: 'Renderer', key: 'subsystems/renderer' },
