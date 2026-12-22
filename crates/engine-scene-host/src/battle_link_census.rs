@@ -1248,6 +1248,7 @@ pub fn battle_link_count(
             units.prims.add(&tally);
         }
     }
+    units.grounded.part_walk_cycles = part_walk_cycles(world, &actor_cam);
     out.effects = count_effects(
         world,
         geom,
@@ -1283,6 +1284,58 @@ pub fn battle_link_count(
     units.floor_clip_prims = out.floor_clip_walk;
     out.units = units;
     out
+}
+
+/// The on-screen probe `FUN_8001B73C` on a battle node at `at` (its radius
+/// `+0x58` is `0` on every part): the box corner it leaves on.
+///
+/// REF: FUN_8001B73C
+fn part_probe(actor_cam: &Mat4, at: [i16; 3]) -> Option<u32> {
+    let [x, y, z] = at.map(f32::from);
+    let (l, r, top) = (x - 64.0, x + 64.0, y - 128.0);
+    let (n, f) = (z - 64.0, z + 64.0);
+    [
+        [l, y, n],
+        [r, y, n],
+        [l, y, f],
+        [l, top, n],
+        [r, top, n],
+        [l, top, f],
+        [r, y, f],
+        [r, top, f],
+        [x, top + 64.0, z],
+    ]
+    .into_iter()
+    .position(|v| {
+        let p = legaia_engine_battle::battle_afterimage::placement_pos(v);
+        let c = *actor_cam * Vec3::from(p).extend(1.0);
+        let (sx, sy, _) = gte_corner([c.x, c.y, c.w]);
+        (0..0x140).contains(&sx) && (0..0xF1).contains(&sy)
+    })
+    .map(|i| i as u32)
+}
+
+/// The live move-VM parts' nodes in the actor render's list walk, each by
+/// its path (`legaia_engine_effects::part_cost::NodePath`).
+fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
+    use legaia_engine_effects::part_cost::{NODE_HIDDEN_CYCLES, NodePath};
+    world
+        .battle_live_part_states()
+        .map(|p| {
+            let s = &p.state;
+            let kind4 = s.move_substate == 4;
+            if s.flags & 0xA != 0 || !(kind4 || p.holds_mesh()) {
+                return NODE_HIDDEN_CYCLES;
+            }
+            NodePath {
+                kind4,
+                scaled: s.field_72 != 0x1000,
+                placement: s.field_52,
+                probe: part_probe(actor_cam, [s.world_x, s.world_y, s.world_z]),
+            }
+            .cycles()
+        })
+        .sum()
 }
 
 /// The effects' packets: each part and effect model through the library mesh

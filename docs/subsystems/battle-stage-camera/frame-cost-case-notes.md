@@ -1478,31 +1478,33 @@ The films past `.01`, plain, against the fitted price, and a pass that parts eac
 
 | Film | Fitted | Grounded | Retail | Table | Threshold |
 |---|---:|---:|---|---|---|
-| Tough Love | `1.0000` | `.9598` | `512` | `509` | `0x1FF` |
+| Tough Love | `1.0000` | `.9598` | `520` | `506` | `0x1FF` |
 | Rolling Combo | `.9971` | `.9577` | over `720` | `718` | `0x2D1` |
 | Maximum Blow | `.9356` | `.9090` | `720` | `725` | `0x2D1` |
-| Side Kick | `.9990` | `.9791` | over `720` | `718` | `0x2D1` |
-| Pyro Pummel | `.9972` | `.9795` | over `720` | `720` | `0x2D1` |
-| Green Slime's strike | `.9511` | `.9234` | `500` | `513` | `0x1FF` |
-| Frog's strike | `.9962` | `.9826` | `513` | `510` | `0x1FF` |
+| Side Kick | `.9990` | `.9791` | over `720` | `720` | `0x2D1` |
+| Gala's chain (`jou_gala_chain_mid`) | `.9999` | `.9429` | none | none | none |
+| Green Slime's strike | `.9511` | `.9234` | `512` | `538` | `0x1FF` |
 
-On Frog's strike the table stands within `4` hblanks of retail on `57` of the `62` passes ahead of that one. Its larger misses, and Green Slime's, are frames of about `500` to `510` hblanks, where the second vertical blank falls: one side's frame reaches the blank and pays its handler, and the other's ends just short. Grade `capture`.
+- **Tough Love.** The recording's pass holds `14` hblanks the interpreter's does not. Run from the same state, retail's own code puts a calc of `3.6` hblanks on that pass's first blank, as the table does, and the burst of `13.6` beside it falls outside the pass.
+- **Gala's chain.** Every step is retail's. The film opens on a spark burst the harness's lead-in leaves behind (`25` live parts for retail's `13`), and a score calc of `105` hblanks lands a pass sooner. Three other films that open mid-chain carry the same burst.
+- **Green Slime.** Retail's spark burst starts and ends a pass ahead of the port's. The other frames of the film's first twenty are within `11` hblanks.
 
-Nine enemy casts fall too:
+Ten enemy casts fall too:
 
 | Film | Fitted | Grounded | Parting pass |
 |---|---:|---:|---|
-| Call Wave (Zeto) | `.9806` | `.9354` | a module frame under its load, behind `721` |
-| Call Wave on all (Zeto) | `.9811` | `.9563` | the same |
-| Poisonous Bubbles (Zeto) | `.9134` | `.8943` | `530` for retail's `509` |
+| Call Wave (Zeto) | `.9806` | `.9354` | `502` for retail's `720` or more, five passes behind the load |
+| Call Wave on all (Zeto) | `.9811` | `.9563` | the same, `654` |
+| Poisonous Bubbles (Zeto) | `.9134` | `.8943` | `530` for `509` |
 | Fire Breath (`rugi_caruban_3`) | `1.0000` | `.9816` | `722` for `719` |
 | Fire Breath (`rugi_caruban_2`) | `1.0000` | `.9823` | `725` for `720` |
 | Rogue's Flame, second state | `.9952` | `.9777` | not paired |
-| Fissure (Lava Face) | `1.0000` | `.9857` | `533` for `506` |
-| Plasma Strike (Nivora) | `.9739` | `.9613` | `721` for `713` |
-| Aluru's cannon (`korb2`) | `.9837` | `.9716` | a loaded frame |
+| Fissure (Lava Face) | `1.0000` | `.9857` | `533` for `506`, a score burst of `16.7` inside |
+| Plasma Strike (Nivora) | `.9739` | `.9612` | `721` for `713` |
+| Aluru's cannon (`korb2`) | `.9837` | `.9716` | `650` for `720` or more, behind the load |
+| Neo Windhash (Ghost Knight) | `.9997` | `.9886` | `676` for `720` or more, under a load |
 
-Grade `capture`.
+On Call Wave and Aluru's cannon retail's frames stay long for four or five passes after the table takes the clip's load off; what holds them is not traced. Grade `capture`.
 
 ### Grounded table on the film sets
 
@@ -1542,6 +1544,17 @@ and the cues' summed offset falls on the arts (`558` vsyncs against `669`), the 
 against `129`) and the enemy casts (`229` against `282`). Somersault reads `1.000` against `.872`,
 Sonic Javelin `1.000` against `.876`, Guillotine `1.000` against `.926`, Rolling Flare `.993`
 against `.918`, Wailing Bird's strike `1.000` against `.934`.
+
+With a part priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)), every
+film of each set filmed plain (image mean):
+
+| Set | Films | Fitted | Grounded | Past `.01` |
+|---|---:|---:|---:|---|
+| Party arts | `71` | `.9804` | `.9921` | `23` up, `5` down |
+| Monster strikes | `166` | `.9923` | `.9960` | `16` up, `1` down |
+| Enemy casts | `163` | `.9832` | `.9860` | `22` up, `10` down |
+| Item uses | `25` | `.9611` | `.9685` | `6` up |
+| Seru casts | `28` | `.9930` | `.9938` | `1` up |
 
 The battle-end set splits. With the table the two `garmel` ends read `.997` against `.986` and the
 three `gimard` ends `1.000` against `.992`, but `ropeway_noa_javelin_kill` falls to `.981` from

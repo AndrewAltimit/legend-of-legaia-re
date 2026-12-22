@@ -1045,6 +1045,15 @@ impl World {
             } else {
                 self.battle.part_births
             }),
+            part_paths: self
+                .battle_grounded_in_force()
+                .then_some(self.effect_walk_noted)
+                .flatten()
+                .map(|n| gc::PartPaths {
+                    work: n.part_work.since(&self.battle.part_work_priced),
+                    dying: self.battle.parts_dying,
+                    numerals: self.battle.numerals_drawn,
+                }),
             morph_stage: self.battle_part_morph_work(),
             hud_packets: if hud_packets >= 0 {
                 hud_packets as u32
@@ -1210,7 +1219,10 @@ impl World {
     ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
             self.battle.derived_units = Some(units);
+            self.take_part_work();
             self.effect_walk_noted = Some(crate::world::NotedWalk {
+                part_work: self.battle.part_work,
+                spent: false,
                 work: self.effect_pool.work,
                 drawn: self.live_effect_pool_children(),
                 sweeps: self.battle.walker_pass_sweeps,
@@ -1570,10 +1582,24 @@ impl World {
     /// Close the walker's count at this pass ([`Self::effect_walk_counts`]
     /// reads the branches since it).
     fn catch_up_effect_walk(&mut self) {
-        self.effect_walk_priced = match self.noted_walk() {
-            Some(n) => n.work,
-            None => self.effect_pool.work,
+        let noted = self.noted_walk();
+        // A pass no census counted (a held step, a fight run ahead of its
+        // host's draw) closes on the work itself, or the next priced pass
+        // pays for every one since.
+        let closed = match &mut self.effect_walk_noted {
+            Some(n) if !n.spent => {
+                n.spent = true;
+                n.part_work
+            }
+            _ => {
+                self.take_part_work();
+                self.battle.part_work
+            }
         };
+        let halts = closed.since(&self.battle.part_work_priced).halts;
+        self.battle.parts_dying = [halts, self.battle.parts_dying[0]];
+        self.battle.part_work_priced = closed;
+        self.effect_walk_priced = noted.map_or(self.effect_pool.work, |n| n.work);
     }
 
     /// Whether the grounded table prices this fight's frames
@@ -1600,6 +1626,33 @@ impl World {
     fn priced_parts(&self) -> u16 {
         self.noted_walk()
             .map_or_else(|| self.battle_live_parts(), |n| n.parts)
+    }
+
+    /// Take what the live scenes' parts have cost since the last call into
+    /// the fight's running total (`BattleState::part_work`). Called where a
+    /// scene may be dropped and as the census notes the frame.
+    pub(in crate::world) fn take_part_work(&mut self) {
+        let c = &mut self.casting;
+        for s in c
+            .active_summon
+            .iter_mut()
+            .chain(c.active_move_fx.iter_mut())
+            .chain(c.active_action_fx.iter_mut())
+            .chain(c.mystic_shield_fx.iter_mut())
+            .chain(c.stage_fx.iter_mut())
+        {
+            self.battle.part_work.add(std::mem::take(&mut s.work));
+        }
+    }
+
+    /// Every live battle part, for the list walk's node of each
+    /// (`legaia_engine_effects::part_cost::NodePath`).
+    pub fn battle_live_part_states(
+        &self,
+    ) -> impl Iterator<Item = &legaia_engine_effects::summon::SummonPartRuntime> {
+        self.battle_fx_scenes()
+            .flat_map(|(_, s)| s.parts.iter())
+            .filter(|p| !p.finished)
     }
 
     /// The live move-VM parts of every effect scene.
@@ -5092,6 +5145,7 @@ mod tests {
                 decode_cycles: 25_000,
                 shadow_builds: 4,
                 ghost_draws: 0,
+                part_walk_cycles: 0,
             },
             ..Default::default()
         };
@@ -5135,6 +5189,49 @@ mod tests {
         assert_eq!(t.extra, dc::me_decode_cycles(15, 13));
         assert_eq!(w.battle.frame_work, with_me);
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
+    }
+
+    /// The parts' work of ticks no census counted stays off the next priced
+    /// pass: one that closes on no new note closes on the work itself.
+    #[test]
+    fn a_pass_pays_for_its_own_parts_alone() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_effects::part_cost::PartWork;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x1E;
+        w.toggles.battle_poly_frame_cost = true;
+        w.toggles.battle_grounded_frame_cost = true;
+        w.toggles.battle_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
+        w.note_linked_polys(2600);
+        let units = DerivedUnits::default();
+        let frame = PartWork {
+            cycles: 9_000,
+            halts: 2,
+            ..Default::default()
+        };
+        let price = |w: &mut World| {
+            w.push_frame_cost(None);
+            w.battle.grounded_diag.unwrap().0
+        };
+        w.note_derived_units(units);
+        price(&mut w);
+        w.battle.part_work.add(frame);
+        w.note_derived_units(units);
+        let own = price(&mut w);
+        assert_eq!(w.battle.parts_dying[0], 2);
+        // A run of passes with no draw between them, then a counted one.
+        for _ in 0..200 {
+            w.battle.part_work.add(frame);
+            w.catch_up_effect_walk();
+        }
+        assert_eq!(w.battle.part_work_priced, w.battle.part_work);
+        w.battle.part_work.add(frame);
+        w.note_derived_units(units);
+        let after = price(&mut w);
+        // The dying nodes of the pass before are the one other difference.
+        assert!(after.abs_diff(own) <= 2, "{after} against {own}");
     }
 
     /// A pass reads the score calcs of the blanks its time will span off

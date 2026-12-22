@@ -1,6 +1,7 @@
 //! `SummonScene`: seeding the parts off the overlay and ticking them through the move VM.
 
 use super::*;
+use crate::part_cost::{PartWork, TickEnd, tick_cycles};
 use legaia_render_kernels::shatter::ShatterRow;
 
 /// A running summon: every spawned part plus the model-library base the parts'
@@ -63,6 +64,23 @@ pub struct SummonScene {
     /// behind the part, so the frame's walk step is not the tail's
     /// ([`Self::tick`] takes this in place of the seat run's own report).
     pub seat_hooked: Vec<usize>,
+    /// What the parts' ticks and seats have cost since the world last took
+    /// it ([`crate::part_cost`]).
+    pub work: PartWork,
+}
+
+/// Run `part`'s move VM and total its ops' cycles
+/// ([`crate::part_cost::op_cycles`]).
+fn run_part<H: MoveHost + ?Sized>(
+    host: &mut H,
+    part: &mut SummonPartRuntime,
+) -> (ActorTickOutcome, u32) {
+    let (buf, mut pc, mut ops) = (&part.buf, part.state.pc, 0);
+    let out = move_vm::actor_tick_with(host, &mut part.state, buf, SUMMON_PART_BUDGET, |_, s| {
+        ops += crate::part_cost::op_cycles(buf.get(pc as usize).copied().unwrap_or(0));
+        pc = s.pc;
+    });
+    (out, ops)
 }
 
 impl SummonScene {
@@ -128,6 +146,7 @@ impl SummonScene {
             follow_legs: None,
             diag_hidden: Vec::new(),
             seat_hooked: Vec::new(),
+            work: PartWork::default(),
         }
     }
 
@@ -274,9 +293,12 @@ impl SummonScene {
         if !unrun {
             return false;
         }
-        match move_vm::actor_tick(host, &mut part.state, &part.buf, SUMMON_PART_BUDGET) {
+        let (out, ops) = run_part(host, part);
+        self.work.cycles += u64::from(crate::part_cost::SEAT_CYCLES + ops);
+        match out {
             ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. } => {
                 part.finished = true;
+                self.work.halts += 1;
             }
             _ => {}
         }
@@ -474,12 +496,17 @@ impl SummonScene {
                 // below.
                 crate::part_motion::level_block(&mut part.state, channel_delta);
             }
-            match move_vm::actor_tick(host, &mut part.state, &part.buf, SUMMON_PART_BUDGET) {
+            let (out, ops) = run_part(host, part);
+            let end = match out {
                 ActorTickOutcome::Halted | ActorTickOutcome::EndOfBuffer { .. } => {
                     part.finished = true;
+                    self.work.halts += 1;
+                    TickEnd::Halted
                 }
-                _ => {}
-            }
+                ActorTickOutcome::Waiting => TickEnd::Waiting,
+                _ => TickEnd::Ran,
+            };
+            self.work.cycles += u64::from(ops + tick_cycles(&part.state, part.holds_mesh(), end));
             if seated || is_camera_locked(&part.state) {
                 // The `+0x52 & 0x400` arm of `FUN_8001CF50` reads `+0x14`
                 // as an eye-space offset (`+0x2C = S_b * (+0x14)`,

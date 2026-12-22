@@ -372,6 +372,7 @@ within `3` hblanks of the ring entry; the difference is the pacer's own work up 
 | `parts` | a frame's parts |
 | `series` | the routines of each frame beside the pool's live children |
 | `walker` | each walker visit |
+| `nodes` | each move-VM part's node in the list walk and its tick, with the kind, scale, flags and ops that pick its path |
 | `spans` | every reached routine's calls with their clock spans (a routine's own cycles are its span less the spans inside it) |
 | `primhist` | each leaf's passes by their cycles |
 | `drawctx` | each body draw `FUN_80048A08` beside what its actor holds as the call opens: the seat `+0x5A`, the stream's object count, the cursor `+0x68`, the party record's `+0x16E` flags, the lanes, records and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) |

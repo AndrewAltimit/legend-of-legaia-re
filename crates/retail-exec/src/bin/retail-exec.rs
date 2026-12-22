@@ -179,7 +179,7 @@ enum Cmd {
         /// `parts` (every unit of each frame, its own cycles), `reached`
         /// (every routine a frame reaches, inclusive), `series` (those per
         /// frame with the pool's live children), `walker`, `prims`,
-        /// `groups`, `groupcsv`, `bodies`, `builds`, `spans`; `console`
+        /// `groups`, `groupcsv`, `bodies`, `builds`, `nodes`, `spans`; `console`
         /// (each pass's CPU window on PCSX-Redux's clock and a console's) and
         /// `irq` (the same with the vblank interrupt taken, each interrupt's
         /// cycles and the calls it reached) and `dma` (`irq` with the GPU's
@@ -898,6 +898,37 @@ fn battle_cost(
                         sp.spent.cycles_pcsx()
                     );
                 }
+            }
+        }
+        "nodes" => {
+            println!(
+                "frame,what,record,kind,submode,flags,flags52,scale,far,shatter,objects,depth,own,probe,facing,morph,ops"
+            );
+            for n in bc::list_nodes(s, frames, steps)? {
+                println!(
+                    "{},{},{:08X},{},{},{:08X},{:04X},{:04X},{},{},{},{},{},{},{},{},{}",
+                    n.frame,
+                    if n.tick { "tick" } else { "walk" },
+                    n.record,
+                    n.kind,
+                    n.submode,
+                    n.flags,
+                    n.flags52,
+                    n.scale,
+                    n.far,
+                    n.shatter,
+                    n.objects,
+                    n.depth,
+                    n.cycles,
+                    n.probe,
+                    n.facing,
+                    n.morph,
+                    n.ops
+                        .iter()
+                        .map(|(op, c)| format!("{op:02X}:{c}"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                );
             }
         }
         "bodies" => {

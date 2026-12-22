@@ -15,6 +15,11 @@ pub struct NotedWalk {
     pub sweeps: u8,
     /// Live move-VM parts.
     pub parts: u16,
+    /// The parts' work, the fight's running total the frame in.
+    pub part_work: legaia_engine_effects::part_cost::PartWork,
+    /// A pass has closed its part work on this note
+    /// (`World::catch_up_effect_walk`): the next one needs its own.
+    pub spent: bool,
 }
 
 /// Singleton world / scene held by an engine integration.

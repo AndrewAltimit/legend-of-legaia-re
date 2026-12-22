@@ -1214,6 +1214,18 @@ pub struct BattleState {
     /// walking onto the edge of their reach (`FUN_8004AD80`'s loop), taken by
     /// the pass's push (`console_cost::REACH_SNAP_POLL_CYCLES`).
     pub reach_snap_polls: u32,
+    /// The move-VM parts' work and the commits' polls, running totals of the
+    /// fight ([`legaia_engine_effects::part_cost`]), and where the last priced
+    /// pass left them.
+    pub part_work: legaia_engine_effects::part_cost::PartWork,
+    /// See [`Self::part_work`].
+    pub part_work_priced: legaia_engine_effects::part_cost::PartWork,
+    /// Halted parts whose nodes the walk still holds: those that halted on
+    /// the last priced pass, and on the one before it.
+    pub parts_dying: [u32; 2],
+    /// The damage numerals the battle frame drew, as the host's presentation
+    /// step left them.
+    pub numerals_drawn: u32,
     /// The action state the pass being priced opened on, `None` on a fight's
     /// first.
     pub pass_opened_on: Option<u8>,
@@ -2551,6 +2563,10 @@ impl BattleState {
             sequencer_work: 0,
             art_commit_work: 0,
             reach_snap_polls: 0,
+            part_work: Default::default(),
+            part_work_priced: Default::default(),
+            parts_dying: [0; 2],
+            numerals_drawn: 0,
             pass_opened_on: None,
             part_births: 0,
             queue_build: None,

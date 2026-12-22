@@ -137,6 +137,11 @@ pub struct SummonPartRuntime {
 }
 
 impl SummonPartRuntime {
+    /// Whether the part's record seats a library mesh.
+    pub fn holds_mesh(&self) -> bool {
+        is_mesh_sel(self.model_sel)
+    }
+
     /// Whether retail's walk still holds this part's node: a running part,
     /// or a halted one fewer than three walks on ([`Self::halted_walks`]).
     pub fn walk_linked(&self) -> bool {

@@ -168,6 +168,9 @@ impl<S: AudioSink> BootSession<S> {
         // or retires (nor draws, `battle_value_readout_layout`).
         // Nor on the frame a film stood them on (a harness seat).
         let draws = world.battle.end.is_none() && hud.popups_seated_on != Some(frame);
+        if pass_step.is_some() {
+            world.battle.numerals_drawn = if draws { hud.popups.len() as u32 } else { 0 };
+        }
         hud.tick_frame(pass_step.filter(|_| draws));
         if let Some((frames, _)) = banner {
             *frames = frames.saturating_sub(1);

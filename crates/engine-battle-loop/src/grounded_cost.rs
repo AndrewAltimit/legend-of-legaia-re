@@ -24,6 +24,7 @@
 //! REF: FUN_80016B6C, FUN_80025EEC
 
 use crate::derived_cost::{self as dc, DerivedUnits};
+use legaia_engine_effects::part_cost as pc;
 
 /// One leaf of the per-primitive dispatcher by the path a primitive takes
 /// through its loop pass (loop head to the `bgtz t3` back edge), the
@@ -763,6 +764,47 @@ pub struct GroundedCounts {
     pub shadow_builds: u32,
     /// Ghosts drawn.
     pub ghost_draws: u32,
+    /// The live move-VM parts' nodes in the list walk, each by its path
+    /// ([`legaia_engine_effects::part_cost::NodePath`]).
+    pub part_walk_cycles: u32,
+}
+
+/// The move-VM parts of a frame by path ([`legaia_engine_effects::part_cost`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PartPaths {
+    /// The parts' work since the last priced pass, and its commits' polls.
+    pub work: pc::PartWork,
+    /// Parts that halted on the last priced pass and on the one before it.
+    pub dying: [u32; 2],
+    /// The damage numerals the frame draws ([`NUMERAL_CYCLES`]).
+    pub numerals: u32,
+}
+
+/// One live entry of the numeral renderer `FUN_801DF6B8`, over its walk of an
+/// empty ring (`474`, in [`DRAW_TICKS_CYCLES`]): `1415` on every entry of the
+/// film states' first draws, up to `100` more on a wider or an older one.
+///
+/// REF: FUN_801DF6B8
+pub const NUMERAL_CYCLES: u32 = 1430;
+
+/// The acting member's walk onto the edge of its reach on the pass that
+/// commits its clip: a commit and a range poll (`FUN_8004AD80`
+/// `0x8004BF7C..0x8004C118`; the console clock's
+/// `console_cost::REACH_SNAP_POLL_CYCLES`, read off the same commits).
+///
+/// REF: FUN_8004AD80, FUN_8004E2F0, FUN_80019B28
+pub const REACH_SNAP_CYCLES: (u32, u32) = (310, 504);
+
+/// The parts' share of the list walk and the tick pass by their paths:
+/// `walk` the live nodes' cycles ([`GroundedCounts::part_walk_cycles`]).
+pub fn part_path_cycles(walk: u32, p: &PartPaths) -> u64 {
+    let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
+    u64::from(walk)
+        + p.work.cycles
+        + c(p.work.halts + p.dying[0], pc::NODE_HIDDEN_CYCLES)
+        + c(p.dying[1], pc::UNLINK_CYCLES)
+        + c(p.work.cues, pc::CUE_CYCLES)
+        + c(p.numerals, NUMERAL_CYCLES)
 }
 
 /// What the world counts for this table.
@@ -788,6 +830,10 @@ pub struct GroundedWorld {
     pub ticked: u32,
     /// The parts born since the last priced pass.
     pub spawned: u32,
+    /// The parts' work and nodes by the paths they took, in place of the
+    /// means over [`Self::parts`], [`Self::ticked`] and [`Self::spawned`];
+    /// `None` on a console's clock, whose prices stand on the means.
+    pub part_paths: Option<PartPaths>,
     /// The morph stage over the parts whose gate is up: its calls (an
     /// object of each such part's mesh), the vertices it copies and the
     /// vertices its armed lanes blend ([`MORPH_STAGE_CYCLES`]).
@@ -971,11 +1017,20 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
                 + c(w.drawn.min(w.living), t.drawn)
                 + c(w.party, t.party)
                 + u64::from(driver)
+                + match w.part_paths.map_or(0, |p| p.work.polls) {
+                    0 => 0,
+                    n => u64::from(REACH_SNAP_CYCLES.0) + c(n, REACH_SNAP_CYCLES.1),
+                }
         },
         lists: u64::from(LIST_WALK_CYCLES.0)
-            + c(w.parts, LIST_WALK_CYCLES.1)
-            + c(w.ticked, PART_TICK_CYCLES)
-            + c(w.spawned, PART_SPAWN_CYCLES)
+            + match &w.part_paths {
+                Some(p) => part_path_cycles(g.part_walk_cycles, p),
+                None => {
+                    c(w.parts, LIST_WALK_CYCLES.1)
+                        + c(w.ticked, PART_TICK_CYCLES)
+                        + c(w.spawned, PART_SPAWN_CYCLES)
+                }
+            }
             + c(w.morph_stage[0], MORPH_STAGE_CYCLES.0)
             + c(w.morph_stage[1], MORPH_STAGE_CYCLES.1)
             + c(w.morph_stage[2], MORPH_STAGE_CYCLES.2)

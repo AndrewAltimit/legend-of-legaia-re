@@ -30,7 +30,8 @@ its mean:
 | The ground grid | its walk and a visible cell | the grid's gate and cells |
 | The tick pass | the action state's arm, a standing seat, a fallen one, a drawn one, a party seat | the world |
 | The frame driver | the action state's arm, a seat, an ordered pair of drawn bodies (the separation pass), the party's walk back | the world |
-| The list walks, the draw ticks, the part ticks | a part's node and its morph stage's calls and vertices, a body, a ghost, a part spawned, a tick for each part the frame opened on | the world |
+| The list walks, the draw ticks | a part's node by its path and its morph stage's calls and vertices, a body, a ghost, a damage numeral | the census, the world |
+| A part's tick, its seating and its way out | the ops its program runs, its arm, whether it halted | the scenes, as each part runs ([part paths](#a-parts-paths)) |
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
@@ -252,14 +253,32 @@ Terms the recordings show and the table does not hold:
   which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
-- **A node's own path through the list walk.** `FUN_8001ADA4` branches on a node's kind, its scale,
-  its spin and its billboard bits, and the table prices every node at one mean (`2162` cycles). The
-  scaled parts of Biron Rage's art take `2470` to `2500` each, so with `14` to `26` of them up its
-  frames stand `2` to `7` hblanks short. The fix is a price a path. Grade `capture` for the cycles,
-  `disassembly` for the branches.
-- **A part's own bytecode.** A move-VM part's tick is priced at the mean of its ops. The three
-  parts of Cort's arena run `5900` cycles each against that `1074`, and his fight's frames stand
-  `8` hblanks over the table throughout.
+
+<a id="a-parts-paths"></a>
+## Paths of a part
+
+A move-VM part is priced by what it runs (`legaia_engine_effects::part_cost`), in place of a mean
+a tick, a mean a node and a mean a spawn:
+
+- **Its tick `FUN_80021DF4`.** The arm it takes (waiting, in the move VM, halting), its channel
+  block and morph envelope, and each op its program runs (`op_cycles`). `SummonScene::work` adds
+  them up as the parts run.
+- **Its seating.** `1704` cycles outside the part's own first ops, and about `3500` more in an
+  actor's tick whose effect script asked for the part.
+- **Its node in the list walk `FUN_8001ADA4`.** The branches on kind, scale, spin and billboard
+  bits (`NodePath`), which the census reads off the drawn frame.
+- **Its way out.** A halted part walks two more frames hidden (`61` cycles a node) and is unlinked
+  on the next.
+
+Two more counts come with them: each damage numeral on screen costs `1430` cycles in
+`FUN_801DF6B8`, and the acting member's step onto the edge of its reach costs one commit and a
+range poll for each try (`REACH_SNAP_CYCLES`).
+
+A pass is charged the work done since the pass before it. Where no census counted a frame (a held
+step, or a fight run ahead of its host's draw), the count still closes on the pass, so none of
+that work lands on the next priced one. Every figure is the interpreter's (`retail-exec battle-cost
+--mode nodes`, `258` states of forty frames). Grade `disassembly` for the branches, `capture`
+(runner) for the cycles.
 
 ## Film scores
 

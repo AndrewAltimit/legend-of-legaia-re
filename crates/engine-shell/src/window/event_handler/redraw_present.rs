@@ -1874,7 +1874,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1913,7 +1913,21 @@ impl PlayWindowApp {
                                 gw.cd_command_cycles,
                                 gw.living,
                                 gw.drawn,
-                                gw.ticked
+                                gw.ticked,
+                                // The parts by path: their work, the halts,
+                                // the effect script's seats, the commits'
+                                // range polls and the numerals drawn.
+                                gw.part_paths.map_or_else(
+                                    || "-1;0;0;0;0".to_string(),
+                                    |p| format!(
+                                        "{};{};{};{};{}",
+                                        p.work.cycles,
+                                        p.work.halts,
+                                        p.work.cues,
+                                        p.work.polls,
+                                        p.numerals
+                                    )
+                                )
                             )
                         }
                     )

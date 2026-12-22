@@ -772,6 +772,10 @@ impl World {
                 };
                 scene.seat_run(&mut host)
             };
+            // An effect script's own seats, off an actor's tick.
+            if k >= move_n && !seated.is_empty() {
+                scene.work.cues += 1;
+            }
             // The seat frame's part tick carries the envelope tail
             // `FUN_800204F8` (`jal` at `0x80022EF4`) like any other.
             for i in seated {
@@ -880,6 +884,9 @@ impl World {
                     vm::vdf_morph::part_clip_tick(&mut part.state, fx_step);
                 }
             }
+        }
+        for s in &mut action_fx {
+            self.battle.part_work.add(std::mem::take(&mut s.work));
         }
         action_fx.retain(|s| !s.finished());
         self.casting.active_action_fx = action_fx;
