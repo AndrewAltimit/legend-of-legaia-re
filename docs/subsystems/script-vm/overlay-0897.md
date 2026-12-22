@@ -164,8 +164,11 @@ hosts through `legaia_engine_screens::field_messages`.
 ### Panel window motion
 
 A panel window does not appear in place. It travels from its record's park
-position to its rest over twelve display frames (`pos = rest + (park - rest) *
-left / 12`, truncating) and back out when its screen closes it, and the latch
+position to its rest over twelve display frames and back out when its screen
+closes it. The walk `FUN_80031AE4` places it at `from + (to - from) * t / 12`
+with the way gone truncated (`0x80031C6C..0x80031CDC`), so the two ways round
+apart by a pixel: `bubu1`'s Genesis Tree notice opens through `-55, -44, -33`
+and closes through `-10, -21, -32`. The latch
 `_DAT_8007BB80` holds the pad off every screen of the family while one moves. A
 film of `bubu1` `P2[1]` at frame step `2` reads the confirm's cue and the
 script's next op fourteen vsyncs apart: the pass that takes the press and six

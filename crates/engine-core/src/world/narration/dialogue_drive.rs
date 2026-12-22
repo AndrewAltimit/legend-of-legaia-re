@@ -49,6 +49,14 @@ impl World {
     //      decisions; the helper's own port is
     //      `inline_dialogue::run_to_next_text`)
     pub fn step_inline_dialogue(&mut self, confirm: bool, up: bool, down: bool) {
+        // The talker is walked behind the submode driver, so its record reads
+        // the driver's `1` on the pass that wrote it.
+        let screen = &mut self.field_vm.submode_screen;
+        if self.dialog.inline.is_some()
+            && screen.owner == crate::field_submode_screen::Op49ParkOwner::FieldScript
+        {
+            screen.retired_this_pass = false;
+        }
         self.step_talk_frame(confirm, up, down);
         // The record's `0x21` writes the saved heading back inside the SM,
         // and the kernel behind it takes a turn the record left in flight on

@@ -68,17 +68,18 @@ impl PanelSlide {
     /// How far window `idx` stands from its home, on a slide from `park`
     /// `(dx, dy)` away. `None` when it is not up.
     fn offset(&self, installed: &[usize], idx: usize, park: (i32, i32)) -> Option<(i32, i32)> {
-        let at = |left: i32| {
-            (
-                park.0 * left / PANEL_SLIDE_FRAMES,
-                park.1 * left / PANEL_SLIDE_FRAMES,
-            )
-        };
+        // The walk places a window at `from + (to - from) * t / 12`, `div`
+        // truncating the way gone (`0x80031C6C..0x80031CDC`), so the two ways
+        // round apart: `bubu1`'s Genesis notice opens on `-55, -44, -33, ..`
+        // and closes on `-10, -21, -32, ..`.
+        let gone = |by: i32, t: i32| by * t / PANEL_SLIDE_FRAMES;
         if self.closing.contains(&idx) {
-            return self.moving.map(at);
+            return self.moving.map(|t| (gone(park.0, t), gone(park.1, t)));
         }
         installed.contains(&idx).then(|| match self.moving {
-            Some(p) if self.opening.contains(&idx) => at(PANEL_SLIDE_FRAMES - p),
+            Some(t) if self.opening.contains(&idx) => {
+                (park.0 - gone(park.0, t), park.1 - gone(park.1, t))
+            }
             _ => (0, 0),
         })
     }
@@ -103,5 +104,32 @@ impl World {
         while self.field_vm.submode_screen.slide.latched() {
             self.tick_submode_screen(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(slide: &mut PanelSlide, park: i32) -> Vec<i32> {
+        let mut at = Vec::new();
+        while slide.latched() {
+            slide.step(2);
+            at.push(slide.offset(&[8], 8, (0, park)).map_or(0, |o| o.1));
+        }
+        at
+    }
+
+    #[test]
+    fn a_window_rounds_towards_where_it_came_from() {
+        let mut s = PanelSlide::default();
+        s.open(vec![8], vec![]);
+        assert_eq!(track(&mut s, -65), [-55, -44, -33, -22, -11, 0]);
+        s.open(vec![8], vec![]);
+        assert_eq!(track(&mut s, 88), [74, 59, 44, 30, 15, 0]);
+        s.close(vec![8]);
+        s.step(2);
+        assert_eq!(s.offset(&[], 8, (0, 88)), Some((0, 14)));
+        assert_eq!(s.offset(&[], 8, (0, -65)), Some((0, -10)));
     }
 }

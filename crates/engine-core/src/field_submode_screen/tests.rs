@@ -337,7 +337,7 @@ fn the_art_learned_prompt_names_the_character_and_the_art() {
 
     // The window rises from its park over twelve frames and takes no pad on
     // the way; the cursor primitive re-seats its strip while the mark moves.
-    let park = (0xE8 - 0x60) * 11 / 12;
+    let park = (0xE8 - 0x60) - (0xE8 - 0x60) / 12;
     assert_eq!(w.art_notice_offset(), Some((0, park)));
     w.settle_submode_slide();
     assert_eq!(w.art_notice_offset(), Some((0, 0)));

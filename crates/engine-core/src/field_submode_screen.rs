@@ -137,6 +137,15 @@ pub struct SubmodeScreen {
     /// pass from vsync `278` and the record leaves its `49 08` on the pass
     /// from `280` (`captures/film-retail/_w82-s5b/bubu1_p2_1`, watch on
     /// `0x8007B450`). Cleared at the head of the next pass.
+    ///
+    /// Only for the records of list `0x8007C34C`, whose tail the op's
+    /// allocator links the driver to (`FUN_80020DE0(0x8007065C,
+    /// _DAT_8007C34C)`). A talk runs from its placement's node on a later
+    /// list and reads the `1` on the same pass: across `doman` `P1[18]`'s
+    /// code lock the word goes from the operand to `0` in one vsync
+    /// ([`World::step_inline_dialogue`] lowers this for it).
+    ///
+    /// [`World::step_inline_dialogue`]: crate::world::World::step_inline_dialogue
     pub retired_this_pass: bool,
     /// Whatever the last tick drew and did, for a renderer to consume.
     pub frame: HubFrame,

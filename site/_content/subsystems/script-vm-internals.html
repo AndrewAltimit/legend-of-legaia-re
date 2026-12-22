@@ -391,7 +391,7 @@ switch (*pbVar43 &amp; 0x7f) {
     <li>List 0 runs first: the player's tick, the camera and script handlers, every record context, and behind the records the submode driver <code>FUN_801F159C</code>.</li>
     <li>Then the effect parts on list 1, list 3, and the placements on list 2.</li>
     <li>A walk-on record the player's tile compare spawns takes its first slice in that pass, ahead of every placement's driver.</li>
-    <li>The submode driver writes Done behind the records, so a record parked on op <code>0x49</code> reads it on the next pass.</li>
+    <li>The submode driver writes Done behind the records, so a record parked on op <code>0x49</code> reads it on the next pass. A talk runs from its placement&rsquo;s node on a later list and reads it on the same one.</li>
   </ol>
 
   <h3 id="a-touchs-first-slice">Touch input</h3>
