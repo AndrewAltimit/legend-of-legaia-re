@@ -220,9 +220,9 @@ row start vs the raw `lbu` for the column start).
 | Sub `s` | Effect | Width |
 |---|---|---|
 | `0` | clear walls, `byte &= 0x0F` (walkable) | 6 (exits via `s8 += 6` at `0x801e1d24`) |
-| `1` | block all, `byte |= 0xF0` | 6 |
+| `1` | block all, `byte \|= 0xF0` | 6 |
 | `2` | clear mask bits, `byte &= ~(mask << 4)` | 7 |
-| `3` | set mask bits, `byte |= mask << 4` | 7 |
+| `3` | set mask bits, `byte \|= mask << 4` | 7 |
 
 These deltas layer on top of the disc-streamed base grid (see
 [`field-locomotion.md`](field-locomotion.md)); they ride the scene event
@@ -704,14 +704,14 @@ Jump table at `0x801CEFC8`.
 | 1 | `[4C D1 skip:i16]` | Gate on `FUN_8003CF04(_DAT_8007C34C, FUN_801DC0BC)` (`0x801E2B3C`): a live camera mover takes the [relative skip](#the-relative-skip-exit) `pc + 4 + skip - 2`; no mover, or a dead one, advances 4. No shipped script issues it. |
 | 2 | `[4C D2 channel]` | Resolve the channel via `FUN_8003C83C`; when nothing answers, spawn the placement through `FUN_8003A1E4` inside the `*(_DAT_801C6EA4) + 8` bracket. PC += 3 (arm `0x801E2B7C`). |
 | 3 | 14 bytes | `SCHEDULE_TIMED_FLAGS` - [below](#4c-d3-the-timed-flag-scheduler). |
-| 4 / 5 | `[4C D4|D5 x_lo x_hi y_lo y_hi]` | [VRAM STP-bit set / clear](#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear). |
+| 4 / 5 | `[4C D4\|D5 x_lo x_hi y_lo y_hi]` | [VRAM STP-bit set / clear](#0x4c-nibble-d-sub-4--sub-5---vram-stp-bit-setclear). |
 | 6 | `[4C D6 b1]` | `ctx.field_74`: `b1 == 4` clears the top bit only, else sets `0x80000000` and shifts `b1` into the top byte - the draw's primitive flags, semi-transparency in ABR `b1` ([below](#4c-d6-the-draws-primitive-flags)). PC += 3 (arm `0x801E2D64`). |
 | 7 | `[4C D7]` | Retire every cutscene camera mover `FUN_801DC0BC` on actor list 0 via `FUN_8003CF40`; PC += 2 (arm `0x801E2DB4`). |
 | 8 | 9 bytes | Synchronous morph-actor spawn - [below](#what-the-0x4c-0xd8-spawner-builds). |
 | 9 | `[4C D9 v:i16]` | Raise the height law: `+0x10 \|= 0x20000000`, `+0x8E = v` (`9999` takes the live `-(+0x16)`), `+0x16 = -v`; PC += 4 (`0x801E2E28..0x801E2E6C`). |
 | A | `[4C DA]` | Drop the height law: clear `0x20000000` and snap `+0x16` to the floor sample `FUN_80019278`; PC += 2 (`0x801E2E70..0x801E2E94`). |
 | B | 13 bytes | Calls `FUN_801E57F0(operand)`, then PC += 13 (`LAB_801E2EA0`). |
-| C / E | `[4C DC|DE needle skip:i16]` (5 bytes) | "Does the party hold `needle`?" Sub-C searches the bag's active window (`FUN_80042EE0`), then the eight equipment bytes (`+0x196..+0x19D`) of each present member's record; sub-E reads the equipment alone. A hit takes the [relative skip](#the-relative-skip-exit) `pc + 5 + skip - 2`, a miss advances 5. |
+| C / E | `[4C DC\|DE needle skip:i16]` (5 bytes) | "Does the party hold `needle`?" Sub-C searches the bag's active window (`FUN_80042EE0`), then the eight equipment bytes (`+0x196..+0x19D`) of each present member's record; sub-E reads the equipment alone. A hit takes the [relative skip](#the-relative-skip-exit) `pc + 5 + skip - 2`, a miss advances 5. |
 
 #### `4C D2` / `4C D6` / `4C D7` advance in retail
 
