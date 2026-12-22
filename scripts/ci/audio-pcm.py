@@ -251,6 +251,8 @@ CAST_STATES = [
     "battle_melee_hit_spark",
     "player_steal_skeleton_pre",
     "noa_levelup_fight_pre",
+    # Terra's own strike, the AI companion's.
+    "terra_party_battle_terra_string_pre",
     # A party's fight played on by the pad: Noa's auto string, Vahn's that ends
     # it, Noa's Spirit, Vahn's Hyper Elbow entered by its arrows and his
     # Healing Leaf, each from the first frame of the action.
@@ -304,6 +306,7 @@ CAST_STEP_STATES = {
     "party_battle_noa_string_pre": 700,
     "party_battle_vahn_string_pre": 700,
     "party_battle_gala_string_pre": 700,
+    "terra_party_battle_terra_string_pre": 700,
     "party_battle_noa_spirit_pre": 900,
     "party_battle_vahn_hyper_elbow_pre": 900,
     "party_battle_vahn_healing_leaf_pre": 900,
@@ -314,7 +317,7 @@ CAST_STEP_STATES = {
 # (`--vsync-steps-out`), which keeps an overrunning frame whole. A frame that
 # sat in a summon module's own CD read loses its overrun: the engine's drive
 # model times that read, and a track that carries it as well counts it twice.
-VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith(("party_battle_", "tetsu_spar_"))} | {
+VSYNC_CUT_STEP_STATES = {label for label in CAST_STEP_STATES if label.startswith(("party_battle_", "terra_party_battle_", "tetsu_spar_"))} | {
     "freed_summon_mid_cast",
 }
 CD_READ_OVERRUN = 10  # vsyncs: no frame's own work runs this far past its step
