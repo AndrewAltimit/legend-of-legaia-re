@@ -71,8 +71,9 @@ def films(path=SET):
     for line in Path(path).read_text().splitlines():
         line = line.split("#", 1)[0].split()
         if line:
-            name, state, frames, x, z, flat = line
-            film = {"name": name, "state": state, "frames": int(frames)}
+            name, state, frames, x, z, flat, *pad = line
+            # A seventh field is a pad schedule (`A-B:BTN` spans), for a beat behind a door that is walked into.
+            film = {"name": name, "state": state, "frames": int(frames), "pad": pad[0] if pad else None}
             # A story film's row ends `- - -`: nothing is placed, and the scene the state stands in runs on.
             yield film | (dict(x=None, z=None, flat=None) if x == "-" else dict(x=int(x), z=int(z), flat=int(flat)))
 
@@ -253,7 +254,7 @@ def run_engine(a, film):
     out.mkdir(parents=True, exist_ok=True)
     env = dict(
         os.environ,
-        LEGAIA_RC_WALK_FILM=f"{film['frames'] + 1000}-{film['frames'] + 1001}:L2",
+        LEGAIA_RC_WALK_FILM=film["pad"] or f"{film['frames'] + 1000}-{film['frames'] + 1001}:L2",
         LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER),
         LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
         LEGAIA_RC_WALK_TICKS=str(film["frames"]),
@@ -270,8 +271,8 @@ def run_engine(a, film):
     with open(out / "engine.log", "w") as log:
         subprocess.run(
             [engine, "retail-compare", "--out", str(out / "rc"),
-             "--library", str(REPO / "saves/library"), "--extracted-root", str(REPO / "extracted"),
-             "--manifest", str(REPO / "scripts/scenarios.toml"), "--filter", "=" + film["state"]],
+             "--library", a.library, "--extracted-root", str(REPO / "extracted"),
+             "--manifest", a.manifest, "--filter", "=" + film["state"]],
             cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     return out
 
@@ -280,7 +281,7 @@ def record(a, film):
     out = Path(a.cache) / film["name"]
     out.mkdir(parents=True, exist_ok=True)
     env = dict(
-        os.environ, LEGAIA_PAD_SCRIPT="", LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
+        os.environ, LEGAIA_PAD_SCRIPT=film["pad"] or "", LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
         LEGAIA_SHOT_EVERY=str(a.shots))
     if film["x"] is not None:
         env["LEGAIA_POKE"] = f"{POKE_AT}:{film['x']}:{film['z']}"
@@ -389,6 +390,8 @@ def main():
     ap.add_argument("--only", help="comma list of film names")
     ap.add_argument("--set", default=str(SET), help="another film list (its recordings go with --cache); no ratchet")
     ap.add_argument("--cache", default=str(CACHE), help="where the retail sides are kept")
+    ap.add_argument("--library", default=str(REPO / "saves/library"), help="the save-state library the engine side seeds from")
+    ap.add_argument("--manifest", default=str(REPO / "scripts/scenarios.toml"), help="the scenario manifest that names its states")
     ap.add_argument("--film-anchor", action="store_true",
                     help="anchor the frame-cost model on retail's opening frames (the film's CPU core), "
                          "not the state's ring (LEGAIA_RC_ANCHOR_FILM; opt-in)")

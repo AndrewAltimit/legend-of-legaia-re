@@ -37,6 +37,11 @@ pub(super) struct WalkFilm {
     /// ([`recorded_frames`]): a frame that outlasts its step keeps its length.
     /// A talk recording has no such columns and keeps the step alone.
     frames: Vec<Option<SeatedFrame>>,
+    /// The vsyncs on which the same recording's movies hand over
+    /// ([`movie_ends`]). No movie plays in a film, so the engine's trigger is
+    /// held to retail's vsync and then takes the hosts' hand-off, and the load
+    /// behind it is held to retail's length.
+    movie_ends: Vec<(usize, usize)>,
     ticks: u64,
     out: std::path::PathBuf,
 }
@@ -114,6 +119,21 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
         open = Some(next);
     }
     out
+}
+
+/// The vsyncs on which a recording leaves the movie mode (`0x1A`), each with
+/// the vsync the field runs again on (mode `3`), by its `mode` column.
+fn movie_ends(mode: &[u32]) -> Vec<(usize, usize)> {
+    const MOVIE: u32 = 0x1A;
+    const FIELD: u32 = 3;
+    (1..mode.len())
+        .filter(|&i| mode[i - 1] == MOVIE && mode[i] != MOVIE)
+        // Row `i` is vsync `i + 1`.
+        .filter_map(|i| {
+            let field = (i..mode.len()).find(|&k| mode[k] == FIELD)?;
+            Some((i + 1, field + 1))
+        })
+        .collect()
 }
 
 /// The box-paging hand both sides of a film share: Cross goes down for
@@ -259,6 +279,7 @@ impl WalkFilm {
                 &retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
                 &retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
             ),
+            movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             ticks,
             out,
         })
@@ -647,6 +668,8 @@ impl WalkFilm {
         let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
         let menu_cues = std::env::var_os("LEGAIA_RC_NO_MENU_CUES").is_none();
         let mut prev_pad = 0u16;
+        // The tick the movie the script started opened on.
+        let mut fmv_from: Option<usize> = None;
         // Each voice's key-on count as the last film tick left it
         // (`audio_sweep::film_frame`).
         let mut film_keys: Vec<u32> = Vec::new();
@@ -1059,6 +1082,24 @@ impl WalkFilm {
                 // (`World::retail_frame_pad`) runs as it does in play.
                 session.host.world.set_pad(pad);
                 session.tick()?;
+                // The movie the script started, over on retail's vsync.
+                if session.host.world.active_fmv().is_some() {
+                    fmv_from.get_or_insert(t as usize);
+                }
+                if let Some(from) = fmv_from
+                    && let Some(&(_, field)) = self
+                        .movie_ends
+                        .iter()
+                        .find(|&&(end, _)| from < end + MOVIE_SLIP && end <= t as usize)
+                {
+                    fmv_from = None;
+                    session.host.world.finish_cutscene();
+                    session.apply_pending_fmv_handoff();
+                    let hold = &mut session.host.world.field_init_hold;
+                    if *hold > 0 {
+                        *hold = field.saturating_sub(t as usize + 1).max(1) as u16;
+                    }
+                }
                 if let Some(blip) = session.take_pause_menu_blip()
                     && menu_cues
                 {
@@ -1899,8 +1940,18 @@ const ANCHOR_SAMPLES: usize = 8;
 /// the score's note-ons itself.
 const ANCHOR_NOTES_RANK: usize = 1;
 
+/// How late behind retail's hand-over the engine may still start the same
+/// movie, in vsyncs.
+const MOVIE_SLIP: usize = 120;
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_recording_dates_its_movies_by_the_mode_word() {
+        assert_eq!(super::movie_ends(&[3, 26, 26, 2, 2, 3, 26, 2]), [(4, 6)]);
+        assert!(super::movie_ends(&[3, 3, 26, 26]).is_empty());
+    }
+
     #[test]
     fn a_recording_dates_its_frames_by_the_pacers_cursor() {
         // Two light frames at step 2, one that outlasts its step by a vsync,
