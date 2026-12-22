@@ -159,6 +159,8 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
 | Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
+| Setting entry | `details.knob` (`summary` with `h4`, `.knob-what`, `.knob-facts`; `.knob-body`, `.knob-code`), `.knob-find` with `js/knob-filter.js` | A list of settings a reader scans by name, default and key; opening one shows the text, then the code names. |
+| Moved headings | `[data-moved="page.html"]` around empty `<span id>`s, with `js/moved-ids.js` | Old anchors of a section that is on another page now; leads there |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
 | Large diagram | `figure.diagram.dg-lg` (+ `.dg-code` on a label) | A diagram drawn on a viewBox about 880 units wide: its labels read at 11px or more in the article column. |
 | Stage strip | `figure.diagram.stage-strip` > `ol` > `li` (picture, `b`, `span`) | The stages of a process, each with a picture of the screen at that moment. |

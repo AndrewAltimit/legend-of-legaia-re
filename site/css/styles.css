@@ -79,6 +79,7 @@
      Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
                      ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body
+     Setting entry   details.knob, with the .knob-find filter box
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
      Screenshot      figure.screenshot > img + figcaption; .shot-pair of two
@@ -1343,6 +1344,47 @@ details.disclosure .disclosure-body {
 details.disclosure .disclosure-body > :first-child { margin-top: 0; }
 details.disclosure .disclosure-body > :last-child { margin-bottom: 0; }
 details.disclosure .disclosure-body pre { margin: 0.6rem 0; }
+
+/* ---------- Setting entries: details.knob ----------
+   One row per setting. The summary is what a player scans: the name, what it
+   changes, and its default / key / flag; opening it shows the full text, with
+   the code names in .knob-code at the end. .knob-find is the filter box above
+   the list (js/knob-filter.js), hidden while scripts are off.
+     details.knob > summary > h4 + p.knob-what + ul.knob-facts
+                  + .knob-body > p ... + .knob-code */
+details.knob { border: 1px solid var(--border); border-bottom: 0; background: var(--bg-card); }
+details.knob:has(+ :not(details.knob)), details.knob:last-child { border-bottom: 1px solid var(--border); }
+details.knob > summary {
+  list-style: none;
+  cursor: pointer;
+  position: relative;
+  padding: 0.65rem 0.9rem 0.65rem 2rem;
+}
+details.knob > summary::-webkit-details-marker { display: none; }
+details.knob > summary::before { content: "+"; position: absolute; left: 0.85rem; top: 0.6rem; color: var(--accent); font-weight: 700; }
+details.knob[open] > summary::before { content: "\2212"; }
+details.knob > summary:hover { background: var(--bg-raised); }
+.doc-section details.knob > summary > h4 { margin: 0; padding: 0; border: 0; font-size: 1rem; color: var(--text-bright); }
+details.knob .knob-what { margin: 0.1rem 0 0.35rem; font-size: 0.92rem; line-height: 1.45; color: var(--text); max-width: none; }
+.knob-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0; padding: 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-muted); }
+.knob-facts > li { margin: 0; padding: 0; }
+.knob-facts > li::before { content: none; }
+.knob-facts b { color: var(--text-dim); font-weight: 600; margin-right: 0.3rem; }
+.knob-body { padding: 0.75rem 1rem 0.9rem 2rem; border-top: 1px solid var(--border); background: var(--bg); }
+.knob-body > :first-child { margin-top: 0; }
+.knob-code { margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px dashed var(--border); font-size: 0.86rem; color: var(--text-muted); }
+.knob-code > b { display: block; color: var(--text-dim); font-size: 0.78rem; margin-bottom: 0.3rem; }
+.knob-code p { font-size: inherit; line-height: 1.6; margin: 0 0 0.5rem; }
+.knob-code p.provenance { margin: 0; }
+.knob-find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 1rem 0; }
+.knob-find[hidden] { display: none; }
+.knob-find input { flex: 1 1 16rem; min-width: 0; padding: 0.55rem 0.75rem; font: inherit; color: var(--text-bright); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; }
+.knob-find button { padding: 0.5rem 0.8rem; font: inherit; font-size: 0.88rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border-hi); border-radius: 4px; cursor: pointer; }
+.knob-find output { font-size: 0.85rem; color: var(--text-muted); }
+@media (max-width: 720px) {
+  details.knob > summary { padding-left: 1.7rem; }
+  .knob-body { padding-left: 1rem; }
+}
 
 /* ---------- Code copy button ---------- */
 .copy-btn {
