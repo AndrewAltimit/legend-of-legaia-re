@@ -229,14 +229,14 @@
 <section class="doc-section" id="script-engines">
   <h2>Script engines</h2>
   <p>Most in-game behaviour is stored as data: scripts that the designers could change without recompiling. Several small interpreters run those scripts, and these pages call each one a <strong>VM</strong> (virtual machine).</p>
-  <p>Four of the five below dispatch on opcodes; the effect VM is a per-slot state machine with the same role. The <a href="vm-inventory.html">VM inventory</a> lists every interpreter, including the ones too small for a page of their own.</p>
+  <p>Four of the five below dispatch on opcodes; the effect VM is a per-slot state machine with the same role. The <a href="vm-inventory.html">inventory of interpreters</a> shows which one runs when, and lists all of them, including the ones too small for a page of their own.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>VM</th><th>Drives</th><th>Location</th><th>Ops</th></tr></thead>
     <tbody>
       <tr><td><a href="script-vm.html">Field / event VM</a></td><td>NPC lines, cutscenes, doors, story flags</td><td>Field overlay 0897</td><td>43 (+ <code>0x4C</code> sub-dispatch)</td></tr>
       <tr><td><a href="motion-vm.html">Motion VMs</a></td><td>Pursue / patrol / face-target; scripted motion + flag writes</td><td>SCUS</td><td>two small dispatchers</td></tr>
-      <tr><td><a href="move-vm.html">Move-table VM</a></td><td>Per-actor animation, motion and Tactical Arts</td><td>SCUS + an overlay extension</td><td>71 + 61</td></tr>
+      <tr><td><a href="move-vm.html">Move-table VM</a></td><td>Effect parts of scenes, arts, spells and summons</td><td>SCUS + an overlay extension</td><td>71 + 61</td></tr>
       <tr><td><a href="actor-vm.html">Window-widget VM</a></td><td>Menu window choreography</td><td>Menu overlay 0899</td><td>13</td></tr>
       <tr><td><a href="effect-vm.html">Effect VM</a></td><td>Battle effect spawns</td><td>Battle overlay 0898</td><td>state machine</td></tr>
     </tbody>
@@ -258,8 +258,9 @@
     </li>
     <li><a href="motion-vm.html">Motion VMs</a><p>How NPCs wander, follow and turn to face you, and how scripted walks write story flags.</p>
     </li>
-    <li><a href="move-vm.html">Move-table VM</a><p>A per-actor animation interpreter. Party members performing an art, summon parts, doors and torch flames each run a move buffer a few opcodes per frame.</p>
+    <li><a href="move-vm.html">Move-table VM</a><p>The interpreter that animates effects: torch flames, smoke, beams and the parts of a summon each run a small program of their own.</p>
       <ul>
+        <li><a href="actor-tick.html">Per-actor animation tick</a> <span class="subject-kind">In depth</span> The routine that steps an effect part each frame: its timers, velocities, move program and draw.</li>
         <li><a href="move-vm-overlay-ext.html">Opcode 0x2F</a> <span class="subject-kind">Reference</span> The 61 field-only sub-opcodes behind every ambient effect tree: player tests, flag branches, self-modifying bytecode.</li>
       </ul>
     </li>

@@ -145,12 +145,12 @@
   <p>Much of the game's behaviour is stored as small programs in its data. A villager's dialogue is a script, a Tactical Art is a move record, and a shop window is a widget program. The engine interprets them with a set of virtual machines (VMs).</p>
   <p>The five VMs below share one <em>actor</em> model: the same kind of record describes the player character, an NPC, a monster and a spell's spark. Four of them are bytecode interpreters, and the effect VM is a state machine run per slot. Each has its own page.</p>
   <p>On the cards, "Executable" means the code sits in <code>SCUS_942.54</code> and is always loaded; an overlay is loaded only for its mode (town, battle, menu), and <code>PROT 0899</code> names the archive entry that holds it.</p>
-  <p class="hint">There are further dispatchers beyond these five. The field VM's menu sub-dispatcher, the move VM's overlay extension, and the battle, world-map and tile-board state machines have their own tables. The <a href="subsystems/vm-inventory.html">VM inventory</a> lists all of them.</p>
+  <p class="hint">There are further dispatchers beyond these five. The field VM's menu sub-dispatcher, the move VM's overlay extension, and the battle, world-map and tile-board state machines have their own tables. The <a href="subsystems/vm-inventory.html">inventory of interpreters</a> lists all of them.</p>
 
   <div class="vm-grid">
     <a class="vm-card" href="subsystems/actor-vm.html" title="Details, including the driver function, on the actor-VM subsystem page">
       <div class="vm-card-num">VM 1</div>
-      <div class="vm-card-title">Actor / sprite VM</div>
+      <div class="vm-card-title">Window-widget VM</div>
       <dl>
         <dt>What it runs</dt> <dd>Menu window widgets: the shop and pause-menu windows</dd>
         <dt>Where</dt>       <dd>Menu overlay (PROT 0899)</dd>
@@ -251,8 +251,8 @@
       <text x="296" y="89" class="vm-sub">NPC movement, dialog, story flags</text>
 
       <path class="vm-edge" d="M440 94 L440 156" marker-end="url(#arrow)"/>
-      <text x="452" y="120" class="vm-label">EXEC_MOVE</text>
-      <text x="452" y="135" class="vm-label">stages a move record into the actor</text>
+      <text x="452" y="120" class="vm-label">op 0x34 sub-op 3</text>
+      <text x="452" y="135" class="vm-label">spawns an effect part with its move program</text>
 
       <text x="20" y="180" class="vm-band">Per-actor frame tick</text>
       <rect x="280" y="156" width="320" height="58" class="vm-box"/>
@@ -267,7 +267,7 @@
       <rect x="200" y="274" width="280" height="58" class="vm-box"/>
       <text x="216" y="296" class="vm-title">Move-table VM</text>
       <text x="216" y="314" class="vm-sub">71 opcodes - executable</text>
-      <text x="216" y="327" class="vm-sub">Tactical Arts, summons, props</text>
+      <text x="216" y="327" class="vm-sub">scene effects, spells, summons</text>
 
       <path class="vm-edge" d="M480 303 L520 303" marker-end="url(#arrow)"/>
       <rect x="520" y="274" width="280" height="58" class="vm-box"/>
@@ -275,9 +275,9 @@
       <text x="536" y="314" class="vm-sub">61 sub-ops - town overlay only</text>
       <text x="536" y="327" class="vm-sub">reached via the escape opcode</text>
 
-      <text x="20" y="374" class="vm-band">Independent drivers - same actor records</text>
+      <text x="20" y="374" class="vm-band">Independent drivers</text>
       <rect x="40" y="388" width="250" height="58" class="vm-box-soft"/>
-      <text x="56" y="410" class="vm-title">Actor / sprite VM</text>
+      <text x="56" y="410" class="vm-title">Window-widget VM</text>
       <text x="56" y="428" class="vm-sub">13 opcodes - menu overlay</text>
       <text x="56" y="441" class="vm-sub">window widgets: shop, pause</text>
 
@@ -292,18 +292,18 @@
       <text x="606" y="441" class="vm-sub">32 master + 128 child slots</text>
 
       <line x1="40" y1="468" x2="840" y2="468" stroke="var(--border)" stroke-width="1" stroke-dasharray="4 3"/>
-      <text x="440" y="486" class="vm-label" text-anchor="middle">all three read and write the same actor records as the chain above</text>
+      <text x="440" y="486" class="vm-label" text-anchor="middle">each has its own records: windows, field actors, sprite slots</text>
     </svg>
-    <figcaption>The field VM runs the scene, the per-actor update steps the move VM, and the move VM can call an extension in the town overlay. The actor, motion and effect VMs run separately on the same actor records.</figcaption>
+    <figcaption>The field VM runs the scene, the per-actor update steps the move VM, and the move VM can call an extension in the town overlay. The window-widget, motion and effect VMs run separately, on windows, field actors and sprite slots.</figcaption>
   </figure>
 
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="subsystems/vm-inventory.html">VM inventory</a>
+    <a href="subsystems/vm-inventory.html">Inventory of interpreters</a>
     <a href="subsystems/script-vm.html">Field / event VM</a>
     <a href="subsystems/move-vm.html">Move VM</a>
     <a href="subsystems/motion-vm.html">Motion VMs</a>
-    <a href="subsystems/actor-vm.html">Actor / sprite VM</a>
+    <a href="subsystems/actor-vm.html">Window-widget VM</a>
     <a href="subsystems/effect-vm.html">Effect VM</a>
     <a href="reference/functions.html">Key functions</a>
   </div>

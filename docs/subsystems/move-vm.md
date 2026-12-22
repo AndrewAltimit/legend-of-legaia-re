@@ -1,7 +1,7 @@
 # Move-table opcode VM
 
-The move VM is a small per-actor animation engine. Every part actor - a party
-member, an enemy, an NPC, an effect node - owns a "move buffer" and a program
+The move VM is the small interpreter that animates effects. Every part actor - a
+flame, a beam, a piece of a summon - owns a "move buffer" and a program
 counter into it, and every frame the part tick runs opcodes out of that buffer
 until one of them stops the loop. It turns a move record into world-space
 motion, animation-bank selection, tween setup, texture-strip animation and
@@ -36,11 +36,11 @@ orientation; the per-VM pages carry the detail.
 
 | VM | Driver fn | Where | Opcode count | Operand width |
 |---|---|---|---|---|
-| [Actor / sprite VM](actor-vm.md) | `FUN_801D6628` | Menu overlay (PROT 0899, slot-A base `0x801CE818`) | 13 | byte stream |
+| [Window-widget VM](actor-vm.md) | `FUN_801D6628` | Menu overlay (PROT 0899, slot-A base `0x801CE818`) | 13 | byte stream |
 | **Move VM** (this page) | `FUN_80023070` | `SCUS_942.54` | 71 (`0x00..0x46`) + 61 sub-ops via `0x2F` | u16 stream |
 | [Motion VMs](motion-vm.md) | `FUN_8003774C` (pursue / patrol / face-target) and `FUN_80038158` (scripted motion + flag writes) | `SCUS_942.54` | see page | byte stream, high bit = "select target" |
 | [Field / event VM](script-vm.md) | `FUN_801DE840` | Town / field overlay (0897) | 43 (`0x21..0x4F`, with gaps) + 0x5x/6x/7x default-route | byte stream |
-| [Effect VM](effect-vm.md) | `FUN_801E0088` (per-frame walker) | Battle overlay (0898) | per-slot state machine, no opcode table | inline state tokens |
+| [Effect VM](effect-vm.md) | `FUN_801E0080` (per-frame walker) | Battle overlay (0898) | per-slot state machine, no opcode table | inline state tokens |
 
 How the move VM wires to the others:
 

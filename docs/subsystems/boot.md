@@ -960,7 +960,7 @@ after any entry N is an artifact of that expression, not a property of the disc;
 `crates/prot/src/archive.rs` keeps it only as a legacy `decl_span` field. See
 [`formats/prot.md`](../formats/prot.md).
 
-Where the VMs live, for orientation: the actor / sprite VM (`FUN_801D6628`) is
+Where the VMs live, for orientation: the window-widget VM (`FUN_801D6628`) is
 in this menu overlay, the field / event VM (`FUN_801DE840`) in the field
 overlay, and the effect VM cluster (`FUN_801DE914` / `FUN_801DFDF8` /
 `FUN_801E0088`) in the battle overlay - none is in SCUS. See

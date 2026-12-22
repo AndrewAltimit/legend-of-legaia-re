@@ -43,7 +43,7 @@
     <figcaption>The example over 13 game frames of two display frames each; the numbers are the steps in the table. The lengths of the walk and of the text are invented. A parked script keeps its place and continues from there. Step 3 is visited in each frame and adds 2 to its count, so the fourth visit, in frame 12, finds 8 and runs on to steps 4 and 5.</figcaption>
   </figure>
   <p>The VM is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls to other functions (<a href="script-vm-internals.html#intra-function-label-catalogue">the label catalogue</a>).</p>
-  <p>The field VM is the largest of Legaia's five runtime VMs (<a href="move-vm.html#vm-family">the runtime VM family</a>). It starts animation clips on the separate <a href="move-vm.html">move VM</a> through op <code>0x22</code> <code>EXEC_MOVE</code>.</p>
+  <p>The field VM is the largest of Legaia's five runtime VMs (<a href="move-vm.html#vm-family">the runtime VM family</a>). It starts effects on the separate <a href="move-vm.html">move VM</a> through op <code>0x34</code> sub-op 3. Op <code>0x22</code> <code>EXEC_MOVE</code> plays an animation clip and does not involve the move VM. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows which VM runs when.</p>
 </section>
 
 <section class="doc-section" id="what-scripts-do">

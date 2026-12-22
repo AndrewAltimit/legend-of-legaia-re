@@ -179,6 +179,7 @@ const NAV = [
       { href: 'subsystems/script-vm-overlay-0897.html', text: 'Field VM: support functions', key: 'subsystems/script-vm-overlay-0897', indent: true, kind: 'ref' },
       { href: 'subsystems/motion-vm.html', text: 'Motion VMs', key: 'subsystems/motion-vm' },
       { href: 'subsystems/move-vm.html', text: 'Move-table VM', key: 'subsystems/move-vm' },
+      { href: 'subsystems/actor-tick.html', text: 'Per-actor animation tick', key: 'subsystems/actor-tick', indent: true, kind: 'more' },
       { href: 'subsystems/move-vm-overlay-ext.html', text: 'Move-table VM: opcode 0x2F', key: 'subsystems/move-vm-overlay-ext', indent: true, kind: 'ref' },
       { href: 'subsystems/actor-vm.html', text: 'Window-widget VM', key: 'subsystems/actor-vm' },
       { href: 'subsystems/effect-vm.html', text: 'Effect VM', key: 'subsystems/effect-vm' },

@@ -1,7 +1,7 @@
-# Actor / sprite VM
+# Window-widget VM
 
-The simplest of Legaia's runtime VMs, and despite the historical name it does
-not drive actors: `FUN_801D6628` is the **menu overlay's window-widget script
+The simplest of Legaia's runtime VMs. Older notes call it the "actor / sprite
+VM", but it does not drive actors: `FUN_801D6628` is the **menu overlay's window-widget script
 interpreter**. Each fixed-width instruction names a UI window by its
 descriptor-table id and opens, closes, snaps or slides it. The shop and menu
 screens' window choreography is written in it. There is no cross-context
@@ -128,7 +128,7 @@ Disc-gated pins: `crates/game-tables/tests/widget_script_real.rs`,
 
 ## Why it's separate from the field VM
 
-The actor VM is a fixed-width 13-opcode dispatcher tailored to window choreography. The field VM (`FUN_801DE840`) is a 43-opcode variable-length dispatcher with cross-context targeting, halt-acquire semantics, sub-dispatcher families and far richer context state. They serve different layers: UI widgets at the presentation level, scripts at the gameplay-event level.
+The window-widget VM is a fixed-width 13-opcode dispatcher tailored to window choreography. The field VM (`FUN_801DE840`) is a 43-opcode variable-length dispatcher with cross-context targeting, halt-acquire semantics, sub-dispatcher families and far richer context state. They serve different layers: UI widgets at the presentation level, scripts at the gameplay-event level.
 
 ## Per-actor anim tick - `FUN_80021DF4`
 
@@ -261,7 +261,7 @@ The `crates/engine-vm` constants `ACTOR_RECORD_PTR_OFFSET`, `ACTOR_DISPATCH_BYTE
 | `0x04` | `VramScroll` | `0x80022CBC..0x80022EE4` | VRAM texture-rect wrap-scroll on the actor's `+0xD0` rect: StoreImage band (`0x80022D68`) → MoveImage remainder (`0x80022DB0`) → LoadImage at the far edge (`0x80022DE8`); countdown `+0xC6` drains by `*(0x1F800393)`, reloads from `+0xC4`, step `+0xCC/+0xCE`. Installer: move-VM op `0x1E` (body `0x80023694`, `+0x5A = 4` + seven u16 operands); op `0x45` (`0x8002409C`) is the dispatch-`7` sibling. Not damping / spring decay: the call order is read from the instructions. NB the 0874 atlas residue is **not** this mechanism - it is a field-VM `4C 60` face-frame stamp ([character-mesh.md](../formats/character-mesh.md#runtime-scroll-cell-residue-why-a-live-vram-dump-can-differ-from-the-tim)). |
 | `0x05` | `PathAlt` | `0x80021FB4..0x800226D8` | The positional SFX emitter (the `bne` at `0x80021FAC`); skips the default motion block (`0x800228B8..0x80022B80`, which codes `0x03` and `0x05` branch *past* at `0x800228A8` / `0x800228B0`). |
 | `0x06` | `Keyframe` | `0x80021EA0..0x80021FA4` and `0x80022F00..0x80023040` | The dominant path. Per-bone keyframe interpolation; **fully ported in [`legaia_anm::AnimPlayer`]**. |
-| `0x07` | `Spline` | `0x80022C30..0x80022CB8` | Spline / curve-driven variant. |
+| `0x07` | `Spline` | `0x80022C30..0x80022CB8` | Framebuffer copy: one projected point, then a VRAM-to-VRAM copy of the screen rect round it ([move VM](move-vm.md#mode-7-is-a-framebuffer-grab)). It draws nothing; the port's enum keeps the older name. |
 
 `crates/engine-vm`'s `DispatchByte` enum exposes those values as a typed dispatch and reports `handled_natively()` for the cases the keyframe pose decoder can drive on its own (currently only `Keyframe`). The per-actor *physics* arms - the position / velocity / acceleration math common to every dispatch byte - are ported in [`crates/engine-vm/src/actor_tick.rs`](../../crates/engine-vm/src/actor_tick.rs).
 
@@ -276,7 +276,7 @@ The `crates/engine-vm` constants `ACTOR_RECORD_PTR_OFFSET`, `ACTOR_DISPATCH_BYTE
 | Positional SFX emitter | `0x05` | Either ramps a fade between `(+0x90, +0x92)` and `(+0x94 + +0x98, +0x96 + +0x9A)` over `+0xBC` frames, or simply integrates `+0x98 / +0x9A` into `+0x90 / +0x92`. Issues SsAPI `key-on` (`FUN_80065034`), `volume-only update` (`FUN_800657D0`), or `release` (`FUN_800250D4`) calls based on listener distance, channel authority, and the `release_pending` (`+0xB4` as i32) flag. Audio effects surface as `TickEvent::SfxUpdate` / `TickEvent::SfxRelease`. |
 | Path interpolation | `0x03` | Adds `+0x96 / +0x98 / +0x9A` velocities into `+0x90 / +0x92 / +0x94`. Advances the zoom envelope at `+0x68` (clamped at `0x100`). The `+0x9C` path step counter caps at `1000` and triggers a "skip default movement" shortcut once non-zero. |
 | Default movement | every dispatch byte except `0x03` and `0x05` (`0x800228B8..0x80022B80`) | Adds `+0x80..+0x84` into `+0x24..+0x28`. Runs the trig-LUT-driven world-position update via `apply_world_rotation` (engine supplies sin / cos LUTs). Steps the render scale `+0x72`, `+0x7A` and the depth-cue level `+0x78` by the rates at `+0x92` / `+0x94` / `+0x90` (move-VM ops `0x0F` / `0x11` / `0x0D`). |
-| Common late-update | every dispatch byte | Caps the focal envelope at `0x1000`, the shake envelope at `15000`. Optionally fires the move VM kick (`FUN_800204F8`), the visibility cull (`FUN_801D79E8`, [motion-vm.md](motion-vm.md)), and the per-arm render: line-draws for `0x04` (`SplineDraw` / `DampDraw` events), scene-graph triangle for `0x07`. For `0x06` with a present record pointer, writes the keyframe pose (`KeyframePoseWritten` event). |
+| Common late-update | every dispatch byte | Caps the focal envelope at `0x1000`, the shake envelope at `15000`. Optionally fires the move VM kick (`FUN_800204F8`), the visibility cull (`FUN_801D79E8`, [motion-vm.md](motion-vm.md)), and the per-arm render: the VRAM scroll for `0x04` and the framebuffer copy for `0x07` (the port's `DampDraw` / `SplineDraw` events). For `0x06` with a present record pointer, writes the keyframe pose (`KeyframePoseWritten` event). |
 
 The `actor_tick` port surfaces every cross-cutting effect via the `TickEvent` enum so engines can fold them into their own audio mixer / scene graph / move-VM driver. The arithmetic mirrors the retail decompilation field-for-field; the only intentional simplifications are the use of `i64` multiply-shift in place of the MIPS `MULT` + `MFLO` pair (functionally equivalent) and the saturation-clamp helper in place of the explicit "`if (val < 0) val = 0`" / "`if (val > N) val = N`" pairs the compiler emitted.
 

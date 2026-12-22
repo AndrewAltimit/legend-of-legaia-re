@@ -1050,4 +1050,4 @@ The `Chicken!!` cell has no spawner. The cell exists in the art: PROT 1230 entry
 
 ## See also
 
-[Cheats](../reference/cheats.md) · [Move-table VM](move-vm.md) · [Actor / sprite VM](actor-vm.md) · [Tile-board grid](tile-board.md) · [Host drift](../tooling/host-drift.md)
+[Cheats](../reference/cheats.md) · [Move-table VM](move-vm.md) · [Window-widget VM](actor-vm.md) · [Tile-board grid](tile-board.md) · [Host drift](../tooling/host-drift.md)
