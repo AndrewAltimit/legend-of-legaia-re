@@ -1122,6 +1122,41 @@ def state_target_ring(out: Path) -> str | None:
     return ",".join(str(b if b < 3 else 255) for b in ram[at:at + 4])
 
 
+def state_turn_keys(out: Path) -> str | None:
+    """The seven pool seats' initiative keys `+0x16C` in the state's own RAM, for
+    a `--physical` film's `LEGAIA_DIAG_FILM_TURN_KEYS`: the Done band's re-pick at
+    state `0x50` (`FUN_801DABA4`) takes the highest one left and draws a tie, and
+    a monster's pick then draws some `25` words where a member's draws none. A
+    harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    keys = []
+    for seat in range(7):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        keys.append(str(ram_u32(ram, a + 0x16C) & 0xFFFF) if RAM_BASE <= a < RAM_TOP - 0x300 else "0")
+    return ",".join(keys)
+
+
+def state_monsters(out: Path) -> str | None:
+    """Per monster seat, the element of the record copy the battle loader made
+    for it (`0x801C9348[m] + 0x1D`, which Rogue's Element Change rewrites) and
+    the stolen band's item and took cells (`0x801C8FE0 + m*4`, `+0x20`) in the
+    state's own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_MONSTERS`. A
+    harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    seats = []
+    for m in range(min(ram[ram_u32(ram, 0x8007BD24) - RAM_BASE + 1], 4)):
+        rec = ram_u32(ram, 0x801C9348 + 4 * m)
+        if not RAM_BASE <= rec < RAM_TOP - 0x20:
+            break
+        band = 0x801C8FE0 + 4 * m
+        seats.append(f"{ram[rec - RAM_BASE + 0x1D]}:{ram[band - RAM_BASE]}:{ram_u32(ram, band + 0x20)}")
+    return ",".join(seats) or None
+
+
 def state_strike_queue(out: Path) -> str | None:
     """The acting monster's committed queue `+0x1DF..+0x1EE` in the state's
     own RAM, as the drive's `q` field, for a `--physical` film of a monster
@@ -2519,6 +2554,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_APPROACH"] = t
     if a.physical and (r := state_target_ring(out)) is not None:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
+    if a.physical and (k := state_turn_keys(out)) is not None:
+        env["LEGAIA_DIAG_FILM_TURN_KEYS"] = k
+    if a.physical and (m := state_monsters(out)) is not None:
+        env["LEGAIA_DIAG_FILM_MONSTERS"] = m
     if a.physical and (m := state_make_way(out)) is not None:
         env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
     if a.physical and (t := state_tint_blends(out, dim=True)) is not None:

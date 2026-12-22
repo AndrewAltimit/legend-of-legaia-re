@@ -499,6 +499,20 @@ pub struct ScreenshotConfig {
     /// next pick draws against it (`0x801EBE84..0x801EC054`). Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_target_ring: Option<[u8; 4]>,
+    /// `LEGAIA_DIAG_FILM_TURN_KEYS=<k0>,..,<k6>` (HARNESS): the seven pool
+    /// seats' initiative keys `+0x16C` a `--physical` film's state held, stood
+    /// on the seats when the capture's gate opens. The replay plays its round
+    /// on keys that bring the acting seat to its turn; the Done band's re-pick
+    /// (`FUN_801DABA4`) then takes the highest key left, ties drawn. Set by
+    /// the cast-sequence oracle; `None` in play.
+    pub film_turn_keys: Option<[u16; 7]>,
+    /// `LEGAIA_DIAG_FILM_MONSTERS=<element>:<stolen>:<took>,..` (HARNESS): per
+    /// monster seat, the record copy's element `+0x1D` and the stolen band's
+    /// cells (`0x801C8FE0`) a `--physical` film's state held, stood on the
+    /// seats when the capture's gate opens
+    /// (`legaia_engine_capture::bar_seeds::seat_monster_states`). Set by the
+    /// cast-sequence oracle; empty in play.
+    pub film_monsters: Vec<legaia_engine_capture::bar_seeds::MonsterStateSeed>,
     /// `LEGAIA_LEADIN_TABLE_COST=1`: the replay's lead-in to the capture's
     /// gate prices its battle frames on the action-state table, and the
     /// polygon census takes over when the gate opens
@@ -1884,6 +1898,16 @@ impl ScreenshotConfig {
                     let seats: Vec<u8> =
                         v.split(',').map_while(|s| s.trim().parse().ok()).collect();
                     seats.try_into().ok()
+                }),
+            film_monsters: std::env::var("LEGAIA_DIAG_FILM_MONSTERS")
+                .map(|v| legaia_engine_capture::bar_seeds::parse_monster_states(&v))
+                .unwrap_or_default(),
+            film_turn_keys: std::env::var("LEGAIA_DIAG_FILM_TURN_KEYS")
+                .ok()
+                .and_then(|v| {
+                    let keys: Vec<u16> =
+                        v.split(',').map_while(|s| s.trim().parse().ok()).collect();
+                    keys.try_into().ok()
                 }),
             film_rand: std::env::var("LEGAIA_FILM_RAND")
                 .ok()

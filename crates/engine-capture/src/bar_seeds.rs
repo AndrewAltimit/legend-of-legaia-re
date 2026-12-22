@@ -104,6 +104,23 @@ pub fn reseat_bar_keys(world: &mut legaia_engine_core::world::World, seeds: &[Ba
     }
 }
 
+/// Stand every pool seat's initiative key `+0x16C` on the state's own word, at
+/// a film's gate. [`reseat_bar_keys`] knows the seeded keys alone, and a party
+/// action's seeds carry only the spent ones: `battle_tunnelc_party_vahn_2143_vs_139_m139`
+/// holds Gala and Xain tied at `107`, retail's tie roll takes Gala, and on the
+/// replay's rolled keys Xain's pick drew six more words.
+pub fn seat_state_keys(world: &mut legaia_engine_core::world::World, keys: [u16; 7]) {
+    let seats = world.battle_seat_map();
+    for (r, key) in keys.into_iter().enumerate() {
+        if let Some(a) = seats
+            .engine(r as u8)
+            .and_then(|e| world.actors.get_mut(usize::from(e)))
+        {
+            a.battle.init_key = key;
+        }
+    }
+}
+
 /// Stand each seeded seat's ailments back on the capture's status word, with
 /// no cure announced: the replay reached its gate through a fight of its own,
 /// and a hit that landed on the way strips what the capture still holds (the
@@ -153,34 +170,99 @@ pub fn reseat_party_bars(world: &mut legaia_engine_core::world::World, seeds: &[
         let Some(a) = world.actors.get_mut(slot) else {
             continue;
         };
-        a.battle.hp = s.hp;
-        a.battle.liveness = a.battle.hp;
-        if a.battle.hp_display.is_some() {
-            a.battle.hp_display = Some(a.battle.hp);
-        }
-        a.battle.mp = s.mp;
+        land_bars(a, s);
     }
 }
 
-/// Stand up the party members the replay's lead-in felled and the capture
-/// holds alive, on the capture's own HP / MP. The bars land on the first
-/// battle tick, so a lead-in that takes a round of its own can bring a member
-/// to the film's gate at zero. A member alive on both sides keeps the replay's
-/// bars. The clip seat then releases the kneel
-/// (`World::seat_battle_clip_cursor`). A harness seat.
-pub fn revive_felled_party(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
-    let felled: Vec<BarSeed> = seeds
+/// Stand up the seats the replay's lead-in felled and the capture holds
+/// alive, on the capture's own HP / MP. The bars land on the first battle
+/// tick, so a lead-in that takes a round of its own can bring a member to the
+/// film's gate at zero, or kill a monster the state still fights
+/// (`battle_taiku_approach_m112_06`'s second one). A seat alive on both sides
+/// keeps the replay's bars. The clip seat then releases a member's kneel
+/// (`World::seat_battle_clip_cursor`); a monster's knockdown and defeat fade
+/// go here (`World::stand_felled_monster`). A harness seat.
+pub fn revive_felled_seats(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
+    let party = usize::from(world.party.party_count);
+    let felled: Vec<&BarSeed> = seeds
         .iter()
         .filter(|s| {
             s.hp != 0
+                && s.slot < EMPTY_SEAT_SLOT_BASE
                 && world
                     .actors
                     .get(usize::from(s.slot))
                     .is_some_and(|a| a.battle.hp == 0)
         })
-        .cloned()
         .collect();
-    reseat_party_bars(world, &felled);
+    for s in felled {
+        let slot = usize::from(s.slot);
+        land_bars(&mut world.actors[slot], s);
+        if slot >= party {
+            world.stand_felled_monster(slot);
+        }
+    }
+}
+
+fn land_bars(a: &mut legaia_engine_core::world::Actor, s: &BarSeed) {
+    a.battle.hp = s.hp;
+    a.battle.liveness = a.battle.hp;
+    if a.battle.hp_display.is_some() {
+        a.battle.hp_display = Some(a.battle.hp);
+    }
+    a.battle.mp = s.mp;
+}
+
+/// What a state's RAM holds of one monster seat past its bars
+/// (`LEGAIA_DIAG_FILM_MONSTERS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonsterStateSeed {
+    /// The seat's record copy `+0x1D`, its element: Rogue's Element Change
+    /// (PROT 0964) rewrites it in the fight.
+    pub element: u8,
+    /// The stolen band's item `0x801C8FE0 + m*4`.
+    pub stolen: u8,
+    /// The band's took-from-a-monster word `0x801C8FE0 + (m + 8)*4`.
+    pub took: u32,
+}
+
+/// Parse `<element>:<stolen>:<took>` per monster seat, comma separated.
+pub fn parse_monster_states(v: &str) -> Vec<MonsterStateSeed> {
+    v.split(',')
+        .map_while(|m| {
+            let mut f = m.trim().split(':');
+            Some(MonsterStateSeed {
+                element: f.next()?.parse().ok()?,
+                stolen: f.next()?.parse().ok()?,
+                took: f.next()?.parse().ok()?,
+            })
+        })
+        .collect()
+}
+
+/// Stand each monster seat on the element and the stolen item the state's RAM
+/// holds, at a film's gate. The replay enters a fight of its own, where no
+/// Element Change was cast and nothing was stolen: Noa's strikes on Rogue
+/// (`battle_rugi_party_noa_1243_vs_168_m168`) then roll at 100 percent
+/// affinity where the state's record gives 96, and a felled thief
+/// (`battle_geremi_party_gala_2143_vs_107_67_m107`) returns no loot. A harness
+/// seat.
+pub fn seat_monster_states(
+    world: &mut legaia_engine_core::world::World,
+    states: &[MonsterStateSeed],
+) {
+    let party = usize::from(world.party.party_count);
+    for (m, s) in states.iter().enumerate() {
+        let Some(a) = world.actors.get_mut(party + m) else {
+            break;
+        };
+        if a.battle_monster_id.is_none() {
+            continue;
+        }
+        a.battle_element = Some(s.element);
+        world.battle.steal.stolen[m] = s.stolen;
+        world.battle.steal.took[m] = s.took;
+    }
 }
 
 /// Seed the capture's HP / MP onto the engine actors (the engine enters a

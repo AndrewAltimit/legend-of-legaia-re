@@ -184,6 +184,20 @@ The same seat covers three related cases:
 
 <a id="a-gate-films-seed"></a>
 
+### Turn keys at the gate
+
+The Done band's re-pick (`FUN_801DABA4`, state `0x50`) takes the highest initiative key `+0x16C` left and draws a `rand()` word to break a tie. A monster's pick then draws about twenty-five more, and a party member's none, so the words every later effect reads depend on who is picked. The driver reads the seven keys off the state (`LEGAIA_DIAG_FILM_TURN_KEYS`). In `battle_tunnelc_party_vahn_2143_vs_139_m139` Gala and Xain are tied at `107`.
+
+### Elements and stolen items at the gate
+
+Two values a fight changes are not in a fresh one. Rogue's Element Change rewrites the element of his record copy (`0x801C9348[m] + 0x1D`), which sets the affinity of every hit on him: `96` percent for Noa in `battle_rugi_party_noa_1243_vs_168_m168`. A thief's loot sits in the stolen band at `0x801C8FE0`, and his death returns it with a caption that covers the bottom of the frame (`battle_geremi_party_gala_2143_vs_107_67_m107`). The driver reads both off the state (`LEGAIA_DIAG_FILM_MONSTERS`).
+
+### Seats the lead-in felled
+
+The replay fights its own round before the gate and can bring a seat there at zero HP that the state holds alive. The gate stands it up on the state's HP and MP (`bar_seeds::revive_felled_seats`). A monster also leaves its defeat fade and comes back up from the floor the fade sank it under (`World::stand_felled_monster`), as the second monster of `battle_taiku_approach_m112_06` does.
+
+A member can also be alive on the downed kneel: `battle_noaru_approach_m179_06040405` holds Gala at full HP on clip `8`. The clip seat puts him there whatever his HP.
+
 ## Scroller seed of a gate film
 
 A gate film (`--physical`) starts on the capture's gate. A state saved partway into its action

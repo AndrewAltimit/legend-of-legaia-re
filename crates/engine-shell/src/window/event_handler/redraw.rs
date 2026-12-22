@@ -306,7 +306,9 @@ impl PlayWindowApp {
     /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
     /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
     /// (`LEGAIA_DIAG_FILM_APPROACH`), the monster picker's recent-target
-    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the make-way step's countdown
+    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the turn keys
+    /// (`LEGAIA_DIAG_FILM_TURN_KEYS`), the monsters' elements and stolen items
+    /// (`LEGAIA_DIAG_FILM_MONSTERS`), the make-way step's countdown
     /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`), the flash blends still
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
@@ -319,6 +321,8 @@ impl PlayWindowApp {
                 && sc.film_yaw.is_none()
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
+                && sc.film_turn_keys.is_none()
+                && sc.film_monsters.is_empty()
                 && sc.film_make_way.is_none()
                 && sc.film_tint.is_empty()
         }) || !self.capture_gate_met()
@@ -334,6 +338,8 @@ impl PlayWindowApp {
         let approach = sc.film_approach.take();
         let ring = sc.film_target_ring.take();
         let make_way = sc.film_make_way.take();
+        let keys = sc.film_turn_keys.take();
+        let monsters = std::mem::take(&mut sc.film_monsters);
         let tint = std::mem::take(&mut sc.film_tint);
         let world = &mut self.session.host.world;
         if !tint.is_empty() {
@@ -347,6 +353,14 @@ impl PlayWindowApp {
         legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
         // ... and the turns it had still to play.
         legaia_engine_capture::bar_seeds::reseat_bar_keys(world, &sc.battle_bars);
+        if let Some(keys) = keys {
+            eprintln!("film turn keys: {keys:?}");
+            legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
+        if !monsters.is_empty() {
+            eprintln!("film monsters: {monsters:?}");
+            legaia_engine_capture::bar_seeds::seat_monster_states(world, &monsters);
+        }
         if let Some((left, angles)) = make_way {
             let ctx = &mut world.battle_ctx;
             eprintln!(

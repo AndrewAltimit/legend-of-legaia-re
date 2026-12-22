@@ -1787,7 +1787,7 @@ impl PlayWindowApp {
                 }
             }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
-                legaia_engine_capture::bar_seeds::revive_felled_party(world, &sc.battle_bars);
+                legaia_engine_capture::bar_seeds::revive_felled_seats(world, &sc.battle_bars);
                 let walks = sc.cast_seq_seat_walks.take().unwrap_or_default();
                 for s in seeds {
                     let seated =

@@ -326,6 +326,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "cast-sequence oracle: stands a --physical film's block-roll approach terms ctx[+0x6D2]/[+0x6D4] on the battle at the capture's gate; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FILM_TURN_KEYS",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the initiative keys +0x16C a --physical film's state held on the seats at the capture's gate; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_MONSTERS",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the element and stolen item a --physical film's state held on each monster seat at the capture's gate; draws nothing itself",
+    },
+    {
         "env": "LEGAIA_DIAG_FILM_TARGET_RING",
         "additive": False,
         "note": "cast-sequence oracle: stands the monster picker's recent-target ring 0x8007BDBC a --physical film's state held on the battle at the capture's gate; draws nothing",
