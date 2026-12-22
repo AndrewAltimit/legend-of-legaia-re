@@ -1499,8 +1499,15 @@ fn fragment_sample_uv(
             // lacks: `v3` on the first half, `v0` on the second. A fragment
             // on the shared edge weighs neither and may be either half's.
             let crossed = select(in.prim_bary.x, in.prim_bary.w, second) == 0.0;
-            if crossed && cu[both.x] == pu[both.x] && cu[both.y] == pu[both.y]
-                && cv[both.x] == pv[both.x] && cv[both.y] == pv[both.y] {
+            // Read to the host's own precision, as `split_quad_colour` reads
+            // its corners: a one-pixel sliver runs tens of texels a pixel, so
+            // its shared corners read back a texel or two off, and its own
+            // plane then takes a texel from outside the quad. A plane under
+            // half that steep still has to read them exactly.
+            let slack_u = i32((abs(uv_dx.x) + abs(uv_dy.x)) * PCSX_EDGE_MARGIN + 0.5);
+            let slack_v = i32((abs(uv_dx.y) + abs(uv_dy.y)) * PCSX_EDGE_MARGIN + 0.5);
+            if crossed && abs(cu[both.x] - pu[both.x]) <= slack_u && abs(cu[both.y] - pu[both.y]) <= slack_u
+                && abs(cv[both.x] - pv[both.x]) <= slack_v && abs(cv[both.y] - pv[both.y]) <= slack_v {
                 cu = pu;
                 cv = pv;
             }
