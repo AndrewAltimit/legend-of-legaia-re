@@ -637,3 +637,38 @@ fn a_flat_quads_corner_on_the_chord_takes_the_emulators_side() {
         assert_eq!(drawn, texels, "{q:?}");
     }
 }
+
+/// A ground tile with two corners on the ends of the GTE's range, 1955 pixels
+/// wide: its span in 16.16 takes 27 bits, and the gradient's quotient has to
+/// carry a remainder of that size. The texels are the emulator's own
+/// (`quad-probe 0 -932 217 224 224 697 233 255 224 182 126 224 255 ..`).
+#[test]
+fn a_tile_across_the_whole_screen_range_steps_its_texels_as_the_emulator() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let tile = [
+        [-932, 217, 224, 224],
+        [697, 233, 255, 224],
+        [182, 126, 224, 255],
+    ];
+    let lane = |k: usize| Val::I(tile.iter().map(|c| c[k]).collect());
+    for (x, y, u, v) in [
+        (194, 130, 225, 253),
+        (180, 131, 225, 253),
+        (100, 150, 227, 247),
+        (20, 215, 239, 227),
+    ] {
+        let mut at = |k: usize| {
+            let f = m.function("pcsx_interp");
+            let t = Val::Struct(vec![lane(0), lane(1)]);
+            let args = vec![t, lane(k), Val::I(vec![x, y]), Val::B(vec![false])];
+            match m.call(f, args).expect("no discard") {
+                Some(Val::I(i)) => i[0] & 255,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!((at(2), at(3)), (u, v), "({x}, {y})");
+    }
+}

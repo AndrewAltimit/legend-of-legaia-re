@@ -137,12 +137,14 @@ fn gpu_interp(t: PrimTri, a: vec3<i32>, p: vec2<i32>) -> i32 {
     return (a[k] * 4096 + 2048 + gx * (p.x - t.x[k]) + gy * (p.y - t.y[k])) >> 12u;
 }
 
-// `(n << 10) / d` truncated toward zero, the numerator past 32 bits.
+// `(n << 10) / d` truncated toward zero, the numerator past 32 bits. Three bits
+// at a time: `d` is a span in 16.16, up to `2^28` on corners the GTE clamped to
+// the two ends of its range, and a remainder has to fit shifted.
 fn shl10_div(n: i32, d: i32) -> i32 {
-    let q = n / d;
-    let r = (n % d) * 32;
-    let s = (r % d) * 32;
-    return q * 1024 + (r / d) * 32 + s / d;
+    let a = (n % d) * 8;
+    let b = (a % d) * 8;
+    let c = (b % d) * 8;
+    return (n / d) * 1024 + (a / d) * 128 + (b / d) * 16 + (c / d) * 2 + ((c % d) * 2) / d;
 }
 
 // PCSX-Redux's software GPU at pixel `p` (`setupSectionsFlatTextured3` /

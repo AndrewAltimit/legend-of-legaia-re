@@ -994,6 +994,16 @@ impl PlayWindowApp {
                 // passes of `jou_gala_lightning_storm_open` drew both name
                 // plates on their way in over retail's standing ones. A seat
                 // of the harness.
+                // The colour lanes and flash blends the state holds
+                // (`LEGAIA_DIAG_FILM_TINT`), which retail's first pass draws
+                // before its tint pass eases them. `seat_film_guard` stands
+                // them again ahead of the next step, which eases them from
+                // there: seated by it alone, the opening frame of
+                // `nilboa_aluru_v2_aluru_cannon` drew its two dimming
+                // bystanders on the replay's lanes.
+                for &(slot, blend, lanes, state) in &sc.film_tint {
+                    world.seat_film_tint(slot, blend, lanes, state);
+                }
                 if sc.seat_hud_glides_landed {
                     world.battle.land_battle_hud_glides();
                 }
