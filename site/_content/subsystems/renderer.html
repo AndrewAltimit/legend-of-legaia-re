@@ -7,7 +7,7 @@
 <section class="doc-section" id="how-it-works">
   <h2>Frame pipeline</h2>
   <p>Every polygon goes through the same geometry: its corners are placed in the scene, seen from the camera, and flattened onto the screen.</p>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg" data-fold="291 589">
     <svg viewBox="0 0 880 404" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="From a model to the screen in three panels. First the mesh in its own axes, a small house around an origin. Second the scene seen from above, a grid of tiles with the house turned and placed on it and the camera with its field of view. Third the 320 by 228 screen with the house drawn in perspective and smaller tiles further away. Between the panels: the placement moves and turns the mesh; the camera transform turns the scene towards the eye, and dividing by depth gives a screen position.">
       <defs><marker id="rn-proj" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="8" y="8" width="268" height="304" rx="6"/>
@@ -77,12 +77,12 @@
       <text class="dg-sub dg-start" x="618" y="284">the same corner, as a pixel</text>
       <path class="dg-edge" d="M276 158 H304" marker-end="url(#rn-proj)"/>
       <path class="dg-edge" d="M574 158 H602" marker-end="url(#rn-proj)"/>
-      <text class="dg-label" x="290" y="338">Placement</text>
-      <text class="dg-label" x="588" y="338">Camera and projection</text>
-      <text class="dg-sub" x="290" y="360">scale, turn and move</text>
-      <text class="dg-sub" x="290" y="380">to its spot on the map</text>
-      <text class="dg-sub" x="588" y="360">turn toward the eye, then</text>
-      <text class="dg-sub" x="588" y="380">screen = H x offset / depth</text>
+      <text class="dg-label" x="440" y="338">Placement</text>
+      <text class="dg-label" x="738" y="338">Camera and projection</text>
+      <text class="dg-sub" x="440" y="360">scale, turn and move</text>
+      <text class="dg-sub" x="440" y="380">to its spot on the map</text>
+      <text class="dg-sub" x="738" y="360">turn toward the eye, then</text>
+      <text class="dg-sub" x="738" y="380">screen = H x offset / depth</text>
     </svg>
     <figcaption>The way of one corner from the model to the screen. <code>H</code> is the projection distance: a larger value gives a narrower, flatter view. The GTE does this arithmetic in hardware.</figcaption>
   </figure>
@@ -244,7 +244,7 @@
   <h3 id="gte-limits">GTE register limits</h3>
   <p>The GTE clamps a corner's eye-space X and Y to 16 bits and its depth <code>SZ</code> to 0..65535 before it divides, and the primitive handlers draw whatever it wrote. The field camera folds a 6x world scale into its rotation, so ordinary geometry can reach these limits.</p>
   <p>A corner at or behind the eye falls under the same limits. Its depth saturates at zero, the capped divide puts it at twice its eye-space offset from the screen centre, and the GPU draws the primitive to that point.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One corner through RTPS, left to right. The eye-space X and Y land in IR1 and IR2, clamped to minus 0x8000 through 0x7FFF; the depth lands in SZ, clamped to 0 through 0xFFFF. The divide H over SZ has its quotient clamped at 0x1FFFF, at most 2. The screen position SX, SY is clamped to minus 0x400 through 0x3FF. The primitive leaf links whatever the FIFO holds. On the field the 6x camera scale puts SZ saturation at an eye depth of about 10,900 port units, so a far corner lands further out than a plain projection puts it, and an IR clamp pulls an off-screen corner further in.">
       <defs><marker id="gte-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="16" y="40" width="140" height="64" rx="5"/>
@@ -445,7 +445,7 @@
     </svg>
     <figcaption>One primitive, six stages. The texel-and-colour stage follows retail in every mode, so both renders show the same colours. <code>set_psx_mode</code> switches the other five together. The blend equations are retail's in both modes; only their arithmetic changes.</figcaption>
   </figure>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two independent switches give four renders. Across: rasterisation, clean or PlayStation. Up: shading, retail or enhanced. Clean rasterisation with enhanced shading is the default. PlayStation rasterisation with enhanced shading is --psx-render. Clean rasterisation with retail shading is --retail, the launcher's No enhancements. PlayStation rasterisation with retail shading is both flags, the launcher's Original look, and the picture the retail comparison scores.">
       <defs><marker id="re-ax-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="16" y="24">shading</text>
@@ -477,6 +477,15 @@
     </svg>
     <figcaption>The four combinations of the two switches. Damage, random numbers and scripts are the same in all four, and so are the semi-transparency equations and affine texturing. PSX mode adds the GPU's 5-bit blend precision.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv stack">
+      <dt>Enhanced shading, clean rasterisation</dt><dd>The default. In the launcher: Look and feel = Enhanced. Sharp at any window size.</dd>
+      <dt>Enhanced shading, PlayStation rasterisation</dt><dd><code>--psx-render</code>. In the launcher: PlayStation pixel look. 320x240, wobble and dither, lit.</dd>
+      <dt>Retail shading, clean rasterisation</dt><dd><code>--retail</code>. In the launcher: No enhancements. The original's colours, drawn sharp.</dd>
+      <dt>Retail shading, PlayStation rasterisation</dt><dd><code>--retail --psx-render</code>. In the launcher: Look and feel = Original. What the retail comparison scores.</dd>
+    </dl>
+    <p>Enhanced shading adds mood, lamps and glow; retail shading is the baked colour word. The four combinations of the two switches. Damage, random numbers and scripts are the same in all four, and so are the semi-transparency equations and affine texturing. PSX mode adds the GPU's 5-bit blend precision.</p>
+  </div>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Setting</th><th>Default</th><th>Retail is</th><th>What it controls</th></tr></thead>

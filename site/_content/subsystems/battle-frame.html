@@ -235,7 +235,7 @@
   <h3>Dither changes within a frame</h3>
   <p>A packet partway down the table that clears the bit affects only part of the frame. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one are drawn without dither, and the farther ones keep the frame's setting.</p>
   <p>Cross Beam does this. Its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. In the port, <code>World::battle_dither_cut</code> holds the farthest such entry of a frame. Both hosts then drop the dither of every mesh primitive and screen quad nearer than it, and the ground grid, linked in the farthest entry, keeps it. A fade at a HUD layer, such as a summon's flash at entry <code>1</code>, has no effect on the rest of the frame, because the HUD sets its own draw modes. The three Cross Beam films score higher with this rule than with one setting for the whole table.</p>
-  <figure class="diagram" id="dither-cut-figure">
+  <figure class="diagram" id="dither-cut-figure" data-fold="none">
     <svg viewBox="0 0 900 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Cross Beam frame's ordering table from the far entries on the left to entry 0 on the right. Farther than entry 0x400: bodies and effects at their mean depth, dithered on the frame's word. At entry 0x400 the beam builder links a draw-mode packet with the dither bit clear at the head of the entry, then the beam body segments. Nearer than it: the bodies and drop shadows that draw over the beams. Entry 0x80 holds the red subtractive wash, a fade quad at a scene layer. Entry 2 holds a second draw-mode packet with the bit clear and the two beam heads. Entries 1 and 0 hold the chrome, which brings draw modes of its own. A bar under the table shows the dither bit as the GPU walks it: on until entry 0x400, off from there to entry 0. The port's World::battle_dither_cut names entry 0x400, the farthest cut; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host of its screen quads.">
       <defs>
         <marker id="bf-cut-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -273,10 +273,10 @@
       <text class="dg-label" x="773" y="117">heads</text>
       <text class="dg-sub" x="773" y="135">entry 2</text>
 
-      <rect class="dg-node" x="815" y="46" width="68" height="104" rx="4"/>
+      <rect class="dg-node" x="811" y="46" width="76" height="104" rx="4"/>
       <text class="dg-label" x="849" y="72">chrome</text>
       <text class="dg-sub" x="849" y="92">1 and 0,</text>
-      <text class="dg-sub" x="849" y="110" style="font-size:11.5px">own modes</text>
+      <text class="dg-sub" x="849" y="110">own modes</text>
 
       <text class="dg-sub dg-start" x="20" y="184">the draw mode's dither bit as the GPU walks the table</text>
       <rect class="dg-node-ok" x="20" y="192" width="262" height="24" rx="3"/>

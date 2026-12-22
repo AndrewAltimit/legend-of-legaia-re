@@ -29,7 +29,7 @@
 
 <section class="doc-section" id="crate-diagram">
   <h2>Crate diagram</h2>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg" data-fold="none">
     <svg viewBox="0 0 900 950" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crate dependency layers, top to bottom. Hosts: engine-shell (native window and the legaia-engine binary), web-play (the browser play page) over web-minigames (the minigames page), both shipped in the web-viewer WASM bundle, asset-viewer. Host glue: parity (oracles, native only), and engine-session (BootSession and the BGM director) with engine-screens (shop, prize, inn and banner screens), both written once and ticked by both play hosts. Engine: engine-render (wgpu), engine-audio (SPU and sequencer) and engine-core (World, the tick, battle loop) with engine-scene-host (SceneHost) and engine-menu-runtime (the pause menu) directly above it, over engine-scene (scene resolution and loading, no World, also linked by engine-minigame-scenes for the dance and fishing venues). Below them the World-free kernel crates in ranks, each linking only lower-ranked ones: engine-minigame-scenes and engine-battle-loop (the battle loop's state and the steps over it alone) at rank 6, over engine-battle-menus (the battle command picker and the Muscle Dome match session), which with engine-menus sits over engine-minigames, beside engine-fishing (ranks 5 to 4); then engine-ui, engine-field, engine-effects, engine-battle and engine-cast (the slot-B cast module bodies) at rank 3; then render-kernels and engine-battle-vm at rank 2; then engine-camera, engine-motion-vm, engine-mode, engine-dev-menu (the developer-menu bodies) and engine-title (the title front end) at rank 1; then engine-vm, engine-dialog and engine-system at the bottom. Under the kernels sit the format-family crates and under those the per-format parser crates.">
       <defs><marker id="en-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="888" y="22" text-anchor="end">hosts</text>
@@ -40,7 +40,7 @@
       <rect class="dg-node" x="610" y="30" width="230" height="56" rx="5"/>
       <text class="dg-label" x="725" y="54">asset-viewer</text><text class="dg-sub" x="725" y="72">standalone format viewer</text>
       <rect class="dg-group" x="330" y="112" width="552" height="86" rx="6"/>
-      <text class="dg-edge-label" x="342" y="126">written once, ticked by both play hosts</text>
+      <text class="dg-edge-label" x="342" y="127">written once, ticked by both play hosts</text>
       <rect class="dg-node" x="30" y="130" width="210" height="56" rx="5"/>
       <text class="dg-label" x="135" y="154">parity</text><text class="dg-sub" x="135" y="172">oracles + retail compare</text>
       <rect class="dg-node" x="345" y="134" width="210" height="56" rx="5"/>
@@ -120,7 +120,7 @@
       <text class="dg-label" x="451" y="906">bytes, iso, prot, lzs, tim, tmd, vab, seq, xa, mes, anm, mdt, art, font, save, mdec</text>
       <text class="dg-sub" x="451" y="924">parser crates: typed data in memory, never wgpu, winit or cpal</text>
       <path class="dg-edge" d="M135 86 L135 128" marker-end="url(#en-arrow)"/>
-      <path class="dg-edge" d="M250 86 L360 110" marker-end="url(#en-arrow)"/>
+      <path class="dg-edge" d="M250 86 L352 110" marker-end="url(#en-arrow)"/>
       <path class="dg-edge" d="M450 86 L450 110" marker-end="url(#en-arrow)"/>
       <path class="dg-edge-dim" d="M60 86 L60 108 L10 108 L10 258 L28 258" marker-end="url(#en-arrow)"/>
       <path class="dg-edge-dim" d="M840 58 L893 58 L893 250 L872 250" marker-end="url(#en-arrow)"/>

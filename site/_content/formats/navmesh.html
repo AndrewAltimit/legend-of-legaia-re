@@ -21,7 +21,7 @@
   <p>A real navmesh table would be consulted through a stable base-pointer cell somewhere in RAM. A pointer-hunt over the full 2 MiB of main RAM, for any u32 pointing into the window, returns <strong>zero</strong> hits in all three save states: <code>mc1</code> (field, <code>map01</code>), <code>mc2</code> (in battle) and <code>mc3</code> (field, <code>suimon</code>).</p>
   <p>No overlay slot, SCUS data segment, kernel stack or runtime heap holds the table base. So no base-pointer cell exists, and the consumer must know the address as a compiled-in constant (a MIPS <code>lui</code> / <code>addiu</code> immediate pair), not via indirection. That consumer has not been disassembled, so the page's confidence is Inferred.</p>
   <p>Widening the hunt to <code>0x80108000..0x8010A000</code> finds 6 external pointers in <code>mc1</code>. They target the window's neighbours (<code>0x80108398</code>, <code>0x80108BC8</code>, <code>0x80108C2C</code>, <code>0x80108C38</code>): adjacent sprite-batcher structures, not this region.</p>
-  <figure class="overlay-strip">
+  <figure class="overlay-strip" data-fold="none">
     <svg viewBox="0 0 880 190" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pointer hunt over main RAM: six pointers reach structures adjacent to the window, zero reach the window itself">
       <style>
         .nv-seg { font: 12px var(--font-body); fill: currentColor; text-anchor: middle; }

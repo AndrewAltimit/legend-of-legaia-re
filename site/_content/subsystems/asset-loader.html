@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="how-it-works">
   <h2>How it works</h2>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a scene gets from the disc into memory, as four rows, each a closer look at one box of the row above. The disc image holds the executable, PROT.DAT, movies and voice files. PROT.DAT is a row of numbered entries, with the scene block of four consecutive entries marked. The fourth entry of the block, the bundle, is a table of descriptors followed by compressed assets. The dispatcher unpacks each asset by its type: textures go to video memory; meshes, scripts and animation clips go to main memory.">
       <defs><marker id="al-ov" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="8" y="36">The disc</text>
@@ -86,6 +86,15 @@
     </svg>
     <figcaption>From the disc to memory. Each row opens the highlighted box of the row above it. The entry order and the asset types are those of a town scene, and the boxes are not to scale.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv stack">
+      <dt>The disc</dt><dd>Files: <code>SCUS_942.54</code> (the executable), <code>PROT.DAT</code> (almost everything), MOV (movies), XA (voices, music).</dd>
+      <dt>PROT.DAT</dt><dd>Numbered entries. One scene is four entries in a row: +0 the <code>.MAP</code> grid, +1 the <code>.PCH</code>, +2 the prescript, +3 the <code>.LZS</code> bundle. The first three are copied to a buffer as they are.</dd>
+      <dt>The bundle</dt><dd>One entry: descriptors (type, size, offset), then textures (TIM list), meshes (TMD pack), scripts (MAN) and more (clips, text). The dispatcher reads each type byte, unpacks the LZS data and picks a handler.</dd>
+      <dt>Memory</dt><dd>After unpacking: textures are pixels and palettes in video memory, meshes are a pointer table in the mesh pool, scripts are actors and triggers in RAM, and the rest is one table each in RAM.</dd>
+    </dl>
+    <p>From the disc to memory. The entry order and the asset types are those of a town scene.</p>
+  </div>
   <p>A scene's data is spread over many PROT entries. A battle, for example, needs character meshes, monster meshes, palettes (CLUTs, colour tables stored as rows of framebuffer pixels), a sound bank, effect scripts and dialogue text. Each scene type has a loader that fetches all of it. The loaders have the same structure:</p>
   <ul class="bullets">
     <li>A small state machine with one numbered case per asset slot.</li>

@@ -277,7 +277,7 @@
 <section class="doc-section" id="per-prim-colour">
   <h2>Record layouts</h2>
   <p>A record is <code>[colour or texture block][vertex indices][normal indices or pad]</code>. Vertex "indices" are u16 <em>byte offsets</em> into the vertex array (divide by 8 for the index). Quads list corners in winding order <code>[0,1,3,2]</code> through the remap table so <code>colour[i]</code> pairs with <code>vertex[i]</code>.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tmd-fig-title">
       <title id="tmd-fig-title">A primitive section is a chain of groups, each an 8-byte header and a run of same-sized records. One record, a lit textured quad, expanded: a 12-byte texture block naming a palette cell and a texture page, four vertex offsets into the vertex array, one normal offset, and padding.</title>
       <defs><marker id="tmd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -345,6 +345,28 @@
     </svg>
     <figcaption>All records in a group share the stride and layout given by the group header. A record refers to vertices and normals by byte offset, and to a palette and texture page in video memory by the <code>cba</code> / <code>tsb</code> words.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>The primitive section of one object:</p>
+    <div class="byte-map">
+      <div class="bm-cell bm-accent"><span class="bm-name">group header</span><span class="bm-size">count, flags, ilen</span></div>
+      <div class="bm-cell"><span class="bm-name">records</span><span class="bm-size">count, each ilen x 4 bytes</span></div>
+      <div class="bm-cell bm-pad"><span class="bm-name">zero pad</span></div>
+      <div class="bm-cell bm-accent"><span class="bm-name">group header</span><span class="bm-size">another shape</span></div>
+      <div class="bm-cell"><span class="bm-name">records ...</span></div>
+    </div>
+    <p>One record of a lit textured quad (flags <code>0x12</code>, ilen 6 = 24 bytes):</p>
+    <div class="byte-map">
+      <div class="bm-cell"><span class="bm-off">+0</span><span class="bm-name">u0 v0</span></div>
+      <div class="bm-cell bm-accent"><span class="bm-name">cba</span><span class="bm-size">palette cell in VRAM</span></div>
+      <div class="bm-cell"><span class="bm-name">u1 v1</span></div>
+      <div class="bm-cell bm-accent"><span class="bm-name">tsb</span><span class="bm-size">texture page in VRAM</span></div>
+      <div class="bm-cell"><span class="bm-name">u2 v2, u3 v3</span></div>
+      <div class="bm-cell"><span class="bm-off">+12</span><span class="bm-name">v0, v1, v2, v3</span><span class="bm-size">vertex array, offset / 8</span></div>
+      <div class="bm-cell"><span class="bm-off">+20</span><span class="bm-name">n</span><span class="bm-size">normal array, offset / 8</span></div>
+      <div class="bm-cell bm-pad"><span class="bm-name">pad</span></div>
+    </div>
+    <p>All records in a group share the stride and layout given by the group header. A record refers to vertices and normals by byte offset, and to a palette and texture page in video memory by the <code>cba</code> / <code>tsb</code> words.</p>
+  </div>
   <h3 id="per-prim-color--texture-block">Record prefix</h3>
   <p>The bytes from the record's start up to the vertex-index offset hold either a <strong>texture block</strong> (<code>FT*</code> / <code>GT*</code> textured prims) or a <strong>colour block</strong> (<code>F*</code> / <code>G*</code> untextured prims). The packet shape selects which: byte-3 low 2 bits <code>1</code> / <code>3</code> are textured, <code>0</code> / <code>2</code> are flat / gouraud. <code>legaia_tmd::descriptor</code> resolves the shape and the <code>vertex_offset</code> per group.</p>
   <p>A <strong>colour word</strong> is the PSX <code>[R, G, B, code]</code> word. The fourth byte is the SDK GP0 command code, not part of the colour: <code>0x20</code> / <code>0x24</code> / <code>0x28</code> / <code>0x2C</code> / <code>0x30</code> / <code>0x34</code> / <code>0x38</code> / <code>0x3C</code>, optionally <code>| 2</code> for the semi-transparent variant, and only on the first word of a gouraud packet.</p>

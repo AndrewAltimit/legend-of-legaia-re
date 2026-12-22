@@ -103,7 +103,7 @@
     <li>Meta events have no length byte. MIDI writes a tempo change as <code>FF 51 03 tt tt tt</code>, and SEQ writes <code>FF 51 tt tt tt</code>.</li>
   </ul>
   <p>A parser that expects the <code>03</code> reads the first tempo byte as a length, skips the notes that follow as payload, and loses the tempo change. Every retail track has a placeholder of 240&nbsp;BPM in its header, which the first tempo event replaces, so the track then plays about 3x too fast.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 720 134" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="seq-fig-title">
       <title id="seq-fig-title">The same two meta events in a standard MIDI file and in a Legaia SEQ. MIDI puts a length byte after the meta type; SEQ does not, so its tempo event is five bytes and its end-of-track is two.</title>
       <text class="dg-edge-label" x="150" y="20">set tempo</text>

@@ -164,7 +164,7 @@
   <h2>Per-pass rates</h2>
   <p>A module arm runs once a battle pass, and a pass spans its frame step in vsyncs. What an arm moves, it moves by its rate times the step, in one go.</p>
   <p>The port ticks the band once a vsync, so an arm that applies a rate has to apply it on the pass's opening tick and hold through the others. If the rate were split across the ticks, truncated shares and compounding terms would give a different result from retail's. The cases below show the effect.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 860 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A pass of step 4. Retail applies the arm's rate times four once, on the pass's opening tick, and holds. Ticked per vsync, the rate times one runs four times; each share is truncated, so a shove moves about half as far, and a term that grows with what came before compounds four times.">
       <text class="dg-label dg-start" x="16" y="58">retail</text>
       <rect class="dg-node-accent" x="150" y="36" width="170" height="40" rx="4"/><text class="dg-sub" x="235" y="60">rate &times; 4, once</text>

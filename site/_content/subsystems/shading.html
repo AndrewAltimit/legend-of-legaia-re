@@ -20,7 +20,7 @@
 
 <section class="doc-section" id="chain">
   <h2>Steps for one pixel</h2>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 720 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pixel colour pipeline, top to bottom. Texture side: texel index, palette read from VRAM at the primitive's CLUT cell, transparency key. Mesh side: colour word from the TMD or from the GTE light for light-source rows, then the depth cue toward the far colour. The two meet at the multiply texel times colour over 128, then blend with the screen, then dither and 15-bit write.">
       <defs><marker id="sh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="150" y="18" text-anchor="middle">what a texture export shows</text>

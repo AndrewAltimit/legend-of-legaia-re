@@ -134,7 +134,7 @@
 <section class="doc-section" id="record-anatomy">
   <h2 id="the-interaction-cursor-one-record-two-consecutive-scripts">Structure of a placement record</h2>
   <p>A placement record is one byte stream that holds two scripts back to back: the spawn section, which runs once when the scene loads, and the interaction section, which runs when the player talks to the actor. Byte <code>0x21</code> ends each one. The context's program counter, called the <em>cursor</em> here, is kept between runs.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A placement record drawn as a strip of bytes. First the header: a count, the locals, and the four-byte placement header. Then the spawn section, which runs once at scene load and stops at the first raw 0x21. Then the interaction section, which begins one byte past that 0x21 and holds ops, text segments led by 0x1F, picker tables, and ends at its own 0x21 before jumping back. The cursor is one stored program counter: scene load leaves it just past the first 0x21, and each talk resumes from where the previous 0x21 left it.">
       <defs><marker id="sv-rec-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="50" width="150" height="56" rx="4"/>

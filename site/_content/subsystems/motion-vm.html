@@ -246,7 +246,7 @@
   <h3 id="world-stream" data-doc-sub="the-draws-are-the-worlds-stream">Random walks</h3>
   <p>The two random ops, the <code>0x18</code> wander and the <code>0x06</code> home step, call the BIOS <code>rand()</code>, so they advance the one process-wide seed and nothing per actor.</p>
   <p>Which villager gets which draw is therefore set by the order the actors tick, and that is the order of the actor list: a tail-appended chain the tick walks from head to tail. So the tick order is <strong>spawn order</strong>, not slot order, and scripted seats (script ops that place an actor on a tile) reorder it.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The actor list in tick order. At scene entry placements P1 to P4 are linked in partition order, then the placed objects. A seat op on P2 unlinks it and links it back at the tail, so the list ticks P1, P3, P4, the objects, then P2, and the next rand draw that P2 used to take goes to P3.">
       <defs><marker id="mv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-sub dg-start" x="20" y="30">scene entry: spawn order</text>

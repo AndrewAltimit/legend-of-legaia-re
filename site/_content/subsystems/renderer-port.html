@@ -128,7 +128,7 @@
 <section class="doc-section" id="carried-mode">
   <h2>Carried draw mode</h2>
   <p>The GPU keeps one draw mode across the whole packet stream, and a packet that does not set a field uses the value already there. The texpage register (page, blend mode, colour depth, dither) starts at the draw environment&rsquo;s <code>E1</code> word. An <code>E1</code> packet rewrites all of it, and every textured polygon rewrites the page and the blend mode through its page halfword. An untextured primitive has no page word, so it blends in the mode left by whichever of these came last.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three packets in order and the texpage register under them. The draw environment's E1 word sets blend mode 0. A textured polygon of a battle body, page mode 1 ORed with the body's colour word, sets the register to mode 1. The untextured Gouraud quad after it carries no page, so it blends in mode 1, the textured polygon's, not mode 0.">
       <defs><marker id="rp-cm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="14" width="240" height="50" rx="4"/><text class="dg-label" x="130" y="36">E1 (draw environment)</text><text class="dg-sub" x="130" y="54">sets mode 0</text>

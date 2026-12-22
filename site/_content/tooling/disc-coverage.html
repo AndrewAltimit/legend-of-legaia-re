@@ -99,7 +99,7 @@
   </ol>
   <h3 id="content_bytes-is-longer-than-the-images-own-code-the-inherited-tail">Inherited tail in <code>content_bytes</code></h3>
   <p><code>content_bytes</code> is a <strong>sector</strong> extent, and the packer that laid the disc wrote each overlay into a buffer it did not clear first. A module shorter than that buffer therefore flushes its own bytes and then whatever the previous, longer module left behind - inside <code>content_bytes</code>, at the file offsets that module occupies. Counting the residue puts one module's code in another module's denominator, and no dump of the shorter module can ever close it.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two overlay images laid side by side by file offset. The donor, a longer module, fills the packer buffer with its own code. The recipient, a shorter module, writes its own code over the start of the same buffer; past its own end the buffer still holds the donor's bytes, up to the end of the recipient's sector extent content_bytes. Where the two images are byte-equal at the same file offset through the end of the recipient's content, that run is the recipient's inherited tail, and both the coverage denominator and the attribution sweep cut it.">
       <text class="dg-sub dg-start" x="20" y="22">file offset 0</text>
       <text class="dg-sub" x="840" y="22" style="text-anchor:end">sector extent</text>

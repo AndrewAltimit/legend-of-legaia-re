@@ -92,7 +92,7 @@
     <figcaption>Each bar is the range the turn-order number can land in for one round, for a character who started the battle at Speed 331. Green lies in the half the picker reads correctly; amber lies in the half it reads as negative. Past 26 Elixirs the bar runs off the right-hand end and comes back in on the left, and at the 65,535 ceiling the effect is gone. The two marked values were captured with Speed written by hand.</figcaption>
   </figure>
 <p>Nobody standing before the boosted character can win either, because they lost the lead to that huge number. The round still hands out one turn for every living fighter, so the turns left over go to the later places in the line at random, including empty ones and fallen enemies.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 640 262" role="img" aria-label="Seven battle seats in a row for a capture in which the party member in seat 1 has an over-large turn-order number. Seats 0 and 1 are marked never picked, seats 2 and 3 act normally, seats 4 to 6 are empty with a number of zero. Below, the four turns of the round as captured: seat 2, seat 3, then empty seat 5 as a void turn, then seat 2 again" xmlns="http://www.w3.org/2000/svg">
       <text class="dg-label dg-start" x="20" y="20">Seat 1 over-boosted: the picker walks the seats left to right</text>
       <rect class="dg-node-warn" x="20" y="32" width="80" height="62" rx="4"/>
@@ -833,7 +833,7 @@
 <dd>
 <p>Two parts of the game share the prize and do not agree. The arena hands over the item, and only after a thirteenth fight. The lobby then plays the ceremony and notes &ldquo;prize already given&rdquo; after any Master win, long or short.</p>
 <p>Until late in the story the course is short. A win on the short course gets the ceremony and the note but no item, and the note blocks the item from then on.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 640 300" role="img" aria-label="A ruler of the thirteen Master-course fights. The arena gives the War God Icon only on fight 13. Three bars show the shortened courses of 8, 11 and 12 fights that apply while story flags 0x378, 0x382 and 0x471 are clear; winning any of them sets the awarded flag 0x6CB without giving the item. The full 13-fight bar gives the item" xmlns="http://www.w3.org/2000/svg">
       <text class="dg-label dg-start" x="20" y="20">Master course, fights 1 to 13</text>
       <rect class="dg-node" x="60" y="30" width="38" height="26" rx="4"/>

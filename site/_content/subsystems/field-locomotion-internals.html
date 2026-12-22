@@ -7,7 +7,7 @@
 <section class="doc-section" id="player-tick">
   <h2>Player tick order</h2>
   <p>The whole field frame runs inside one pass of the frame driver <code>FUN_80016444</code>. It runs the actor-pool sweeps <code>FUN_8002519C</code>, which call each actor's handler. The player's handler is <code>FUN_801D1344</code>, and the walk controller is one leg of it (<code>jal 0x801D01B0</code> at <code>0x801D16F4</code>). The legs run in this order, and the port's field frame follows it:</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The player tick FUN_801D1344, top to bottom, each leg with the condition it runs under. Halt, FUN_800196A4, only while the overworld map display fades up, after which the tick returns. Horizon arm, FUN_801D8258, when either scene word is non-zero. Party sync and party HUD, always. Walk regen then the pad controller FUN_801D01B0, only through the walk gate: player lock clear, system lock clear, warp timer not positive, pad hold zero. Settle, FUN_801D1BA0, always. Clip change, when the wanted clip differs from the latch. Zone re-query, on the follow arm with scratchpad bit 22 raised. Camera: the follow pair when the player is free or scratchpad bit 16 is raised, otherwise the held camera. Frame end, FUN_800172C0, always.">
       <defs><marker id="fl-pt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="8" y="14">leg, in order</text><text class="dg-edge-label" x="340" y="14">runs when</text>
@@ -151,7 +151,7 @@
       <circle class="dg-node-ok" cx="500" cy="104" r="7"/>
       <text class="dg-sub dg-start" x="512" y="108">landed: 0x04</text>
       <path class="dg-edge" d="M492 104 H246" marker-end="url(#flw-latch-ah)"/>
-      <text class="dg-edge-label" x="370" y="99" text-anchor="middle">walk west</text>
+      <text class="dg-edge-label" x="320" y="98" text-anchor="middle" style="stroke:none">walk west</text>
       <circle class="dg-node-ok" cx="235" cy="104" r="7"/>
 
       <rect class="dg-group" x="20" y="164" width="400" height="180" rx="6"/>
@@ -184,7 +184,7 @@
   <h2>Lifts and swinging doors</h2>
   <p>Every door bound to an object is driven by its own record. Retail's touch post only marks the touched actor (<code>+0x10 |= 0x100</code>), and the context runner steps a marked actor's script. Contact therefore hands the touch to the prop runner, which executes the whole record: both doors, both walks and the jump between them.</p>
   <p>Sol Tower's floor lifts are an example. Every pair is the same record with the partner id, the walk tiles and the landing changed.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A prop-door ride in six steps. One: the near door opens on its own clip and drops its collision. Two: the player walks in, and the record parks until the player lands. Three: the near door shuts, the player is hidden, and the screen fades and glides. Four: the player jumps to a tile beside the partner door. Five: the partner door opens, through ops aimed at the partner object's id. Six: the player walks out and the partner door shuts.">
       <defs><marker id="fl-ride-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="10" y="10" width="420" height="190" rx="6"/>

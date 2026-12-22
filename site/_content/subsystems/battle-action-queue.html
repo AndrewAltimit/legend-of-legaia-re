@@ -70,7 +70,7 @@
 <section class="doc-section" id="art" data-doc-sub="a-tactical-art-is-an-ordinary-attack-band-action,the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4">
   <h2>Art recognition</h2>
   <p>On a match the builder overwrites only the <em>last</em> matched arrow with a starter and <em>inserts</em> the art constant after it, shifting the tail right by one. It does not collapse the combo into one constant. Every arrow before the last stays in the stream and still plays as its own swing, so a three-arrow art is two swings plus the art.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue rewrite for a three-arrow art: the entered stream holds three direction bytes and a terminator. After the builder runs, the first two direction bytes are unchanged, the third is overwritten with the starter 0x19 or 0x1A, and the art constant is inserted after it, pushing the terminator one slot right.">
       <defs><marker id="baq-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-sub dg-start" x="20" y="28">entered</text>

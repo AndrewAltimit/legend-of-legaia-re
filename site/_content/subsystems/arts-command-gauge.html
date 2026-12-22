@@ -115,7 +115,7 @@
 <section class="doc-section" id="leaving-state-0x50">
   <h2>Leaving the entry</h2>
   <p>The Arts input is state <code>0x50</code> of the command-menu state machine <code>FUN_801D0748</code> (the <a href="battle-command-flow.html#the-commit-confirm-screen-0x6e">command flow</a>). It can be left in three ways, all of which depend on the number of commands entered, <code>ctx+0x19</code>:</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State 0x78, the attack-mode prompt, enters state 0x50 Arts input on Command. Presses stay in 0x50 and debit the pool; a cancel with a typed buffer restarts 0x50; auto-end or confirm go to 0x5A review and target, then 0x6E Begin or Reselect; a cancel with an empty buffer returns to 0x78.">
       <defs><marker id="acg-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="80" width="140" height="50" rx="4"/><text class="dg-label" x="90" y="102">0x78</text><text class="dg-sub" x="90" y="119">attack-mode prompt</text>

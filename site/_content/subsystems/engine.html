@@ -7,7 +7,7 @@
 <section class="doc-section" id="what-it-is">
   <h2>Overview</h2>
   <p>The port opens a disc image directly (<code>--disc</code>, with no extraction step). It runs natively on winit and wgpu, and in the browser as WASM. Both versions run the same simulation code; only the outermost layer, the <strong>host</strong>, differs.</p>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The engine in five layers from the disc up. The disc image is read by the format parsers. Kernels hold the rules and interpreters. The engine core owns the world and runs the tick. The session and screens are shared by both hosts. The hosts are the desktop window and the browser page. The renderer and the sound code sit beside the core and read its state.">
       <defs><marker id="en-lay" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="14" y="36">Hosts</text>
@@ -60,6 +60,17 @@
     </svg>
     <figcaption>The engine as layers. Each layer uses only those below it, and only the hosts touch a window, a browser canvas or an audio device. The <a href="#crate-layout">crate structure</a> section names the crates.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv stack">
+      <dt>Hosts</dt><dd>Window, input, sound device: desktop window, browser page, headless runs.</dd>
+      <dt>Session</dt><dd>The game loop, written once: game loop, shops and inns, music director.</dd>
+      <dt>Core</dt><dd>The simulated world: the world and its tick, scene loading, pause menu.</dd>
+      <dt>Kernels</dt><dd>Rules, with no world or GPU: script interpreters; battle, field and menus; draw lists.</dd>
+      <dt>Formats</dt><dd>Bytes in, typed data out: archive and LZS; models and textures; sound, text and saves.</dd>
+      <dt>The user's disc image</dt><dd>What the formats layer reads.</dd>
+    </dl>
+    <p>The engine as layers. Each layer uses only those below it, and only the hosts touch a window, a browser canvas or an audio device. The <a href="#crate-layout">crate structure</a> section names the crates.</p>
+  </div>
   <p>The engine can run in two ways. The <strong>retail-faithful</strong> mode reproduces the original game as measured. The default mode adds enhancements such as lighting, widescreen and smoother motion, and each one can be switched off.</p>
   <p>The code is written from the project's reverse-engineering record, which consists of Ghidra disassembly dumps and emulator captures. It is not translated from the executable and is not a recompilation of it. The approach is the same as that of ScummVM and OpenRCT2. The repository and the releases contain no Sony data, and <a href="#legal-posture">Legal boundary</a> describes what may and may not be committed.</p>
   <h3 id="terms">Terms</h3>
@@ -139,7 +150,7 @@
 <section class="doc-section" id="runtime-architecture">
   <h2>Runtime architecture</h2>
   <p>Each frame, the host passes the session a controller state and the camera angle. The session runs the mode seat and the scene host, the scene host ticks the world, and the world runs each VM through a host trait implemented in <code>engine-core</code>. Rendering and audio read the state that the world reports and do not write to it.</p>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One frame of the port. The host passes a controller state to the session. The session runs the mode seat, and through the scene host the world. The world runs each interpreter through a host trait. The world state then feeds the draw lists and renderer, and the music director feeds the sound code; neither writes back.">
       <defs><marker id="en-rt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-accent" x="12" y="20" width="170" height="66" rx="5"/>
@@ -193,6 +204,16 @@
     </svg>
     <figcaption>Solid arrows are calls; dashed lines are data read for presentation. The VMs reach the game only through host traits implemented over <code>World</code>, so <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> contain no GPU or audio code. The field VM&rsquo;s <code>FieldHost</code> combines fourteen supertraits, one per concern.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="steps steps-vertical">
+      <li><b>Host</b><span>Reads the pad and holds the camera. Passes a controller state to the session.</span></li>
+      <li><b>BootSession</b><span><code>engine-session</code>. Runs ModeSeat (<code>engine-mode</code>), and the world through SceneHost (<code>engine-scene-host</code>). Its music goes to <code>engine-audio</code> (sequencer, SPU).</span></li>
+      <li><b>World</b><span><code>engine-core</code>. Runs the interpreters: Field VM, Move VM, Motion VMs, Effect VM, Battle actions, Window VM.</span></li>
+      <li><b>Draw lists</b><span><code>engine-ui</code>. Reads the world's state and does not write it.</span></li>
+      <li><b>Renderer</b><span>wgpu or WebGL.</span></li>
+    </ol>
+    <p>The VMs reach the game only through host traits implemented over <code>World</code>, so <code>engine-vm</code>, <code>engine-motion-vm</code> and <code>engine-battle-vm</code> contain no GPU or audio code. The field VM&rsquo;s <code>FieldHost</code> combines fourteen supertraits, one per concern.</p>
+  </div>
   <h3 id="frame-model">Frame timing</h3>
   <p>The port distinguishes three rates.</p>
   <figure class="diagram dg-lg">

@@ -26,7 +26,7 @@
     <li>The <strong>menu state machine</strong> takes the player's input: the Begin / Run prompt, the command ring and the target cursor.</li>
     <li>The <a href="../reference/glossary.html#t-action-state-machine"><strong>action state machine</strong></a> plays each chosen command over many frames (wind-up, strike, damage numbers, recovery) and then passes the turn to the next combatant.</li>
   </ul>
-  <figure class="diagram dg-lg">
+  <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Time runs left to right. The scene loader works while the battle is entered. In each round the menu state machine runs first and collects the commands, then the action state machine plays one action per living combatant and counts the living after each one. Rounds repeat until one side has nobody left standing or the party escapes, and the results follow.">
       <defs><marker id="bt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="20" y="28">Entry</text>
@@ -74,6 +74,16 @@
     </svg>
     <figcaption>Which state machine is active as the battle goes on. The menu machine finishes before the first action starts, so all commands of a round are fixed in advance.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="steps steps-vertical">
+      <li><b>Entry</b><span>The scene loader reads the disc.</span></li>
+      <li><b>Round 1, menu machine</b><span>Takes the input: the prompt, then the commands.</span></li>
+      <li><b>Round 1, action machine</b><span>Plays the turns, one action per living combatant in initiative order. After every action the living on each side are counted.</span></li>
+      <li><b>Round 2</b><span>The menu machine again, then the action machine.</span></li>
+      <li><b>Results</b><span>Win, wipe or escape. The battle ends when one side has none left.</span></li>
+    </ol>
+    <p>Which state machine is active as the battle goes on. The menu machine finishes before the first action starts, so all commands of a round are fixed in advance.</p>
+  </div>
   <p>Two smaller interpreters run underneath. The <a href="effect-vm.html">effect VM</a> draws sparks and spell visuals and has no effect on the outcome. The <a href="move-vm.html">move VM</a> turns a Tactical Arts input into animation keyframes.</p>
   <p>The battle code is an <a href="../reference/glossary.html#t-overlay">overlay</a>, a block of code read from the disc when it is needed. It is loaded over the town code, so the two are never in memory together. The field scene's data stays loaded and is drawn as the battle's backdrop.</p>
 </section>

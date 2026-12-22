@@ -7,7 +7,7 @@
 <section class="doc-section" id="mesh-leaf">
   <h2>Primitive handlers used in a frame</h2>
   <p>The mesh-chain walk is a three-way choice, opened at every site by the same test on the drawn actor's <code>+0x42</code> halfword:</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three-way mesh leaf choice: an actor draw tests +0x42; non-zero goes to the table-driven renderer FUN_8002735C; zero then tests +0x7A, non-zero going to the light-source sibling FUN_80029888, zero to the per-primitive dispatcher FUN_80043390, which is the leaf every sampled frame uses.">
       <defs><marker id="ri-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="85" width="170" height="56" rx="5"/>
@@ -88,7 +88,7 @@
   <p>The overworld uses eight replacements for kinds 12..19 from its own overlay (PROT 0901), so a search limited to the main executable misses them.</p>
   <h3 id="winding-test">Winding test of a quad</h3>
   <p><code>NCLIP</code> gives twice the signed area of a projected triangle: positive when it faces the camera, negative when it faces away, and <code>0</code> when it is seen edge-on. A quad is two triangles, and most quad leaves drop it only when both face away.</p>
-  <figure class="diagram">
+  <figure class="diagram" data-fold="none">
     <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A quad with corners v0, v1, v2 and v3, cut along v1 to v2 into a first and a second half. The leaf tests the first half; if it faces the camera the quad is drawn. If not, it tests the second half; if that faces the camera the quad is drawn, otherwise it is dropped.">
       <defs><marker id="ri-wind-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <path class="dg-node-accent" d="M40 40 L170 40 L40 170 Z"/>
