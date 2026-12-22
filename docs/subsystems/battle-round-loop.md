@@ -96,7 +96,7 @@ The MAN formation-row index the roll produces and the `World::tables.formation_t
 
 The roll's anti-repeat latch `_DAT_8007B605` is one global, `0xFF` on the executable's image, and only the roll writes it. Scene entry leaves it alone, so a scene's first roll still tests the last scene's formation row; `EncounterState::last_formation` carries it between trackers.
 
-`World::force_encounter(row)` starts a named row through the same phases. It is the engine side of `play-window --battle` ([playing-and-viewing.md](../guides/playing-and-viewing.md#getting-into-a-battle-on-purpose)), and it does not call `enter_battle_from_formation` directly, so the harness tests the normal path.
+`World::force_encounter(row)` starts a named row through the same phases. It is the engine side of `play-window --battle` ([playing-from-a-terminal.md](../guides/playing-from-a-terminal.md#starting-a-battle)), and it does not call `enter_battle_from_formation` directly, so the harness tests the normal path.
 
 ### Scripted-battle entry (`3E FF <row>`)
 

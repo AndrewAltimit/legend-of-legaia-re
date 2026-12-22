@@ -476,7 +476,7 @@ project is `MIT OR Unlicense`), and three generated text files:
   restates that no game data is included and where
   settings and saves live, and lists the keyboard controls (every pad
   button, the Escape-twice quit) and the display toggles. The launcher itself is described in
-  [`playing-and-viewing.md`](../guides/playing-and-viewing.md#0-the-launcher).
+  [`launcher.md`](../guides/launcher.md).
   It also points asset users at Legaia Explorer and the extraction guide, and
   says how to play the bundled sample pack.
 - `command-line-tools/README.txt`: the target, every command-line program

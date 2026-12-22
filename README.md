@@ -37,9 +37,9 @@ cd legaia-tools-<version>-x86_64-unknown-linux-gnu
 ./"Legend of Legaia"                            # launcher, then the title screen
 ```
 
-The game starts with the port's enhancements on, including widescreen, enhanced lighting, ambient occlusion (off by default on Android), see-through walls and free-angle movement. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original*, or pass `--retail` to `legaia-engine play-window`. Each enhancement also has its own launcher row and in-game key ([full list](docs/guides/playing-and-viewing.md#options)).
+The game starts with the port's enhancements on, including widescreen, enhanced lighting, ambient occlusion (off by default on Android), see-through walls and free-angle movement. To play it as it shipped, set the launcher's first row, *Look and feel*, to *Original*, or pass `--retail` to `legaia-engine play-window`. Each enhancement also has its own launcher row and in-game key ([full list](docs/guides/playing-and-viewing-options.md)).
 
-The clip below shows the original 4:3 picture widening to 16:9. It uses the *Original* UI layout, which keeps the HUD, dialogue boxes and menus in the middle 4:3 area; the default layout moves them out toward the edges ([widescreen details](docs/guides/playing-and-viewing.md#widescreen)). The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider.
+The clip below shows the original 4:3 picture widening to 16:9. It uses the *Original* UI layout, which keeps the HUD, dialogue boxes and menus in the middle 4:3 area; the default layout moves them out toward the edges ([widescreen details](docs/guides/playing-and-viewing-options.md#widescreen)). The [project site](https://andrewaltimit.github.io/legend-of-legaia-re/#status) has the same footage under a slider.
 
 ![Rim Elm, the world map and a Gimard summon in the port, the picture easing from the original 4:3 out to 16:9 widescreen and back: the same frames, with more of the world at the sides; the clip keeps the HUD in the original's place (the Original UI layout), where the default Wide Large moves it toward the edges](site/img/widescreen-wipe.webp)
 
@@ -128,7 +128,7 @@ You need a current stable Rust toolchain. On Linux you also need the ALSA and ud
 cargo build --release          # every binary lands in target/release/
 ```
 
-A source build also produces `legaia-relay`, `pcsxr-state`, `retail-exec` and `note-trace`, which the release archives leave out. The browser pages have a separate build: [run the browser version locally](docs/guides/playing-and-viewing.md#10-run-the-browser-version-locally).
+A source build also produces `legaia-relay`, `pcsxr-state`, `retail-exec` and `note-trace`, which the release archives leave out. The browser pages have a separate build: [run the browser version locally](docs/guides/playing-from-a-terminal.md#running-the-browser-version-locally).
 
 ### Common commands
 

@@ -56,8 +56,11 @@ const NAV = [
     items: [
       { href: 'guides/desktop-apps.html', text: 'Desktop apps', key: 'guides/desktop-apps' },
       { href: 'guides/android.html', text: 'Android', key: 'guides/android' },
-      { href: 'guides/playing-and-viewing.html', text: 'Playing and viewing', key: 'guides/playing-and-viewing' },
+      { href: 'guides/playing-and-viewing.html', text: 'Playing the game', key: 'guides/playing-and-viewing' },
+      { href: 'guides/launcher.html', text: 'The launcher', key: 'guides/launcher', indent: true },
       { href: 'guides/playing-and-viewing-options.html', text: 'Options and the in-game panel', key: 'guides/playing-and-viewing-options', indent: true },
+      { href: 'guides/troubleshooting.html', text: 'Troubleshooting', key: 'guides/troubleshooting', indent: true },
+      { href: 'guides/playing-from-a-terminal.html', text: 'From a terminal', key: 'guides/playing-from-a-terminal', indent: true },
       { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
       { href: 'tooling/extraction.html', text: 'Extraction CLIs', key: 'tooling/extraction', indent: true },
       { href: 'guides/vrchat-world.html', text: 'VRChat world', key: 'guides/vrchat-world' },

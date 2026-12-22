@@ -16,14 +16,14 @@
     <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf" loading="lazy">
     <figcaption>The Mods page with two packs on, in load order.</figcaption>
   </figure>
-  <p>The launcher remembers the choice in <code>launcher.toml</code>. To turn every pack off, press <em>Delete</em> on the button or right-click it. During the game, the <em>Expansion pack</em> row on the <kbd>F12</kbd> Tools page switches packs, and its <em>None</em> turns the pack off.</p>
-  <p>From a terminal, pass the pack with <code>--expansion</code>:</p>
+  <p>The launcher remembers the choice in <code>launcher.toml</code>. To turn every pack off, press <em>Delete</em> on the button or right-click it. During the game, the <em>Expansion pack</em> row on the <kbd>F12</kbd> Tools page switches packs, and its <em>None</em> turns the pack off. Leave the pack's maps first.</p>
+  <p>From a terminal, pass the pack with <code>--expansion</code> and its id, or the path to a pack folder or <code>.lxpack</code>:</p>
 <pre><code># New Game and Continue play with the pack
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
-    --expansion packs/sample
-# Straight onto one of its maps (a folder or an .lxpack)
+    --expansion sample
+# Straight onto one of its maps
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion sample.lxpack --map genesis_1f [--spawn dais]</code></pre>
+    --expansion sample --map genesis_1f [--spawn dais]</code></pre>
   <p>If you also pass <code>--resume-save</code> with a save made on one of the pack's maps, the game starts on that map instead of the one in <code>--map</code>.</p>
 </section>
 

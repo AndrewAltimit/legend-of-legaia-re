@@ -260,7 +260,7 @@ images:
 `frame_0001.png` and so on, or raw images with `--format ppm`, and
 `--max-frames N` stops early. To watch a movie with its sound, use
 `legaia-engine play-str` ([playing the
-movies](playing-and-viewing.md#playing-the-movies)).
+movies](playing-from-a-terminal.md#playing-the-movies)).
 
 <a id="game-data-tables-from-the-executable"></a>
 

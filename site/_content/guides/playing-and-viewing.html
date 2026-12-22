@@ -1,422 +1,237 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; playing + viewing</div>
-  <h1>Playing and viewing</h1>
-  <p class="lede">The full guide to playing the port on the desktop and in the browser: starting it, the controls, saving, the New Game rules, cheats, minigames, online play and troubleshooting. The settings have <a href="playing-and-viewing-options.html">a page of their own</a>, and the asset viewer and other tools are at the end of this one.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">guides</a> &middot; playing the game</div>
+  <h1>Playing the game</h1>
+  <p class="lede">How to start Legend of Legaia on a computer or in a browser, which buttons to press, how to save, and how to change the rules of a run. You need a disc image made from your own copy of the game.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>Ways to play</h2>
-  <p>You need a disc image made from your own copy of the game: a raw <code>.bin</code>, with or without its <code>.cue</code>. The USA release (<code>SCUS-94254</code>) and randomized or translated copies of it work. The French, German, Italian and Spanish discs play experimentally, in their own language. <a href="#disc-check">Accepted discs</a> has the details.</p>
-  <p>The desktop and browser versions run the same engine:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Version</th><th>How to start it</th><th>Input</th><th>Notes</th></tr></thead>
-    <tbody>
-      <tr><td>Desktop</td><td>Double-click <code>Legend of Legaia</code>, or run <code>./legaia-engine</code> (<a href="#launcher">the launcher</a>), or <code>play-window</code> from <a href="#play-window">a terminal</a></td><td>Keyboard, gamepad</td><td>Has every option on this page</td></tr>
-      <tr><td>Browser</td><td>The site's <a href="../play.html">play page</a>, or <a href="#browser-build">a local build</a> of it</td><td>Keyboard, gamepad, touch</td><td>Nothing to install; supports VR headsets (WebXR)</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four ways in, one engine. Double-clicking Legend of Legaia opens the launcher, whose Play starts legaia-engine's game window with the remembered disc and options. Legaia Explorer's Play button starts the same game window on the disc Explorer has open, through legaia-engine launch. A terminal starts it directly with legaia-engine play-window. The browser play page runs the same engine compiled to WebAssembly. All of them read your own disc image. The launcher and Explorer share one per-user folder for saves, options and keys, a terminal run uses the folder it is started in, and the play page keeps its saves in the browser.">
-      <defs><marker id="pv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="20" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="115" y="38">Legend of Legaia</text><text class="dg-sub" x="115" y="56">double-click</text>
-      <rect class="dg-node" x="240" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="335" y="38">Legaia Explorer</text><text class="dg-sub" x="335" y="56">its Play button</text>
-      <rect class="dg-node" x="460" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="555" y="38">a terminal</text><text class="dg-sub" x="555" y="56">legaia-engine play-window</text>
-      <rect class="dg-node" x="670" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="765" y="38">the play page</text><text class="dg-sub" x="765" y="56">in your browser</text>
-      <rect class="dg-node" x="20" y="104" width="190" height="52" rx="5"/><text class="dg-label" x="115" y="126">launcher</text><text class="dg-sub" x="115" y="144">disc, options, keys</text>
-      <path class="dg-edge" d="M115 68 L115 102" marker-end="url(#pv-arrow)"/>
-      <rect class="dg-node-ok" x="20" y="192" width="630" height="56" rx="5"/><text class="dg-label" x="335" y="215">legaia-engine: the native game window</text><text class="dg-sub" x="335" y="234">your graphics card, sound and gamepad</text>
-      <rect class="dg-node-ok" x="670" y="192" width="190" height="56" rx="5"/><text class="dg-label" x="765" y="215">same engine, WASM</text><text class="dg-sub" x="765" y="234">drawn in the page</text>
-      <path class="dg-edge" d="M115 156 L115 190" marker-end="url(#pv-arrow)"/><text class="dg-edge-label" x="124" y="178">Play</text>
-      <path class="dg-edge" d="M335 68 L335 190" marker-end="url(#pv-arrow)"/><text class="dg-edge-label" x="344" y="130">legaia-engine launch</text>
-      <path class="dg-edge" d="M555 68 L555 190" marker-end="url(#pv-arrow)"/>
-      <path class="dg-edge" d="M765 68 L765 190" marker-end="url(#pv-arrow)"/>
-      <text class="dg-sub" x="225" y="276">launcher and Explorer: one per-user folder</text><text class="dg-sub" x="555" y="276">terminal: the current folder</text>
-      <text class="dg-sub" x="765" y="276">saves kept in the browser</text>
-    </svg>
-    <figcaption>All of these read your own disc image and run one engine. The launcher and Explorer share one folder for saves, options and keys. A game started from a terminal uses the folder it is started in (<a href="#config-saves">where your files are</a>).</figcaption>
-  </figure>
-  <p><a href="desktop-apps.html">Desktop apps</a> covers the download and the first start on each system.</p>
-  <h3 id="the-programs">Command-line programs</h3>
-  <p>The game is <code>legaia-engine</code>, and <code>asset-viewer</code> shows single textures, meshes and sound banks. Both are in the release's <code>command-line-tools</code> folder. Commands on this page are written as <code>./tool</code>, run in that folder; in a source build the programs are in <code>target/release/</code>.</p>
-  <p id="where-the-data-comes-from">Every command that reads game data takes your disc image with <code>--disc</code>. Without it, the command reads a folder made by <code>legaia-extract</code> (<a href="getting-started.html">getting started</a>). That folder is <code>extracted</code> in the current directory unless you pass <code>--extracted-root</code>.</p>
-  <h3 id="on-this-page">On this page</h3>
-  <ul class="bullets">
-    <li>Playing: <a href="#launcher">the launcher</a>, <a href="#browser-play">the browser</a>, <a href="#play-window">a terminal</a>, <a href="#controls">controls</a>, <a href="#casts">long casts</a>, <a href="#new-game-rules">New Game rules</a>, <a href="#config-saves">saving and loading</a>, <a href="playing-and-viewing-options.html#launcher-options">options</a>, <a href="playing-and-viewing-options.html#f12-panel">the F12 panel</a>.</li>
-    <li>Going somewhere directly: <a href="#scenes">a scene</a>, <a href="#battle-on-purpose">a battle</a>, <a href="#cheats">cheats</a>, <a href="#minigames">minigames</a>, <a href="#online">playing online</a>, <a href="#expansion-packs">expansion packs</a>.</li>
-    <li>Tools: <a href="#fmv">movies</a>, <a href="#record-replay">record and replay</a>, <a href="#asset-viewer">the asset viewer</a>, <a href="#scripts">scripts</a>, <a href="#browser-build">the browser build</a>.</li>
-    <li>Problems: <a href="#troubleshooting">troubleshooting</a>.</li>
-  </ul>
-</section>
+  <h2>Starting the game</h2>
+  <p>The port runs as a program on Windows, macOS and Linux, and in a web browser. Both read the game from your own disc image, a <code>.bin</code> file, with or without its <code>.cue</code>. The USA release and randomized or translated copies of it work. The French, German, Italian and Spanish discs also play, experimentally (<a href="launcher.html#disc-check">accepted discs</a>).</p>
 
-<section class="doc-section" id="launcher">
-  <h2>The launcher</h2>
-  <p>The launcher finds your disc, holds your options and starts the game. It opens when you double-click <code>Legend of Legaia</code> (<code>.exe</code> on Windows, <code>.app</code> on macOS), or run <code>legaia-engine</code> with no subcommand:</p>
-  <div class="cli"><code>./legaia-engine</code></div>
+  <h3 id="start-desktop">On a computer</h3>
+  <ol class="steps">
+    <li><b>Get the program.</b><span>Download the release and unpack it (<a href="desktop-apps.html">desktop apps</a>). There is nothing to install.</span></li>
+    <li><b>Double-click Legend of Legaia.</b><span>The launcher opens and looks for your disc image in Downloads and a few other folders.</span></li>
+    <li><b>Choose the disc if it was not found.</b><span>Press <em>Choose disc...</em>, or drag the <code>.bin</code> onto the window.</span></li>
+    <li><b>Press Play.</b><span>Then choose <em>NEW GAME</em>, or <em>Continue</em> to load a save.</span></li>
+    <li><b>Press Enter (Start) on the New Game rules screen.</b><span>This begins the game with the original rules. You can <a href="#new-game-rules">change the rules</a> first.</span></li>
+  </ol>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready, the Play button, then Play online beside a gold-ringed Update 1.53.0 button, then the Change disc, Mods, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on Start here (Look and feel, Picture), then the Window and Graphics rows" loading="lazy">
-    <figcaption>The launcher, with the disc at the top, the buttons on the left and the options on the right. The button with the keyboard or controller focus has a blue ring.</figcaption>
+    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA); Play is selected at the top of the buttons on the left, with Play online, Use this disc, Mods, Controls, Recent, Saves folder and Quit under it; the options are listed on the right" loading="lazy">
+    <figcaption>The launcher has found a disc image in Downloads. <a href="launcher.html">The launcher</a> describes its buttons and pages.</figcaption>
   </figure>
-  <p>The buttons are <em>Play</em>, <em>Play online</em>, <em>Choose disc...</em> (<em>Change disc...</em> after you choose one), <em>Mods...</em>, <em>Controls</em>, <em>Recent</em> (<em>Continue...</em> when you have a save), <em>Saves folder</em> and <em>Quit</em>. The box under them explains the selected item. The options are described on <a href="playing-and-viewing-options.html#launcher-options">their own page</a>.</p>
-  <p>The version is at the top right, followed by <em>up to date</em> when the update check finds nothing newer. When a newer release is out, an <em>Update to x.y.z</em> button appears beside <em>Play online</em> (<em>Update x.y.z</em> where there is less room). It downloads the release, checks it, installs it over the release folder and opens the launcher again. Settings and saves are kept (<a href="../tooling/releases.html#updating">releases</a>).</p>
 
-  <h3 id="choosing-the-disc">Choosing the disc</h3>
-  <figure class="screenshot">
-    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is focused and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
-    <figcaption>The first start with a disc image in Downloads. Press <kbd>Enter</kbd> on <em>Play</em> to use it and start.</figcaption>
-  </figure>
-  <p>On the first start the launcher looks for a disc image. It checks the discs you opened in Legaia Explorer, then its own folder, Downloads, the Desktop, Documents and your home folder, and the folders directly inside those, for a <code>.bin</code> or <code>.cue</code> that is named for the game or is in a folder named for it. If it finds one, the card reads <em>Found your disc: Legend of Legaia (USA)</em>. When it finds several releases, it offers the USA disc. <em>Play</em> uses it and starts the game, and <em>Use this disc</em> selects it without starting.</p>
-  <p>To choose a file yourself, use any of these:</p>
-  <ul class="bullets">
-    <li><em>Choose disc...</em> or <kbd>Ctrl</kbd>+<kbd>O</kbd> opens a file window.</li>
-    <li>Drag the <code>.bin</code> or <code>.cue</code> onto the window. The help box says what dropping the file will do.</li>
-    <li>Type or paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>) the path and press <kbd>Enter</kbd>.</li>
-    <li>On Linux and Windows, open the file with <code>Legend of Legaia</code>, or drop it on the program's icon.</li>
-  </ul>
-  <p>Expansion packs, disc patches, memory cards and <code>.lgsf</code> session files can be opened in the same ways. A session file starts the game from that point the next time you press <em>Play</em>; <kbd>Delete</kbd> on <em>Play</em> cancels it.</p>
-  <p>The launcher remembers the disc. If the file has moved, or no longer opens as the game, the launcher searches the same folders and offers a good copy (<em>Found your disc in another folder</em>).</p>
-
-  <h3 id="disc-check">Accepted discs</h3>
-  <p>The launcher accepts an image when all of these are true:</p>
-  <ul class="bullets">
-    <li>it is a raw Mode 2/2352 image, or a <code>.cue</code> that leads to one;</li>
-    <li>its <code>SYSTEM.CNF</code> starts <code>SCUS_942.54</code>, the USA game, or the French, German, Italian or Spanish one;</li>
-    <li>it contains <code>PROT.DAT</code>, the game's main archive.</li>
-  </ul>
-  <p>The check reads the file table and a few sectors. It does not compare the whole file with a known fingerprint, as <code>disc-extract verify</code> does. If a file fails, the launcher says why and keeps the disc you had (<em>Disc not changed</em>):</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>What you picked</th><th>What the launcher says</th></tr></thead>
-    <tbody>
-      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted as experimental: <em>Legend of Legaia (France) - ready, experimental</em> (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</td></tr>
-      <tr><td>The English European or Japanese disc</td><td>Refused: <em>Legend of Legaia (Europe) does not play here</em>, with its serial and the releases that play.</td></tr>
-      <tr><td>A disc that boots another executable</td><td>Refused, with the name of that executable and the releases that play. A randomized or translated USA disc is accepted.</td></tr>
-      <tr><td>A disc that is not a PlayStation game (no <code>SYSTEM.CNF</code>)</td><td>It is not a PlayStation game disc.</td></tr>
-      <tr><td>An image whose <code>PROT.DAT</code> is missing or whose <code>SCUS_942.54</code> is damaged</td><td>The image is damaged or partial; make it again.</td></tr>
-      <tr><td>An image shorter than its own file table says</td><td>The image is incomplete, with how much of the disc it contains. A copy or download probably stopped early.</td></tr>
-      <tr><td>A 2048-byte <code>.iso</code></td><td>The file leaves out the movie and voice sectors.</td></tr>
-      <tr><td>A compressed <code>.chd</code>, an EBOOT <code>.pbp</code>, an ECM image, an archive, a patch file</td><td>The type of file, and that it is not a raw disc image.</td></tr>
-      <tr><td>A <code>.cue</code> whose <code>.bin</code> was renamed</td><td>The name of the <code>.bin</code> beside it, if there is only one.</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h3 id="launcher-screen-keys">Keys and buttons in the launcher</h3>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Key or mouse</th><th>Does</th></tr></thead>
-    <tbody>
-      <tr><td><kbd>Up</kbd> / <kbd>Down</kbd></td><td>Move between every control</td></tr>
-      <tr><td><kbd>Tab</kbd>, or <kbd>Right</kbd> on a button</td><td>Jump between the buttons and the option list, back to where you were in the other column</td></tr>
-      <tr><td><kbd>Left</kbd> / <kbd>Right</kbd> on an option</td><td>Change it: a switch flips, a list steps, a volume moves a step</td></tr>
-      <tr><td><kbd>Enter</kbd>, <kbd>Space</kbd>, click</td><td>Press the focused button, or step an option forward</td></tr>
-      <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click, a click on the <code>&lt;</code> beside a value</td><td>Change an option back, or switch to the next remembered disc, pack or card</td></tr>
-      <tr><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Move through the option list a page at a time, or to its ends</td></tr>
-      <tr><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd></td><td>Go to the previous or next section</td></tr>
-      <tr><td>Typing a word</td><td>Find a setting by its name, or by a word of its help (<em>volume</em>, <em>flash</em>). The header shows what was typed; <kbd>Esc</kbd> clears it</td></tr>
-      <tr><td><kbd>Delete</kbd> (<kbd>Backspace</kbd> with nothing typed), middle-click an option</td><td>Reset it</td></tr>
-      <tr><td><kbd>Shift</kbd>+<kbd>Delete</kbd> on an option</td><td>Reset its section</td></tr>
-      <tr><td><kbd>Enter</kbd> twice on <em>All options back to default</em> (the list's last row)</td><td>Reset every option. Keys, the disc and saves are not changed</td></tr>
-      <tr><td><kbd>Enter</kbd> or click on a <em>Controls</em> row</td><td>Wait for a new key for that button (<kbd>Esc</kbd> or a click cancels)</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open the file dialog</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd>; typing a path (<code>/...</code>, <code>C:\...</code>), or anything before a disc is chosen</td><td>Enter a disc path (<kbd>Enter</kbd> uses it, <kbd>Esc</kbd> clears it)</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, a click on the help box</td><td>Copy the report of a game that stopped with an error, for a bug report</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Go back a level (the disc finder to its page, a page to the options), or quit from the options</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>With a controller:</p>
-  <div class="table-wrap">
-  <table class="compact narrow">
-    <thead><tr><th>Controller</th><th>Does</th></tr></thead>
-    <tbody>
-      <tr><td>D-pad or left stick</td><td>Move the focus and step an option</td></tr>
-      <tr><td>Cross</td><td>Press</td></tr>
-      <tr><td>Triangle</td><td>Change an option back, or switch to the previous disc on <em>Choose disc...</em></td></tr>
-      <tr><td>Square</td><td>Reset an option, or forget a remembered disc or card</td></tr>
-      <tr><td>Circle</td><td>Leave the <em>Controls</em> or <em>Recent</em> page</td></tr>
-      <tr><td>Start</td><td>Play a ready disc</td></tr>
-      <tr><td>L1 / R1</td><td>Scroll the option list by a page</td></tr>
-      <tr><td>L2 / R2</td><td>Go to the previous or next section; on the <em>Mods</em> page, move a pack up or down</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The on-screen hints show the labels of the controller you last used, or the keys if you last pressed a key.</p>
-
-  <h3 id="disc-finder">The file finder</h3>
-  <p>With a controller, or on a desktop without a file window, <em>Choose disc...</em> opens the launcher's own file finder. From the keyboard, open it with <em>Find a disc on this computer...</em> on the <em>Recent</em> page.</p>
-  <p>It lists the folders and the <code>.bin</code> and <code>.cue</code> files, starting in the folder of your last disc (a <code>.cue</code> with its <code>.bin</code> beside it is one row, the <code>.bin</code>), or in Downloads or your home folder. Below them are your home folder, Downloads, Desktop, Documents, the program's folder and each drive. Cross opens a folder or uses a disc, <em>Up one folder</em> or <kbd>Backspace</kbd> goes up, and Circle or <kbd>Esc</kbd> closes it. Disc images are checked as they are listed: <em>In use</em> is the current disc, <em>Wrong disc</em> is another release, and <em>Unreadable</em> is not a PlayStation image.</p>
-  <p>The finder also opens for memory cards (<code>.mcr</code> / <code>.mcd</code> / <code>.srm</code> / <code>.gme</code> / <code>.mcs</code>) and expansion packs (<code>.lxpack</code> / <code>pack.toml</code>) when you use a controller. For cards, it lists the card folders of the emulators you have: DuckStation's <code>memcards</code>, Mednafen's <code>sav</code>, RetroArch's <code>saves</code> and ePSXe's <code>memcards</code>.</p>
-
-  <h3 id="recent">Recent discs, saves and cards</h3>
-  <p><em>Recent</em> (or <em>Continue...</em>) lists what you used before:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Group</th><th>Rows</th><th><kbd>Enter</kbd></th><th><kbd>Delete</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click</th></tr></thead>
-    <tbody>
-      <tr><td>Discs</td><td>The last few discs, marked <em>In use</em>, <em>Ready</em> or <em>Not found</em>, and <em>Find a disc on this computer...</em></td><td>Switch to it</td><td>Forget it</td></tr>
-      <tr><td>Continue your game / Continue from card 2</td><td>The quick save, then every save on the card, longest played first, with leader, level, place and play time</td><td>Start the game on it, without the title screen (<code>play-window --resume-save</code>)</td><td>-</td></tr>
-      <tr><td>Memory cards</td><td>The last few cards, and <em>Mount a memory card...</em></td><td>Mount it as card 2, or take it out</td><td>Forget it</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>To switch discs without opening the page, right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it. This goes to the next remembered disc that still works.</p>
-
-  <h3 id="playing">Starting the game</h3>
-  <p><em>Play</em> opens the title screen after a second or two. The first time on a computer, or after a graphics driver update, the game goes on preparing its graphics behind the logos and the title. This can take half a minute, and starting a game or meeting the first battle before it is done shows a loading bar until it is. Starting a New Game shows a small <em>Loading</em> window until the opening is ready, with the title music still playing. A save shows one too when its scene takes long enough to notice. When you quit the game, the launcher closes too. If the game stops with an error, the launcher comes back and says why (<a href="#ts-game-stopped">troubleshooting</a>).</p>
-  <figure class="diagram" id="play-flow">
-    <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What Play does, as a flow. Play starts the game in a child process and the launcher window says Starting the game. The game's window opens on a loading bar in the launcher's menu colours. When the game says its window is up, or after 20 seconds without that, the launcher hides. While the game runs it keeps a copy of itself every 20 seconds whenever it could be saved, in interrupted.lgsf. Left by choice, the launcher ends with the game and the copy is removed. Stopped with an error or a crash, the launcher comes back, says how the game ended and checks the disc again: a disc that has gone turns the card back into the picker with the reason; with the disc there and a readable copy, the launcher says Play continues from just before it stopped, and Play starts the copy past the title screen.">
-      <defs><marker id="pv-pl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-accent" x="10" y="20" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="90" y="44">Play</text>
-      <text class="dg-sub" x="90" y="62">a found or chosen disc</text>
-      <path class="dg-edge" d="M170 51 L188 51" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node" x="190" y="20" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="270" y="44">Starting the game...</text>
-      <text class="dg-sub" x="270" y="62">the launcher's window</text>
-      <path class="dg-edge" d="M350 51 L368 51" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node" x="370" y="20" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="450" y="44">loading bar</text>
-      <text class="dg-sub" x="450" y="62">the game's window opens</text>
-      <path class="dg-edge" d="M530 51 L548 51" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node" x="550" y="20" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="630" y="44">launcher hides</text>
-      <text class="dg-sub" x="630" y="62">window up, or 20 s pass</text>
-      <path class="dg-edge" d="M710 51 L728 51" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node" x="730" y="20" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="810" y="40">the game runs</text>
-      <text class="dg-sub" x="810" y="58">a copy every 20 s</text>
-      <text class="dg-sub" x="810" y="74">while it could save</text>
-
-      <path class="dg-edge" d="M840 82 L840 128" marker-end="url(#pv-pl-arrow)"/>
-      <text class="dg-edge-label" x="834" y="122" style="text-anchor:end">by choice</text>
-      <rect class="dg-node-ok" x="730" y="130" width="160" height="62" rx="4"/>
-      <text class="dg-label" x="810" y="154">launcher ends</text>
-      <text class="dg-sub" x="810" y="172">the copy is removed</text>
-
-      <path class="dg-edge" d="M780 82 L780 104 L580 104 L580 128" marker-end="url(#pv-pl-arrow)"/>
-      <text class="dg-edge-label" x="590" y="98">an error or a crash</text>
-      <rect class="dg-node-warn" x="436" y="130" width="288" height="62" rx="4"/>
-      <text class="dg-label" x="580" y="150">the launcher comes back</text>
-      <text class="dg-sub" x="580" y="167">says how it ended (The game crashed.),</text>
-      <text class="dg-sub" x="580" y="183">checks the disc again</text>
-
-      <path class="dg-edge" d="M640 192 L640 228" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node" x="540" y="230" width="200" height="54" rx="4"/>
-      <text class="dg-label" x="640" y="252">disc gone</text>
-      <text class="dg-sub" x="640" y="270">the picker, with the reason</text>
-
-      <path class="dg-edge" d="M500 192 L500 257 L462 257" marker-end="url(#pv-pl-arrow)"/>
-      <rect class="dg-node-ok" x="10" y="230" width="450" height="54" rx="4"/>
-      <text class="dg-label" x="235" y="252">Play continues from just before it stopped.</text>
-      <text class="dg-sub" x="235" y="270">disc there, interrupted.lgsf readable; Delete forgets it</text>
-      <path class="dg-edge" d="M90 230 L90 84" marker-end="url(#pv-pl-arrow)"/>
-      <text class="dg-edge-label" x="98" y="160">Play starts the copy,</text>
-      <text class="dg-edge-label" x="98" y="176">past the title screen</text>
-    </svg>
-    <figcaption>What happens after you press <em>Play</em>. The copy kept while you play lets you continue after a crash.</figcaption>
-  </figure>
-  <p>Other ways to start the same game:</p>
-  <ul class="bullets">
-    <li><em>Play</em> in Legaia Explorer, or <code>legaia-engine launch --disc &lt;bin&gt;</code>, starts the game on that disc with the settings from the launcher, without opening it.</li>
-    <li><em>Game options</em> in Explorer (<kbd>Shift</kbd>+<kbd>F5</kbd>), or <code>legaia-engine --open &lt;bin&gt;</code>, opens the launcher on that disc.</li>
-    <li>With <code>LEGAIA_LAUNCHER_DIRECT=1</code> set, the launcher starts the remembered disc at once.</li>
-  </ul>
-
-  <h3 id="window-memory">Window position and size</h3>
-  <p>The launcher and the game open where you last closed them, at the size you last gave the game window. A fullscreen game opens fullscreen on the monitor it was last on. If the position is no longer on a connected monitor, the desktop chooses one, and on Wayland the desktop always chooses. Neither window opens larger than 90% of the monitor. On Wayland with several monitors, the size is judged against the first one the desktop lists.</p>
-  <p>Changing <em>Window size</em> in the launcher, or passing <code>--window-scale</code>, replaces the remembered size. Changing <em>Aspect</em> reshapes the window if you have not dragged, maximized or made it fullscreen.</p>
-  <p id="launcher-scaling">The launcher draws in whole steps (2x in its 960x720 window) so that it stays sharp. A window slightly too short for a step keeps the step and uses a slimmer header. A window under two steps, such as 640x480, uses a step of 3/2, 4/3 or 5/4. A taller window shows more options, and a wider one widens both columns, up to a 16:9 layout.</p>
-</section>
-
-<section class="doc-section" id="browser-play">
-  <h2>The browser play page</h2>
-  <p>The <a href="../play.html">play page</a> runs the same engine in your browser. Choose your disc's <code>.bin</code> on the page; it is never uploaded. The page works with a keyboard, a controller or a touch screen (<a href="#controls">controls</a>) and keeps its saves in the browser (<a href="#config-saves">saving and loading</a>). The launcher's settings are in boxes and panels below the picture.</p>
+  <h3 id="browser-play">In a browser</h3>
+  <ol class="steps">
+    <li><b>Open the <a href="../play.html">play page</a>.</b></li>
+    <li><b>Choose your disc's .bin file.</b><span>The page reads it on your computer and never uploads it.</span></li>
+    <li><b>Choose NEW GAME, or load a save.</b><span>Click the picture first, so that it receives your key presses.</span></li>
+  </ol>
   <figure class="screenshot">
     <img src="../img/guides/play-page.jpg" width="920" height="858" alt="The play page with a disc loaded: the Scene picker, Saves, Mods and Controls buttons over the game's picture of Vahn beside the windmill in Rim Elm, with a line naming the keys, and under it the page's buttons: Reset camera, Back to title, Fullscreen, Touch pad, the master volume, Sound on and Dev menu" loading="lazy">
-    <figcaption>The play page during a game, with its buttons and settings around the picture.</figcaption>
+    <figcaption>The play page during a game. The settings are in the panels around the picture.</figcaption>
   </figure>
-  <h3 id="what-a-browser-cannot-do">Browser limits</h3>
-  <p>The browser version differs from the desktop version in these ways:</p>
+  <h4 id="what-a-browser-cannot-do">Differences from the desktop version</h4>
   <ul class="bullets">
-    <li>The disc must be a <code>.bin</code> file. The desktop version can also read an extracted folder.</li>
+    <li>The disc must be a <code>.bin</code> file.</li>
     <li>There is no sound until you click or press a key.</li>
-    <li>A voice clip is read from the disc when it is first needed, so it can start a few frames late the first time.</li>
-    <li>The engine, drawing and sound share one thread. On a slow computer the page lowers its quality to keep the frame rate, and a long pause can interrupt the sound.</li>
-    <li>Saves are in the browser's storage. Export a save to keep it or to load it in the desktop version.</li>
-    <li>It can join an online room but cannot host one, and it cannot reload an expansion pack from a folder as you edit it.</li>
-    <li>It has no DLSS: its <em>Temporal AA</em> offers off and TAA. On a slow graphics chip, lower <em>Upscale quality</em> (with TAA on) or <em>Resolution</em>.</li>
+    <li>Saves stay in the browser's storage. Export a save to keep a copy, or to load it in the desktop version.</li>
+    <li>On a slow computer the page lowers its picture quality to keep the frame rate, and a long pause can interrupt the sound. On a slow graphics chip, lower <em>Resolution</em>, or <em>Upscale quality</em> with <em>Temporal AA</em> on.</li>
+    <li>The first time a voice clip is needed, it can start a few frames late.</li>
+    <li>It can join an online room but not host one, and it cannot reload an expansion pack from a folder while you edit it.</li>
+    <li>It has no DLSS. <em>Temporal AA</em> offers off and TAA.</li>
+    <li>It works with VR headsets (<a href="../subsystems/vr-mode.html">VR mode</a>).</li>
   </ul>
-</section>
-
-<section class="doc-section" id="play-window">
-  <h2>Starting from a terminal</h2>
-  <p><code>play-window</code> opens the game without the launcher:</p>
-  <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui</code></div>
-  <p><code>--boot-ui</code> starts at the title screen. Without it, the game starts in Rim Elm (the scene <code>town01</code>), and <code>--scene</code> starts in <a href="#scenes">another scene</a>.</p>
-  <p>A game started this way reads its options, keys and saves from the current directory, not from the folder the launcher uses (<a href="#config-saves">where your files are</a>).</p>
-  <h3 id="loop-flags">Encounters and battle control</h3>
-  <ul class="bullets">
-    <li><code>--no-live-loop</code> turns random encounters off, which is useful for looking around a scene. A battle that has already started still continues.</li>
-    <li><code>--no-player-battle</code> attacks automatically on each party turn instead of opening the command menu.</li>
-  </ul>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../subsystems/engine.html">Engine architecture</a>
-    <a href="../subsystems/field-locomotion.html">Field locomotion</a>
-    <a href="../subsystems/renderer.html">Renderer</a>
-  </div>
 </section>
 
 <section class="doc-section" id="controls">
   <h2>Controls</h2>
+  <p>The game is played with the buttons of a PlayStation controller. A keyboard key or a button on your own controller stands for each one.</p>
+
+  <figure class="diagram dg-has-alt" id="controller-figure">
+    <svg viewBox="0 0 860 412" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A PlayStation controller with each button named, its key in the desktop version and what it does. L2, key 1: goes back, as Circle. L1, key Q: the map, on the world map. D-pad, arrow keys: walk, move the cursor. Select, Right Shift: hold to skip the opening. Start, Enter or Space: pause menu. R2, key 2: used by some packs and minigames. R1, key W: hold to run. Triangle, key A: pause menu. Circle, key S: go back. Cross, key Z: talk, confirm; hold to run. Square, key X: hold to run.">
+      <path class="dg-node" d="M300 82 H560 C612 82 630 130 636 190 C642 262 628 322 596 322 C566 322 552 264 530 250 H330 C308 264 294 322 264 322 C232 322 218 262 224 190 C230 130 248 82 300 82 Z"/>
+      <path class="dg-edge-dim" d="M296 48 L210 33"/>
+      <path class="dg-edge-dim" d="M290 73 L210 90"/>
+      <path class="dg-edge-dim" d="M272 168 L240 168 L240 202 L210 202"/>
+      <path class="dg-edge-dim" d="M564 48 L650 33"/>
+      <path class="dg-edge-dim" d="M570 73 L650 90"/>
+      <path class="dg-edge-dim" d="M574 136 L650 146"/>
+      <path class="dg-edge-dim" d="M606 168 L650 202"/>
+      <path class="dg-edge-dim" d="M574 200 L616 200 L616 258 L650 258"/>
+      <path class="dg-edge-dim" d="M528 182 L528 314 L650 314"/>
+      <path class="dg-edge-dim" d="M400 197 L400 358"/>
+      <path class="dg-edge-dim" d="M460 197 L460 358"/>
+      <rect class="dg-node-accent" x="296" y="38" width="78" height="20" rx="5"/><rect class="dg-node-accent" x="486" y="38" width="78" height="20" rx="5"/>
+      <rect class="dg-node-accent" x="290" y="62" width="90" height="22" rx="5"/><rect class="dg-node-accent" x="480" y="62" width="90" height="22" rx="5"/>
+      <path class="dg-node-accent" d="M290 140 H310 V158 H328 V178 H310 V196 H290 V178 H272 V158 H290 Z"/>
+      <circle class="dg-node-accent" cx="560" cy="136" r="14"/>
+      <circle class="dg-node-accent" cx="592" cy="168" r="14"/>
+      <circle class="dg-node-accent" cx="560" cy="200" r="14"/>
+      <circle class="dg-node-accent" cx="528" cy="168" r="14"/>
+      <path class="dg-edge" d="M560 129 L567 141 L553 141 Z"/><circle class="dg-edge" cx="592" cy="168" r="6.5"/><path class="dg-edge" d="M554.5 194.5 L565.5 205.5 M565.5 194.5 L554.5 205.5"/><rect class="dg-edge" x="522" y="162" width="12" height="12"/>
+      <rect class="dg-node-accent" x="386" y="184" width="28" height="13" rx="3"/><path class="dg-node-accent" d="M448 182 L474 190.5 L448 199 Z"/>
+      <rect class="dg-node" x="10" y="10" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="20" y="30">L2</text><text class="dg-label dg-code" x="200" y="30" style="text-anchor:end">1</text><text class="dg-sub dg-start" x="20" y="47">goes back, as Circle</text>
+      <rect class="dg-node" x="10" y="67" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="20" y="87">L1</text><text class="dg-label dg-code" x="200" y="87" style="text-anchor:end">Q</text><text class="dg-sub dg-start" x="20" y="104">on the world map: the map</text>
+      <rect class="dg-node" x="10" y="179" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="20" y="199">D-pad</text><text class="dg-label dg-code" x="200" y="199" style="text-anchor:end">arrows</text><text class="dg-sub dg-start" x="20" y="216">walk, move the cursor</text>
+      <rect class="dg-node" x="650" y="10" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="30">R2</text><text class="dg-label dg-code" x="840" y="30" style="text-anchor:end">2</text><text class="dg-sub dg-start" x="660" y="47">some packs and minigames</text>
+      <rect class="dg-node" x="650" y="67" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="87">R1</text><text class="dg-label dg-code" x="840" y="87" style="text-anchor:end">W</text><text class="dg-sub dg-start" x="660" y="104">hold to run</text>
+      <rect class="dg-node" x="650" y="123" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="143">Triangle</text><text class="dg-label dg-code" x="840" y="143" style="text-anchor:end">A</text><text class="dg-sub dg-start" x="660" y="160">pause menu</text>
+      <rect class="dg-node" x="650" y="179" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="199">Circle</text><text class="dg-label dg-code" x="840" y="199" style="text-anchor:end">S</text><text class="dg-sub dg-start" x="660" y="216">go back</text>
+      <rect class="dg-node" x="650" y="235" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="255">Cross</text><text class="dg-label dg-code" x="840" y="255" style="text-anchor:end">Z</text><text class="dg-sub dg-start" x="660" y="272">talk, confirm; hold to run</text>
+      <rect class="dg-node" x="650" y="291" width="200" height="46" rx="5"/><text class="dg-label dg-start" x="660" y="311">Square</text><text class="dg-label dg-code" x="840" y="311" style="text-anchor:end">X</text><text class="dg-sub dg-start" x="660" y="328">hold to run</text>
+      <rect class="dg-node" x="212" y="358" width="208" height="46" rx="5"/><text class="dg-label dg-start" x="222" y="378">Select</text><text class="dg-label dg-code" x="410" y="378" style="text-anchor:end">Right Shift</text><text class="dg-sub dg-start" x="222" y="395">hold: skip the opening</text>
+      <rect class="dg-node" x="440" y="358" width="208" height="46" rx="5"/><text class="dg-label dg-start" x="450" y="378">Start</text><text class="dg-label dg-code" x="638" y="378" style="text-anchor:end">Enter, Space</text><text class="dg-sub dg-start" x="450" y="395">pause menu</text>
+    </svg>
+    <figcaption>What each PlayStation button does, with its key in the desktop version. The browser version uses other keys for four of them.</figcaption>
+  </figure>
+  <p class="dg-alt-narrow">The table lists each PlayStation button, its key and what it does.</p>
 
   <h3 id="keyboard">Keyboard</h3>
-  <p>In the desktop version the arrow keys are the D-pad, and the other keys are:</p>
   <div class="table-wrap">
-  <table class="compact narrow">
-    <thead><tr><th>Key</th><th>PlayStation button</th></tr></thead>
+  <table class="compact">
+    <thead><tr><th>Button</th><th>Desktop key</th><th>Browser key</th><th>In the game</th></tr></thead>
     <tbody>
-      <tr><td><kbd>Z</kbd></td><td>Cross</td></tr>
-      <tr><td><kbd>S</kbd></td><td>Circle</td></tr>
-      <tr><td><kbd>A</kbd></td><td>Triangle</td></tr>
-      <tr><td><kbd>X</kbd></td><td>Square</td></tr>
-      <tr><td><kbd>Q</kbd> / <kbd>W</kbd></td><td>L1 / R1</td></tr>
-      <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>L2 / R2</td></tr>
-      <tr><td><kbd>Enter</kbd>, <kbd>Space</kbd></td><td>Start</td></tr>
-      <tr><td>Right <kbd>Shift</kbd></td><td>Select</td></tr>
+      <tr><td>D-pad</td><td>Arrow keys</td><td>Arrow keys, or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Walk, move the cursor</td></tr>
+      <tr><td>Cross</td><td><kbd>Z</kbd></td><td><kbd>Z</kbd></td><td>Talk, open, confirm; hold it while walking to run</td></tr>
+      <tr><td>Circle</td><td><kbd>S</kbd></td><td><kbd>X</kbd></td><td>Go back</td></tr>
+      <tr><td>Triangle</td><td><kbd>A</kbd></td><td><kbd>C</kbd></td><td>Open the pause menu</td></tr>
+      <tr><td>Square</td><td><kbd>X</kbd></td><td><kbd>V</kbd></td><td>Hold it to run</td></tr>
+      <tr><td>L1 / R1</td><td><kbd>Q</kbd> / <kbd>W</kbd></td><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>Previous / next page or character in a menu. L1 opens the map on the world map; hold R1 to run</td></tr>
+      <tr><td>L2 / R2</td><td><kbd>1</kbd> / <kbd>2</kbd></td><td><kbd>1</kbd> / <kbd>2</kbd></td><td>Used by some screens, minigames and expansion packs</td></tr>
+      <tr><td>Start</td><td><kbd>Enter</kbd>, <kbd>Space</kbd></td><td><kbd>Enter</kbd>, <kbd>Space</kbd></td><td>Open the pause menu</td></tr>
+      <tr><td>Select</td><td>Right <kbd>Shift</kbd></td><td>Right <kbd>Shift</kbd></td><td>Hold it to skip the New Game opening. On the pause menu, open an expansion pack's Journal</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The browser version uses other keys: <kbd>X</kbd> is Circle, <kbd>C</kbd> is Triangle, <kbd>V</kbd> is Square, <kbd>E</kbd> is R1, and <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk like the arrows.</p>
   <ul class="bullets">
-    <li>Start or Triangle opens the pause menu.</li>
-    <li>Holding Select skips the New Game opening, as on the PlayStation. Cross and Start do not skip it.</li>
-    <li>Select + Start opens the <a href="playing-and-viewing-options.html#f12-panel">settings panel</a>. With L1 and R1 also held, it is the original game's soft reset.</li>
+    <li>To run without holding a button, set <em>Field Move</em> to <em>Run</em> on the pause menu's Options screen. Holding the button then walks.</li>
+    <li>Select + Start opens the <a href="playing-and-viewing-options.html#f12-panel">settings panel</a>, as <kbd>F12</kbd> does. With L1 and R1 also held, it is the original game's soft reset.</li>
   </ul>
-  <p id="key-hints">A line at the bottom of the picture names the useful keys when the window opens, on the title, while you can skip the opening, when you first walk, and when a long cast starts. It shows the keys you have set, or the buttons of your controller if you used that last.</p>
-  <h3 id="quitting">Quitting</h3>
-  <p>Inside a menu <kbd>Esc</kbd> goes back, as Circle does: it closes the pause menu's screens one at a time, backs out of the title's Continue and New Game rules screens, and closes the <kbd>F12</kbd> panel. In the launcher it returns from a page, and from the disc finder to the page that opened it.</p>
-  <p>On the field, in a battle or on the title, press <kbd>Esc</kbd> twice within three seconds to quit the desktop version. The first press shows <em>Press Esc again to quit</em>. If you started from the launcher, press <kbd>Esc</kbd> and then <kbd>Backspace</kbd> to return to it, or use <em>Back to launcher</em> on the <kbd>F12</kbd> Tools page. The window's close button and <kbd>Alt</kbd>+<kbd>F4</kbd> also ask first.</p>
+  <p id="key-hints">A line at the bottom of the picture names the useful keys at the start, on the title, while you can skip the opening, when you first walk and when a long cast begins. It shows the keys you have set, or the buttons of your controller if you used that last.</p>
 
   <h3 id="controller">Controller</h3>
-  <p>Both versions work with a controller. The buttons work by position:</p>
+  <p>Plug in a controller at any time. The desktop game shows <em>Controller connected</em>. A browser notices the controller only after you press a button on it. The buttons work by position, whatever is printed on them:</p>
   <div class="table-wrap">
   <table class="compact narrow">
-    <thead><tr><th>On the controller</th><th>PlayStation button</th></tr></thead>
+    <thead><tr><th>On your controller</th><th>PlayStation button</th></tr></thead>
     <tbody>
-      <tr><td>Bottom / right / left / top face buttons</td><td>Cross / Circle / Square / Triangle</td></tr>
-      <tr><td>Bumpers</td><td>L1 / R1</td></tr>
-      <tr><td>Triggers</td><td>L2 / R2</td></tr>
-      <tr><td>Back / start</td><td>Select / Start</td></tr>
-      <tr><td>D-pad and left stick</td><td>D-pad (the stick past the <em>Stick dead zone</em> option, 50% by default)</td></tr>
+      <tr><td>Bottom, right, left and top face buttons</td><td>Cross, Circle, Square, Triangle</td></tr>
+      <tr><td>Bumpers; triggers</td><td>L1 / R1; L2 / R2</td></tr>
+      <tr><td>Back; start</td><td>Select; Start</td></tr>
+      <tr><td>D-pad and left stick</td><td>D-pad</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li>You can connect a controller at any time, and the game shows <em>Controller connected</em>. A browser detects it only after you press a button on it.</li>
+    <li>The <em>Stick dead zone</em> option sets how far you push the stick before it counts, 50% by default.</li>
     <li>The game has one player, so every connected controller moves the same character. Online, each player uses their own computer.</li>
-    <li>On the desktop, a controller works in the launcher, the game, the <kbd>F12</kbd> panel (Select + Start) and Legaia Explorer. On the play page it works in the game, but not for the page's own boxes and file buttons.</li>
+    <li>On the desktop, a controller also works in the launcher, the settings panel and Legaia Explorer. On the play page it works in the game, but not for the page's own boxes and file buttons.</li>
     <li>The <em>Controls</em> card on the play page and the last line of the launcher's <em>Controls</em> page name the connected controller (<em>No controller yet: plug one in.</em> if there is none).</li>
   </ul>
-  <p>If the buttons are wrong in the browser, see <a href="#ts-guessed-pad">troubleshooting</a>.</p>
+  <p>If the buttons are wrong in the browser, see <a href="troubleshooting.html#ts-guessed-pad">troubleshooting</a>.</p>
 
   <h3 id="touch">Touch screen</h3>
-  <p>On a phone or tablet the play page shows an on-screen pad with a D-pad, the four face buttons, L1 / L2 / R1 / R2, Select and Start. If you do not see it, touch the picture once. Drag the picture outside the buttons to turn the camera.</p>
-  <p>The pad is below the picture on an upright phone, beside it on a phone held sideways, and over the picture on a tablet. In fullscreen it takes the black bars beside or under the picture where they are wide enough. On the title and menu screens it stays clear of the picture where there is room.</p>
-  <p>The <em>On-screen controls</em> setting in the <strong>Controls</strong> panel decides when it shows. <em>Auto</em>, the default, hides it when you press a key or a controller button and shows it again when you touch the picture. <em>Always</em> and <em>Never</em> keep it on or off. The <strong>Touch pad</strong> button below the picture shows or hides it directly. The panel also sets its opacity, its size and a vibration on each press. The page remembers these settings.</p>
+  <p>On a phone or tablet the play page shows a pad on the screen, with a D-pad, the four face buttons, L1, L2, R1, R2, Select and Start. If you do not see it, touch the picture once. Drag the picture outside the buttons to turn the camera.</p>
+  <ul class="bullets">
+    <li>The <strong>Touch pad</strong> button below the picture shows or hides the pad.</li>
+    <li><em>On-screen controls</em> in the <strong>Controls</strong> panel decides when it shows. <em>Auto</em>, the default, hides it when you press a key or a controller button and shows it again when you touch the picture. <em>Always</em> and <em>Never</em> keep it on or off.</li>
+    <li>The same panel sets the pad's opacity and size, and a vibration on each press. The page remembers these settings.</li>
+    <li>The pad is below the picture on an upright phone, beside it on a phone held sideways, and over the picture on a tablet. In fullscreen it uses the black bars beside or under the picture where they are wide enough. On the title and menu screens it stays clear of the picture where there is room.</li>
+  </ul>
 
-  <h3 id="casts">Long casts</h3>
+  <h3 id="launcher-keys">Change the keys and buttons</h3>
+  <ol id="controls-page">
+    <li>In the launcher, open <em>Controls</em>. On the play page, open the Controls card and use <em>Rebind keys and buttons</em>.</li>
+    <li>Click a row. With the keyboard, press <kbd>Right</kbd> or <kbd>Tab</kbd> to reach the table, choose a row and press <kbd>Enter</kbd>.</li>
+    <li>Press the new key, or a button on the controller. <kbd>Esc</kbd> or a click cancels.</li>
+  </ol>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-controls.png" width="960" height="720" alt="The launcher with its Controls page on the right: a table with the headings Button, Keyboard and Controller and one row for each PlayStation button (Cross: Z, A. Circle: S, B. Start: Enter, Space, Menu), then All keys and buttons back to default, and a last line reading No controller yet: plug one in." loading="lazy">
+    <figcaption>The launcher's <em>Controls</em> page. The last line names the connected controller.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li>If the key or button already belongs to another row, the two swap.</li>
+    <li>You can use letters, digits, arrows, punctuation, the keypad and either <kbd>Shift</kbd>. The <a href="#window-keys">keys that the port uses itself</a> are refused, and so are <kbd>Backspace</kbd>, <kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Delete</kbd> and <kbd>/</kbd>.</li>
+    <li><em>All keys and buttons back to default</em> at the bottom of the table resets everything. On the play page it is <em>Reset keys and buttons</em>.</li>
+    <li>During the game, press Select on the pause menu's Options screen to open <em>Key Config</em>, which changes the same settings.</li>
+  </ul>
+
+  <h3 id="window-keys">Keys of the port</h3>
+  <p>These keys are additions of the port. They work on the desktop and, while the picture has the focus, on the play page. <a href="../subsystems/engine.html#fidelity">Settings and enhancements</a> explains each one.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>F12</kbd>, <kbd>?</kbd></td><td>Open the <a href="playing-and-viewing-options.html#f12-panel">settings panel</a></td></tr>
+      <tr><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd></td><td><a href="#quick-save">Quick save / quick load</a></td></tr>
+      <tr><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Fullscreen. On the play page, <kbd>F11</kbd> only</td></tr>
+      <tr><td><kbd>Print&nbsp;Screen</kbd></td><td><a href="#screenshots">Save a screenshot</a></td></tr>
+      <tr><td><kbd>F2</kbd></td><td>Mute the sound (default: off)</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Open the <a href="playing-online.html">multiplayer screen</a>; in a room, the room screen</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Go back; twice to <a href="#quitting">quit</a> the desktop version</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>These change the picture and the movement. The game remembers them for the next time:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Setting</th><th>Default</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>I</kbd></td><td>Enhanced lighting: a time-of-day mood, light at lamps and glowing props. Off uses the game's own shading</td><td>on</td></tr>
+      <tr><td><kbd>F8</kbd></td><td>Time of day for that lighting: auto, day, dusk, night</td><td>auto</td></tr>
+      <tr><td><kbd>Y</kbd></td><td>Shadows from the enhanced lights</td><td>on</td></tr>
+      <tr><td><kbd>F4</kbd></td><td>See-through walls between the camera and your character, except in story scenes that move the camera</td><td>on</td></tr>
+      <tr><td><kbd>Home</kbd></td><td>Ambient occlusion: soft shadows where walls meet floors and at characters&rsquo; feet</td><td>on</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Free-angle movement. Off uses the original's four or eight directions</td><td>on</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Camera distance: retail (the original), far (1.35x), farther (1.8x)</td><td>far</td></tr>
+      <tr><td><kbd>F9</kbd></td><td>Ground fog</td><td>off</td></tr>
+      <tr><td><kbd>F10</kbd></td><td>Bloom: lamps, lit windows and bright sky glow softly, stronger at night</td><td>off</td></tr>
+      <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing: off, TAA, DLSS. DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise</td><td>off</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Keys for testing and for expansion packs, not remembered:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>F1</kbd></td><td>Show diagnostic text: scene, position, frame, music and so on. On the play page it is in the bar under the picture</td></tr>
+      <tr><td><kbd>F3</kbd></td><td>Wide debug camera instead of the game's camera</td></tr>
+      <tr><td><kbd>F6</kbd> / <kbd>F7</kbd></td><td>Two <a href="#cheats">cheats</a>: fill the AP gauge / random battles off</td></tr>
+      <tr><td><kbd>End</kbd></td><td>Reload the <a href="#expansion-packs">expansion pack</a> in place</td></tr>
+      <tr><td><kbd>`</kbd></td><td>The game-mode picker: the expansion pack's modes, or the built-in practice set</td></tr>
+      <tr><td><kbd>\</kbd></td><td>The card menu, with an expansion pack that has cards</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>In the desktop version, each press shows the new state at the bottom left (<em>Ground fog: off</em>). <kbd>F3</kbd>, <kbd>T</kbd>, <kbd>R</kbd> and <kbd>End</kbd> work only while you walk around. Many of these settings also have a <a href="playing-from-a-terminal.html#key-flags">start-up option</a>.</p>
+
+  <h3 id="camera">Camera</h3>
+  <p>Drag with the left mouse button to turn the camera around your character (sideways) or tilt it (up and down). The wheel zooms, and a double-click resets the camera. On the play page, <strong>Reset camera</strong> does the same and also turns the <kbd>F3</kbd> debug camera off.</p>
+  <p>The camera stays where you put it until you walk, then returns to your character. You cannot move it while the pause menu is open, or in a cutscene or conversation that has its own camera.</p>
+
+  <h3 id="casts">Speed up or skip a long spell</h3>
   <p>During a Seru spell, a summon or a long enemy special:</p>
   <ul class="bullets">
     <li>Cross (<kbd>Z</kbd>) doubles the speed. Press it again for normal speed. Every cast starts at normal speed.</li>
-    <li>Triangle (<kbd>A</kbd> on the desktop, <kbd>C</kbd> in the browser) skips to just before the hit. You still see the hit and the damage. The rest is skipped about a second later, or at once if you press Triangle again, and it stops only for a message such as a magic level gained.</li>
+    <li>Triangle (<kbd>A</kbd> on the desktop, <kbd>C</kbd> in the browser) skips to just before the hit. You still see the hit and the damage. The rest is skipped about a second later, or at once if you press Triangle again. It stops only for a message, such as a magic level gained.</li>
   </ul>
   <p>Damage, drops, MP and spell experience are the same as if you had watched. The on-screen pad labels the two buttons <em>2x</em> and <em>SKIP</em>. Fatal Decision and Death Game, which you answer with the buttons, always run at their own speed.</p>
   <p>The <em>Cast speed controls</em> setting turns this off. It is also off with <em>No enhancements</em> and in an online room.</p>
 
-  <h3 id="camera">Camera</h3>
-  <div class="table-wrap">
-  <table class="compact narrow">
-    <thead><tr><th>Mouse</th><th>Does</th></tr></thead>
-    <tbody>
-      <tr><td>Left-button drag, horizontal</td><td>Orbit the camera around your character</td></tr>
-      <tr><td>Left-button drag, vertical</td><td>Tilt it</td></tr>
-      <tr><td>Wheel</td><td>Zoom in and out</td></tr>
-      <tr><td>Double-click</td><td>Reset the camera</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>On the play page, <strong>Reset camera</strong> does the same as a double-click and also turns the <kbd>F3</kbd> debug camera off. The mouse and the <kbd>T</kbd> key do not move the camera during a cutscene or a conversation with its own camera. Afterwards the camera stays where it is until you walk, then returns to your character. It does not move while the pause menu is open.</p>
+  <h3 id="screenshots">Take a screenshot</h3>
+  <p><kbd>Print&nbsp;Screen</kbd> saves the picture as a PNG, with menus and text. The desktop version writes it to a <code>Legend of Legaia</code> folder in your pictures folder (<code>~/Pictures/Legend of Legaia</code> on most Linux desktops, <code>Pictures\Legend of Legaia</code> on Windows). The play page downloads it. The name contains the scene and the time, such as <code>legaia-town01-1762750000.png</code>.</p>
 
-  <h3 id="window-keys">Other keys</h3>
-  <p>These keys belong to the port. Most turn an enhancement on or off, and <a href="../subsystems/engine.html#fidelity">settings and enhancements</a> describes each one. "Remembered" means that the game keeps the setting for the next time. The last column is the matching option for a terminal.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Key</th><th>Setting or action</th><th>Default</th><th>Start-up flag</th></tr></thead>
-    <tbody>
-      <tr><td><kbd>I</kbd></td><td>Enhanced lighting: a time-of-day mood, light at lamps and glowing props. Off uses the game's own shading.</td><td>on, remembered</td><td><code>--no-dynamic-lighting</code></td></tr>
-      <tr><td><kbd>F8</kbd></td><td>Lighting time of day: auto, day, dusk, night</td><td>auto, remembered</td><td>-</td></tr>
-      <tr><td><kbd>Y</kbd></td><td>Shadows cast by the enhanced point lights</td><td>on, remembered</td><td><code>--no-dyn-shadows</code></td></tr>
-      <tr><td><kbd>F4</kbd></td><td>See-through walls between the camera and your character, except in story scenes that move the camera</td><td>on, remembered</td><td><code>--no-occlusion-fade</code></td></tr>
-      <tr><td><kbd>F9</kbd></td><td>Volumetric ground fog</td><td>off, remembered</td><td><code>--no-volumetric-fog</code> holds it off</td></tr>
-      <tr><td><kbd>F10</kbd></td><td>Bloom: lamps, glowing props, lit windows and bright sky glow softly, stronger at night</td><td>off, remembered</td><td>-</td></tr>
-      <tr><td><kbd>Home</kbd></td><td>Ambient occlusion: soft contact shadows where walls meet floors and at characters&rsquo; feet</td><td>on, remembered</td><td><code>--no-ssao</code></td></tr>
-      <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing: off, TAA, DLSS (DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise; the play page offers off and TAA)</td><td>off, remembered</td><td><code>--temporal-aa</code></td></tr>
-      <tr><td><kbd>R</kbd></td><td>Free-angle movement. Off uses the original's four or eight directions.</td><td>on, remembered</td><td>-</td></tr>
-      <tr><td><kbd>T</kbd></td><td>Camera distance preset: retail, far (up to 1.35x), farther (up to 1.8x); shorter where scenery stands behind the camera</td><td>far, remembered</td><td>-</td></tr>
-      <tr><td><kbd>F3</kbd></td><td>Wide debug orbit camera instead of the field camera</td><td>off</td><td>-</td></tr>
-      <tr><td><kbd>F2</kbd></td><td>Mute audio</td><td>off, remembered</td><td><code>--no-audio</code></td></tr>
-      <tr><td><kbd>F1</kbd></td><td>Diagnostic text: scene, mode, frame, position, sound, music, lighting, camera and changed enhancements. On the play page it is in the bar under the picture.</td><td>off</td><td>-</td></tr>
-      <tr><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Borderless fullscreen. On the play page <kbd>F11</kbd> alone puts the picture full screen, as its Fullscreen button does.</td><td>off, remembered</td><td><code>--fullscreen</code> / <code>--windowed</code></td></tr>
-      <tr><td><kbd>F12</kbd>, <kbd>?</kbd></td><td>Open <a href="playing-and-viewing-options.html#f12-panel">the in-game panel</a></td><td>-</td><td>-</td></tr>
-      <tr><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd></td><td><a href="#quick-save">Quick save / quick load</a></td><td>-</td><td>-</td></tr>
-      <tr><td><kbd>Print&nbsp;Screen</kbd></td><td><a href="#screenshots">Save a screenshot</a></td><td>-</td><td>-</td></tr>
-      <tr><td><kbd>F6</kbd> / <kbd>F7</kbd></td><td>Two <a href="#cheats">cheats</a>: fill the AP gauge / random encounters off</td><td>-</td><td><code>--cheat-max-ap</code> / <code>--no-live-loop</code></td></tr>
-      <tr><td><kbd>End</kbd></td><td>Reload the <a href="#expansion-packs">expansion pack</a> in place</td><td>-</td><td><code>--expansion-watch</code> does it by itself</td></tr>
-      <tr><td><kbd>Tab</kbd></td><td>Open the <a href="#online">multiplayer screen</a>; in a room, the room screen</td><td>-</td><td>-</td></tr>
-      <tr><td><kbd>`</kbd></td><td>The game-mode picker: the expansion pack's modes, or the built-in practice set</td><td>-</td><td>-</td></tr>
-      <tr><td><kbd>\</kbd></td><td>With an expansion pack that has cards: its card menu</td><td>-</td><td>-</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The <a href="#minigames">minigame keys</a> are listed with the minigames. In the desktop version, each press shows the new state at the bottom left (<em>Ground fog: off</em>). <kbd>F3</kbd>, <kbd>T</kbd>, <kbd>R</kbd> and <kbd>End</kbd> work only while you walk around. The play page uses the same keys while the picture has the focus.</p>
-
-  <h4 id="screenshots">Screenshots</h4>
-  <p><kbd>Print&nbsp;Screen</kbd> saves the picture as a PNG, with menus and text. The desktop version writes it to <code>Legend of Legaia</code> in your pictures folder (<code>~/Pictures/Legend of Legaia</code> on most Linux desktops, <code>Pictures\Legend of Legaia</code> on Windows). The play page downloads it. The name contains the scene and the time, such as <code>legaia-town01-1762750000.png</code>.</p>
-
-  <h3 id="launcher-keys">Changing the keys</h3>
-  <figure class="screenshot">
-    <img src="../img/guides/launcher-controls.png" width="960" height="720" alt="The launcher with its Controls page in the right column: one row per pad button, Cross, Circle, Triangle, Square, the four d-pad directions, L1, R1, L2, R2, Start and Select, each with its keys and its controller button (Cross: Z / A, D-pad up: Up arrow / D-Up, Start: Enter, Space / Menu), then All keys and buttons back to default" loading="lazy">
-    <figcaption>The launcher's <em>Controls</em> page: each PlayStation button with its keys and its controller button.</figcaption>
-  </figure>
-  <p>You can change every key and controller button in three places, which all change the same settings:</p>
-  <ul class="bullets">
-    <li>the launcher's <em>Controls</em> page, or <em>Rebind keys and buttons</em> in the play page's Controls card;</li>
-    <li>the in-game <em>Key Config</em> screen (press Select on the pause menu's Options screen);</li>
-    <li>the <code>config</code> command in a terminal.</li>
-  </ul>
-  <h4 id="controls-page">The launcher's Controls page</h4>
-  <ol>
-    <li>Open <em>Controls</em> and press <kbd>Right</kbd> or <kbd>Tab</kbd> to reach the table.</li>
-    <li>Press <kbd>Enter</kbd> or click on a row, then press the new key, or a button on the controller. <kbd>Esc</kbd> or a click cancels.</li>
-  </ol>
-  <p>If the key or button already belongs to another row, the two swap. You can use letters, digits, arrows, punctuation, the keypad and either <kbd>Shift</kbd>. The keys that the port uses itself are refused: <kbd>I</kbd>, <kbd>R</kbd>, <kbd>T</kbd>, <kbd>Y</kbd>, the function keys, <kbd>Tab</kbd>, <kbd>Backspace</kbd>, <kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Insert</kbd>, <kbd>Delete</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, <kbd>/</kbd>, <kbd>\</kbd> and <kbd>`</kbd>.</p>
-  <p><em>All keys and buttons back to default</em> at the bottom of the table resets everything. On the play page it is <em>Reset keys and buttons</em>.</p>
-  <h4 id="config-command">The <code>config</code> command</h4>
-  <div class="cli"><code>./legaia-engine config show
-./legaia-engine config set --binding Space=Cross
-./legaia-engine config set --binding Enter=Start</code></div>
-  <p><code>config show</code> prints the current keys. <code>KEY=BUTTON</code> takes key names such as <code>Z</code>, <code>Up</code>, <code>Enter</code> and <code>RShift</code> in any case, or browser key codes such as <code>KeyZ</code> and <code>NumpadEnter</code>, and the button names <code>Cross</code>, <code>Circle</code>, <code>Start</code>, <code>L1</code> and so on. If a key cannot be used (<code>Tab</code>, <code>T</code>), the command lists the names that can.</p>
-  <p>The desktop version stores the keys in <code>legaia-input.toml</code>, with the controller buttons under <code>[gamepad]</code>. The browser keeps both in its own storage.</p>
-  <h4 id="dev-keys">Development keys</h4>
-  <p>These keys start parts of the game that a script normally starts. <kbd>Ctrl</kbd>+<kbd>N</kbd> opens the name-entry screen for the lead character. <kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Ctrl</kbd>+<kbd>H</kbd> and <kbd>Ctrl</kbd>+<kbd>J</kbd> show a debug effect, effect model, summon, battle move effect or field effect at an actor.</p>
+  <h3 id="quitting">Quit</h3>
+  <p>On the field, in a battle or on the title, press <kbd>Esc</kbd> twice within three seconds. The first press shows <em>Press Esc again to quit</em>. The window's close button and <kbd>Alt</kbd>+<kbd>F4</kbd> also ask first.</p>
+  <p>To return to the launcher instead, press <kbd>Esc</kbd> and then <kbd>Backspace</kbd>, or use <em>Back to launcher</em> on the <kbd>F12</kbd> Tools page. Inside a menu, <kbd>Esc</kbd> goes back, as Circle does.</p>
 </section>
 
 <section class="doc-section" id="config-saves">
   <h2>Saving and loading</h2>
-  <p>You save in the game as in the original, at save points and on the world map, to a PlayStation memory card. The port keeps the card as an ordinary card file that emulators can read. It also adds a second card slot for another emulator's card, a quick save, and session files that move a running game between the desktop and the browser.</p>
+  <p>You save as in the original, at save points and on the world map, to a memory card. Choose <em>Continue</em> on the title screen to load, or pick a save on the launcher's <em>Recent</em> page to go straight into it.</p>
+  <p>The card is an ordinary card file that emulators can read. The port also has a quick save, a second slot for another emulator's card, and session files that move a running game between the desktop and the browser.</p>
 
   <h3 id="quick-save">Quick save and quick load</h3>
   <p><kbd>Page&nbsp;Up</kbd> saves the game to one quick-save slot (<em>Quick save: Rim Elm</em>). <kbd>Page&nbsp;Down</kbd> loads it from the field, the world map or the title screen (<em>Quick load: Rim Elm (saved 3 min ago)</em>). The next quick save replaces the last one, so use the game's own Save for anything you want to keep.</p>
@@ -427,24 +242,30 @@
     <li>The launcher's Recent page lists it first (<em>Quick save &nbsp;Rim Elm 5 min ago</em>).</li>
   </ul>
 
-  <h3 id="memory-cards">Memory cards from other emulators</h3>
+  <h3 id="memory-cards">Use a memory card from an emulator</h3>
   <p>The save screen has two card slots. Slot 1 is the game's own card. Slot 2 takes a card from another emulator, and the game loads from it and saves to it.</p>
-  <p>Accepted files are <code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, VGS <code>.vgs</code>, and single saves as <code>.mcs</code>, Action Replay <code>.psx</code> or raw. The <a href="../tooling/save-editor.html">save editor</a> can change the values on a card, and can convert a signed PSP / Vita <code>.vmp</code> or PS3 <code>.psv</code> into a card the launcher reads.</p>
-  <h4 id="card-launcher">In the launcher</h4>
-  <p>Drop the card on the window, or right-click <em>Saves folder</em> (<kbd>Shift</kbd>+<kbd>Enter</kbd>, or Triangle on a controller). The launcher says how many Legend of Legaia saves the card has, and remembers it. Right-click again to switch to another recent card, or after the last one to choose a file. <kbd>Delete</kbd> on the button removes the card.</p>
-  <h4 id="card-in-game">During the game</h4>
-  <p>Drop a card on the game window, or use the <em>Memory card 2</em> row on the <kbd>F12</kbd> Tools page. The row goes through the cards the launcher remembers and the card files in the saves folder; Cross inserts one, and <em>No card</em> removes it. <em>Memory card 1</em> does the same for slot 1, and <em>Own card</em> returns the game's own card. These changes last until you quit.</p>
-
-  <h3 id="session-files">Session files</h3>
-  <p>A session file (<code>.lgsf</code>) contains the game as it is at that moment. Both versions can load it.</p>
   <ul class="bullets">
-    <li>To make one on the desktop, use <em>Export session</em> on the <kbd>F12</kbd> Tools page. It writes <code>session_&lt;scene&gt;_NNN.lgsf</code> to the saves folder. On the play page, use the export button.</li>
-    <li>To load one on the desktop, drop it on the game window, on the title screen or in the field. On the play page, use <em>Import save</em>. From a terminal, use <code>play-window --resume-save</code>.</li>
-    <li>You cannot load one during a fight, a movie, an open menu or an online room.</li>
+    <li id="card-launcher"><strong>In the launcher:</strong> drop the card on the window, or right-click <em>Saves folder</em> (<kbd>Shift</kbd>+<kbd>Enter</kbd>, or Triangle on a controller). The launcher says how many Legend of Legaia saves the card has, and remembers it. Right-click again to switch to another recent card, or after the last one to choose a file. <kbd>Delete</kbd> on the button removes the card.</li>
+    <li id="card-in-game"><strong>During the game:</strong> drop the card on the game window, or use the <em>Memory card 2</em> row on the <kbd>F12</kbd> Tools page. The row goes through the cards the launcher remembers and the card files in the saves folder. Cross inserts one, and <em>No card</em> removes it. The change lasts until you quit.</li>
+    <li><em>Memory card 1</em> on the same page does this for slot 1, and <em>Own card</em> returns the game's own card.</li>
   </ul>
+  <p>Accepted files are <code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, VGS <code>.vgs</code>, and single saves as <code>.mcs</code>, Action Replay <code>.psx</code> or raw. The <a href="../tooling/save-editor.html">save editor</a> can change the values on a card, and can convert a signed PSP / Vita <code>.vmp</code> or PS3 <code>.psv</code> into a card the launcher reads.</p>
+
+  <h3 id="session-files">Move a game between the desktop and the browser</h3>
+  <p>A session file (<code>.lgsf</code>) contains the game as it is at that moment, and both versions can load it. You cannot load one during a fight, a movie, an open menu or an online room.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th></th><th>Make one</th><th>Load one</th></tr></thead>
+    <tbody>
+      <tr><td>Desktop</td><td><em>Export session</em> on the <kbd>F12</kbd> Tools page writes <code>session_&lt;scene&gt;_NNN.lgsf</code> to the saves folder</td><td>Drop it on the game window, on the title screen or in the field</td></tr>
+      <tr><td>Play page</td><td>The export button</td><td><em>Import save</em></td></tr>
+      <tr><td>Terminal</td><td>-</td><td><code>play-window --resume-save</code></td></tr>
+    </tbody>
+  </table>
+  </div>
 
   <h3 id="where-files-live">Where your files are</h3>
-  <p>When you start the game from the launcher or Explorer, its files are in your user folders, and the launcher's <em>Saves folder</em> button opens them:</p>
+  <p>In the launcher, press <em>Saves folder</em> to open the folder with your saves. In the browser, everything is in the browser's storage. The rest of this section is for making backups and for changing where the files go.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Platform</th><th>Settings (<code>launcher.toml</code>, <code>window-placement.toml</code>)</th><th>Game data (keys, options, <code>saves/</code>)</th></tr></thead>
@@ -455,9 +276,18 @@
     </tbody>
   </table>
   </div>
-  <p>When you start the game from a terminal, it uses the current directory instead. Use the same directory each time, or pass <code>--save-dir</code> (and <code>config set --config-file</code> for the keys). <code>LEGAIA_ENGINE_CONFIG_DIR</code> and <code>LEGAIA_ENGINE_DATA_DIR</code> change the two folders.</p>
+  <dl class="kv">
+    <dt><code>saves/memcard1.mcr</code></dt><dd>The memory card in slot 1. It is created with your first save. If there is no card yet, the game imports any <code>slot_NN</code> save files it finds in the folder.</dd>
+    <dt><code>legaia-options.toml</code></dt><dd>Options: the camera, movement mode, enhancements, window size and sound levels (<a href="playing-and-viewing-options.html#launcher-options">options</a>).</dd>
+    <dt><code>legaia-input.toml</code></dt><dd>Keys and controller buttons.</dd>
+    <dt><code>launcher.toml</code></dt><dd>The chosen disc, the recent discs and cards (<code>recent_discs</code>, <code>card</code>, <code>recent_cards</code>), and the settings that take effect when the game starts.</dd>
+    <dt><code>window-placement.toml</code></dt><dd>The position and size of the windows (<code>game_size</code>).</dd>
+  </dl>
   <h4 id="portable-mode">Portable mode</h4>
-  <p>To keep everything in the game's own folder instead, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there:</p>
+  <p>To keep everything in the game's own folder, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there.</p>
+  <details class="disclosure">
+    <summary>What portable mode stores, and how to move to it or back</summary>
+    <div class="disclosure-body">
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>In <code>portable-data</code></th><th>What it holds</th></tr></thead>
@@ -478,15 +308,9 @@
     <li>The graphics driver and the desktop keep small caches of their own in your user folders. No program can turn those off on Windows or macOS.</li>
     <li>On macOS, an app that was just downloaded may run from a temporary copy that cannot see the file. The <code>xattr</code> command in <code>README-PLAY.txt</code> ends that.</li>
   </ul>
-  <p>The two environment variables above take priority over <code>portable.txt</code>. A game started from a terminal still uses the current directory.</p>
-  <dl class="kv">
-    <dt><code>saves/memcard1.mcr</code></dt><dd>The memory card in slot 1. It is created with your first save. If there is no card yet, the game imports any <code>slot_NN</code> save files it finds in the folder.</dd>
-    <dt><code>legaia-options.toml</code></dt><dd>Options: the camera, movement mode, enhancements, window size and sound levels (<a href="playing-and-viewing-options.html#launcher-options">options</a>).</dd>
-    <dt><code>legaia-input.toml</code></dt><dd>Keys and controller buttons.</dd>
-    <dt><code>launcher.toml</code></dt><dd>The chosen disc, the recent discs and cards (<code>recent_discs</code>, <code>card</code>, <code>recent_cards</code>), and the settings that take effect when the game starts.</dd>
-    <dt><code>window-placement.toml</code></dt><dd>The position and size of the windows (<code>game_size</code>).</dd>
-  </dl>
-  <p>In the browser, everything is in the browser's storage.</p>
+    </div>
+  </details>
+  <p>A game started from a terminal uses the current folder instead, with or without <code>portable.txt</code>. <a href="playing-from-a-terminal.html#terminal-files">Files of a terminal run</a> has the options and the two environment variables that change the folders.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/save-screen.html">Save screen</a>
@@ -495,8 +319,8 @@
 </section>
 
 <section class="doc-section" id="options">
-  <h2>Options and the F12 panel</h2>
-  <p>You can change the settings in the launcher before you play, or in the panel that <kbd>F12</kbd> (Select + Start on a controller) opens during the game. The play page has the same settings below the picture. <a href="playing-and-viewing-options.html">Options and the F12 panel</a> describes them:</p>
+  <h2>Changing the settings</h2>
+  <p>Change the settings in the launcher before you play, or in the panel that <kbd>F12</kbd> (Select + Start on a controller) opens during the game. The play page has the same settings below the picture.</p>
   <ul class="bullets">
     <li><a href="playing-and-viewing-options.html#look-and-feel">Look and feel, and Picture</a>: one setting for the original or the enhanced game.</li>
     <li><a href="playing-and-viewing-options.html#option-tables">Every option, by group</a>, with its default.</li>
@@ -522,6 +346,9 @@
   <p>The screen shows these on your own keys or controller, and describes the selected rule. On the play page you can also tap or click.</p>
   <p>The rules apply to the whole run and are stored in its saves, so you cannot change them later. EXP, gold, enemy strength and attacks, Spirit AP, AP from damage and the Seru catch rate also have settings under <a href="playing-and-viewing-options.html#option-tables"><em>Battle tuning</em></a> that you can change at any time. With <em>No enhancements</em> on, NEW GAME skips this screen.</p>
 
+  <details class="disclosure">
+    <summary>Every rule, with its range and the original's value</summary>
+    <div class="disclosure-body">
   <h3 id="rules-run">Run and Difficulty</h3>
   <dl class="kv">
     <dt>Mode</dt><dd><em>Story</em>, or <em>Boss Rush</em>, which plays the story bosses one after another.</dd>
@@ -566,94 +393,52 @@
   <h3 id="rules-ng-plus">NG+ and Random</h3>
   <p><em>NG+</em> starts a new game from a save on either memory card, with its levels, equipment, items, Seru magic, Arts, gold and cards. You can leave any of these behind. Enemies get stronger to match.</p>
   <p><em>Random</em> uses a seed to change random fights, drops, steals, shops, chests and gifts, monster stats and starting equipment. You can also turn on the starting bag, casino prizes, special attacks, elements, spell costs, equipment stats, who can wear each piece, and each hero's weapon types. Key items never move, so you can always finish the game. The same seed and choices always give the same game. For the eight optional parts, the result also matches the <a href="../tooling/rom-patcher.html">ROM patcher</a> with the same seed.</p>
+    </div>
+  </details>
   <p>The ROM patcher offers many of these rules for the original game on an emulator. <a href="../subsystems/run-rules.html">Run rules</a> describes how each one works.</p>
 </section>
 
 <section class="doc-section" id="scenes">
-  <h2>Starting in a scene or a battle</h2>
-  <p>You can go straight to any scene with the play page's scene picker, the <a href="playing-and-viewing-options.html#panel-scenes">Scenes page</a> of the <kbd>F12</kbd> panel, or a terminal:</p>
-  <div class="cli"><code>./legaia-engine list-scenes --disc "/path/to/disc.bin"
-./legaia-engine play-window --disc "/path/to/disc.bin" --scene town01</code></div>
-  <p><code>list-scenes</code> prints every scene name, with the range of PROT entries that contain it. An entry number is also the start of the file names in <code>extracted/PROT/</code>.</p>
+  <h2>Going straight to a place, a battle or a cheat</h2>
+  <p>Press <kbd>F12</kbd> during the game. The panel's <a href="playing-and-viewing-options.html#panel-scenes">Scenes page</a> takes you to any place in the game, its <a href="playing-and-viewing-options.html#panel-cheats">Cheats page</a> changes the party, and its Tools page starts battles and minigames. The play page has a scene picker above the picture and <strong>Cheats</strong> and Battle tools panels below it.</p>
 
   <h3 id="picked-scene-rules">Party and story in a chosen scene</h3>
-  <p>If no save is loaded, you start with Vahn, Noa and Gala at level 1, each with the weakest equipment they can wear. A real New Game, and <code>--seed-party</code>, start with Vahn alone.</p>
-  <p>If the story opens the scene with a cutscene, the cutscene plays. Examples are the welcome in Garmel, the Rogue's Tower entrance, the arrival in Noaru, thawed or frozen Buma, the Bio Castle's last room, one of the Uru Mais dreams, Noa's dream and the second Ra-Seru scene. If your game is already past that point, it does not play, as in the original. The story flags that the choice sets are cleared when you choose another scene. Noa's dream makes Noa the leader.</p>
-  <p>Choosing any scene after Rim Elm also sets the story flags for leaving the village, so in Rim Elm the Genesis Tree is revived and the south gate is open. This does not apply to the opening, Rim Elm before the Mist, and the village under attack.</p>
-  <p>Some scenes exist only for a cutscene. Zora's Floating Castle in its second form (<code>taiku2</code>) plays the throne-room scene with Songi and Zora and then goes to the world map. Its other rooms are only bare floors on the disc. To explore the castle, choose <code>taiku</code> (<a href="../subsystems/engine.html#phase3">details</a>).</p>
+  <p>If no save is loaded, you start with Vahn, Noa and Gala at level 1, each with the weakest equipment they can wear. A real New Game starts with Vahn alone.</p>
+  <ul class="bullets">
+    <li>If the story opens the scene with a cutscene, the cutscene plays, unless your game is already past that point. The story flags that the choice sets are cleared when you choose another scene.</li>
+    <li>Choosing any scene after Rim Elm also sets the story flags for leaving the village, so in Rim Elm the Genesis Tree is revived and the south gate is open. This does not apply to the opening, Rim Elm before the Mist, and the village under attack.</li>
+    <li>Some scenes exist only for a cutscene. Zora's Floating Castle in its second form (<code>taiku2</code>) plays the throne-room scene with Songi and Zora and then goes to the world map. Its other rooms are only bare floors on the disc. To explore the castle, choose <code>taiku</code> (<a href="../subsystems/engine.html#phase3">details</a>).</li>
+  </ul>
+  <p>Scenes that open with a cutscene include the welcome in Garmel, the Rogue's Tower entrance, the arrival in Noaru, thawed or frozen Buma, the Bio Castle's last room, one of the Uru Mais dreams, Noa's dream (which makes Noa the leader) and the second Ra-Seru scene.</p>
 
-  <h3 id="battle-on-purpose">Starting a battle</h3>
-  <p><em>Start a battle here</em>, on the <kbd>F12</kbd> Tools page and the play page, starts a battle from the current scene. From a terminal, <code>--battle</code> chooses the fight:</p>
-<pre><code># DISC is the path to your disc image: DISC="/path/to/disc.bin"
-# The scene's lowest formation row that carries monsters.
-./legaia-engine play-window --disc "$DISC" --scene map03 --battle first
-
-# A specific MAN encounter-table row (rikuroa row 17 = the lone Caruban boss).
-./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17</code></pre>
-  <p>The number is a row of the scene's encounter table, the same number that walking in that area would choose. If the row does not exist, the command is refused and the log lists the rows that do. The battle starts through the normal transition, about 40 ticks after the game starts. <code>--battle</code> turns encounters on even with <code>--no-live-loop</code>.</p>
-  <h4 id="scripted-captures">Screenshots from a script</h4>
-<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
-    --seed-party --screenshot /tmp/battle.png --screenshot-tick 200</code></pre>
-  <p>A <code>--screenshot</code> picture leaves out the key hints, setting notices and quit message. <code>--screenshot-chrome</code> keeps them, but they depend on real time, so the picture can differ between runs. The <kbd>F12</kbd> panel does not pause the game during such a run.</p>
-
-  <h3 id="choosing-the-party">Choosing the party</h3>
-  <p><code>--party</code> names the members in battle order (<code>vahn</code>, <code>noa</code>, <code>gala</code>, <code>terra</code>, or roster indices), up to three. A member who is not in the party yet starts with their own level-1 stats. A member from a loaded save keeps their stats.</p>
-<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
-    --seed-party --party vahn,noa,gala</code></pre>
+  <h3 id="battle-on-purpose">Start a battle</h3>
+  <p><em>Start a battle here</em>, on the <kbd>F12</kbd> Tools page and the play page, starts a battle from the current scene. To choose a particular fight or party, <a href="playing-from-a-terminal.html#terminal-battle">start it from a terminal</a>.</p>
 
   <h3 id="cheats">Cheats</h3>
-  <p>In the desktop version, use the <a href="playing-and-viewing-options.html#panel-cheats">Cheats page</a> of the <kbd>F12</kbd> panel. On the play page, open the <strong>Cheats</strong> panel below the picture. From a terminal, use the options below, which apply when the scene loads:</p>
   <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Cheat</th><th>Flag, key</th><th>Effect</th></tr></thead>
+  <table class="compact narrow">
+    <thead><tr><th>Cheat</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td>Level</td><td><code>--cheat-level N</code></td><td>Sets each present member's level to <code>N</code>, through the game's own growth (details below).</td></tr>
-      <tr><td>Restore</td><td><code>--cheat-restore</code></td><td>Refills HP / MP and revives, mid-battle included.</td></tr>
-      <tr><td>Max AP</td><td><code>--cheat-max-ap</code>, <kbd>F6</kbd></td><td>Fills the AP (Spirit) gauge to 100; in battle the Spirit / Super Art command opens at once.</td></tr>
-      <tr><td>Grant Seru</td><td><code>--cheat-seru N</code></td><td>Teaches the 21 Seru and the member's own Ra-Seru, every spell at level <code>N</code> (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as retail carries them.</td></tr>
-      <tr><td>Learn all arts</td><td><code>--cheat-arts</code></td><td>Every art in the member's list, Hyper and Miracle Arts included.</td></tr>
-      <tr><td>Max items</td><td><code>--cheat-max-items</code></td><td>Every held item and every usable consumable to 99. Key items and equipment are left alone, so no story gate opens early.</td></tr>
-      <tr><td>No encounters</td><td><code>--no-live-loop</code>, <kbd>F7</kbd></td><td>Random encounters off; story and boss fights still happen.</td></tr>
-      <tr><td>Walk through walls</td><td><code>--cheat-noclip</code></td><td>The field and world-map walk ignores walls, people and props; a door you walk into still opens.</td></tr>
-      <tr><td>Unlock all Travel maps</td><td><code>--cheat-travel</code></td><td>With an expansion pack, the Journal's <em>Travel</em> page lists every map of the pack, not only the ones you have been to.</td></tr>
-      <tr><td>Gold</td><td><code>--cheat-gold N</code></td><td>Sets the party's gold, capped at 9,999,999.</td></tr>
-      <tr><td>Coins</td><td><code>--cheat-coins N</code></td><td>Sets the casino coin bank, capped at 9,999,999.</td></tr>
-      <tr><td>Item</td><td><code>--cheat-item ITEM[:QTY]</code></td><td>Adds an item, up to 99 of each. Does nothing if the bag is full. <code>ITEM</code> is an id or a name (<code>healing-leaf:5</code>). Repeatable.</td></tr>
-      <tr><td>Codes</td><td><code>--cheat-file PATH</code></td><td>GameShark lines or a Mednafen <code>.cht</code> file (details below). On the page, paste them into <strong>Codes</strong>.</td></tr>
+      <tr><td>Level</td><td>Sets each present member's level, with the stats that level brings</td></tr>
+      <tr><td>Restore</td><td>Refills HP and MP and revives, also during a battle</td></tr>
+      <tr><td>Max AP (<kbd>F6</kbd>)</td><td>Fills the AP (Spirit) gauge to 100; in battle the Spirit / Super Art command opens at once</td></tr>
+      <tr><td>Grant Seru</td><td>Teaches the 21 Seru and the member's own Ra-Seru, at the spell level you choose (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as the original carries them</td></tr>
+      <tr><td>Learn all arts</td><td>Teaches every art in the member's list, Hyper and Miracle Arts included</td></tr>
+      <tr><td>Max items</td><td>Sets every item you hold and every usable consumable to 99. Key items and equipment do not change, so the story is not affected</td></tr>
+      <tr><td>No encounters (<kbd>F7</kbd>)</td><td>Turns random battles off; story and boss fights still happen</td></tr>
+      <tr><td>Walk through walls</td><td>Walls, people and props no longer stop you; a door you walk into still opens</td></tr>
+      <tr><td>Unlock all Travel maps</td><td>With an expansion pack, the Journal's <em>Travel</em> page lists every map of the pack</td></tr>
+      <tr><td>Gold, Coins</td><td>Sets the party's gold or casino coins, up to 9,999,999</td></tr>
+      <tr><td>Item</td><td>Adds an item, up to 99 of each. Does nothing if the bag is full</td></tr>
+      <tr><td>Codes</td><td>Takes GameShark lines or a Mednafen <code>.cht</code> file. On the play page, paste them into <strong>Codes</strong></td></tr>
     </tbody>
   </table>
   </div>
-<pre><code>./legaia-engine play-window --disc "/path/to/disc.bin" --scene vell \
-    --cheat-level 20 --cheat-gold 50000 --cheat-item "healing leaf:20"</code></pre>
   <ul class="bullets">
-    <li>Raising the level gives each member the experience for it, so their stats grow as in the original. Current HP and MP do not change; add <code>--cheat-restore</code> to fill them. Lowering it rebuilds the character from their New Game stats and the growth for the remaining levels, so the effect of stat-up items is lost.</li>
+    <li>Raising the level gives each member the experience for it, so their stats grow as in the original. Current HP and MP do not change, so use <em>Restore</em> to fill them. Lowering the level rebuilds the character from their New Game stats, and the effect of stat-up items is lost.</li>
     <li>Codes work on the parts of the original game's memory that the engine has an equivalent for. Others are reported as unmapped.</li>
+    <li>Each cheat also has a <a href="playing-from-a-terminal.html#cheat-flags">start-up option</a>.</li>
   </ul>
-
-  <h3 id="debug-flags">Debug options</h3>
-  <p>These options set up a state that a save would otherwise have to contain. They are for testing, not for normal play.</p>
-  <h4 id="learn-spell"><code>--learn-spell &lt;ID&gt;</code></h4>
-  <p>Adds a spell at level 1 to the start of the lead character's list. The id is decimal or <code>0x</code> hexadecimal, and the player's Seru magic is <code>0x81..=0x8B</code> (<a href="../formats/spell-table.html">spell table</a>). You can repeat the option. In battle, Magic does not accept a spell that the character has not learned, so a new party needs this before it can cast. Use it with <code>--seed-party</code>:</p>
-<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
-    --seed-party --learn-spell 0x85 --learn-spell 0x88</code></pre>
-  <p>The environment variable <code>LEGAIA_LEARN_SPELLS=0x81,0x9e</code> does the same, after any <code>--learn-spell</code>.</p>
-  <h4 id="set-flag"><code>--set-flag &lt;N&gt;</code></h4>
-  <p>Sets a system or story flag before the scene loads. The number has the same formats, and you can repeat the option. The flags are the original's at <code>DAT_80085758</code>, which the script operation <code>0x07</code> writes and <code>FUN_8003CE64</code> reads. During the game, use the <em>Story flag</em> row on the <kbd>F12</kbd> Tools page (Left / Right choose the flag, Square steps by <code>0x40</code>, Cross sets or clears it) or the play page's <em>Flag</em> box.</p>
-  <p>For example, the Muscle Dome's courses are unlocked by the flags <code>0x536</code>, <code>0x537</code> and <code>0x538</code>, and the last one that is set applies. <code>0x538</code> selects <code>0x321</code>, which is course 2 without the Ra-Seru command (<a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a>):</p>
-<pre><code># `M` opens the dome from any field scene; the round is an ordinary battle,
-# and its command ring has the Ra-Seru chip crossed out because flag 0x538
-# seeded the word to 0x321 (Item is crossed out on every unlocked course).
-# Cross skips the announcer cards; the last one opens the ring.
-./legaia-engine play-window --disc "$DISC" --scene town01 --seed-party \
-    --set-flag 0x538 --key-script "60:Ctrl+M" \
-    --pad-script "300:Cross,400:Cross,500:Cross,600:Cross,1000:Cross" \
-    --screenshot /tmp/dome-ban.png --screenshot-tick 1060</code></pre>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../formats/encounter.html">Encounter record</a>
-    <a href="../formats/new-game-table.html">New-game template</a>
-    <a href="../subsystems/battle.html">Battle subsystem</a>
-  </div>
 </section>
 
 <section class="doc-section" id="minigames">
@@ -698,95 +483,24 @@
 
 <section class="doc-section" id="online">
   <h2>Playing online</h2>
-  <p>Several players can walk around the same town, chat, and play poker, Grid Duel, golf, a race or prop hunt together. One player hosts with the desktop version, and the others join from the desktop or the browser. <a href="playing-online.html">Playing online</a> is the step-by-step guide.</p>
-  <h3 id="online-start">Hosting and joining</h3>
-  <p>In the desktop version, press <kbd>Tab</kbd> in the game or <strong>Play online</strong> in the launcher. The Multiplayer screen hosts a room, or joins one with the host's address and room code. It remembers the last address and your name. Every room has a new code. The last line shows the release you are running, so that you can check that everyone has the same one.</p>
-  <figure class="screenshot">
-    <img src="../img/desktop/port-multiplayer.jpg" width="960" height="720" alt="The Multiplayer screen: a menu with Host on port 7462 focused, then Host a room, Address, Room code, Name, Join and Close, a help box saying that others join at this machine's address and that Cross on a field types into it, and a controls line" loading="lazy">
-    <figcaption>The Multiplayer screen.</figcaption>
-  </figure>
-  <p>On the play page, open <strong>Online</strong>, enter the address as a WebSocket URL (<code>ws://192.168.1.4:7462/</code>), the room code and a name, and press Join. A page served over <code>https://</code>, such as the published site, can only connect to <code>wss://</code>, so the host then needs a relay behind a TLS proxy. A page served locally over <code>http://</code> can use <code>ws://</code>.</p>
-  <p>From a terminal:</p>
-<pre><code># Host: runs the room server inside the window, on port 7462 by default.
-legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --host --name Vahn
-# Join from another machine on the network (address and code from the
-# host's room screen).
-legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --room K7QX2M --name Noa</code></pre>
-  <p><code>legaia-relay --bind 0.0.0.0:7462</code> hosts rooms without a game window. It comes with a source build, not with the release.</p>
-  <h3 id="online-room">In a room</h3>
-  <p><kbd>Tab</kbd> opens the room screen, with the room code, the address, the players, emotes, quick chat and Leave. Guests mark themselves Ready. When every seated guest is ready, the host chooses a game and presses Start.</p>
-  <ul class="bullets">
-    <li><kbd>T</kbd> on the room screen starts a chat line, and <kbd>Enter</kbd> sends it.</li>
-    <li>The number keys <kbd>1</kbd> to <kbd>5</kbd> send a reaction (wave, cheer, bow, dance, laugh), also during a round. A number that is assigned to a button keeps that function. With the default keys, <kbd>1</kbd> and <kbd>2</kbd> are L2 and R2, so only <kbd>3</kbd>, <kbd>4</kbd> and <kbd>5</kbd> send reactions.</li>
-    <li>Start during a game asks to leave, which ends the game for everyone.</li>
-    <li>In a town, the host can start <strong>Prop hunt here</strong>. Hiders turn into one of the scene's props, and the hunter tags props with Cross. A wrong guess costs health.</li>
-    <li>If an expansion pack has trading cards, players can trade them one for one.</li>
-    <li>Online games give no coins, gold or cards.</li>
-  </ul>
-  <h3 id="party-night">Party night</h3>
-  <p>A party night is a series of short rounds with one scoreboard: a golf hole, a few poker hands, one lap, a Grid Duel ladder or a prop hunt round. The host chooses it from the Game row: <strong>Practice Night</strong> without a pack, or <strong>Tower Game Night</strong> with the sample pack.</p>
-  <ul class="bullets">
-    <li>Between rounds, a card shows the standings and the next round.</li>
-    <li>The last round counts double, a wager round puts part of everyone's points in a pot, and on some nights the player in last place chooses the next game.</li>
-    <li>At the end, each player gets a prize in their own game (gold, boosters).</li>
-    <li>A player who disconnects keeps their score. If a round goes out of sync, it does not count and the night continues.</li>
-    <li>Alone, you can play Tower Game Night against three computer players at the games-room table on the sample pack's 5F.</li>
-  </ul>
-  <h3 id="online-rules">What players share</h3>
-  <p>Everyone in a room needs the same release and the same expansion pack, or none. The room refuses a player who does not match and names both releases. A desktop release and the play page of the same release can play together.</p>
-  <p>Each player has their own world, and only the characters are shared. Battles, doors and story progress are not. <a href="../subsystems/netplay.html#in-the-hosts">Netplay</a> has the details.</p>
+  <p>Several players can walk around the same town, chat, and play poker, Grid Duel, golf, a race or prop hunt together. One player hosts with the desktop version, and the others join from the desktop or the browser. To begin, press <kbd>Tab</kbd> in the game, or <strong>Play online</strong> in the launcher. On the play page, open <strong>Online</strong>.</p>
+  <p><a href="playing-online.html">Playing online</a> has the steps, and describes <a id="online-start" href="playing-online.html#host">hosting and joining</a>, <a id="online-room" href="playing-online.html#room">the room screen</a>, <a id="party-night" href="playing-online.html#party-night">party nights</a> and <a id="online-rules" href="playing-online.html#limits">what players need and share</a>.</p>
 </section>
 
 <section class="doc-section" id="expansion-packs">
-  <h2>Expansion packs</h2>
-  <p>An expansion pack adds maps, quests, fights, challenges, trading cards and game modes made for the port. It plays with your own disc and contains no data from it. <a href="playing-expansion-packs.html">Playing an expansion pack</a> has the steps with screenshots, and <a href="sample-pack.html">the sample pack</a> comes with every release.</p>
-  <h3 id="pack-desktop">On the desktop</h3>
-  <p>In the launcher, open <em>Mods...</em>, select a pack and press <kbd>Enter</kbd> to turn it on. You can turn on several. To add one, use <em>Add a pack...</em> or drop the <code>.lxpack</code>, the pack folder or its <code>pack.toml</code> on the window. The launcher checks the pack and refuses it if it has errors. The button then shows the pack's short name (<em>Pack: Sample</em>, or <em>Pack: Sample +1</em> with a second pack). <kbd>Delete</kbd> or a right-click on it turns all packs off. <a href="installing-mods.html#mods-page">The Mods page</a> has more.</p>
-  <p>The launcher lists the packs in the release's <code>packs/</code> folder, which contains <code>packs/sample.lxpack</code> (<a href="../tooling/releases.html#bundled-pack">releases</a>), and in <code>packs/</code> in your saves folder. From a terminal, pass <code>--expansion</code> with a path or the id of a pack, once for each pack. <code>legaia-engine packs</code> lists them.</p>
-<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
-    --expansion sample                 # New Game and Continue play with it
-legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion sample --map genesis_1f          # straight onto a map</code></pre>
-  <h3 id="pack-browser">In the browser</h3>
-  <p>Load your disc, open the <em>Mods</em> panel above the picture, and press <em>Enable</em> on the sample pack. <em>Back to title</em> then opens the title screen with it. The panel also installs other <code>.lxpack</code> files and keeps them in the browser, and it says when a pack needs or conflicts with another. <em>Disable</em> returns to the original game.</p>
-  <p>While a pack is on, its maps are at the top of the Scenes list. <em>Play pack</em> in the expansion workbench installs the pack you are editing and opens the play page with it.</p>
-  <h3 id="pack-start">Starting the sample pack</h3>
-  <p>The sample pack is for a late-game party. Its entrance is in Rim Elm, behind the woodpile by the south gate, and opens at party level 30. <em>Continue</em> a late save, or play a New Game up to it. From level 30, <em>Travel</em> in the Journal (Select on the pause menu) also goes to the tower's Atrium.</p>
-  <p>To look around earlier, start on a map from a terminal with <code>--map</code>, or add <code>--cheat-travel</code>, which lists every map under Travel.</p>
-  <h3 id="pack-loaded">Playing with a pack</h3>
-  <ul class="bullets">
-    <li>New Game starts the pack from the beginning. Continue loads a save with the pack's progress.</li>
-    <li>If you load a save without its pack, the game says so ("Saved with expansion 'sample' - not loaded") and keeps the pack's progress for the next save.</li>
-    <li>Entrances lead from the original's scenes to the pack's maps. Some open only at a story point, with a quest or at a party level.</li>
-    <li>A line at the top of the screen says when a quest starts, when an objective changes ("The Warden's Trial: 2/3") and when a quest is complete.</li>
-  </ul>
-  <p>Select on the pause menu opens the Journal:</p>
-  <ul class="bullets">
-    <li><em>Quests</em> lists the quests you have started, with progress and rewards.</li>
-    <li><em>Challenges</em> lists the challenges and your best scores. Cross selects one for the next battle.</li>
-    <li><em>Cards</em> shows your trading cards and opens the card menu.</li>
-    <li><em>Travel</em> goes to a pack map you have visited, or one whose entrance is open to you. The <em>Unlock all Travel maps</em> cheat lists every map.</li>
-  </ul>
-  <h3 id="pack-editing">Editing a pack while you play</h3>
-  <p><kbd>End</kbd> reloads the pack. If you are on one of its maps, the map is rebuilt around you. On the play page it reloads the installed copy. On the desktop, <code>--expansion-watch</code> reloads the pack whenever one of its files changes. This example runs from the root of a source checkout, where the sample pack is the folder <code>packs/sample</code>:</p>
-<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion packs/sample --map genesis_1f --expansion-watch</code></pre>
-  <ul class="bullets">
-    <li>If the new version has an error, the game keeps the old one and shows the reason (<em>Reload pack refused: ...</em>). The log has the full message.</li>
-    <li>During a fight, a menu or one of the pack's cutscenes, the reload waits until you are back on the map.</li>
-  </ul>
-  <p id="pack-technical">The play page reads the sample pack from <code>packs/sample.json</code>, which each site build makes from <code>packs/sample/</code>, so it is always the site's current version. The launcher stores the packs that are on as <code>expansion = "..."</code> and <code>expansion_stack</code> in <code>launcher.toml</code>, and shows the manifest's <code>short_name</code>. The <a href="../formats/expansion-pack.html">pack format</a> describes the files.</p>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../formats/expansion-pack-maps.html">Pack maps and their entrances</a>
-    <a href="making-expansion-packs.html">Making expansion packs</a>
-  </div>
+  <h2>Playing with an expansion pack</h2>
+  <p>An expansion pack adds maps, quests, fights, challenges, trading cards and game modes made for the port. It plays with your own disc and contains no data from it. One pack comes with every release.</p>
+  <ol>
+    <li id="pack-desktop">On the desktop, press <em>Mods...</em> in the launcher, select the pack and press <kbd>Enter</kbd> to turn it on. <span id="pack-browser">In the browser</span>, load your disc, open the <em>Mods</em> panel above the picture and press <em>Enable</em>.</li>
+    <li>Press <em>Play</em>, or <em>Back to title</em> on the play page, and start or continue a game.</li>
+  </ol>
+  <p><a id="pack-loaded" href="playing-expansion-packs.html">Playing an expansion pack</a> has the steps with pictures, and <a id="pack-start" href="sample-pack.html">the sample pack</a> says where its entrance is. To change a pack while it runs, see <a id="pack-editing" href="playing-from-a-terminal.html#terminal-packs">packs from a terminal</a>.</p>
 </section>
 
 <section class="doc-section" id="audio">
   <h2>Sound</h2>
-  <p>All music, sound effects and voices come from your disc. Music is played from the game's SEQ files through an emulation of the PlayStation sound chip (SPU), with each scene's own sound bank. Sound effects use the same chip and share its voices with the music, as on the console. Walking makes no sound in the original either.</p>
-  <p>The port adds two sounds, both in Baka Fighter on the Minigames page, where the original plays none: the start of a round and losing the match. The page marks them <code>site</code>. The volume settings are under <a href="playing-and-viewing-options.html#opt-sound">Sound</a>.</p>
+  <p>The volume settings are under <a href="playing-and-viewing-options.html#opt-sound">Sound</a> in the options, and <kbd>F2</kbd> mutes everything. <em>Master volume</em> starts at 25%.</p>
+  <p>All music, sound effects and voices come from your disc. The music is played through an emulation of the PlayStation's sound chip, with each scene's own instruments, and sound effects share the chip's voices with it, as on the console. Walking makes no sound in the original either. The port adds two sounds, both in Baka Fighter on the Minigames page: the start of a round and losing the match. The page marks them <code>site</code>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/audio.html">Audio subsystem</a>
@@ -795,188 +509,19 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
   </div>
 </section>
 
-<section class="doc-section" id="troubleshooting">
-  <h2>Troubleshooting</h2>
-
-  <h3 id="ts-disc-refused">The launcher refuses my disc</h3>
-  <p>The launcher says what is wrong with the file. The common cases are a 2048-byte <code>.iso</code>, a compressed <code>.chd</code>, a disc from another region, and a download that stopped early. <a href="#disc-check">Accepted discs</a> lists them all.</p>
-
-  <h3 id="ts-no-encounters">No battles start</h3>
-  <p>Rim Elm and most scenes with a shop have no random encounters, as in the original. The desktop version shows <code>no random encounters in this scene</code> there. Go to the world map, or start with <code>--scene map03</code>. If battles do not start anywhere, check the <kbd>F7</kbd> cheat and the <code>--no-live-loop</code> option. You can also <a href="#battle-on-purpose">start a battle</a> directly.</p>
-
-  <h3 id="ts-no-sound">There is no sound</h3>
-  <p>In the browser, click or press a key on the page first. In the desktop version, check <em>Mute</em> (<kbd>F2</kbd>, which the game remembers) and <em>Master volume</em>, which starts at 25%.</p>
-
-  <h3 id="ts-key-does-nothing">A key does nothing</h3>
-  <ul class="bullets">
-    <li><kbd>F3</kbd>, <kbd>T</kbd>, <kbd>R</kbd> and <kbd>End</kbd> work only while you walk around.</li>
-    <li><kbd>Page&nbsp;Up</kbd> and <kbd>Page&nbsp;Down</kbd> do not work in some situations (<a href="#quick-save">quick save</a>).</li>
-    <li><kbd>Print&nbsp;Screen</kbd> may be taken by your desktop's own screenshot tool.</li>
-    <li>A setting that shows <em>Original</em> is controlled by <em>No enhancements</em> and does not change while that is on.</li>
-    <li>If you changed a key and cannot open the menu, reset the keys on the <kbd>F12</kbd> panel's <a href="playing-and-viewing-options.html#panel-keys">Keys page</a>.</li>
-    <li>The browser version uses <a href="#keyboard">different keys</a>.</li>
-  </ul>
-
-  <h3 id="ts-guessed-pad">The controller's buttons are wrong in the browser</h3>
-  <p>Browsers do not recognise every controller, especially Firefox on Linux. The game then says that the buttons are guessed. Set the wrong ones in <em>Key Config</em>; they are stored for that controller. If the page does not see the controller at all, press one of its buttons. (A recognised controller has the browser's <code>standard</code> mapping. For others the page assumes the driver's button order and reads the D-pad from the hat.)</p>
-
-  <h3 id="ts-game-stopped">The game stopped with an error, or crashed</h3>
-  <p>The launcher comes back and says how the game ended. If the disc is missing, it asks for the disc.</p>
-  <ul class="bullets">
-    <li>While you could save (in the field or on the world map, outside a fight, a cutscene, a movie or an online room), the game keeps a copy of itself, renewed every 20 seconds, as <code>interrupted.lgsf</code> in the saves folder. After a crash the launcher says <em>The game crashed.</em> and <em>Play continues from just before it stopped.</em> Press <em>Play</em> to continue there, or <kbd>Delete</kbd> on <em>Play</em> to forget the copy. The copy is removed when you quit normally.</li>
-    <li>The full log is <code>legaia-engine-game.log</code> in the saves folder. The launcher shows the reason from the log, if there is one.</li>
-    <li>A crash also leaves <code>legaia-engine-last-crash.txt</code> there. It says what went wrong and where in the program, the thread, the version, and your graphics card and driver. On Windows this includes crashes inside a graphics driver. On Linux and macOS a crash in a driver leaves no such file, and neither does a crash that Windows itself ends at once. The launcher then shows only how the game ended.</li>
-    <li>For a bug report, press <kbd>Ctrl</kbd>+<kbd>C</kbd> or click the help box. This copies how the game ended, the reason, the crash file and the end of the log, without the path of your home folder. <kbd>Ctrl</kbd>+<kbd>L</kbd> opens the crash file, or the log if there is none. During a game, use <em>Copy report</em> on the <kbd>F12</kbd> Tools page.</li>
-    <li>If the launcher itself crashed, or a game started without it, the launcher shows this the next time it opens.</li>
-  </ul>
-
-  <h3 id="ts-launcher-wont-open">The launcher does not open</h3>
-  <p>A message box says what is wrong. The usual cause is a graphics driver that cannot draw the window, or a remote desktop session. Install the latest driver. On Linux the message uses the desktop's own dialog (<code>zenity</code>) or, without one, the terminal.</p>
-
-  <h3 id="ts-engine-wont-start"><code>Legend of Legaia</code> cannot start the engine</h3>
-  <p>The program starts <code>legaia-engine</code> from the <code>command-line-tools</code> folder beside it. Keep the program and the folder together. If the engine stops with an error, the message box shows the reason, and <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it.</p>
-
-  <h3 id="ts-broken-settings">The launcher says the settings file was broken</h3>
-  <p>If <code>launcher.toml</code> cannot be read, the launcher renames it to <code>launcher.toml.broken</code> (<code>.broken-2</code> and so on if there is already one) and starts as on the first run. Your old settings are in the renamed file, and you can copy them back by hand. Legaia Explorer does the same with its <code>settings.json</code>.</p>
-
-  <h3 id="ts-linux">Linux: file windows and dropping files</h3>
-  <p>The file window uses the desktop's file-chooser portal. Without a portal, drop the file on the window or type its path.</p>
-  <p>On Wayland, the launcher and Legaia Explorer use XWayland, because the window library does not support dropping files on Wayland. Without XWayland (<code>DISPLAY</code> is not set), or with <code>LEGAIA_LAUNCHER_WAYLAND=1</code> or <code>LEGAIA_EXPLORER_WAYLAND=1</code>, they use Wayland directly, and you cannot drop files. The game itself uses the desktop's default.</p>
-
-  <h3 id="ts-windows">Windows: a console window flashes</h3>
-  <p>Start <code>Legend of Legaia.exe</code>, which opens <code>command-line-tools\legaia-engine.exe</code> without a console window. <code>legaia-engine.exe</code> is a console program, so a double-click on it shows a console for a moment. Set <code>LEGAIA_KEEP_CONSOLE</code> to keep it open.</p>
-</section>
-
-<section class="doc-section" id="fmv">
-  <h2>Playing the movies</h2>
-  <p>To play one of the game's movies on its own:</p>
-  <div class="cli"><code>./legaia-engine play-str MOV/MV1.STR --disc "/path/to/disc.bin"</code></div>
-  <p>With <code>--disc</code>, the path is the movie's path inside the disc image, and it plays with its sound. Without it, the command plays an extracted <code>.STR</code> file, without sound. To save frames as PNGs, use <code>mdec</code> (<a href="extracting-assets.html">extracting assets</a>).</p>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../subsystems/cutscene.html">Cutscene subsystem</a>
-    <a href="../media.html">Media page</a>
-  </div>
-</section>
-
-<section class="doc-section" id="record-replay">
-  <h2>Recording and replaying</h2>
-  <div class="cli"><code>./legaia-engine record --disc "/path/to/disc.bin" --out session.toml
-./legaia-engine replay --input session.toml</code></div>
-  <p><code>record</code> opens the game like <code>play-window</code> and writes your input to a <code>j-replay-v1</code> TOML file, about once a second and when you close the window. If the session is interrupted, the file is valid up to the last write.</p>
-  <p><code>replay</code> runs the file without a window and needs no disc. The same file always gives the same engine trace, bit for bit.</p>
-  <p><code>legaia-engine --help</code> lists the other subcommands. Its <code>COMMAND GROUPS</code> section separates the ones for players from the development diagnostics.</p>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../tooling/determinism-replay.html">Determinism + replay</a>
-  </div>
-</section>
-
-<section class="doc-section" id="asset-viewer">
-  <h2>Browsing assets with <code>asset-viewer</code></h2>
-  <p><code>asset-viewer</code> shows one texture, mesh or sound bank at a time. It reads the <code>extracted/</code> folder, so run <code>legaia-extract</code> first. It has no <code>--disc</code> option.</p>
-  <h3 id="asset-viewer-views">Views</h3>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Command</th><th>Shows</th></tr></thead>
-    <tbody>
-      <tr><td><code>./asset-viewer</code></td><td>The archive browser on <code>./extracted</code></td></tr>
-      <tr><td><code>./asset-viewer prot extracted/PROT.DAT</code></td><td>The same, named explicitly</td></tr>
-      <tr><td><code>./asset-viewer tim extracted/tim_scan/&lt;entry&gt;/&lt;tim-file&gt;</code></td><td>One texture</td></tr>
-      <tr><td><code>./asset-viewer tmd extracted/tmd_scan</code></td><td>Every 3D mesh in a directory, one at a time</td></tr>
-      <tr><td><code>./asset-viewer vab extracted/PROT/&lt;entry&gt;.BIN --sample 0</code></td><td>One sample from a sound bank, played</td></tr>
-      <tr><td><code>./asset-viewer field town01</code></td><td>The playable field demo</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p><code>field</code>, <code>world</code> and <code>dialog</code> take the scene name directly, without <code>--scene</code>. The <code>tim</code> view also takes <code>extracted/PROT.DAT</code> with <code>--offset</code> and <code>--clut</code>, for the system textures that are outside any entry.</p>
-  <h3 id="asset-viewer-needs">Extra files for some views</h3>
-  <p>The <code>field</code>, <code>world</code> and <code>tmd</code> views also need <code>extracted/tmd_scan/</code> and <code>extracted/tim_scan/</code>, which a default extraction does not write. Without <code>tmd_scan/</code> the field view opens with no characters and shows no error. Make both once (extracting with <code>--all-textures</code> writes the second):</p>
-  <div class="cli"><code>./asset tmd-scan extracted/PROT --out extracted/tmd_scan
-./asset tim-scan extracted/PROT --out extracted/tim_scan</code></div>
-  <p>The <code>field</code> and <code>dialog</code> views need the dialog font in <code>extracted/font/</code>. The extraction writes it, and <code>font-extract --disc</code> makes it again.</p>
-  <h3 id="asset-viewer-keys">Keys in the archive browser</h3>
+<section class="doc-section" id="see-also">
+  <h2 id="on-this-page">More about playing</h2>
   <div class="table-wrap">
   <table class="compact narrow">
-    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <thead><tr><th>Page</th><th>What it covers</th></tr></thead>
     <tbody>
-      <tr><td><kbd>N</kbd> / <kbd>P</kbd>, or the arrows</td><td>Next / previous entry</td></tr>
-      <tr><td><kbd>PgDn</kbd> / <kbd>PgUp</kbd></td><td>Jump 10</td></tr>
-      <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last</td></tr>
-      <tr><td>A number, then <kbd>Enter</kbd></td><td>Jump to that PROT index. The window title shows what is typed; <kbd>Esc</kbd> cancels it.</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Quit</td></tr>
+      <tr id="launcher"><td><span id="play-flow"></span><span id="launcher-scaling"></span><a href="launcher.html">The launcher</a></td><td><a id="choosing-the-disc" href="launcher.html#choosing-the-disc">Choosing the disc</a>, <a id="disc-check" href="launcher.html#disc-check">accepted discs</a>, <a id="launcher-screen-keys" href="launcher.html#launcher-screen-keys">its keys</a>, <a id="disc-finder" href="launcher.html#disc-finder">the file finder</a>, <a id="recent" href="launcher.html#recent">recent discs and saves</a>, <a id="playing" href="launcher.html#playing">what Play does</a>, <a id="window-memory" href="launcher.html#window-memory">window size</a></td></tr>
+      <tr><td><a href="playing-and-viewing-options.html">Options and the F12 panel</a></td><td>Every setting with its default</td></tr>
+      <tr id="troubleshooting"><td><span id="ts-engine-wont-start"></span><span id="ts-broken-settings"></span><span id="ts-linux"></span><span id="ts-windows"></span><a href="troubleshooting.html">Troubleshooting</a></td><td><a id="ts-disc-refused" href="troubleshooting.html#ts-disc-refused">A refused disc</a>, <a id="ts-no-encounters" href="troubleshooting.html#ts-no-encounters">no battles</a>, <a id="ts-no-sound" href="troubleshooting.html#ts-no-sound">no sound</a>, <a id="ts-key-does-nothing" href="troubleshooting.html#ts-key-does-nothing">keys</a> and <a id="ts-guessed-pad" href="troubleshooting.html#ts-guessed-pad">controllers</a>, <a id="ts-game-stopped" href="troubleshooting.html#ts-game-stopped">crashes</a>, <a id="ts-launcher-wont-open" href="troubleshooting.html#ts-launcher-wont-open">a launcher that does not open</a></td></tr>
+      <tr id="play-window"><td><span id="where-the-data-comes-from"></span><span id="loop-flags"></span><span id="config-command"></span><span id="dev-keys"></span><span id="scripted-captures"></span><span id="choosing-the-party"></span><span id="learn-spell"></span><span id="set-flag"></span><span id="pack-technical"></span><span id="asset-viewer-views"></span><span id="asset-viewer-needs"></span><span id="asset-viewer-keys"></span><span id="asset-viewer-double-click"></span><span id="technical"></span><a href="playing-from-a-terminal.html">Playing from a terminal</a></td><td><a id="the-programs" href="playing-from-a-terminal.html#the-programs">The programs</a>, <a id="debug-flags" href="playing-from-a-terminal.html#debug-flags">debug options</a>, <a id="record-replay" href="playing-from-a-terminal.html#record-replay">recording</a>, <a id="fmv" href="playing-from-a-terminal.html#fmv">movies</a>, <a id="asset-viewer" href="playing-from-a-terminal.html#asset-viewer">the asset viewer</a>, <a id="scripts" href="playing-from-a-terminal.html#scripts">the game's scripts</a>, <a id="browser-build" href="playing-from-a-terminal.html#browser-build">a local browser build</a></td></tr>
+      <tr><td><a href="faq.html">Player FAQ</a></td><td>Short answers to common questions</td></tr>
+      <tr><td><a href="desktop-apps.html">Desktop apps</a></td><td>Downloading, and the first start on each system</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each entry's format is detected and its first viewable part is shown. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
-  <p>On a graphics driver that builds its shaders slowly, the first <code>field</code>, <code>world</code> or <code>battle-scene</code> demo shows <em>Preparing graphics</em> and a percentage. The viewer shares the game's shader cache, so a machine that has played the game skips most of the wait.</p>
-  <h3 id="asset-viewer-double-click">Starting it with a double-click</h3>
-  <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program. If there is none, it explains how to make one and suggests <code>legaia-explorer</code>. After a double-click this is a dialog, where <em>Choose folder...</em> selects the extracted folder and <em>Legaia Explorer</em> starts Explorer.</p>
-  <p>In <code>cmd.exe</code> on Windows the prompt returns while the viewer is open. Use <code>start /wait asset-viewer ...</code> to wait for it.</p>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../viewer.html">Browser asset viewer</a>
-    <a href="../formats/index.html">Format specs</a>
-  </div>
 </section>
-
-<section class="doc-section" id="scripts">
-  <h2>Reading the game's scripts</h2>
-  <p>Scripts decide who says what, where each door leads and what a chest contains. They are bytecode for the <a href="../subsystems/script-vm.html">field script VM</a>. To print one scene's scripts from your disc:</p>
-  <div class="cli"><code>./legaia-engine man-scripts --scene town01 --disc "/path/to/disc.bin"</code></div>
-  <p>The <code>asset</code> tool works on extracted files. <code>field-op-census</code> counts each operation in every scene, or with <code>--only</code> shows one operation in place. <code>field-disasm file</code> reads one raw script from start to end:</p>
-<pre><code>./asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT     # every opcode, per scene
-./asset field-op-census extracted/PROT --only '4C E2' --context          # one op (here: FMV triggers), in place
-./asset field-disasm file &lt;extracted-script-body&gt;                        # walk one raw script linearly</code></pre>
-  <p>The scripts are LZS-compressed inside the scene's MAN sub-asset, which is why a raw script has to be extracted first.</p>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../subsystems/script-vm.html">Field / event VM</a>
-    <a href="../formats/man-relocation.html">MAN relocation</a>
-  </div>
-</section>
-
-<section class="doc-section" id="browser-build">
-  <h2>Running the browser version locally</h2>
-  <p>From the root of a clone of the repository, build the WebAssembly files, serve the site, and open <code>/play.html</code>. The first build takes about nine minutes and needs <code>wasm-pack</code>:</p>
-  <div class="cli"><code>scripts/ci/build-wasm.sh
-python3 -m http.server -d site</code></div>
-  <p>The output, <code>site/wasm/</code>, is not in the repository. Build it again after you change anything the page uses, which is most of the workspace and not only the <code>crates/web-*</code> crates. The play page's bundle is <code>web-play-bundle</code>, which contains <code>web-play</code> and <code>web-minigames</code>; the tool pages use <code>web-viewer</code>. To check that the bundles match your sources:</p>
-  <div class="cli"><code>python3 scripts/ci/check-wasm-freshness.py</code></div>
-  <p>Run this check before you decide whether a change worked in the browser, because an old bundle still runs the old code. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/shipped-bundle-freshness.md" target="_blank" rel="noopener"><code>tooling/shipped-bundle-freshness.md</code></a> has the background.</p>
-</section>
-
-<section class="doc-section" id="technical">
-  <h2>Technical notes</h2>
-  <ul class="bullets">
-    <li><em>Play</em> runs <code>play-window --disc &lt;bin&gt; --boot-ui</code> in a child process, with <code>--card</code> for a second memory card, <code>--expansion</code> for each pack, and an option such as <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code> or <code>--smart-monsters</code> for each setting that needs one. The launcher hides when the game's window shows its first frame, or after 20 seconds.</li>
-    <li>File types are recognised by <code>psx_iso::sniff</code>.</li>
-    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable, and wears the Ra-Seru the story has reached there. The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
-    <li>A panic on any of the game's threads, such as the audio mixer or the controller reader, ends the process, so that the launcher can report it.</li>
-    <li>Settings files are written to a temporary file that then replaces the old one, so a crash during a write does not damage them.</li>
-    <li>The port's own keys are read before the controller keys. That is why they cannot be assigned to a button.</li>
-    <li>Sound effects use the cue ids of the original, at the point where the original writes them to its sound ring, from the executable's descriptor table and the resident program bank.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="see-also">
-  <h2>See also</h2>
-  <div class="see-also">
-    <span class="see-also-label">Guides</span>
-    <a href="faq.html">Player FAQ</a>
-    <a href="desktop-apps.html">Desktop apps</a>
-    <a href="getting-started.html">Getting started</a>
-    <a href="extracting-assets.html">Extracting assets</a>
-    <a href="modding-and-translation.html">Modding + translation</a>
-    <a href="vrchat-world.html">VRChat world</a>
-  </div>
-  <div class="see-also">
-    <span class="see-also-label">Reference</span>
-    <a href="../subsystems/engine.html">Engine architecture</a>
-    <a href="../subsystems/renderer.html">Renderer</a>
-    <a href="../subsystems/vr-mode.html">VR mode</a>
-    <a href="../tooling/determinism-replay.html">Determinism + replay</a>
-    <a href="../formats/expansion-pack-maps.html">Pack maps and their entrances</a>
-  </div>
-</section>
-

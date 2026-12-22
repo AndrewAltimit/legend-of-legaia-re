@@ -82,7 +82,7 @@ built.
 The game starts with the port's enhancements on. To play it as it shipped, set
 the launcher's first row, *Look and feel*, to *Original*. [Playing and
 viewing](playing-and-viewing.md) covers the controls, and the [options
-page](playing-and-viewing.md#options) covers each setting.
+page](playing-and-viewing-options.md) covers each setting.
 
 ### Playing the Sample Expansion Pack
 
@@ -92,7 +92,7 @@ starts the game with the pack. Its entrance is in Rim Elm and opens when the
 party reaches level 30, so a save from late in the game is the quickest way
 in. The Journal (Select on the pause menu) tracks its quests. To go back to
 the original game, press `Delete` on the button. [Playing an expansion
-pack](playing-and-viewing.md#11-playing-an-expansion-pack) has more.
+pack](playing-and-viewing.md#playing-with-an-expansion-pack) has more.
 
 ### Updates
 

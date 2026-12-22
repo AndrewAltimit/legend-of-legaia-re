@@ -85,7 +85,8 @@ SPLITS = {
         "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-dressing"],
     "subsystems/field-locomotion": ["subsystems/field-locomotion-internals"],
     "tooling/rom-patcher": ["tooling/rom-patcher-options"],
-    "guides/playing-and-viewing": ["guides/playing-and-viewing-options"],
+    "guides/playing-and-viewing": ["guides/playing-and-viewing-options", "guides/launcher",
+                                    "guides/troubleshooting", "guides/playing-from-a-terminal"],
     "formats/battle-data-pack": ["formats/battle-data-pack-animations"],
     "subsystems/cast-module": [
         "subsystems/cast-module-summons", "subsystems/cast-module-enemy-casts",

@@ -1,0 +1,282 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">guides</a> &middot; <a href="playing-and-viewing.html">playing the game</a> &middot; from a terminal</div>
+  <h1>Playing from a terminal</h1>
+  <p class="lede">The command-line side of the port: starting the game with options, going straight into a scene or a battle, taking screenshots from a script, recording a session, and the tools that show single assets, movies and scripts. To play the game you do not need any of this: see <a href="playing-and-viewing.html">playing the game</a>.</p>
+</header>
+
+<section class="doc-section" id="play-window">
+  <h2>Starting the game</h2>
+  <p>The game is the program <code>legaia-engine</code>. Its <code>play-window</code> command opens the game without the launcher:</p>
+  <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui</code></div>
+  <p><code>--boot-ui</code> starts at the title screen. Without it, the game starts in Rim Elm (the scene <code>town01</code>), and <code>--scene</code> starts in <a href="#terminal-scenes">another scene</a>. The launcher and the browser run the same engine:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four ways in, one engine. Double-clicking Legend of Legaia opens the launcher, whose Play starts legaia-engine's game window with the remembered disc and options. Legaia Explorer's Play button starts the same game window on the disc Explorer has open, through legaia-engine launch. A terminal starts it directly with legaia-engine play-window. The browser play page runs the same engine compiled to WebAssembly. All of them read your own disc image. The launcher and Explorer share one per-user folder for saves, options and keys, a terminal run uses the folder it is started in, and the play page keeps its saves in the browser.">
+      <defs><marker id="pv-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="20" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="115" y="38">Legend of Legaia</text><text class="dg-sub" x="115" y="56">double-click</text>
+      <rect class="dg-node" x="240" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="335" y="38">Legaia Explorer</text><text class="dg-sub" x="335" y="56">its Play button</text>
+      <rect class="dg-node" x="460" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="555" y="38">a terminal</text><text class="dg-sub" x="555" y="56">legaia-engine play-window</text>
+      <rect class="dg-node" x="670" y="16" width="190" height="52" rx="5"/><text class="dg-label" x="765" y="38">the play page</text><text class="dg-sub" x="765" y="56">in your browser</text>
+      <rect class="dg-node" x="20" y="104" width="190" height="52" rx="5"/><text class="dg-label" x="115" y="126">launcher</text><text class="dg-sub" x="115" y="144">disc, options, keys</text>
+      <path class="dg-edge" d="M115 68 L115 102" marker-end="url(#pv-arrow)"/>
+      <rect class="dg-node-ok" x="20" y="192" width="630" height="56" rx="5"/><text class="dg-label" x="335" y="215">legaia-engine: the native game window</text><text class="dg-sub" x="335" y="234">your graphics card, sound and gamepad</text>
+      <rect class="dg-node-ok" x="670" y="192" width="190" height="56" rx="5"/><text class="dg-label" x="765" y="215">same engine, WASM</text><text class="dg-sub" x="765" y="234">drawn in the page</text>
+      <path class="dg-edge" d="M115 156 L115 190" marker-end="url(#pv-arrow)"/><text class="dg-edge-label" x="124" y="178">Play</text>
+      <path class="dg-edge" d="M335 68 L335 190" marker-end="url(#pv-arrow)"/><text class="dg-edge-label" x="344" y="130">legaia-engine launch</text>
+      <path class="dg-edge" d="M555 68 L555 190" marker-end="url(#pv-arrow)"/>
+      <path class="dg-edge" d="M765 68 L765 190" marker-end="url(#pv-arrow)"/>
+      <text class="dg-sub" x="225" y="276">launcher and Explorer: one per-user folder</text><text class="dg-sub" x="555" y="276">terminal: the current folder</text>
+      <text class="dg-sub" x="765" y="276">saves kept in the browser</text>
+    </svg>
+    <figcaption>All of these read your own disc image and run one engine. The launcher and Explorer share one folder for saves, options and keys. A game started from a terminal uses the folder it is started in (<a href="playing-and-viewing.html#config-saves">where your files are</a>).</figcaption>
+  </figure>
+  <h3 id="the-programs">Where the programs are</h3>
+  <p><code>legaia-engine</code> and <code>asset-viewer</code>, which shows single textures, meshes and sound banks, are in the release's <code>command-line-tools</code> folder. Commands on this page are written as <code>./tool</code>, run in that folder. In a source build the programs are in <code>target/release/</code>.</p>
+  <p id="where-the-data-comes-from">Every command that reads game data takes your disc image with <code>--disc</code>. Without it, the command reads a folder made by <code>legaia-extract</code> (<a href="getting-started.html">getting started</a>). That folder is <code>extracted</code> in the current directory unless you pass <code>--extracted-root</code>.</p>
+  <h3 id="terminal-files">Files of a terminal run</h3>
+  <p>A game started this way reads its options, keys and saves from the current directory, not from the folder the launcher uses. Use the same directory each time, or pass <code>--save-dir</code> (and <code>config set --config-file</code> for the keys). <code>LEGAIA_ENGINE_CONFIG_DIR</code> and <code>LEGAIA_ENGINE_DATA_DIR</code> change the launcher's two folders, and take priority over <a href="playing-and-viewing.html#portable-mode"><code>portable.txt</code></a>.</p>
+</section>
+
+<section class="doc-section" id="start-options">
+  <h2>Options of <code>play-window</code></h2>
+  <h3 id="loop-flags">Encounters and battle control</h3>
+  <ul class="bullets">
+    <li><code>--no-live-loop</code> turns random encounters off, which is useful for looking around a scene. A battle that has already started still continues.</li>
+    <li><code>--no-player-battle</code> attacks automatically on each party turn instead of opening the command menu.</li>
+  </ul>
+  <h3 id="key-flags">Options for the port's keys</h3>
+  <p>These start the game with a setting that a <a href="playing-and-viewing.html#window-keys">key</a> also changes:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Option</th><th>Key</th><th>Setting</th></tr></thead>
+    <tbody>
+      <tr><td><code>--no-dynamic-lighting</code></td><td><kbd>I</kbd></td><td>Enhanced lighting off</td></tr>
+      <tr><td><code>--no-dyn-shadows</code></td><td><kbd>Y</kbd></td><td>Shadows from the enhanced lights off</td></tr>
+      <tr><td><code>--no-occlusion-fade</code></td><td><kbd>F4</kbd></td><td>See-through walls off</td></tr>
+      <tr><td><code>--no-volumetric-fog</code></td><td><kbd>F9</kbd></td><td>Holds ground fog off</td></tr>
+      <tr><td><code>--no-ssao</code></td><td><kbd>Home</kbd></td><td>Ambient occlusion off</td></tr>
+      <tr><td><code>--temporal-aa</code></td><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing</td></tr>
+      <tr><td><code>--no-audio</code></td><td><kbd>F2</kbd></td><td>Sound off</td></tr>
+      <tr><td><code>--fullscreen</code>, <code>--windowed</code></td><td><kbd>F11</kbd></td><td>Fullscreen or a window</td></tr>
+      <tr><td><code>--expansion-watch</code></td><td><kbd>End</kbd></td><td>Reloads the expansion pack whenever one of its files changes</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="config-command">Changing the keys: the <code>config</code> command</h3>
+  <div class="cli"><code>./legaia-engine config show
+./legaia-engine config set --binding Space=Cross
+./legaia-engine config set --binding Enter=Start</code></div>
+  <p><code>config show</code> prints the current keys. <code>KEY=BUTTON</code> takes key names such as <code>Z</code>, <code>Up</code>, <code>Enter</code> and <code>RShift</code> in any case, or browser key codes such as <code>KeyZ</code> and <code>NumpadEnter</code>, and the button names <code>Cross</code>, <code>Circle</code>, <code>Start</code>, <code>L1</code> and so on. If a key cannot be used (<code>Tab</code>, <code>T</code>), the command lists the names that can.</p>
+  <p>The desktop version stores the keys in <code>legaia-input.toml</code>, with the controller buttons under <code>[gamepad]</code>. The browser keeps both in its own storage.</p>
+  <h4 id="dev-keys">Development keys</h4>
+  <p>These keys start parts of the game that a script normally starts. <kbd>Ctrl</kbd>+<kbd>N</kbd> opens the name-entry screen for the lead character. <kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Ctrl</kbd>+<kbd>H</kbd> and <kbd>Ctrl</kbd>+<kbd>J</kbd> show a debug effect, effect model, summon, battle move effect or field effect at an actor.</p>
+</section>
+
+<section class="doc-section" id="terminal-scenes">
+  <h2>Scenes, battles and the party</h2>
+  <p>To start in any scene:</p>
+  <div class="cli"><code>./legaia-engine list-scenes --disc "/path/to/disc.bin"
+./legaia-engine play-window --disc "/path/to/disc.bin" --scene town01</code></div>
+  <p><code>list-scenes</code> prints every scene name, with the range of PROT entries that contain it. An entry number is also the start of the file names in <code>extracted/PROT/</code>.</p>
+  <p>If no save is loaded, a chosen scene starts with Vahn, Noa and Gala at level 1. <code>--seed-party</code> starts with Vahn alone, as a real New Game does. <a href="playing-and-viewing.html#picked-scene-rules">Party and story in a chosen scene</a> has the other rules.</p>
+  <h3 id="terminal-battle">Starting a battle</h3>
+  <p><code>--battle</code> starts a battle from the scene and chooses the fight:</p>
+<pre><code># DISC is the path to your disc image: DISC="/path/to/disc.bin"
+# The scene's lowest formation row that carries monsters.
+./legaia-engine play-window --disc "$DISC" --scene map03 --battle first
+
+# A specific MAN encounter-table row (rikuroa row 17 = the lone Caruban boss).
+./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17</code></pre>
+  <p>The number is a row of the scene's encounter table, the same number that walking in that area would choose. If the row does not exist, the command is refused and the log lists the rows that do. The battle starts through the normal transition, about 40 ticks after the game starts. <code>--battle</code> turns encounters on even with <code>--no-live-loop</code>.</p>
+  <h4 id="scripted-captures">Screenshots from a script</h4>
+<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
+    --seed-party --screenshot /tmp/battle.png --screenshot-tick 200</code></pre>
+  <p>A <code>--screenshot</code> picture leaves out the key hints, setting notices and quit message. <code>--screenshot-chrome</code> keeps them, but they depend on real time, so the picture can differ between runs. The <kbd>F12</kbd> panel does not pause the game during such a run.</p>
+
+  <h3 id="choosing-the-party">Choosing the party</h3>
+  <p><code>--party</code> names the members in battle order (<code>vahn</code>, <code>noa</code>, <code>gala</code>, <code>terra</code>, or roster indices), up to three. A member who is not in the party yet starts with their own level-1 stats. A member from a loaded save keeps their stats.</p>
+<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
+    --seed-party --party vahn,noa,gala</code></pre>
+  <h3 id="cheat-flags">Cheat options</h3>
+  <p>These apply when the scene loads. <a href="playing-and-viewing.html#cheats">Cheats</a> describes what each one does.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Option</th><th>Cheat</th></tr></thead>
+    <tbody>
+      <tr><td><code>--cheat-level N</code></td><td>Level</td></tr>
+      <tr><td><code>--cheat-restore</code></td><td>Restore</td></tr>
+      <tr><td><code>--cheat-max-ap</code></td><td>Max AP (<kbd>F6</kbd>)</td></tr>
+      <tr><td><code>--cheat-seru N</code></td><td>Grant Seru, every spell at level <code>N</code> (1-9)</td></tr>
+      <tr><td><code>--cheat-arts</code></td><td>Learn all arts</td></tr>
+      <tr><td><code>--cheat-max-items</code></td><td>Max items</td></tr>
+      <tr><td><code>--no-live-loop</code></td><td>No encounters (<kbd>F7</kbd>)</td></tr>
+      <tr><td><code>--cheat-noclip</code></td><td>Walk through walls</td></tr>
+      <tr><td><code>--cheat-travel</code></td><td>Unlock all Travel maps</td></tr>
+      <tr><td><code>--cheat-gold N</code></td><td>Gold, up to 9,999,999</td></tr>
+      <tr><td><code>--cheat-coins N</code></td><td>Casino coins, up to 9,999,999</td></tr>
+      <tr><td><code>--cheat-item ITEM[:QTY]</code></td><td>Item. <code>ITEM</code> is an id or a name (<code>healing-leaf:5</code>). Repeatable</td></tr>
+      <tr><td><code>--cheat-file PATH</code></td><td>Codes: GameShark lines or a Mednafen <code>.cht</code> file</td></tr>
+    </tbody>
+  </table>
+  </div>
+<pre><code>./legaia-engine play-window --disc "/path/to/disc.bin" --scene vell \
+    --cheat-level 20 --cheat-gold 50000 --cheat-item "healing leaf:20"</code></pre>
+  <p>Raising a level leaves the current HP and MP as they are. Add <code>--cheat-restore</code> to fill them.</p>
+
+  <h3 id="debug-flags">Debug options</h3>
+  <p>These options set up a state that a save would otherwise have to contain. They are for testing, not for normal play.</p>
+  <h4 id="learn-spell"><code>--learn-spell &lt;ID&gt;</code></h4>
+  <p>Adds a spell at level 1 to the start of the lead character's list. The id is decimal or <code>0x</code> hexadecimal, and the player's Seru magic is <code>0x81..=0x8B</code> (<a href="../formats/spell-table.html">spell table</a>). You can repeat the option. In battle, Magic does not accept a spell that the character has not learned, so a new party needs this before it can cast. Use it with <code>--seed-party</code>:</p>
+<pre><code>./legaia-engine play-window --disc "$DISC" --scene rikuroa --battle 17 \
+    --seed-party --learn-spell 0x85 --learn-spell 0x88</code></pre>
+  <p>The environment variable <code>LEGAIA_LEARN_SPELLS=0x81,0x9e</code> does the same, after any <code>--learn-spell</code>.</p>
+  <h4 id="set-flag"><code>--set-flag &lt;N&gt;</code></h4>
+  <p>Sets a system or story flag before the scene loads. The number has the same formats, and you can repeat the option. The flags are the original's at <code>DAT_80085758</code>, which the script operation <code>0x07</code> writes and <code>FUN_8003CE64</code> reads. During the game, use the <em>Story flag</em> row on the <kbd>F12</kbd> Tools page (Left / Right choose the flag, Square steps by <code>0x40</code>, Cross sets or clears it) or the play page's <em>Flag</em> box.</p>
+  <p>For example, the Muscle Dome's courses are unlocked by the flags <code>0x536</code>, <code>0x537</code> and <code>0x538</code>, and the last one that is set applies. <code>0x538</code> selects <code>0x321</code>, which is course 2 without the Ra-Seru command (<a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a>):</p>
+<pre><code># `M` opens the dome from any field scene; the round is an ordinary battle,
+# and its command ring has the Ra-Seru chip crossed out because flag 0x538
+# seeded the word to 0x321 (Item is crossed out on every unlocked course).
+# Cross skips the announcer cards; the last one opens the ring.
+./legaia-engine play-window --disc "$DISC" --scene town01 --seed-party \
+    --set-flag 0x538 --key-script "60:Ctrl+M" \
+    --pad-script "300:Cross,400:Cross,500:Cross,600:Cross,1000:Cross" \
+    --screenshot /tmp/dome-ban.png --screenshot-tick 1060</code></pre>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../formats/encounter.html">Encounter record</a>
+    <a href="../formats/new-game-table.html">New-game template</a>
+    <a href="../subsystems/battle.html">Battle subsystem</a>
+  </div>
+</section>
+
+<section class="doc-section" id="terminal-packs">
+  <h2>Expansion packs and online rooms</h2>
+  <p>Pass <code>--expansion</code> with the id of a pack or the path to an <code>.lxpack</code> file or pack folder, once for each pack. <code>legaia-engine packs</code> lists the packs it finds: those in the release's <code>packs/</code> folder, which contains <code>packs/sample.lxpack</code> (<a href="../tooling/releases.html#bundled-pack">releases</a>), and in <code>packs/</code> in your saves folder.</p>
+<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
+    --expansion sample                 # New Game and Continue play with it
+legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
+    --expansion sample --map genesis_1f          # straight onto a map</code></pre>
+  <p>With <code>--map</code> you can look around the sample pack before level 30, when its entrance opens. <code>--cheat-travel</code> lists every map under Travel in the Journal.</p>
+  <h3 id="pack-editing">Editing a pack while you play</h3>
+  <p><kbd>End</kbd> reloads the pack. If you are on one of its maps, the map is rebuilt around you. On the play page it reloads the installed copy. On the desktop, <code>--expansion-watch</code> reloads the pack whenever one of its files changes. This example runs from the root of a source checkout, where the sample pack is the folder <code>packs/sample</code>:</p>
+<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
+    --expansion packs/sample --map genesis_1f --expansion-watch</code></pre>
+  <ul class="bullets">
+    <li>If the new version has an error, the game keeps the old one and shows the reason (<em>Reload pack refused: ...</em>). The log has the full message.</li>
+    <li>During a fight, a menu or one of the pack's cutscenes, the reload waits until you are back on the map.</li>
+  </ul>
+  <p id="pack-technical">The play page reads the sample pack from <code>packs/sample.json</code>, which each site build makes from <code>packs/sample/</code>, so it is always the site's current version. The launcher stores the packs that are on as <code>expansion = "..."</code> and <code>expansion_stack</code> in <code>launcher.toml</code>, and shows the manifest's <code>short_name</code>. The <a href="../formats/expansion-pack.html">pack format</a> describes the files.</p>
+  <h3 id="terminal-online">Hosting and joining a room</h3>
+  <p><a href="playing-online.html#online-terminal">Playing online</a> has the commands: <code>--host</code> opens a room in the game window, <code>--join</code> with <code>--room</code> joins one, and <code>legaia-relay</code> hosts rooms without a game window.</p>
+</section>
+
+<section class="doc-section" id="fmv">
+  <h2>Playing the movies</h2>
+  <p>To play one of the game's movies on its own:</p>
+  <div class="cli"><code>./legaia-engine play-str MOV/MV1.STR --disc "/path/to/disc.bin"</code></div>
+  <p>With <code>--disc</code>, the path is the movie's path inside the disc image, and it plays with its sound. Without it, the command plays an extracted <code>.STR</code> file, without sound. To save frames as PNGs, use <code>mdec</code> (<a href="extracting-assets.html">extracting assets</a>).</p>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../subsystems/cutscene.html">Cutscene subsystem</a>
+    <a href="../media.html">Media page</a>
+  </div>
+</section>
+
+<section class="doc-section" id="record-replay">
+  <h2>Recording and replaying</h2>
+  <div class="cli"><code>./legaia-engine record --disc "/path/to/disc.bin" --out session.toml
+./legaia-engine replay --input session.toml</code></div>
+  <p><code>record</code> opens the game like <code>play-window</code> and writes your input to a <code>j-replay-v1</code> TOML file, about once a second and when you close the window. If the session is interrupted, the file is valid up to the last write.</p>
+  <p><code>replay</code> runs the file without a window and needs no disc. The same file always gives the same engine trace, bit for bit.</p>
+  <p><code>legaia-engine --help</code> lists the other subcommands. Its <code>COMMAND GROUPS</code> section separates the ones for players from the development diagnostics.</p>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../tooling/determinism-replay.html">Determinism + replay</a>
+  </div>
+</section>
+
+<section class="doc-section" id="asset-viewer">
+  <h2>Browsing assets with <code>asset-viewer</code></h2>
+  <p><code>asset-viewer</code> shows one texture, mesh or sound bank at a time. It reads the <code>extracted/</code> folder, so run <code>legaia-extract</code> first. It has no <code>--disc</code> option.</p>
+  <h3 id="asset-viewer-views">Views</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Command</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td><code>./asset-viewer</code></td><td>The archive browser on <code>./extracted</code></td></tr>
+      <tr><td><code>./asset-viewer prot extracted/PROT.DAT</code></td><td>The same, named explicitly</td></tr>
+      <tr><td><code>./asset-viewer tim extracted/tim_scan/&lt;entry&gt;/&lt;tim-file&gt;</code></td><td>One texture</td></tr>
+      <tr><td><code>./asset-viewer tmd extracted/tmd_scan</code></td><td>Every 3D mesh in a directory, one at a time</td></tr>
+      <tr><td><code>./asset-viewer vab extracted/PROT/&lt;entry&gt;.BIN --sample 0</code></td><td>One sample from a sound bank, played</td></tr>
+      <tr><td><code>./asset-viewer field town01</code></td><td>The playable field demo</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>field</code>, <code>world</code> and <code>dialog</code> take the scene name directly, without <code>--scene</code>. The <code>tim</code> view also takes <code>extracted/PROT.DAT</code> with <code>--offset</code> and <code>--clut</code>, for the system textures that are outside any entry.</p>
+  <h3 id="asset-viewer-needs">Extra files for some views</h3>
+  <p>The <code>field</code>, <code>world</code> and <code>tmd</code> views also need <code>extracted/tmd_scan/</code> and <code>extracted/tim_scan/</code>, which a default extraction does not write. Without <code>tmd_scan/</code> the field view opens with no characters and shows no error. Make both once (extracting with <code>--all-textures</code> writes the second):</p>
+  <div class="cli"><code>./asset tmd-scan extracted/PROT --out extracted/tmd_scan
+./asset tim-scan extracted/PROT --out extracted/tim_scan</code></div>
+  <p>The <code>field</code> and <code>dialog</code> views need the dialog font in <code>extracted/font/</code>. The extraction writes it, and <code>font-extract --disc</code> makes it again.</p>
+  <h3 id="asset-viewer-keys">Keys in the archive browser</h3>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>N</kbd> / <kbd>P</kbd>, or the arrows</td><td>Next / previous entry</td></tr>
+      <tr><td><kbd>PgDn</kbd> / <kbd>PgUp</kbd></td><td>Jump 10</td></tr>
+      <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last</td></tr>
+      <tr><td>A number, then <kbd>Enter</kbd></td><td>Jump to that PROT index. The window title shows what is typed; <kbd>Esc</kbd> cancels it.</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Quit</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Each entry's format is detected and its first viewable part is shown. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
+  <p>On a graphics driver that builds its shaders slowly, the first <code>field</code>, <code>world</code> or <code>battle-scene</code> demo shows <em>Preparing graphics</em> and a percentage. The viewer shares the game's shader cache, so a machine that has played the game skips most of the wait.</p>
+  <h3 id="asset-viewer-double-click">Starting it with a double-click</h3>
+  <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program. If there is none, it explains how to make one and suggests <code>legaia-explorer</code>. After a double-click this is a dialog, where <em>Choose folder...</em> selects the extracted folder and <em>Legaia Explorer</em> starts Explorer.</p>
+  <p>In <code>cmd.exe</code> on Windows the prompt returns while the viewer is open. Use <code>start /wait asset-viewer ...</code> to wait for it.</p>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../viewer.html">Browser asset viewer</a>
+    <a href="../formats/index.html">Format specs</a>
+  </div>
+</section>
+
+<section class="doc-section" id="scripts">
+  <h2>Reading the game's scripts</h2>
+  <p>Scripts decide who says what, where each door leads and what a chest contains. They are bytecode for the <a href="../subsystems/script-vm.html">field script VM</a>. To print one scene's scripts from your disc:</p>
+  <div class="cli"><code>./legaia-engine man-scripts --scene town01 --disc "/path/to/disc.bin"</code></div>
+  <p>The <code>asset</code> tool works on extracted files. <code>field-op-census</code> counts each operation in every scene, or with <code>--only</code> shows one operation in place. <code>field-disasm file</code> reads one raw script from start to end:</p>
+<pre><code>./asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT     # every opcode, per scene
+./asset field-op-census extracted/PROT --only '4C E2' --context          # one op (here: FMV triggers), in place
+./asset field-disasm file &lt;extracted-script-body&gt;                        # walk one raw script linearly</code></pre>
+  <p>The scripts are LZS-compressed inside the scene's MAN sub-asset, which is why a raw script has to be extracted first.</p>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../subsystems/script-vm.html">Field / event VM</a>
+    <a href="../formats/man-relocation.html">MAN relocation</a>
+  </div>
+</section>
+
+<section class="doc-section" id="browser-build">
+  <h2>Running the browser version locally</h2>
+  <p>From the root of a clone of the repository, build the WebAssembly files, serve the site, and open <code>/play.html</code>. The first build takes about nine minutes and needs <code>wasm-pack</code>:</p>
+  <div class="cli"><code>scripts/ci/build-wasm.sh
+python3 -m http.server -d site</code></div>
+  <p>The output, <code>site/wasm/</code>, is not in the repository. Build it again after you change anything the page uses, which is most of the workspace and not only the <code>crates/web-*</code> crates. The play page's bundle is <code>web-play-bundle</code>, which contains <code>web-play</code> and <code>web-minigames</code>; the tool pages use <code>web-viewer</code>. To check that the bundles match your sources:</p>
+  <div class="cli"><code>python3 scripts/ci/check-wasm-freshness.py</code></div>
+  <p>Run this check before you decide whether a change worked in the browser, because an old bundle still runs the old code. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/shipped-bundle-freshness.md" target="_blank" rel="noopener"><code>tooling/shipped-bundle-freshness.md</code></a> has the background.</p>
+</section>
+
+<section class="doc-section" id="technical">
+  <h2>Technical notes</h2>
+  <ul class="bullets">
+    <li><em>Play</em> runs <code>play-window --disc &lt;bin&gt; --boot-ui</code> in a child process, with <code>--card</code> for a second memory card, <code>--expansion</code> for each pack, and an option such as <code>--psx-render</code>, <code>--retail</code>, <code>--no-entry-pulse</code>, <code>--no-smooth-motion</code> or <code>--smart-monsters</code> for each setting that needs one. The launcher hides when the game's window shows its first frame, or after 20 seconds.</li>
+    <li>File types are recognised by <code>psx_iso::sniff</code>.</li>
+    <li>A chosen scene's party comes from <code>World::seed_picker_party</code>, which reads the starting-party template in the executable, and wears the Ra-Seru the story has reached there (<code>World::fit_picker_ra_seru</code>). The cheats are in <code>legaia_engine_cheats::cheats</code>.</li>
+    <li>A panic on any of the game's threads, such as the audio mixer or the controller reader, ends the process, so that the launcher can report it.</li>
+    <li>Settings files are written to a temporary file that then replaces the old one, so a crash during a write does not damage them.</li>
+    <li>The port's own keys are read before the controller keys. That is why they cannot be assigned to a button.</li>
+    <li>Sound effects use the cue ids of the original, at the point where the original writes them to its sound ring, from the executable's descriptor table and the resident program bank.</li>
+  </ul>
+</section>
