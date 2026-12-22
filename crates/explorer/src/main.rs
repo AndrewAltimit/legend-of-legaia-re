@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use legaia_app_theme::placement;
+use legaia_app_theme::{crash_report, placement};
 use legaia_explorer::Explorer;
 use legaia_explorer::app::{App, Automation};
 use legaia_explorer::settings::{MIN_WINDOW, Settings};
@@ -56,6 +56,14 @@ fn main() -> eframe::Result {
             .set_description(&why)
             .show();
         std::process::exit(1);
+    }
+    let own_dir = Settings::default_path().and_then(|p| p.parent().map(PathBuf::from));
+    if let Some(dir) = &own_dir {
+        crash_report::install(
+            legaia_explorer::CRASH_PROGRAM,
+            legaia_release_version::VERSION,
+            dir,
+        );
     }
     // What an earlier update set aside, no longer in use.
     if let Ok(exe) = std::env::current_exe() {
@@ -166,10 +174,18 @@ fn main() -> eframe::Result {
                 .is_none()
                 .then(|| legaia_explorer::gamepad::spawn(cc.egui_ctx.clone()))
                 .flatten();
+            if let Some(gl) = &cc.gl {
+                use eframe::glow::{self, HasContext};
+                // SAFETY: the context eframe has just made current.
+                let [name, driver] =
+                    unsafe { [glow::RENDERER, glow::VERSION].map(|p| gl.get_parameter_string(p)) };
+                crash_report::set_gpu(&format!("{name} (OpenGL {driver})"));
+            }
             let zoom = first_zoom.lock().ok().and_then(|z| *z);
             Ok(Box::new(
                 App::new(explorer, initial, auto)
                     .with_gamepad(pad)
+                    .with_last_crash(own_dir.as_deref())
                     .with_first_start_zoom(zoom),
             ))
         }),

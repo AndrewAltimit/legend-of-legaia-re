@@ -6,6 +6,7 @@ mod place_ui;
 mod script_ui;
 mod viewport;
 
+use legaia_app_theme::crash_report;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -545,6 +546,14 @@ enum DiscOffer {
     /// A dump named for the game, found on a first run
     /// ([`crate::launch::found_disc_offer`]).
     Found,
+}
+
+/// `report` with a crash file's text under it, when there is one.
+fn with_crash(report: String, text: Option<String>) -> String {
+    match text {
+        Some(t) => legaia_app_theme::game_exit::with_crash_file(report, &t),
+        None => report,
+    }
 }
 
 impl App {
@@ -2102,6 +2111,10 @@ impl App {
             } else {
                 crate::launch::play_args(&bin)
             };
+            // An earlier game's, so it is not taken for this one's.
+            if let Some(d) = crate::launch::engine_data_dir() {
+                let _ = crash_report::take("legaia-engine", &d);
+            }
             match crate::launch::Game::start_with(
                 &engine,
                 args,
@@ -2128,6 +2141,23 @@ impl App {
                 Err(e) => self.explorer.error = Some(format!("Could not start the game: {e:#}")),
             }
         }
+    }
+
+    /// Say what the crash report of Explorer's own last run says, once.
+    pub fn with_last_crash(mut self, dir: Option<&Path>) -> Self {
+        let Some(file) = dir.and_then(|d| crash_report::take(crate::CRASH_PROGRAM, d)) else {
+            return self;
+        };
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let msg = format!(
+            "Explorer met an error last time: {}\nCrash report: {}",
+            crash_report::what(&text).unwrap_or("no message"),
+            file.display()
+        );
+        self.error_report = Some((msg.clone(), with_crash(String::new(), Some(text))));
+        self.error_log = Some(file);
+        self.explorer.error = Some(msg);
+        self
     }
 
     /// Notice when a started game ends; a failed exit is reported with the
@@ -2170,16 +2200,25 @@ impl App {
                 if let Some(log) = &log {
                     msg.push_str(&format!("\nFull log: {}", log.display()));
                 }
+                let crash = crate::launch::engine_data_dir()
+                    .and_then(|d| crash_report::take("legaia-engine", &d));
+                if let Some(crash) = &crash {
+                    msg.push_str(&format!("\nCrash report: {}", crash.display()));
+                }
+                let crash_text = crash.and_then(|c| std::fs::read_to_string(c).ok());
                 self.error_log = log.clone();
                 self.error_report = Some((
                     msg.clone(),
-                    game_exit::report_text(
-                        "legaia-explorer",
-                        legaia_release_version::VERSION,
-                        &headline,
-                        why.as_deref(),
-                        log_text.as_deref(),
-                        game_exit::home_folder().as_deref(),
+                    with_crash(
+                        game_exit::report_text(
+                            "legaia-explorer",
+                            legaia_release_version::VERSION,
+                            &headline,
+                            why.as_deref(),
+                            log_text.as_deref(),
+                            game_exit::home_folder().as_deref(),
+                        ),
+                        crash_text,
                     ),
                 ));
                 self.explorer.error = Some(msg);

@@ -34,6 +34,7 @@ use commands::{
     cmd_mesh_catalog, cmd_play, cmd_replay, cmd_replay_compact, cmd_save, cmd_save_select,
     cmd_scenarios, cmd_seru_capture, cmd_target_pick, cmd_title,
 };
+use legaia_app_theme::crash_report;
 use std::path::{Path, PathBuf};
 
 /// The subcommands behind the `oracles` feature, named so a build without it
@@ -140,6 +141,18 @@ pub fn main() -> Result<()> {
         )
     {
         no_input_method();
+    }
+    // The windowed runs leave a file when they crash.
+    if matches!(
+        cli.cmd,
+        None | Some(Cmd::Launch { .. } | Cmd::PlayWindow { .. } | Cmd::Play { .. })
+    ) && let Some(dir) = crate::launcher::data_dir()
+    {
+        crash_report::install(
+            crate::launcher::CRASH_PROGRAM,
+            legaia_release_version::VERSION,
+            &dir,
+        );
     }
     // No subcommand (a double-click): the first-run launcher picks the disc,
     // then boots `play-window` on it - in this process when no picker window

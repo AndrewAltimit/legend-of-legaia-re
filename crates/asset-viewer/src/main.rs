@@ -482,6 +482,16 @@ fn main() -> std::process::ExitCode {
     if let Some((rgba, w, h)) = window_icon_rgba() {
         legaia_engine_render::window::set_app_icon(rgba, w, h);
     }
+    // In the game's data folder, where a player already finds its reports.
+    if let Some(dir) = legaia_app_theme::portable::dir("legaia-engine")
+        .or_else(|| dirs::data_dir().map(|d| d.join("legaia-engine")))
+    {
+        legaia_app_theme::crash_report::install(
+            "asset-viewer",
+            legaia_release_version::VERSION,
+            &dir,
+        );
+    }
     // The game's own cache: a scene the game has drawn opens without a build.
     if let Some(dir) = legaia_app_theme::portable::pipeline_cache_dir(dirs::cache_dir()) {
         legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);

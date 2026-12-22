@@ -1672,11 +1672,19 @@ it asks for the disc.
   before it stopped.* Press *Play* to continue there, or `Delete` on *Play* to
   forget the copy. The copy is removed when you quit normally.
 - The full log is `legaia-engine-game.log` in the saves folder. The launcher
-  shows the reason from the log, if there is one. A crash in a graphics driver
-  leaves none.
+  shows the reason from the log, if there is one.
+- A crash also leaves `legaia-engine-last-crash.txt` there. It says what went
+  wrong and where in the program, the thread, the version, and your graphics
+  card and driver. On Windows this includes crashes inside a graphics driver.
+  On Linux and macOS a crash in a driver leaves no such file, and neither does
+  a crash that Windows itself ends at once. The launcher then shows only how
+  the game ended.
 - For a bug report, press `Ctrl`+`C` or click the help box. This copies how
-  the game ended, the reason and the end of the log, without the path of your
-  home folder. During a game, use *Copy report* on the `F12` Tools page.
+  the game ended, the reason, the crash file and the end of the log, without
+  the path of your home folder. `Ctrl`+`L` opens the crash file, or the log if
+  there is none. During a game, use *Copy report* on the `F12` Tools page.
+- If the launcher itself crashed, or a game started without it, the launcher
+  shows this the next time it opens.
 
 ### The launcher does not open
 
@@ -1802,6 +1810,10 @@ Each entry's format is detected and its first viewable part is shown. Entry
 names come from the `CDNAME.TXT` beside `PROT.DAT`, or from `--cdname`. `tmd`
 and `stage` use the same keys when you give them a folder, and a typed number
 is the position shown in the title.
+
+On a graphics driver that builds its shaders slowly, the first `field`, `world`
+or `battle-scene` demo shows *Preparing graphics* and a percentage. The viewer shares the game's shader
+cache, so a machine that has played the game skips most of the wait.
 
 ### Starting it with a double-click
 

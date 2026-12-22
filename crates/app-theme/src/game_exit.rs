@@ -141,6 +141,12 @@ pub fn failure_detail(log: &str) -> Option<String> {
     Some(clip(&found, DETAIL_MAX))
 }
 
+/// What stopped the game, from the file its crash left
+/// ([`crate::crash_report`]), at the same length.
+pub fn crash_detail(crash: &str) -> Option<String> {
+    crate::crash_report::what(crash).map(|w| clip(&capitalise_first(w), DETAIL_MAX))
+}
+
 /// The most of a failure reason [`failure_detail`] returns (the launcher's
 /// help box holds about four lines of it).
 pub const DETAIL_MAX: usize = 72;
@@ -174,6 +180,8 @@ fn shorten_paths(s: &str) -> String {
 
 /// How many of the log's last lines a report carries.
 pub const REPORT_LOG_LINES: usize = 40;
+/// How many of the crash file's first lines a report carries.
+const REPORT_CRASH_LINES: usize = 80;
 /// A longer log line is cut to this many characters.
 const REPORT_LINE_MAX: usize = 300;
 
@@ -211,6 +219,16 @@ pub fn report_text(
         }
     }
     out
+}
+
+/// `report` with the file the crash left ([`crate::crash_report`]) under it.
+pub fn with_crash_file(mut report: String, crash: &str) -> String {
+    report.push_str("--- crash report ---\n");
+    for line in crash.lines().take(REPORT_CRASH_LINES) {
+        report.extend(line.chars().take(REPORT_LINE_MAX));
+        report.push('\n');
+    }
+    report
 }
 
 /// The account's home folder, as [`report_text`] takes it.

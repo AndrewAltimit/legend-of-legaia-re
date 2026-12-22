@@ -92,6 +92,20 @@ the home folder cut out. The play page's *Copy report* button is its twin
 (`site/js/play-report.js`). The module needs `std` (an exit status, owned
 strings); the palette does not.
 
+`crash_report` writes the file a crash leaves. A program calls `install` early
+in `main` with its name, version and data folder, and the renderer names the
+graphics adapter with `set_gpu`. A panic on any thread then writes
+`<program>-crash.txt`: the message, the source line, the thread, the version,
+the driver and a backtrace. On Windows a filter set with
+`SetUnhandledExceptionFilter` writes the same file for a native fault, with the
+exception, the module and offset it happened at, and the return addresses that
+led there. A fail-fast (`abort`, the system's heap-corruption check) passes no
+filter and leaves no file. `take` renames the file to
+`<program>-last-crash.txt`, so each crash is shown once: the launcher in its
+help box, Explorer in its error banner. The game and its launcher file theirs
+as `legaia-engine` and the asset viewer as `asset-viewer`, all in the game's
+data folder; Explorer's is beside its settings.
+
 ## Tests
 
 - Text contrast on every surface it is drawn over, by the WCAG ratio:

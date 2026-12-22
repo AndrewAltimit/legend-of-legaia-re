@@ -328,6 +328,7 @@
     <dt><code>legaia-options.toml</code></dt><dd>Options.</dd>
     <dt><code>legaia-input.toml</code></dt><dd>Keys and buttons.</dd>
     <dt><code>legaia-engine-game.log</code></dt><dd>The log of the last game started from the launcher.</dd>
+    <dt><code>legaia-engine-last-crash.txt</code></dt><dd>What the last crash was and where it happened. Only there after a crash.</dd>
   </dl>
   <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
   <p>If you run <code>play-window</code> from a terminal, it keeps the first three in the current directory. Run it from the same directory each time, or pass <code>--save-dir</code>.</p>
@@ -494,6 +495,7 @@
     <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept.</li>
     <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
     <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text for a bug report, and <em>Show log</em> appears when the game stopped with an error.</li>
+    <li>If Explorer itself crashed, the banner says so at the next start. <em>Copy report</em> then copies the crash file, <code>legaia-explorer-last-crash.txt</code>, which is beside the settings file.</li>
     <li><em>About</em> (<kbd>F1</kbd>) shows the version, the keyboard shortcuts and where the third-party licenses are.</li>
   </ul>
   <p>Explorer remembers its window, the last view and selection, the width of each list, the recent discs and its folders. They are in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS), or in the program's folder in <a href="#portable-mode">portable mode</a>.</p>

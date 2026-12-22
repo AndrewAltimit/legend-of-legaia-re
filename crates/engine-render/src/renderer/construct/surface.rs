@@ -110,8 +110,13 @@ pub(crate) fn configure_surface(
     let info = adapter.get_info();
     let adapter_line = format!(
         "{} ({:?}, {:?} backend, driver {})",
-        info.name, info.device_type, info.backend, info.driver
+        info.name,
+        info.device_type,
+        info.backend,
+        // The version is in `driver_info`, where the backend gives one.
+        format!("{} {}", info.driver, info.driver_info).trim()
     );
+    legaia_app_theme::crash_report::set_gpu(&adapter_line);
     log::info!("wgpu adapter: {adapter_line}");
 
     let caps = surface.get_capabilities(adapter);

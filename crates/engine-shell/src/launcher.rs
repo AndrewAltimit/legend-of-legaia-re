@@ -2011,6 +2011,9 @@ const MASTER_VOLUME_STEP: u8 = 5;
 pub const OPTIONS_FILE: &str = "legaia-options.toml";
 /// The game's key-binding file, beside [`OPTIONS_FILE`].
 pub const INPUT_FILE: &str = "legaia-input.toml";
+/// The name a crash of the game or its launcher is filed under
+/// ([`legaia_app_theme::crash_report`]), in [`data_dir`].
+pub const CRASH_PROGRAM: &str = "legaia-engine";
 /// The log a launcher-started game writes, in [`data_dir`].
 pub const GAME_LOG: &str = "legaia-engine-game.log";
 /// Where a phone's interrupted game is kept, beside the options: the system
@@ -3913,8 +3916,9 @@ mod tests {
             found,
             // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
             // card_finder_places and explorer_settings_path; Explorer's two
-            // engine folders and its settings file.
-            ["launch.rs 2", "launcher.rs 6", "settings.rs 1"],
+            // engine folders and its settings file; the asset viewer's crash
+            // report and pipeline cache (main.rs).
+            ["launch.rs 2", "launcher.rs 6", "main.rs 2", "settings.rs 1"],
             "ask portable::dir first, then add the place here"
         );
     }

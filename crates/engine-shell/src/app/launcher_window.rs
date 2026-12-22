@@ -126,8 +126,9 @@ const DIRECT_ENV: &str = "LEGAIA_LAUNCHER_DIRECT";
 const TITLE: &str = "Legend of Legaia";
 /// The help box's first line over a refused disc while the one in use stays.
 const KEPT_DISC_HEADLINE: &str = "Disc not changed:";
-/// The help box's last line after a failed game: both ways to the report.
-const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
+/// The help box's last line after a failed game: the report on the clipboard
+/// (a click on the box does it too), or the file itself.
+const COPY_REPORT_HINT: &str = "Ctrl+C: copy  Ctrl+L: open";
 /// The header's key reminder ([`header_right`]): the keys that work the
 /// screen.
 const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
@@ -311,6 +312,7 @@ pub(crate) fn run_after(
         }
         return Ok(app.mobile.launch.take());
     }
+    app.adopt_last_crash();
     let event_loop = match picker_event_loop() {
         Ok(l) => l,
         Err(e) => no_window(&format!("{e:#}")),
@@ -905,6 +907,8 @@ struct LauncherApp {
     hover_saved: Option<Option<Vec<Message>>>,
     /// The last failed game's report, for Ctrl+C.
     failure_report: Option<String>,
+    /// The file it is about, for Ctrl+L: what a crash left, else the log.
+    failure_file: Option<PathBuf>,
     clipboard: crate::desktop::Clipboard,
     /// Path typed into the window (fallback when no file dialog is available).
     typed: String,
@@ -1029,6 +1033,7 @@ impl LauncherApp {
             typed_tried: false,
             hover_saved: None,
             failure_report: None,
+            failure_file: None,
             clipboard: Default::default(),
             typed: String::new(),
             opened: None,
@@ -1526,6 +1531,41 @@ impl LauncherApp {
         }]);
     }
 
+    /// Ctrl+L after a failed game: open the file that says why.
+    fn open_failure_file(&mut self) {
+        let Some(file) = &self.failure_file else {
+            return;
+        };
+        if let Err(e) = open_folder(file) {
+            self.status = Some(vec![(format!("Could not open the report: {e}"), WARN)]);
+        }
+    }
+
+    /// A crash nobody was told about: the launcher's own, or that of a game
+    /// started without it.
+    fn adopt_last_crash(&mut self) {
+        let Some((file, text)) = take_crash_file() else {
+            return;
+        };
+        let mut msg: Vec<Message> =
+            vec![("The game stopped with an error last time.".into(), WARN)];
+        if let Some(name) = file.file_name() {
+            msg.push((
+                format!("{} in the saves folder.", name.to_string_lossy()),
+                FAINT,
+            ));
+        }
+        if let Some(why) = legaia_app_theme::game_exit::crash_detail(&text) {
+            msg.push((why, DIM));
+        }
+        self.failure_report = Some(legaia_app_theme::game_exit::with_crash_file(
+            String::new(),
+            &text,
+        ));
+        self.failure_file = Some(file);
+        self.status = Some(msg);
+    }
+
     fn browse(&mut self) {
         if let Some(p) = crate::platform::get() {
             p.pick_file(Pick::Disc);
@@ -1753,12 +1793,15 @@ impl LauncherApp {
             self.play_in_process(&info, online, resume, evl);
             return;
         }
+        // An earlier game's, so it is not taken for this one's.
+        let _ = take_crash_file();
         match spawn_game(&info, &self.settings, online, resume) {
             Ok(g) => {
                 log::info!("launcher: game started on {}", info.bin.display());
                 self.game = Some(g);
                 self.status = None;
                 self.failure_report = None;
+                self.failure_file = None;
                 // The window stays, saying the game is starting, until the
                 // game's own window shows a frame (`poll_game`): a slow
                 // first start no longer leaves the screen empty.
@@ -2585,13 +2628,31 @@ impl LauncherApp {
                     .log
                     .as_deref()
                     .and_then(|l| std::fs::read_to_string(l).ok());
-                let msg = failure_message(
+                let crash = take_crash_file();
+                let file = crash.as_ref().map(|(f, _)| f.clone()).or(game.log);
+                let mut msg = failure_message(
                     &status,
-                    game.log.as_deref(),
+                    file.as_deref(),
                     log_text.as_deref(),
                     disc_problem.as_ref(),
                 );
-                self.failure_report = Some(failure_report(&status, log_text.as_deref()));
+                // A native crash gives its log no reason; its own file has it.
+                if let Some((_, text)) = &crash
+                    && disc_problem.is_none()
+                    && log_text
+                        .as_deref()
+                        .and_then(legaia_app_theme::game_exit::failure_detail)
+                        .is_none()
+                    && let Some(why) = legaia_app_theme::game_exit::crash_detail(text)
+                {
+                    msg.push((why, DIM));
+                }
+                let report = failure_report(&status, log_text.as_deref());
+                self.failure_report = Some(match &crash {
+                    Some((_, text)) => legaia_app_theme::game_exit::with_crash_file(report, text),
+                    None => report,
+                });
+                self.failure_file = file;
                 self.read_back_settings();
                 if let Some(p) = disc_problem {
                     log::info!("launcher: after the failed start, {p}");
@@ -4630,11 +4691,11 @@ impl LauncherApp {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| line.clone());
-            c.text(tx, card.y + 20, &c.ellipsize_middle(&name, inner), INK);
+            c.text(tx, card.y + 18, &c.ellipsize_middle(&name, inner), INK);
             if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                 let folder = short_folder(dir);
                 let shown = format!("in {}", c.ellipsize_left(&folder, inner - c.width("in ")));
-                c.text(tx, card.y + 32, &shown, FAINT);
+                c.text(tx, card.y + 30, &shown, FAINT);
             }
             return;
         }
@@ -4644,7 +4705,7 @@ impl LauncherApp {
             c.wrap(&line, inner)
         };
         for (i, l) in lines.iter().take(2).enumerate() {
-            c.text(tx, card.y + 20 + i as i32 * 12, l, ink);
+            c.text(tx, card.y + 18 + i as i32 * 12, l, ink);
         }
     }
 
@@ -4759,6 +4820,27 @@ impl LauncherApp {
         let mapping = self.rebind.mapping();
         let waiting = self.awaiting_key();
         let mut y = panel.y + LIST_INSET;
+        // One column of keys and one of controller buttons, as wide as the
+        // widest button name in the labels of the controller pressed last.
+        let right = panel.x + panel.w - 10;
+        let pad_w = self
+            .rebind
+            .rows()
+            .iter()
+            .take(usize::from(BIND_ROWS))
+            .map(|r| c.width(pad_label(&r.pad)))
+            .chain([c.width(PAD_HEADING)])
+            .max()
+            .unwrap_or(0);
+        let keys_right = right - pad_w - 14;
+        c.rect(
+            Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH - 1),
+            BAND,
+        );
+        c.text(panel.x + 10, y - 1, "Button", GOLD);
+        c.text(keys_right - c.width("Keyboard"), y - 1, "Keyboard", GOLD);
+        c.text(right - c.width(PAD_HEADING), y - 1, PAD_HEADING, GOLD);
+        y += ROW_PITCH;
         for (i, row) in self
             .rebind
             .rows()
@@ -4777,28 +4859,19 @@ impl LauncherApp {
             // Key names take the key ink the play window's F12 panel and
             // Explorer's shortcut list use (`chrome::KEY`); gold is for
             // headings and values here.
-            let (shown, ink) = if waiting == Some(i as u8) {
-                ("Press a key or button...".to_string(), GOLD)
+            if waiting == Some(i as u8) {
+                let shown = "Press a key or button...";
+                c.text(right - c.width(shown), y, shown, GOLD);
             } else {
-                // The keys, then the controller button (in the labels of the
-                // controller pressed last).
-                let pad = if row.pad.is_empty() {
-                    "no button"
-                } else {
-                    row.pad.as_str()
+                let (keys, ink) = match keys_for_button(mapping, row.button.name()) {
+                    k if k.is_empty() => ("No key".to_string(), WARN),
+                    k => (k, KEY),
                 };
-                match keys_for_button(mapping, row.button.name()) {
-                    k if k.is_empty() => (format!("No key  |  {pad}"), WARN),
-                    k => (format!("{k}  |  {pad}"), KEY),
-                }
-            };
-            let shown = if focused && waiting.is_none() {
-                format!("< {shown} >")
-            } else {
-                shown
-            };
-            let w = c.width(&shown);
-            c.text(panel.x + panel.w - 10 - w, y, &shown, ink);
+                c.text(keys_right - c.width(&keys), y, &keys, ink);
+                let pad = pad_label(&row.pad);
+                let ink = if row.pad.is_empty() { FAINT } else { KEY };
+                c.text(right - c.width(pad), y, pad, ink);
+            }
             y += ROW_PITCH;
         }
         let r = Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH);
@@ -4822,15 +4895,11 @@ impl LauncherApp {
             c.text(panel.x + 10, y, "Test controllers, device report", INK);
             return;
         }
-        let notes = controls_note_lines(c, panel);
-        for (i, l) in notes.iter().enumerate() {
-            c.text(panel.x + 10, y + 4 + i as i32 * 12, l, DIM);
-        }
-        // Which controller the right-hand column is for, so a pad that is
+        // Which controller the last column is for, so a pad that is
         // not seen says so here rather than by silence in the game.
         let (line, ink) = controller_line(&self.controllers);
         let line = c.ellipsize_right(&line, panel.w - 20);
-        c.text(panel.x + 10, y + 4 + notes.len() as i32 * 12, &line, ink);
+        c.text(panel.x + 10, y + 4, &line, ink);
     }
 
     fn recent_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
@@ -5565,6 +5634,12 @@ impl ApplicationHandler for LauncherApp {
                     {
                         self.copy_failure_report();
                     }
+                    Key::Character(c)
+                        if (self.modifiers.control_key() || self.modifiers.super_key())
+                            && c.eq_ignore_ascii_case("l") =>
+                    {
+                        self.open_failure_file();
+                    }
                     // On the key table a stray letter is a player looking for
                     // a rebind, not the start of a disc path.
                     _ if matches!(self.focus, Item::Bind(_) | Item::BindReset) => {}
@@ -6081,7 +6156,15 @@ fn failure_report(status: &std::process::ExitStatus, log_text: Option<&str>) -> 
     )
 }
 
-/// Open `dir` in the platform's file manager.
+/// What the last crash left in the data directory, and where, once.
+fn take_crash_file() -> Option<(PathBuf, String)> {
+    let dir = launcher::data_dir()?;
+    let file = legaia_app_theme::crash_report::take(launcher::CRASH_PROGRAM, &dir)?;
+    let text = std::fs::read_to_string(&file).ok()?;
+    Some((file, text))
+}
+
+/// Open `dir` in the platform's file manager, or a file in its own program.
 fn open_folder(dir: &Path) -> std::io::Result<()> {
     let opener = if cfg!(windows) {
         "explorer"
@@ -6750,12 +6833,17 @@ fn panel_rect(st: &Stage) -> Rect {
 /// ends on L3 and R3, which no default binds and the game never reads.
 const BIND_ROWS: u8 = 14;
 
-/// The controls panel's lines: the rows, and the reset row under them.
+/// The controls panel's lines: the headings, the rows, and the reset row.
 #[cfg(test)]
-const CONTROLS_ROWS: i32 = BIND_ROWS as i32 + 1;
+const CONTROLS_ROWS: i32 = BIND_ROWS as i32 + 2;
 
-/// The note under the controls table, wrapped to the panel.
-const CONTROLS_NOTES: [&str; 1] = ["Each row: keys | controller button."];
+/// The last column's heading.
+const PAD_HEADING: &str = "Controller";
+
+/// A controller button's name in its column.
+fn pad_label(pad: &str) -> &str {
+    if pad.is_empty() { "none" } else { pad }
+}
 
 /// Why a pressed key was refused, and which ones work: the names
 /// `keycode_to_name` knows. The rest are the game window's own shortcuts.
@@ -6844,22 +6932,11 @@ fn controller_line(names: &[String]) -> (String, Role) {
     }
 }
 
-fn controls_note_lines(c: &Canvas, panel: Rect) -> Vec<String> {
-    CONTROLS_NOTES
-        .iter()
-        .flat_map(|n| c.wrap(n, panel.w - 20))
-        .collect()
-}
-
-/// The stage row just past the controls notes' last line (the fit test's
+/// The stage row just past the controls panel's last line (the fit test's
 /// measure of [`LauncherApp::controls_panel`]).
 #[cfg(test)]
-fn controls_notes_bottom(c: &Canvas, panel: Rect) -> i32 {
-    panel.y
-        + LIST_INSET
-        + CONTROLS_ROWS * ROW_PITCH
-        + 4
-        + (controls_note_lines(c, panel).len() as i32 + 1) * 12
+fn controls_bottom(panel: Rect) -> i32 {
+    panel.y + LIST_INSET + CONTROLS_ROWS * ROW_PITCH + 4 + 12
 }
 
 /// Where the header's right side puts its two lines: the version, and
@@ -8542,17 +8619,14 @@ mod tests {
     }
 
     #[test]
-    fn controls_notes_fit_the_panel() {
+    fn the_controls_page_fits_the_panel() {
         let panel = panel_rect(&BASE_STAGE);
-        for (font, condense, name) in fonts() {
-            let c = canvas_for(&font, condense);
-            let bottom = controls_notes_bottom(&c, panel);
-            assert!(
-                bottom <= panel.y + panel.h - 2,
-                "{name}: the controls notes end at {bottom}, past the panel's {}",
-                panel.y + panel.h
-            );
-        }
+        let bottom = controls_bottom(panel);
+        assert!(
+            bottom <= panel.y + panel.h - 2,
+            "the controls page ends at {bottom}, past the panel's {}",
+            panel.y + panel.h
+        );
     }
 
     /// The no-controller line is drawn ellipsized, so a line wider than the

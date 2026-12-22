@@ -40,6 +40,10 @@ pub use analyze::Analysis;
 pub use library::{Library, Source};
 pub use settings::Settings;
 
+/// The name a crash of Explorer is filed under
+/// ([`legaia_app_theme::crash_report`]), beside its settings.
+pub const CRASH_PROGRAM: &str = "legaia-explorer";
+
 /// One CDNAME block in the browser tree: the entries that inherit its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Block {
