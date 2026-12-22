@@ -146,3 +146,68 @@ fn the_intro_banner_lays_the_names_out_as_retail_does() {
         "{runs} {collided} {clamped}"
     );
 }
+
+/// The formation line under the names (`0x801DA234..0x801DA2D0`): which of the
+/// three sentences the byte `ctx[+0x290]` and the second seat pick, and the
+/// leader's index written into the name token, against
+/// [`FormationBanner`](legaia_engine_battle_menus::battle_open::FormationBanner).
+#[test]
+fn the_formation_line_names_the_leader_or_the_team_as_retail_does() {
+    use legaia_engine_battle_menus::battle_open::FormationBanner;
+    use legaia_engine_battle_vm::battle_formulas::FormationAdvantage;
+    use legaia_ui_formats::battle_ui_strings::{
+        OVL_AMBUSHED, OVL_SOLO_SURPRISED, OVL_TEAM_SURPRISED,
+    };
+    const SEATS: u32 = 0x8007_BD10;
+    const LINE: u32 = 0x8007_726C;
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let image = disc.read_entry(898).expect("PROT 0898");
+    cpu.hook(0x8005_6788, |r, m| {
+        for i in 0..r.r[A2] {
+            m.wr8(r.r[A0] + i, r.r[A1] as u8);
+        }
+    });
+    let drawn: Rc<RefCell<Vec<u32>>> = Rc::default();
+    let sink = drawn.clone();
+    cpu.hook(0x8003_541C, move |r, _| sink.borrow_mut().push(r.r[A2]));
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.mem.wr32(PAD, 0);
+    for (byte, advantage) in [
+        (0, FormationAdvantage::None),
+        (1, FormationAdvantage::BackAttack),
+        (2, FormationAdvantage::Preemptive),
+    ] {
+        for leader in 1..=4u8 {
+            for second in (0..=4u8).filter(|&s| s != leader) {
+                cpu.mem.load(OVERLAY_BASE, &image);
+                for b in 0..0x300 {
+                    cpu.mem.wr8(CTX + b, 0);
+                }
+                cpu.mem.wr8(CTX + 0x290, byte);
+                cpu.mem.load(FORMATION, &[0; 4]);
+                cpu.mem.load(SEATS, &[leader, second, 0]);
+                cpu.mem.wr32(LINE, 0);
+                drawn.borrow_mut().clear();
+                assert_eq!(cpu.call(BANNER, &[]), Stop::Returned);
+                let want = match FormationBanner::for_formation(advantage, second) {
+                    None => 0,
+                    Some(FormationBanner::Ambushed) => OVL_AMBUSHED,
+                    Some(FormationBanner::TeamSurprisedEnemy) => OVL_TEAM_SURPRISED,
+                    Some(FormationBanner::SoloSurprisedEnemy) => OVL_SOLO_SURPRISED,
+                };
+                let ctx = format!("byte {byte} leader {leader} second {second}");
+                assert_eq!(cpu.mem.rd32(LINE), want, "{ctx}");
+                assert_eq!(drawn.borrow().contains(&want), want != 0, "{ctx}");
+                if byte == 2 {
+                    let token = (want..want + 0x20)
+                        .find(|&a| cpu.mem.rd8(a) == 0xC1)
+                        .expect("a name token");
+                    assert_eq!(cpu.mem.rd8(token + 1), leader - 1, "{ctx}");
+                }
+            }
+        }
+    }
+}

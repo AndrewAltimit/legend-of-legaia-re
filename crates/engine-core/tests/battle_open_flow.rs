@@ -210,6 +210,22 @@ fn a_preemptive_strike_announces_itself_and_costs_the_monsters_the_round() {
     assert!((0..3).any(|slot| world.actors[slot].battle.init_key != 0));
 }
 
+/// Noa beside Terra is named alone; beside Vahn the line names the team.
+#[test]
+fn a_leader_beside_terra_surprises_the_enemy_alone() {
+    let line = |party: [u8; 2]| {
+        let mut world = World::default();
+        world.party.active_party = party.to_vec();
+        world.enter_battle(2, 2);
+        world.set_battle_formation(FormationAdvantage::Preemptive);
+        world.raise_battle_open_banner();
+        format!("{:?}", world.battle.battle_tutorial_box())
+    };
+    assert!(line([1, 0]).contains("'s team struck first!"));
+    let beside_terra = line([1, 3]);
+    assert!(beside_terra.contains(" struck first!") && !beside_terra.contains("team"));
+}
+
 /// An ordinary formation raises nothing - retail's own skip, and the check
 /// that keeps the two tests above non-vacuous.
 #[test]

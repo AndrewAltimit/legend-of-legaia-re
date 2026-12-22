@@ -643,9 +643,11 @@ impl World {
         use legaia_engine_battle_menus::battle_open::{
             BANNER_BOX_STYLE, BANNER_FRAMES, FormationBanner,
         };
-        let Some(banner) =
-            FormationBanner::for_formation(self.battle_formation(), self.party.party_count)
-        else {
+        let second = match self.party.party_count {
+            0 | 1 => 0,
+            _ => self.party_roster_slot(1) as u8 + 1,
+        };
+        let Some(banner) = FormationBanner::for_formation(self.battle_formation(), second) else {
             return;
         };
         // Retail substitutes the *leader's* name, not the acting member's:
