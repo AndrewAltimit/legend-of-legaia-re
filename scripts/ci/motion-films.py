@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Pictures of the walking and minigame films: retail's displayed frames against the port's, pass by pass.
+
+`walk-film.py` and `minigame-film.py` compare the words of a film. This compares what the two draw, at the
+native 320x240 in PSX mode, over every pass of a film named in `film-sets/motion.txt`.
+
+Retail: the films' own recorders under LEGAIA_FILM_FRAMES=1 (`lib/probe/film_frames.lua`), which note the
+pass each displayed frame was drawn by. Recordings live in `captures/film-retail/motion/<name>/`.
+Engine: `legaia-engine play-window` under LEGAIA_DIAG_FILM_WINDOW, the headless film's session drawn by the
+play window (`crates/parity/src/retail_compare/film_window.rs`), on retail's recorded frame steps.
+A pass is paired with the one the other side opened on the same vsync; nothing is searched for.
+
+    python3 scripts/ci/motion-films.py --record              # film retail's side of the films with no recording
+    python3 scripts/ci/motion-films.py --propose out.json    # score every film and write the scores
+    python3 scripts/ci/motion-films.py --check               # ... and fail on one below the baseline
+    python3 scripts/ci/motion-films.py --only NAME --worst 3 # one film, its three worst passes as pictures
+    python3 scripts/ci/motion-films.py --selftest
+
+See docs/tooling/walk-film.md, "Picture films".
+"""
+
+import argparse
+import csv
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import lane_guards
+
+REPO = Path(__file__).resolve().parents[2]
+SET = REPO / "scripts/ci/film-sets/motion.txt"
+RETAIL = REPO / "captures/film-retail/motion"
+BASELINE = REPO / "scripts/ci/motion-films-baseline.json"
+# The compared rows: retail's draw area, as the still images' (`retail_compare_image.rs`).
+ROWS = 224
+# Retail draws a pass when its wait is over, as the next one opens: pass `n` opened on the vsync pass `n - 1`
+# was drawn on. A recorder's row is written at the end of its vsync, so a draw on vsync `v + 1` is noted
+# under `v`, and the engine runs that vsync as film tick `v + 1`.
+LEAD = 1
+# A film's score may fall this far before the gate fails.
+MARGIN = 0.002
+
+
+def pad_spans(pad, frames):
+    """The pad column's spans, its `B1/B2@FROM+EVERY` trains written out."""
+    out = []
+    for item in pad.split(","):
+        if "@" not in item:
+            out.append(item)
+            continue
+        names, rest = item.split("@")
+        start, every = (int(v) for v in rest.split("+"))
+        names = names.split("/")
+        out += [f"{v}-{v + 3}:{names[i % len(names)]}" for i, v in enumerate(range(start, frames, every))]
+    return ",".join(out)
+
+
+def film_set(path=SET):
+    films = []
+    for line in path.read_text().splitlines():
+        words = line.split("#")[0].split()
+        if not words:
+            continue
+        name, state, kind, frames, pad, *opts = words
+        films.append(dict(name=name, state=state, kind=kind, frames=int(frames),
+                          pad="" if pad == "-" else pad_spans(pad, int(frames)), **dict(o.split("=", 1) for o in opts)))
+    return films
+
+
+def table(path):
+    with open(path) as f:
+        return [{k: (int(v) if v.lstrip("-").isdigit() else v) for k, v in r.items()} for r in csv.DictReader(f)]
+
+
+def record(film, out, iso):
+    out.mkdir(parents=True)
+    tmp = out / ".tmp"
+    tmp.mkdir()
+    env = dict(os.environ, LEGAIA_FILM_FRAMES="1", LEGAIA_PAD_SCRIPT=film["pad"], TMPDIR=str(tmp),
+               LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"), LEGAIA_POKE=film.get("poke", ""),
+               LEGAIA_PAGE_AFTER=film.get("page", "0"))
+    lua = "autorun_field_walk_film.lua"
+    if film["kind"] != "walk":
+        sys.path.insert(0, str(REPO / "scripts/ci"))
+        spec = __import__("minigame-film").SETS[film["kind"]]
+        env["LEGAIA_FILM_WORDS"] = ",".join(f"{n}=0x{a:08X}:{k}" for n, a, k in spec["words"])
+        env["LEGAIA_FILM_POLICY"] = film.get("policy", "")
+        lua = "autorun_minigame_film.lua"
+    # Breakpoints: the interpreter, so no --fast.
+    subprocess.run(["timeout", "--kill-after=5", str(max(300, film["frames"])), "bash",
+                    str(REPO / "scripts/pcsx-redux/run_probe.sh"), "--headless", "--iso", iso, "--scenario",
+                    film["state"], "--lua", str(REPO / "scripts/pcsx-redux" / lua), "--frames",
+                    str(film["frames"]), "--out-dir", str(out)],
+                   cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for d in (tmp, out / ".pcsx-profile"):
+        shutil.rmtree(d, ignore_errors=True)
+    pixels = out / "frames.raw"
+    with open(pixels, "rb") as src, gzip.open(out / "frames.raw.gz", "wb", 6) as dst:
+        shutil.copyfileobj(src, dst)
+    pixels.unlink()
+
+
+def film_rows(retail):
+    return next(p for p in (retail / "walk_film.csv", retail / "minigame_film.csv") if p.exists())
+
+
+def run_engine(film, retail, out, extra):
+    if out.exists():
+        for f in ("passes.csv", "frames.csv", "frames.raw"):
+            (out / f).unlink(missing_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "legaia-options.toml").write_text("")
+    exe = Path(os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target/release-test/legaia-engine").resolve()
+    lane_guards.require_oracles(exe, "motion-films")
+    env = dict(os.environ, RUST_LOG="error", XMODIFIERS="@im=none", LEGAIA_CAPTURE_NO_PRESENT="1",
+               LEGAIA_PSX_CAPTURE_RASTER="pcsx-redux", LEGAIA_BATTLE_CD_TIMING="pcsx-redux",
+               LEGAIA_FIELD_CD_TIMING="pcsx-redux", LEGAIA_DIAG_FILM_WINDOW=film["state"],
+               LEGAIA_DIAG_FILM_WINDOW_OUT=str(out),
+               LEGAIA_DIAG_FILM_WINDOW_SCENARIOS=str(REPO / "scripts/scenarios.toml"),
+               LEGAIA_SAVES_LIBRARY=str(REPO / "saves/library"), LEGAIA_EXTRACTED_DIR=str(REPO / "extracted"))
+    rows = table(film_rows(retail))
+    if film["kind"] == "walk":
+        scene = rows[0]["scene"]
+        # Retail's own frame steps and rand() words: the pictures are judged apart from the pacing, which
+        # walk-film.py and field-cost-films.py score.
+        env.update(LEGAIA_RC_WALK_FILM=film["pad"], LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
+                   LEGAIA_RC_WALK_TICKS=str(film["frames"]), LEGAIA_RC_WALK_POKE=film.get("poke", ""),
+                   LEGAIA_SEAT_WALK_STEP=str(film_rows(retail)), LEGAIA_SEAT_WALK_RAND=str(film_rows(retail)),
+                   LEGAIA_SEAT_WALK_OPENS=str(retail / "passes.csv"))
+        if film.get("page"):
+            env["LEGAIA_RC_WALK_PAGE"] = film["page"]
+    else:
+        scene = film.get("scene", "town01")
+        env.update(LEGAIA_RC_MINIGAME_FILM=film["pad"], LEGAIA_RC_MINIGAME_FILM_OUT=str(out / "engine.csv"),
+                   LEGAIA_RC_MINIGAME_FILM_TICKS=str(film["frames"]))
+    env.update(extra)
+    cmd = [str(exe), "play-window", "--no-audio", "--retail", "--psx-render", "--scene", scene,
+           "--extracted-root", str((REPO / "extracted").resolve()), "--screenshot", str(out / "unused.png"),
+           "--screenshot-tick", "1000000000"]
+    with open(out / "engine.log", "w") as log:
+        r = subprocess.run(["timeout", "570", *cmd], cwd=out, env=env, stdout=log, stderr=log)
+    if r.returncode:
+        raise SystemExit(f"{film['name']}: the play window left with {r.returncode}: "
+                         + (out / "engine.log").read_text()[-1500:])
+
+
+def frame(raw, row):
+    """A kept frame's channels, 0..31, over the compared rows."""
+    w, h = row["width"], row["height"]
+    if row["bpp"] == 24:
+        px = np.frombuffer(raw, np.uint8, w * h * 3, row["offset"]).reshape(h, w, 3) >> 3
+        return px[:ROWS].astype(np.int16)
+    px = np.frombuffer(raw, "<u2", w * h, row["offset"]).reshape(h, w)[:ROWS]
+    return np.stack([px & 31, px >> 5 & 31, px >> 10 & 31], -1).astype(np.int16)
+
+
+def score(r, e):
+    if r.shape != e.shape:
+        return dict(exact=0.0, step=0.0)
+    d = np.abs(r - e).max(-1)
+    return dict(exact=float((d == 0).mean()), step=float((d <= 1).mean()))
+
+
+def pairs(film, retail, engine):
+    """(retail pass, engine pass) rows that opened on one vsync, and how many each side has alone. Retail's
+    first pass had opened before the state was saved."""
+    by_t = {e["vsync"]: e for e in engine}
+    both = [(r, by_t.pop(before["vsync"] + LEAD, None)) for before, r in zip(retail, retail[1:])]
+    return [p for p in both if p[1]], sum(p[1] is None for p in both), len(by_t)
+
+
+def picture(path, r, e):
+    from PIL import Image
+    d = np.abs(r - e).max(-1, keepdims=True).repeat(3, -1) if r.shape == e.shape else r
+    img = np.concatenate([r * 8, e * 8, np.minimum(d * 32, 255)], 1).astype(np.uint8)
+    Image.fromarray(img).save(path)
+
+
+WORDS = ("x", "y", "z", "heading", "pitch", "yaw", "h", "eye_x", "eye_y", "eye_z", "focus_x", "focus_z")
+
+
+def measure(film, retail, out, worst=0):
+    rp, ep = table(retail / "passes.csv"), table(out / "passes.csv")
+    rf, ef = {}, {}
+    # The first frame shown of a pass is the pass's picture.
+    for rows, by in ((table(retail / "frames.csv"), rf), (table(out / "frames.csv"), ef)):
+        for f in rows:
+            by.setdefault(f["pass"], f)
+    raw_r = gzip.decompress((retail / "frames.raw.gz").read_bytes())
+    raw_e = np.memmap(out / "frames.raw", np.uint8, "r")
+    both, r_only, e_only = pairs(film, rp, ep)
+    rows, words = [], dict.fromkeys(WORDS, 0)
+    for r, e in both:
+        for w in WORDS:
+            words[w] += (r[w] - e[w]) % (4096 if w == "heading" else 1 << 32) != 0
+        if r["pass"] in rf and e["pass"] in ef:
+            s = score(frame(raw_r, rf[r["pass"]]), frame(raw_e, ef[e["pass"]]))
+            rows.append(dict(s, rp=r["pass"], ep=e["pass"], vsync=r["vsync"]))
+    if not rows:
+        raise SystemExit(f"{film['name']}: no pass paired ({len(rp)} retail, {len(ep)} engine)")
+    low = sorted(rows, key=lambda s: s["step"])
+    for s in low[:worst]:
+        picture(out / f"pass-{s['rp']:05d}.png", frame(raw_r, rf[s["rp"]]), frame(raw_e, ef[s["ep"]]))
+    with open(out / "scores.csv", "w") as f:
+        f.write("retail_pass,engine_pass,vsync,exact,step\n")
+        for s in rows:
+            f.write(f"{s['rp']},{s['ep']},{s['vsync']},{s['exact']:.4f},{s['step']:.4f}\n")
+    n = len(rows)
+    return dict(passes=n, exact=round(sum(s["exact"] for s in rows) / n, 4),
+                step=round(sum(s["step"] for s in rows) / n, 4), worst=round(low[0]["step"], 4),
+                worst_pass=low[0]["rp"], worst_vsync=low[0]["vsync"],
+                identical=sum(s["exact"] == 1.0 for s in rows), retail_alone=r_only, engine_alone=e_only,
+                words_off={k: v for k, v in words.items() if v})
+
+
+def problems(new, base):
+    out = []
+    for name, b in base.items():
+        s = new.get(name)
+        if s is None:
+            out.append(f"{name}: in the baseline and not measured")
+            continue
+        for k in ("exact", "step", "worst"):
+            if s[k] < b[k] - MARGIN:
+                out.append(f"{name}: {k} {s[k]:.4f}, baseline {b[k]:.4f}")
+        if s["identical"] < b["identical"]:
+            out.append(f"{name}: {s['identical']} identical frames, baseline {b['identical']}")
+        if s["passes"] < b["passes"]:
+            out.append(f"{name}: {s['passes']} passes paired, baseline {b['passes']}")
+    return out
+
+
+def selftest():
+    a = np.zeros((ROWS, 320, 3), np.int16)
+    b = a.copy()
+    b[0, 0] = 1
+    b[1, 1] = 2
+    assert pad_spans("1-2:UP,A/B@10+5", 25) == "1-2:UP,10-13:A,15-18:B,20-23:A"
+    n = ROWS * 320
+    s = score(a, b)
+    assert abs(s["exact"] - (n - 2) / n) < 1e-9 and abs(s["step"] - (n - 1) / n) < 1e-9
+    film = dict(kind="walk")
+    r = [dict(vsync=1), dict(vsync=3), dict(vsync=5)]
+    e = [dict(vsync=2), dict(vsync=6), dict(vsync=7)]
+    both, ra, ea = pairs(film, r, e)
+    assert [(x["vsync"], y["vsync"]) for x, y in both] == [(3, 2)] and (ra, ea) == (1, 2)
+    base = dict(f=dict(exact=.9, step=.95, worst=.9, identical=3, passes=4))
+    assert not problems(dict(f=dict(exact=.899, step=.95, worst=.9, identical=3, passes=4)), base)
+    assert len(problems(dict(f=dict(exact=.89, step=.95, worst=.9, identical=2, passes=4)), base)) == 2
+    assert problems({}, base)
+    films = film_set()
+    assert len({f["name"] for f in films}) == len(films), "a film named twice"
+    print("motion-films selftest: ok")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--only", default="", help="film names, comma separated")
+    ap.add_argument("--record", action="store_true", help="film retail's side where no recording stands, and stop")
+    ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
+    ap.add_argument("--retail", type=Path, default=RETAIL, help="the recordings' directory")
+    ap.add_argument("--out", type=Path, default=REPO / "captures/motion-films")
+    ap.add_argument("--no-engine", action="store_true", help="score the engine frames of the last run (--keep)")
+    ap.add_argument("--keep", action="store_true", help="keep the engine's frames")
+    ap.add_argument("--worst", type=int, default=0, help="write the N worst passes as retail | engine | difference")
+    ap.add_argument("--env", action="append", default=[], help="K=V for the engine child")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--propose", type=Path, help="write the scores as a baseline here")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        return selftest()
+    only = set(filter(None, a.only.split(",")))
+    films = [f for f in film_set() if not only or f["name"] in only]
+    if only - {f["name"] for f in films}:
+        raise SystemExit(f"no such film: {only - {f['name'] for f in films}}")
+    for f in films:
+        lane_guards.refuse_patched_state(f["state"], False, "motion-films")
+        if a.record and not (a.retail / f["name"]).exists():
+            record(f, a.retail / f["name"], a.iso)
+            print(f"{f['name']}: {len(table(a.retail / f['name'] / 'passes.csv'))} retail passes", flush=True)
+    if a.record:
+        return 0
+    scores = {}
+    for f in films:
+        out = (a.out / f["name"]).resolve()
+        if not a.no_engine:
+            run_engine(f, a.retail / f["name"], out, dict(e.split("=", 1) for e in a.env))
+        s = scores[f["name"]] = measure(f, a.retail / f["name"], out, a.worst)
+        print(f"{f['name']:<24} {s['passes']:>4} passes  exact {s['exact']:.4f}  step {s['step']:.4f}  "
+              f"worst {s['worst']:.4f} (vsync {s['worst_vsync']})  identical {s['identical']}  "
+              f"alone R{s['retail_alone']} E{s['engine_alone']}  words off {s['words_off']}", flush=True)
+        if not a.keep:
+            (out / "frames.raw").unlink()
+    if a.propose:
+        a.propose.write_text(json.dumps(scores, indent=1, sort_keys=True) + "\n")
+    if a.check:
+        base = json.loads(BASELINE.read_text())
+        bad = problems(scores, {k: v for k, v in base.items() if not only or k in only})
+        print("\n".join(bad) or "motion-films: no film below its baseline")
+        return bool(bad)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

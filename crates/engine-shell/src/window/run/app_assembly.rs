@@ -278,6 +278,8 @@ impl PlayWindowApp {
             cursor_x: 0.0,
             cursor_y: 0.0,
             field_party_hud: Default::default(),
+            #[cfg(feature = "oracles")]
+            film_window: None,
             field_party_hud_scene: None,
             diag_rows: legaia_engine_ui::diag_hud_enabled(),
             quit_prompt: None,

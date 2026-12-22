@@ -24,6 +24,7 @@ const ARMED_RECORD: u32 = 0x8007_B450;
 const INCENSE_NOTICE_RECORD: u32 = 0x801F_2278;
 
 /// Everything read off one retail state.
+#[derive(Clone)]
 pub struct RetailObs {
     pub scene: String,
     /// `0x80084540`: the raw CDNAME define of the scene actually loaded.

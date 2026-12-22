@@ -1079,7 +1079,9 @@ fn run_engine_minigame(
             }
         }
     }
-    if let Some(film) = film {
+    if let Some(film) = film
+        && !super::film_window::hand_over_minigame(&mut session, film, &mg, retail.rand_seed)
+    {
         film.run(
             &mut session,
             &mg,

@@ -40,6 +40,10 @@
 --      LEGAIA_SHOT_EVERY  vsyncs between screenshots (`shot_<v>.raw` + `.meta`,
 --                         scripts/pcsx-redux/raw2png.py); 0 (the default) takes none.
 --      LEGAIA_SHOT_FROM / LEGAIA_SHOT_TO  the vsync window the shots cover.
+--      LEGAIA_FILM_FRAMES 1: keep every displayed frame beside the rows, each
+--                         with the pass that drew it (lib/probe/film_frames.lua:
+--                         passes.csv, frames.csv, frames.raw). Breakpoints:
+--                         run without --fast.
 --      LEGAIA_WATCH       comma list of RAM words (hex addresses) to log
 --                         once a vsync as u32, into walk_film_watch.csv.
 --      LEGAIA_WRITES      `A-B`: from vsync A to B, log every store to the
@@ -89,6 +93,7 @@
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
+local film_frames = require("probe.film_frames")
 
 local SSTATE = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 600)
@@ -366,10 +371,12 @@ probe.run({
     on_arm = function()
         probe.env.write_manifest("autorun_field_walk_film.lua",
             { sstate = SSTATE, frames = FRAMES, pad = SCRIPT })
+        if film_frames.wanted() then film_frames.arm() end
         return {}
     end,
     on_capture = function(_, el)
         writes_el = el
+        film_frames.vsync(el)
         if WRITES_FROM and el == WRITES_FROM then
             local pl = probe.read_u32(PLAYER_PTR)
             if probe.in_ram(pl) then arm_writes(pl) end

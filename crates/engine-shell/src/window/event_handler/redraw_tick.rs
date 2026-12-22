@@ -303,6 +303,10 @@ impl PlayWindowApp {
             // the pause menu) returns before its tail, so it moves no NPC
             // clip: the players step in the tail's `drain_anim_cues`.
             self.sim_tick();
+            #[cfg(feature = "oracles")]
+            if let Some(film) = self.film_window.as_mut() {
+                film.get_mut().after_tick(&self.session);
+            }
             // The cast speed controls: a doubled cast runs a second tick
             // this step, a skipped one as many as the frame has time for.
             while self
@@ -824,6 +828,16 @@ impl PlayWindowApp {
                 world.battle.monster_ai_state.mode_flags = round;
             }
             self.pad = scripted_pad | scripted_key_pad | gate_pad | end_pad;
+        }
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            let film = film.get_mut();
+            if let Some((n, at)) = film.hud_seat() {
+                self.field_party_hud.seat(n, at);
+                self.field_party_hud_scene =
+                    Some(self.session.host.world.active_scene_label.clone());
+            }
+            self.pad = film.before_tick(&mut self.session);
         }
     }
 
@@ -1368,6 +1382,10 @@ impl PlayWindowApp {
             }
             Ok(_) => {}
             Err(e) => log::error!("session tick: {e:#}"),
+        }
+        #[cfg(feature = "oracles")]
+        if let Some(film) = self.film_window.as_mut() {
+            film.get_mut().after_step(&mut self.session);
         }
         // The pack maps an entered map's exits lead to start preparing on
         // worker threads once this tick's own scene rebuild is done, and

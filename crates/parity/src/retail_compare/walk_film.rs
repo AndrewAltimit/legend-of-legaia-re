@@ -11,6 +11,7 @@ use legaia_engine_core::world::SeatedFrame;
 use std::io::Write;
 
 /// A pad schedule and where its trace goes.
+#[derive(Clone)]
 pub(super) struct WalkFilm {
     spans: Vec<(u64, u64, u16)>,
     /// `LEGAIA_RC_WALK_PAD`: one `tick,0xMASK` row per change of the pad word
@@ -42,7 +43,12 @@ pub(super) struct WalkFilm {
     /// held to retail's vsync and then takes the hosts' hand-off, and the load
     /// behind it is held to retail's length.
     movie_ends: Vec<(usize, usize)>,
-    ticks: u64,
+    /// `LEGAIA_SEAT_WALK_OPENS=<passes.csv>`: the vsyncs retail drew its
+    /// passes on (`lib/probe/film_frames.lua`), each the one the next pass
+    /// opened on: the step word alone does not say when a frame that ran
+    /// past its step ended. With it a game frame opens on exactly those.
+    opens: Vec<u32>,
+    pub(super) ticks: u64,
     out: std::path::PathBuf,
 }
 
@@ -274,19 +280,25 @@ impl WalkFilm {
             page_after,
             rand: retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16),
             steps: retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
-            frames: recorded_frames(
-                &retail_column("LEGAIA_SEAT_WALK_STEP", "ring_cur", 10),
-                &retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
-                &retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
-            ),
+            frames: if std::env::var_os("LEGAIA_SEAT_WALK_OPENS").is_some() {
+                // The passes' own draws say when a frame opens.
+                Vec::new()
+            } else {
+                recorded_frames(
+                    &retail_column("LEGAIA_SEAT_WALK_STEP", "ring_cur", 10),
+                    &retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
+                    &retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
+                )
+            },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
+            opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
             ticks,
             out,
         })
     }
 
     /// The pad word in force on engine tick `t`.
-    fn pad_at(&self, t: u64) -> u16 {
+    pub(super) fn pad_at(&self, t: u64) -> u16 {
         let timeline = self
             .pad_rows
             .iter()
@@ -299,12 +311,10 @@ impl WalkFilm {
             .fold(timeline, |p, s| p | s.2)
     }
 
-    pub(super) fn run(
-        &self,
-        session: &mut NativeSession,
-        retail: &RetailObs,
-        overlay: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
-    ) -> Result<()> {
+    /// Stand the seated session on the state's own instant: what a play host
+    /// raises, then the history the card load does not carry. Returns whether
+    /// the first tick's accumulators must be held ([`seat_frame_phase`]).
+    fn stand(&self, session: &mut NativeSession, retail: &RetailObs) -> bool {
         crate::retail_compare::seat_host_camera(&mut session.camera);
         // A film replays retail's pad, and retail's accept opens the menu on
         // Select as on Triangle (`conc`'s menu films press Select); the hosts
@@ -324,7 +334,6 @@ impl WalkFilm {
         if no_cue_drain {
             session.host.headless_clip_banks = None;
         }
-        let mut bound_scene = session.host.world.active_scene_label.clone();
         // `LEGAIA_RC_PORT_PAD=1` (lane W) runs the port's default pad and
         // walk delivery instead of the retail pipeline the seed pins: the pad
         // on the vsync it is pressed, the overworld step paid out a vsync at
@@ -643,6 +652,18 @@ impl WalkFilm {
             session.host.world.fog.quads = quads;
             session.host.world.anchor_field_frame_cost(cost);
         }
+        hold_first
+    }
+
+    pub(super) fn run(
+        &self,
+        session: &mut NativeSession,
+        retail: &RetailObs,
+        overlay: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
+    ) -> Result<()> {
+        let mut drive = FilmDrive::open(self, session, retail);
+        let no_cue_drain = std::env::var_os("LEGAIA_RC_NO_CUE_DRAIN").is_some();
+        let mut bound_scene = session.host.world.active_scene_label.clone();
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,
@@ -778,61 +799,6 @@ impl WalkFilm {
             }
             None => None,
         };
-        // A state saved mid-departure holds the scene-change actor's
-        // countdown in RAM (`RetailObs::departure_countdown`): seat the
-        // engine's parked hold on it, the first time one is parked inside the
-        // film's opening ticks, less the frame steps the film has already
-        // opened, with the actor's state and, for one still waiting on its
-        // chunk, the driver's sectors still to arrive
-        // (`RetailObs::cd_read_sectors_left`). The hold ticks the actor on the
-        // engine's own frames. Left to the engine's own fresh actor,
-        // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
-        // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
-        // engine's.
-        // Only with the actor live: the screen byte stays `0x80` past an
-        // arrival, so `drake_castle_to_worldmap` (no departure in flight,
-        // the byte up and `gp+0x710` reading in range) handed its countdown
-        // to the hold its own exit opened three ticks in and left Drake
-        // Castle on the crossing frame where retail runs `74` vsyncs on.
-        let mut depart_seat = retail
-            .departure_countdown
-            .filter(|_| retail.departure_state.is_some())
-            .filter(|_| std::env::var_os("LEGAIA_RC_NO_DEPART_SEAT").is_none());
-        let mut depart_spent = 0i32;
-        // The pad the state's last frame latched: the frame after the save
-        // reads it, not the film's first pad (`kor3_field_route_walk` holds
-        // the route walk's Left and steps once more under it before the
-        // film's Up). Only a state saved inside the pacer's wait
-        // (`vsync_phase` past `0`) opens its next pass on the film's first
-        // vsyncs, on the buffer as saved; one saved on the vblank its frame
-        // opened on has built that frame's pad already, and its next build
-        // reads the film's. `kor_field_route_walk` and `kor4_field_route_walk`
-        // (phase `0`, the buffer holding another press than the held word)
-        // stood still on retail and stepped once under the seat, which put
-        // every camera row off. A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1`
-        // keeps the pipeline empty.
-        if !session.host.world.toggles.immediate_pad
-            && retail.vsync_phase != 0
-            && std::env::var_os("LEGAIA_RC_NO_PAD_SEAT").is_none()
-        {
-            session.host.world.seat_retail_frame_pad(retail.pad_buffer);
-        }
-        // A voice line still reading at the save: the drive word's remaining
-        // read, which the engine's own run to the state's PC cannot know
-        // (`RetailObs::xa_drive_left`). A harness seat;
-        // `LEGAIA_RC_NO_XA_SEAT=1` keeps the engine's.
-        if std::env::var_os("LEGAIA_RC_NO_XA_SEAT").is_none()
-            && (retail.xa_drive_left.is_some() || retail.xa_seek_parked)
-        {
-            session
-                .host
-                .world
-                .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
-        }
-        // The side-band pair the state holds: a script's request for the bank
-        // already loaded passes at once, and the seed's entry had left the
-        // scene's own there (`conc3_field_inn_night`: `2070`, not `2116`).
-        super::retail_obs::seat_side_band(&mut session.host.world, retail);
         session.host.world.open_sfx_ring_tap();
         // The field party HUD a play host ticks, seated on the state's own
         // countdown so its panel goes up on retail's vsync: the frame-cost
@@ -846,18 +812,6 @@ impl WalkFilm {
         {
             hud.seat(n, at);
         }
-        // The score's note-ons a vblank, from the state's own position on:
-        // the frame-cost model charges each to the frame whose time spans
-        // its vblank (`World::charge_score_vblank`), as a play host's
-        // sequencer hands them over. A harness seat of the score's position
-        // (`score_seat`); `LEGAIA_RC_NO_SCORE_SEAT=1` plays none.
-        let score = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
-            && session.host.world.toggles.field_cost_score_notes)
-            .then(|| {
-                let ram = retail.score_ram.as_deref()?;
-                super::score_seat::score_timeline(&session.host, ram, self.ticks as usize + 8)
-            })
-            .flatten();
         // `LEGAIA_RC_WALK_WAV=<path>`: the film is heard. Its mix goes to a
         // 44.1 kHz stereo WAV, one video frame of samples a tick, and the
         // sounding score is stood where the state's stands first
@@ -902,153 +856,9 @@ impl WalkFilm {
             }
             _ => None,
         };
-        // Tick `t` opens on the `t`-th vblank past the state's: the first
-        // count is the calc that runs once the film's first vsync ends.
-        // `korout_field_door_hop`'s nine-note vblank lands in the frame
-        // retail measures `535` across, and `doman_field_card_boot`'s bursts
-        // in the frames it measures `10..22` over their neighbours.
-        // `LEGAIA_RC_SCORE_SHIFT` moves it, a probe.
-        let score_shift: i64 = std::env::var("LEGAIA_RC_SCORE_SHIFT")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(-1);
         let mut pager = 1;
-        // The probe's hand reads the state of the vsync it presses on; this
-        // one reads the tick before, so it waits one less.
-        // The talk recorder pages boxes only: a panel a record opens (a coin
-        // counter, a shop) stays up on both sides.
-        let boxes_only = self.pokes.iter().any(|p| p.talk.is_some());
-        let mut hand = self.page_after.map(|after| Pager {
-            after: after.saturating_sub(1),
-            state: 1,
-            stood: 0,
-        });
-        let score_handover = std::env::var_os("LEGAIA_RC_NO_SCORE_HANDOVER")
-            .is_none()
-            .then_some(());
-        let mut score_seat_starts: Option<(u32, u32)> = None;
         for t in 0..self.ticks {
-            let score_fed = score.as_ref().map_or(0, |tl| {
-                usize::try_from(t as i64 + score_shift)
-                    .ok()
-                    .and_then(|i| tl.after.get(i))
-                    .copied()
-                    .unwrap_or(0)
-            });
-            // The seat holds the state's score only: once the world's own
-            // score record stops the slot's occupant (a timed release, a
-            // commit) or starts a score from its top (op `0x35` installs
-            // another track, or a replay off the pause bit), the session's
-            // shadow sequencer (`ScoreShadow`) counts the notes the film now
-            // plays. `koin1b` `P2[5]`'s record installs a new score at vsync
-            // `3645`, and its first section's burst at `3746` costs retail's
-            // frame `60` hblanks where the seat still counted the old one.
-            // `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the seat to the end.
-            let score_mark = (
-                session.score_shadow.starts(),
-                session.host.world.audio.bgm_slot_stops(),
-            );
-            if score_seat_starts.is_none() && t > 0 {
-                score_seat_starts = Some(score_mark);
-            }
-            let seat_live =
-                score_handover.is_none() || score_seat_starts.is_none_or(|n| score_mark == n);
-            if score.is_some() && seat_live {
-                session.host.world.note_score_vsync(u32::from(score_fed));
-                // The seat counts note-ons only; the shadow's own events
-                // are of a score it started from the top.
-                session
-                    .host
-                    .world
-                    .note_score_vsync_events(Default::default());
-            }
-            if t < 8
-                && let Some(cd) = depart_seat
-                && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
-            {
-                // The frames the film already opened count down from the
-                // RAM's value, a frame step each.
-                use legaia_engine_field::scene_transition_actor::{
-                    STATE_COUNT, chunk_read_left_vsyncs,
-                };
-                let state = retail.departure_state.unwrap_or(STATE_COUNT - 1);
-                hold.actor.state = state.min(STATE_COUNT - 1);
-                hold.actor.countdown = cd - depart_spent.max(0);
-                // An actor still in state 3 waits on its chunk: the sectors
-                // the driver had still to deliver, less the vsyncs the film
-                // has run, and two vsyncs more: the hold's count falls on the
-                // vsync it is seated on, and the film's tick `t` runs the
-                // frame retail's row `t - 1` records (a departure's mode store
-                // reads on the row after its frame, on both sides). Seated so,
-                // `son`'s, `doman`'s and `town01`'s polls find the read done on
-                // retail's frames.
-                if state == 3 {
-                    let left = retail
-                        .cd_read_sectors_left
-                        .map_or(0, |n| chunk_read_left_vsyncs(n) + 2)
-                        .saturating_sub(t as u32);
-                    hold.seat_stream_left(left);
-                }
-                depart_seat = None;
-            }
-            // Tick `t` runs the frame the recording's vsync `t` shows, so the
-            // word it starts on is the row before's and the step it opens on
-            // is its own row's.
-            if let Some(&r) = (t as usize).checked_sub(2).and_then(|i| self.rand.get(i)) {
-                session.host.world.rng_state = r;
-            }
-            session.host.world.seated_frame = self.frames.get(t as usize).copied().flatten();
-            if let Some(&step) = (t as usize)
-                .checked_sub(1)
-                .filter(|_| self.frames.is_empty())
-                .and_then(|i| self.steps.get(i))
-            {
-                let clock = &mut session.host.world.clock;
-                clock.pass_wait = Some(clock.frame_step);
-                clock.next_frame_step = Some(step.clamp(1, 4) as u8);
-            }
-            // Written between two passes, the probe's poke is read by the pass
-            // behind its vsync.
-            for &Poke { x, z, talk, .. } in self.pokes.iter().filter(|p| p.vsync + 1 == t) {
-                let world = &mut session.host.world;
-                if talk.is_some() {
-                    // The talk probe's poke opens the walk-region box to the
-                    // whole map, so the cull keeps no placement out.
-                    world.terrain.region_attributes.box_bytes = [0, 0, 0x7F, 0x7F];
-                    // It stands the camera's focus on the player too
-                    // (`0x80089118` / `0x80089120`), which a standing
-                    // player's follow camera leaves where it is: left behind,
-                    // the port draws and prices another part of the map.
-                    session.camera.globals.0[6] = -i32::from(x);
-                    session.camera.globals.0[8] = -i32::from(z);
-                }
-                if let Some(a) = world
-                    .player_actor_slot
-                    .and_then(|s| world.actors.get_mut(usize::from(s)))
-                {
-                    (a.move_state.world_x, a.move_state.world_z) = (x, z);
-                    if let Some(h) = talk {
-                        a.move_state.render_26 = h.wrapping_add(0x800);
-                    }
-                    let y = i32::from(a.move_state.world_y);
-                    session
-                        .camera
-                        .seat_settled_player([i32::from(x), y, i32::from(z)]);
-                }
-            }
-            let mut pad = self.pad_at(t);
-            // The probe first samples on vsync `1`, so a page already up in
-            // the state has stood for none of its hold on tick `0`'s row.
-            if let Some(hand) = hand.as_mut()
-                && t != 1
-                && hand.press(if session.host.world.field_vm.submode_screen.is_open() {
-                    if boxes_only { 1 } else { PARKED_PANEL }
-                } else {
-                    u16::from(pager)
-                })
-            {
-                pad |= 0x4000;
-            }
+            let pad = drive.before_tick(session, t, pager);
             let edge = pad & !prev_pad;
             prev_pad = pad;
             // A shop or prize counter on the menu-overlay runtime runs as a
@@ -1170,12 +980,7 @@ impl WalkFilm {
                 legaia_engine_session::scene_actors::bind_scene_actors(&mut session.host);
                 bound_scene = session.host.world.active_scene_label.clone();
             }
-            if depart_seat.is_some() && session.host.world.clock.game_tick_fired {
-                depart_spent += i32::from(session.host.world.clock.frame_step);
-            }
-            if hold_first && t == 0 {
-                seat_frame_accums(&mut session.host.world, 0);
-            }
+            drive.after_tick(session, t);
             session.field_vram_tick();
             // The pool's render step a play host runs from its draw pass: it
             // writes the live count the next tick's fog spawns read.
@@ -1411,34 +1216,7 @@ impl WalkFilm {
                     None => format!("{word},-1,-1,{swap},-1,-1,-,-,-,{side_req},{side_ack},-1"),
                 }
             };
-            // The field pager's state as retail's `_DAT_801F2734` names it:
-            // the script box's window phase, `0xA` while a closed box folds,
-            // `1` with no box up.
-            let folds = session.host.world.dialog.pager_rest.box_ramp();
-            let at_rest = if folds.is_some() { 0xA } else { 1 };
-            pager = session
-                .host
-                .world
-                .dialog
-                .inline
-                .as_ref()
-                .and_then(|i| i.panel.as_ref())
-                .or_else(|| session.host.world.script_dialog_panel())
-                .map_or(at_rest, |d| {
-                    match (d.menu_active(), d.picker_hand_drawn()) {
-                        // Retail numbers the slide and the menu by the open
-                        // byte: the odd state slides, the even one takes the pad.
-                        (true, open) => {
-                            d.picker().map_or(0x11, |p| match p.open_byte & 0x7F {
-                                0x27 => 0x13,
-                                0x28 => 0x15,
-                                0x29 => 0x17,
-                                _ => 0x11,
-                            }) + u8::from(open)
-                        }
-                        _ => d.window().map_or(1, |w| w.phase.retail_state()),
-                    }
-                });
+            pager = pager_state(&session.host.world);
             let levels: Vec<String> = film_audio
                 .iter()
                 .flat_map(|a| &a.emitter_volumes)
@@ -1614,6 +1392,331 @@ impl WalkFilm {
         rec.flush()?;
         Ok(())
     }
+}
+
+/// A film's per-tick seats, from its first tick on: what the state holds in
+/// flight (a departure, the score's position), the recording's steps and
+/// `rand()` words, the pokes and the paging hand. The headless film
+/// ([`WalkFilm::run`]) and the play window's ([`super::film_window`]) step the
+/// same one, so the two run one film.
+pub struct FilmDrive {
+    film: WalkFilm,
+    /// `RetailObs::departure_countdown`, until the hold it stands on is up.
+    depart_seat: Option<i32>,
+    departure_state: Option<u16>,
+    cd_read_sectors_left: Option<u32>,
+    depart_spent: i32,
+    score: Option<super::score_seat::ScoreTimeline>,
+    score_shift: i64,
+    score_handover: Option<()>,
+    score_seat_starts: Option<(u32, u32)>,
+    boxes_only: bool,
+    hand: Option<Pager>,
+    /// The first tick's accumulators must be held ([`seat_frame_phase`]).
+    hold_first: bool,
+}
+
+impl FilmDrive {
+    /// Stand `session` on the state's own instant and open the film on it.
+    pub(super) fn open(film: &WalkFilm, session: &mut NativeSession, retail: &RetailObs) -> Self {
+        let hold_first = film.stand(session, retail);
+        // A state saved mid-departure holds the scene-change actor's
+        // countdown in RAM (`RetailObs::departure_countdown`): seat the
+        // engine's parked hold on it, the first time one is parked inside the
+        // film's opening ticks, less the frame steps the film has already
+        // opened, with the actor's state and, for one still waiting on its
+        // chunk, the driver's sectors still to arrive
+        // (`RetailObs::cd_read_sectors_left`). The hold ticks the actor on the
+        // engine's own frames. Left to the engine's own fresh actor,
+        // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
+        // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
+        // engine's.
+        // Only with the actor live: the screen byte stays `0x80` past an
+        // arrival, so `drake_castle_to_worldmap` (no departure in flight,
+        // the byte up and `gp+0x710` reading in range) handed its countdown
+        // to the hold its own exit opened three ticks in and left Drake
+        // Castle on the crossing frame where retail runs `74` vsyncs on.
+        let depart_seat = retail
+            .departure_countdown
+            .filter(|_| retail.departure_state.is_some())
+            .filter(|_| std::env::var_os("LEGAIA_RC_NO_DEPART_SEAT").is_none());
+        // The pad the state's last frame latched: the frame after the save
+        // reads it, not the film's first pad (`kor3_field_route_walk` holds
+        // the route walk's Left and steps once more under it before the
+        // film's Up). Only a state saved inside the pacer's wait
+        // (`vsync_phase` past `0`) opens its next pass on the film's first
+        // vsyncs, on the buffer as saved; one saved on the vblank its frame
+        // opened on has built that frame's pad already, and its next build
+        // reads the film's. `kor_field_route_walk` and `kor4_field_route_walk`
+        // (phase `0`, the buffer holding another press than the held word)
+        // stood still on retail and stepped once under the seat, which put
+        // every camera row off. A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1`
+        // keeps the pipeline empty.
+        if !session.host.world.toggles.immediate_pad
+            && retail.vsync_phase != 0
+            && std::env::var_os("LEGAIA_RC_NO_PAD_SEAT").is_none()
+        {
+            session.host.world.seat_retail_frame_pad(retail.pad_buffer);
+        }
+        // A voice line still reading at the save: the drive word's remaining
+        // read, which the engine's own run to the state's PC cannot know
+        // (`RetailObs::xa_drive_left`). A harness seat;
+        // `LEGAIA_RC_NO_XA_SEAT=1` keeps the engine's.
+        if std::env::var_os("LEGAIA_RC_NO_XA_SEAT").is_none()
+            && (retail.xa_drive_left.is_some() || retail.xa_seek_parked)
+        {
+            session
+                .host
+                .world
+                .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
+        }
+        // The side-band pair the state holds: a script's request for the bank
+        // already loaded passes at once, and the seed's entry had left the
+        // scene's own there (`conc3_field_inn_night`: `2070`, not `2116`).
+        super::retail_obs::seat_side_band(&mut session.host.world, retail);
+        // The score's note-ons a vblank, from the state's own position on:
+        // the frame-cost model charges each to the frame whose time spans
+        // its vblank (`World::charge_score_vblank`), as a play host's
+        // sequencer hands them over. A harness seat of the score's position
+        // (`score_seat`); `LEGAIA_RC_NO_SCORE_SEAT=1` plays none.
+        let score = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
+            && session.host.world.toggles.field_cost_score_notes)
+            .then(|| {
+                let ram = retail.score_ram.as_deref()?;
+                super::score_seat::score_timeline(&session.host, ram, film.ticks as usize + 8)
+            })
+            .flatten();
+        // Tick `t` opens on the `t`-th vblank past the state's: the first
+        // count is the calc that runs once the film's first vsync ends.
+        // `korout_field_door_hop`'s nine-note vblank lands in the frame
+        // retail measures `535` across, and `doman_field_card_boot`'s bursts
+        // in the frames it measures `10..22` over their neighbours.
+        // `LEGAIA_RC_SCORE_SHIFT` moves it, a probe.
+        let score_shift: i64 = std::env::var("LEGAIA_RC_SCORE_SHIFT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(-1);
+        // The probe's hand reads the state of the vsync it presses on; this
+        // one reads the tick before, so it waits one less.
+        // The talk recorder pages boxes only: a panel a record opens (a coin
+        // counter, a shop) stays up on both sides.
+        let boxes_only = film.pokes.iter().any(|p| p.talk.is_some());
+        let hand = film.page_after.map(|after| Pager {
+            after: after.saturating_sub(1),
+            state: 1,
+            stood: 0,
+        });
+        let score_handover = std::env::var_os("LEGAIA_RC_NO_SCORE_HANDOVER")
+            .is_none()
+            .then_some(());
+
+        Self {
+            film: film.clone(),
+            depart_seat,
+            departure_state: retail.departure_state,
+            cd_read_sectors_left: retail.cd_read_sectors_left,
+            depart_spent: 0,
+            score,
+            score_shift,
+            score_handover,
+            score_seat_starts: None,
+            boxes_only,
+            hand,
+            hold_first,
+        }
+    }
+
+    /// The seats of film tick `t`, ahead of its step, and the pad word it is
+    /// held under. `pager` is the pager's state as the tick before left it
+    /// ([`pager_state`]).
+    pub fn before_tick(&mut self, session: &mut NativeSession, t: u64, pager: u16) -> u16 {
+        let score_fed = self.score.as_ref().map_or(0, |tl| {
+            usize::try_from(t as i64 + self.score_shift)
+                .ok()
+                .and_then(|i| tl.after.get(i))
+                .copied()
+                .unwrap_or(0)
+        });
+        // The seat holds the state's score only: once the world's own
+        // score record stops the slot's occupant (a timed release, a
+        // commit) or starts a score from its top (op `0x35` installs
+        // another track, or a replay off the pause bit), the session's
+        // shadow sequencer (`ScoreShadow`) counts the notes the film now
+        // plays. `koin1b` `P2[5]`'s record installs a new score at vsync
+        // `3645`, and its first section's burst at `3746` costs retail's
+        // frame `60` hblanks where the seat still counted the old one.
+        // `LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the seat to the end.
+        let score_mark = (
+            session.score_shadow.starts(),
+            session.host.world.audio.bgm_slot_stops(),
+        );
+        if self.score_seat_starts.is_none() && t > 0 {
+            self.score_seat_starts = Some(score_mark);
+        }
+        let seat_live =
+            self.score_handover.is_none() || self.score_seat_starts.is_none_or(|n| score_mark == n);
+        if self.score.is_some() && seat_live {
+            session.host.world.note_score_vsync(u32::from(score_fed));
+            // The seat counts note-ons only; the shadow's own events
+            // are of a score it started from the top.
+            session
+                .host
+                .world
+                .note_score_vsync_events(Default::default());
+        }
+        if t < 8
+            && let Some(cd) = self.depart_seat
+            && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
+        {
+            // The frames the film already opened count down from the
+            // RAM's value, a frame step each.
+            use legaia_engine_field::scene_transition_actor::{
+                STATE_COUNT, chunk_read_left_vsyncs,
+            };
+            let state = self.departure_state.unwrap_or(STATE_COUNT - 1);
+            hold.actor.state = state.min(STATE_COUNT - 1);
+            hold.actor.countdown = cd - self.depart_spent.max(0);
+            // An actor still in state 3 waits on its chunk: the sectors
+            // the driver had still to deliver, less the vsyncs the film
+            // has run, and two vsyncs more: the hold's count falls on the
+            // vsync it is seated on, and the film's tick `t` runs the
+            // frame retail's row `t - 1` records (a departure's mode store
+            // reads on the row after its frame, on both sides). Seated so,
+            // `son`'s, `doman`'s and `town01`'s polls find the read done on
+            // retail's frames.
+            if state == 3 {
+                let left = self
+                    .cd_read_sectors_left
+                    .map_or(0, |n| chunk_read_left_vsyncs(n) + 2)
+                    .saturating_sub(t as u32);
+                hold.seat_stream_left(left);
+            }
+            self.depart_seat = None;
+        }
+        // Tick `t` runs the frame the recording's vsync `t` shows, so the
+        // word it starts on is the row before's and the step it opens on
+        // is its own row's.
+        if let Some(&r) = (t as usize)
+            .checked_sub(2)
+            .and_then(|i| self.film.rand.get(i))
+        {
+            session.host.world.rng_state = r;
+        }
+        session.host.world.seated_frame = self.film.frames.get(t as usize).copied().flatten();
+        if let Some(&step) = (t as usize)
+            .checked_sub(1)
+            .filter(|_| self.film.frames.is_empty())
+            .and_then(|i| self.film.steps.get(i))
+        {
+            let clock = &mut session.host.world.clock;
+            clock.pass_wait = Some(clock.frame_step);
+            clock.next_frame_step = Some(step.clamp(1, 4) as u8);
+        }
+        self.seat_open(session, t);
+        // Written between two passes, the probe's poke is read by the pass
+        // behind its vsync.
+        for &Poke { x, z, talk, .. } in self.film.pokes.iter().filter(|p| p.vsync + 1 == t) {
+            let world = &mut session.host.world;
+            if talk.is_some() {
+                // The talk probe's poke opens the walk-region box to the
+                // whole map, so the cull keeps no placement out.
+                world.terrain.region_attributes.box_bytes = [0, 0, 0x7F, 0x7F];
+                // It stands the camera's focus on the player too
+                // (`0x80089118` / `0x80089120`), which a standing
+                // player's follow camera leaves where it is: left behind,
+                // the port draws and prices another part of the map.
+                session.camera.globals.0[6] = -i32::from(x);
+                session.camera.globals.0[8] = -i32::from(z);
+            }
+            if let Some(a) = world
+                .player_actor_slot
+                .and_then(|s| world.actors.get_mut(usize::from(s)))
+            {
+                (a.move_state.world_x, a.move_state.world_z) = (x, z);
+                if let Some(h) = talk {
+                    a.move_state.render_26 = h.wrapping_add(0x800);
+                }
+                let y = i32::from(a.move_state.world_y);
+                session
+                    .camera
+                    .seat_settled_player([i32::from(x), y, i32::from(z)]);
+            }
+        }
+        let mut pad = self.film.pad_at(t);
+        // The probe first samples on vsync `1`, so a page already up in
+        // the state has stood for none of its hold on tick `0`'s row.
+        if let Some(hand) = self.hand.as_mut()
+            && t != 1
+            && hand.press(if session.host.world.field_vm.submode_screen.is_open() {
+                if self.boxes_only { 1 } else { PARKED_PANEL }
+            } else {
+                pager
+            })
+        {
+            pad |= 0x4000;
+        }
+        pad
+    }
+
+    /// Hold the pacer on the recording's passes: the frame open on tick `t`
+    /// lasts to the tick the next one opens on.
+    fn seat_open(&self, session: &mut NativeSession, t: u64) {
+        let opens = &self.film.opens;
+        let next = opens.partition_point(|&v| u64::from(v) < t);
+        let Some(&end) = opens.get(next) else {
+            return;
+        };
+        let from = next.checked_sub(1).map_or(0, |i| u64::from(opens[i]) + 1);
+        let wait = u8::try_from(u64::from(end) + 1 - from).unwrap_or(u8::MAX);
+        let world = &mut session.host.world;
+        world.clock.pass_wait = Some(wait);
+        // Ticks run since the frame opened; the opening tick itself stands
+        // on a full count, which is what opens it.
+        let run = if t == from && next > 0 {
+            wait - 1
+        } else {
+            (t.saturating_sub(from + 1)).min(u64::from(wait) - 1) as u8
+        };
+        seat_frame_accums(world, run);
+    }
+
+    /// The seats behind film tick `t`'s step.
+    pub fn after_tick(&mut self, session: &mut NativeSession, t: u64) {
+        if self.depart_seat.is_some() && session.host.world.clock.game_tick_fired {
+            self.depart_spent += i32::from(session.host.world.clock.frame_step);
+        }
+        if self.hold_first && t == 0 {
+            seat_frame_accums(&mut session.host.world, 0);
+        }
+    }
+}
+
+/// The field pager's state as retail's `_DAT_801F2734` names it: the script
+/// box's window phase, `0xA` while a closed box folds, `1` with no box up.
+pub fn pager_state(world: &legaia_engine_core::world::World) -> u16 {
+    let folds = world.dialog.pager_rest.box_ramp();
+    let at_rest = if folds.is_some() { 0xA } else { 1 };
+    world
+        .dialog
+        .inline
+        .as_ref()
+        .and_then(|i| i.panel.as_ref())
+        .or_else(|| world.script_dialog_panel())
+        .map_or(at_rest, |d| {
+            match (d.menu_active(), d.picker_hand_drawn()) {
+                // Retail numbers the slide and the menu by the open
+                // byte: the odd state slides, the even one takes the pad.
+                (true, open) => {
+                    d.picker().map_or(0x11, |p| match p.open_byte & 0x7F {
+                        0x27 => 0x13,
+                        0x28 => 0x15,
+                        0x29 => 0x17,
+                        _ => 0x11,
+                    }) + u16::from(open)
+                }
+                _ => u16::from(d.window().map_or(1, |w| w.phase.retail_state())),
+            }
+        })
 }
 
 /// The loaded MAN's partition-2 record bodies by flat index, as the world

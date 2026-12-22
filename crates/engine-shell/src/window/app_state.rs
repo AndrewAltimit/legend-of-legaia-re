@@ -1310,6 +1310,11 @@ pub(super) struct PlayWindowApp {
     /// retail's rearm arm instead of comparing against the previous scene's
     /// player coordinates.
     pub(super) field_party_hud_scene: Option<String>,
+    /// A retail film run through this window (`LEGAIA_DIAG_FILM_WINDOW`): its
+    /// per-tick seats and its recorder. A harness seat.
+    #[cfg(feature = "oracles")]
+    pub(super) film_window:
+        Option<std::cell::RefCell<legaia_parity::retail_compare::film_window::FilmWindow>>,
     /// Whether the shell's own diagnostic rows draw. Off by default (retail
     /// draws no such text); `F1` toggles, and `LEGAIA_DIAG_HUD` starts it on
     /// so the existing diagnostic env var reaches this surface too.

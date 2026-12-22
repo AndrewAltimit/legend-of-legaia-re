@@ -18,12 +18,13 @@ use legaia_engine_mode::minigame_entry::MinigameSubId;
 use std::io::Write;
 
 /// A pad schedule and where the trace goes.
+#[derive(Clone)]
 pub(super) struct MinigameFilm {
     spans: Vec<(u64, u64, u16)>,
     /// The schedule's button names, span for span (the image child's
     /// `--pad-script` takes names).
     names: Vec<String>,
-    ticks: u64,
+    pub(super) ticks: u64,
     out: std::path::PathBuf,
     /// `LEGAIA_RC_MINIGAME_FILM_SHOTS`: `retail vsync:engine row` pairs
     /// whose pictures are scored ([`Self::shoot`]).
@@ -223,7 +224,7 @@ impl MinigameFilm {
         Ok(())
     }
 
-    fn pad_at(&self, t: u64) -> u16 {
+    pub(super) fn pad_at(&self, t: u64) -> u16 {
         self.spans
             .iter()
             .filter(|&&(a, b, _)| (a..b).contains(&t))
@@ -236,17 +237,16 @@ impl MinigameFilm {
         std::env::var_os("LEGAIA_RC_MINIGAME_FILM_AUDIO").is_some()
     }
 
-    /// Film the session from the tick it stands where the capture's first
-    /// vsync does. The dance's venue step (`step_dance_tail`) runs after each
-    /// tick, as both play hosts run it.
-    pub(super) fn run(
+    /// Stand the minigame's own streams on the capture's words.
+    pub(super) fn stand(
         &self,
         session: &mut NativeSession,
         mg: &RetailMinigame,
-        aligned_tick: u64,
         rand_seed: Option<u32>,
-    ) -> Result<()> {
-        let sub = mg.minigame_id().context("sub-id names no overlay")?;
+    ) {
+        let Some(sub) = mg.minigame_id() else {
+            return;
+        };
         // Harness seat: the pond and the cabinet draw every roll off their
         // own streams, which stand on the capture's `rand()` word at the
         // aligned tick.
@@ -281,6 +281,20 @@ impl MinigameFilm {
                 _ => {}
             }
         }
+    }
+
+    /// Film the session from the tick it stands where the capture's first
+    /// vsync does. The dance's venue step (`step_dance_tail`) runs after each
+    /// tick, as both play hosts run it.
+    pub(super) fn run(
+        &self,
+        session: &mut NativeSession,
+        mg: &RetailMinigame,
+        aligned_tick: u64,
+        rand_seed: Option<u32>,
+    ) -> Result<()> {
+        let sub = mg.minigame_id().context("sub-id names no overlay")?;
+        self.stand(session, mg, rand_seed);
         let mut f = std::io::BufWriter::new(std::fs::File::create(&self.out)?);
         writeln!(
             f,

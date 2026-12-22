@@ -1,0 +1,307 @@
+//! A field, overworld or minigame film run through the play window.
+//!
+//! The films ([`super::walk_film`], [`super::minigame_film`]) seat a session
+//! on a retail state and step it headlessly, so they compare words and never
+//! a picture. Pictures come from the play window alone. This module hands
+//! the window the very session the headless film would have run, at the
+//! instant it would have started, with the film's own per-tick seats: the two
+//! run one film, and the window draws it.
+//!
+//! The window opens on the state's scene as any launch does, then trades its
+//! session for the seated one ([`FilmWindow::seat`]) before it builds a mesh.
+//! Each drawn frame is written beside the pass's words in the shape the
+//! retail recorder writes (`scripts/pcsx-redux/lib/probe/film_frames.lua`):
+//! `passes.csv`, `frames.csv` and `frames.raw`. `scripts/ci/motion-films.py`
+//! pairs and scores the two.
+
+use std::cell::RefCell;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use legaia_engine_session::native::NativeSession;
+
+use super::minigame_film::MinigameFilm;
+use super::walk_film::{FilmDrive, WalkFilm, pager_state};
+use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
+
+/// What is left to do on the seated session: the film's opening seats, which
+/// wait until the window has bound the scene's actors.
+enum Film {
+    Walk(Box<(WalkFilm, RetailObs)>),
+    Minigame(Box<(MinigameFilm, RetailMinigame, Option<u32>)>),
+}
+
+thread_local! {
+    /// The window's session, waiting to be traded for the seated one.
+    static WAITING: RefCell<Option<NativeSession>> = const { RefCell::new(None) };
+    static SEATED: RefCell<Option<(NativeSession, Film)>> = const { RefCell::new(None) };
+}
+
+/// Trade the seated `session` for the waiting window's, when one waits.
+fn hand_over(session: &mut NativeSession, film: impl FnOnce() -> Film) -> bool {
+    let Some(waiting) = WAITING.with(|w| w.borrow_mut().take()) else {
+        return false;
+    };
+    let seated = std::mem::replace(session, waiting);
+    SEATED.with(|s| *s.borrow_mut() = Some((seated, film())));
+    true
+}
+
+/// [`hand_over`] for a walk film.
+pub(super) fn hand_over_walk(
+    session: &mut NativeSession,
+    film: &WalkFilm,
+    retail: &RetailObs,
+) -> bool {
+    hand_over(session, || {
+        Film::Walk(Box::new((film.clone(), retail.clone())))
+    })
+}
+
+/// [`hand_over`] for a minigame film.
+pub(super) fn hand_over_minigame(
+    session: &mut NativeSession,
+    film: &MinigameFilm,
+    mg: &RetailMinigame,
+    rand_seed: Option<u32>,
+) -> bool {
+    hand_over(session, || {
+        Film::Minigame(Box::new((film.clone(), *mg, rand_seed)))
+    })
+}
+
+/// A film the play window runs.
+pub struct FilmWindow {
+    film: Film,
+    drive: Option<FilmDrive>,
+    pager: u16,
+    /// The film tick the next step runs; retail's row `t` is its vsync `t`.
+    t: u64,
+    fired: bool,
+    /// The session stepped this tick ([`Self::after_step`]).
+    stepped: bool,
+    passes: std::io::BufWriter<std::fs::File>,
+    frames: std::io::BufWriter<std::fs::File>,
+    pixels: std::io::BufWriter<std::fs::File>,
+    drawn: u64,
+    offset: usize,
+    last: Vec<u8>,
+}
+
+impl FilmWindow {
+    /// Seat the film `LEGAIA_DIAG_FILM_WINDOW=<state label>` names (its
+    /// output directory in `LEGAIA_DIAG_FILM_WINDOW_OUT`) and trade `session`
+    /// for the seated one. The film's own variables (`LEGAIA_RC_WALK_FILM`,
+    /// `LEGAIA_RC_MINIGAME_FILM` and their seats) say what it runs. `None`
+    /// with no label named.
+    pub fn seat(session: &mut NativeSession, spare: NativeSession) -> Result<Option<Self>> {
+        let Ok(label) = std::env::var("LEGAIA_DIAG_FILM_WINDOW") else {
+            return Ok(None);
+        };
+        let out = PathBuf::from(
+            std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_OUT").context("no film output directory")?,
+        );
+        let (manifest, library, extracted) = resolve_dirs();
+        let manifest = std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_SCENARIOS")
+            .map(PathBuf::from)
+            .or(manifest)
+            .context("no scripts/scenarios.toml")?;
+        let manifest = psx_ram_image::ScenarioManifest::from_path(&manifest)?;
+        let library = library.context("no save library")?;
+        let extracted = extracted.context("no extracted disc")?;
+        let reports = Self::seat_state(&label, &manifest, &library, &extracted, spare)?;
+        let Some((seated, film)) = SEATED.with(|s| s.borrow_mut().take()) else {
+            bail!("{label}: the seed reached no film ({reports})");
+        };
+        *session = seated;
+        std::fs::create_dir_all(&out)?;
+        let file = |name: &str| -> Result<_> {
+            Ok(std::io::BufWriter::new(std::fs::File::create(
+                out.join(name),
+            )?))
+        };
+        let (mut passes, mut frames) = (file("passes.csv")?, file("frames.csv")?);
+        writeln!(
+            passes,
+            "pass,vsync,x,y,z,heading,clip,cursor,mode,rng,step,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z"
+        )?;
+        writeln!(frames, "vsync,pass,offset,width,height,bpp")?;
+        Ok(Some(Self {
+            film,
+            drive: None,
+            pager: 1,
+            t: 0,
+            fired: false,
+            stepped: false,
+            passes,
+            frames,
+            pixels: file("frames.raw")?,
+            drawn: 0,
+            offset: 0,
+            last: Vec::new(),
+        }))
+    }
+
+    /// Run the state's own seed on this thread, `spare` waiting for the
+    /// trade. Returns why the state was not seeded, for the error.
+    fn seat_state(
+        label: &str,
+        manifest: &psx_ram_image::ScenarioManifest,
+        library: &Path,
+        extracted: &Path,
+        spare: NativeSession,
+    ) -> Result<String> {
+        WAITING.with(|w| *w.borrow_mut() = Some(spare));
+        let filter = format!("={label}");
+        let reports = super::run_corpus(&RunOptions {
+            extracted,
+            library,
+            manifest,
+            engine_exe: None,
+            out_dir: None,
+            filter: Some(&filter),
+            order: SeedOrder::Resume,
+            jobs: 1,
+            cache: None,
+            progress: false,
+        });
+        WAITING.with(|w| w.borrow_mut().take());
+        Ok(reports?
+            .iter()
+            .map(|r| r.unseeded.clone())
+            .collect::<Vec<_>>()
+            .join("; "))
+    }
+
+    /// The seats ahead of the next step and the pad word it is held under.
+    pub fn before_tick(&mut self, session: &mut NativeSession) -> u16 {
+        match &self.film {
+            Film::Walk(f) => {
+                let drive = self.drive.get_or_insert_with(|| {
+                    let d = FilmDrive::open(&f.0, session, &f.1);
+                    // The window drains its own clip cues.
+                    session.host.headless_clip_banks = None;
+                    d
+                });
+                drive.before_tick(session, self.t, self.pager)
+            }
+            Film::Minigame(f) => {
+                let (film, mg, rand_seed) = &**f;
+                if self.t == 0 {
+                    film.stand(session, mg, *rand_seed);
+                    self.t = 1;
+                }
+                film.pad_at(self.t + 1)
+            }
+        }
+    }
+
+    /// The state's party-HUD countdown and where it last cached the player.
+    pub fn hud_seat(&self) -> Option<(i16, (i16, i16))> {
+        match &self.film {
+            Film::Walk(f) if self.t == 0 => f.1.hud_countdown.zip(f.1.hud_cached),
+            _ => None,
+        }
+    }
+
+    /// The seats behind the session's step, ahead of the host's own tail.
+    pub fn after_step(&mut self, session: &mut NativeSession) {
+        self.stepped = true;
+        if let Some(d) = self.drive.as_mut() {
+            d.after_tick(session, self.t);
+        }
+    }
+
+    /// The tick is over: the pass's words.
+    pub fn after_tick(&mut self, session: &NativeSession) {
+        self.pager = pager_state(&session.host.world);
+        // A tick the field menu owns runs no world step; its screen draws
+        // every tick, as the minigames' do.
+        let own = !std::mem::take(&mut self.stepped) || self.drive.is_none();
+        self.fired = own || session.host.world.clock.game_tick_fired;
+        if self.fired {
+            self.drawn += 1;
+            let row = pass_words(session)
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            let _ = writeln!(self.passes, "{},{},{row}", self.drawn, self.t);
+            let _ = self.passes.flush();
+        }
+        self.t += 1;
+    }
+
+    /// Whether the frame about to be shown is a pass's own.
+    pub fn wants_frame(&self) -> bool {
+        self.fired
+    }
+
+    /// Keep the drawn frame as 15-bit words.
+    pub fn frame(&mut self, rgba: &[u8], width: u32, height: u32) {
+        let words: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                let [r, g, b] = [p[0], p[1], p[2]].map(|c| u16::from(c >> 3));
+                (r | g << 5 | b << 10).to_le_bytes()
+            })
+            .collect();
+        if words != self.last {
+            let _ = self.pixels.write_all(&words);
+            let _ = self.pixels.flush();
+            self.offset += self.last.len();
+            self.last = words;
+        }
+        let _ = writeln!(
+            self.frames,
+            "{},{},{},{width},{height},16",
+            self.t.saturating_sub(1),
+            self.drawn,
+            self.offset
+        );
+        let _ = self.frames.flush();
+    }
+
+    /// Whether the film has run its ticks.
+    pub fn done(&self) -> bool {
+        self.t
+            >= match &self.film {
+                Film::Walk(f) => f.0.ticks,
+                Film::Minigame(f) => f.0.ticks,
+            }
+    }
+}
+
+/// The words a pass was drawn with, in the retail recorder's columns.
+fn pass_words(session: &NativeSession) -> [i64; 17] {
+    let world = &session.host.world;
+    let g = &session.camera.globals.0;
+    let ms = world
+        .player_actor_slot
+        .and_then(|s| world.actors.get(usize::from(s)))
+        .map(|a| &a.move_state);
+    let anim = world.locomotion.player_anim.as_ref();
+    let at = |i: usize| i64::from(g[i]);
+    [
+        ms.map_or(0, |m| m.world_x.into()),
+        ms.map_or(0, |m| m.world_y.into()),
+        ms.map_or(0, |m| m.world_z.into()),
+        ms.map_or(0, |m| m.render_26.wrapping_sub(0x800).into()),
+        anim.map_or(-1, |a| a.playing_clip().1 as i64),
+        anim.map_or(-1, |a| i64::from(a.playing_clip().2)),
+        world.mode as i64,
+        world.rng_state.into(),
+        world.clock.frame_step.into(),
+        at(0),
+        at(1),
+        at(9),
+        at(3),
+        at(4),
+        at(5),
+        at(6),
+        at(8),
+    ]
+}

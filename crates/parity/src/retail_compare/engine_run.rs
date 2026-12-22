@@ -911,7 +911,10 @@ fn seed_and_settle_cut(
             settle_overlay_screen(&mut session, menu, &mut overlay);
         }
         session.host.world.toggles.field_frame_cost = field_cost_model;
-        film.run(&mut session, retail, &mut overlay)?;
+        // The play window's film trades its own session for this one.
+        if !super::film_window::hand_over_walk(&mut session, &film, retail) {
+            film.run(&mut session, retail, &mut overlay)?;
+        }
     }
     if let Some(after) = after {
         after(&mut session)?;

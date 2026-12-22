@@ -617,6 +617,29 @@ impl PlayWindowApp {
         r.set_frame_persist_depth(self.session.host.world.cast_frame_persist_vsyncs());
     }
 
+    /// A film run through the window (`LEGAIA_DIAG_FILM_WINDOW`): keep the
+    /// frame of each pass, and leave once the film has run its ticks.
+    #[cfg(feature = "oracles")]
+    fn record_film_frame<'a>(
+        &self,
+        r: &legaia_engine_render::Renderer,
+        target: &dyn Fn() -> RenderTarget<'a>,
+    ) {
+        let Some(film) = self.film_window.as_ref() else {
+            return;
+        };
+        let mut film = film.borrow_mut();
+        if film.wants_frame() {
+            match r.capture_rgba_settled(target) {
+                Ok(img) => film.frame(&img.rgba, img.width, img.height),
+                Err(e) => eprintln!("film frame at tick {}: {e:#}", self.tick_no),
+            }
+        }
+        if film.done() {
+            crate::window::exit_process(0);
+        }
+    }
+
     /// The single-shot screenshot harness (phase gate, capture, exit) or
     /// the present. [`Self::arm_frame_persist`] has run for this frame.
     pub(super) fn present_frame(
@@ -629,6 +652,8 @@ impl PlayWindowApp {
         let target = |scene| present_target(scene, screen_prims, light_prims);
         #[cfg(feature = "oracles")]
         self.record_audio_wav();
+        #[cfg(feature = "oracles")]
+        self.record_film_frame(r, &|| target(scene));
         self.capture_cast_sequence_frame(r, &|| target(scene));
         self.record_sfx_log();
         // Screenshot harness: at the target tick, read the frame back

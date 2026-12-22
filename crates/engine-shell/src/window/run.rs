@@ -739,6 +739,15 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
 
     // The scene's render resources and the UI assets, decoded before the
     // renderer exists.
+    #[cfg(feature = "oracles")]
+    let film_window = if std::env::var_os("LEGAIA_DIAG_FILM_WINDOW").is_some() {
+        // The film's session replaces the launch's; the spare one stands in
+        // for it while the seed finishes.
+        let spare = crate::host_setup::open_boot_session(scene, false, extracted_root, disc)?;
+        legaia_parity::retail_compare::film_window::FilmWindow::seat(&mut session, spare)?
+    } else {
+        None
+    };
     let scene_res = build_window_scene_resources(&session)?;
     log::info!(
         "play-window: scene '{}', {} TMDs, {} TIMs",
@@ -788,6 +797,10 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         extracted_root,
         disc,
     });
+    #[cfg(feature = "oracles")]
+    {
+        app.film_window = film_window.map(std::cell::RefCell::new);
+    }
     app.apply_launch_options(fidelity);
     app.launch_switches = Some(launch_switches);
     // Which fidelity toggles this session runs off retail, once the launch

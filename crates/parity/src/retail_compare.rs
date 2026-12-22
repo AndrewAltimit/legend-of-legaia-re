@@ -63,6 +63,7 @@ mod baseline_report;
 mod corpus_run;
 pub mod displayed_sidecar;
 mod engine_run;
+pub mod film_window;
 mod minigame_film;
 mod minigame_run;
 mod movie_run;

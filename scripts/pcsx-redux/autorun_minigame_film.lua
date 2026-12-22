@@ -35,6 +35,11 @@
 --                          on: `shot_<vsync>.raw` (16-bit, the display's own
 --                          width) and a `.raw.meta` beside it.
 --
+--      LEGAIA_FILM_FRAMES  1: keep every displayed frame beside the rows, each
+--                          with the pass that drew it
+--                          (lib/probe/film_frames.lua). Breakpoints: run
+--                          WITHOUT --fast.
+--
 -- Output: minigame_film.csv, one row a vsync: `vsync,<name>...,cues,voices,clips`.
 -- `cues` is the cue ring's four ids (`0x8007B6D8`, `;`-joined, `-1` empty),
 -- whose new ids are the cues stored that vsync. `voices` is the direct voice
@@ -47,6 +52,7 @@
 
 package.path = package.path .. ";scripts/pcsx-redux/lib/?.lua"
 local probe = require("probe")
+local film_frames = require("probe.film_frames")
 
 local SSTATE = probe.getenv("LEGAIA_SSTATE", "")
 local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 600)
@@ -210,9 +216,11 @@ probe.run({
     on_arm = function()
         probe.env.write_manifest("autorun_minigame_film.lua",
             { sstate = SSTATE, frames = FRAMES, pad = SCRIPT, words = WORDS })
+        if film_frames.wanted() then film_frames.arm() end
         return {}
     end,
     on_capture = function(_, el)
+        film_frames.vsync(el)
         local want = {}
         for _, s in ipairs(spans) do
             if el >= s.from and el < s.to then want[s.btn] = true end

@@ -1,0 +1,37 @@
+# The picture film set (scripts/ci/motion-films.py): walking and minigame films recorded with every
+# displayed frame, scored pixel for pixel. Retail's side is cached under captures/film-retail/motion/<name>/.
+# Each line: the film's name, its state, its kind (`walk`, or a `minigame-film.py` set), its length in
+# vsyncs, its pad (`-`: hands off) and any `key=value` options: `page=N` (page every box N vsyncs after it
+# settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad).
+# A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
+# three vsyncs, every EVERY from FROM. R1 is the run button.
+# Retail states only (no `resident_patch` state). See docs/tooling/walk-film.md, "Picture films".
+#
+# Towns, on foot and running.
+town01_walk town01_field_card_boot walk 420 5-90:LEFT,100-190:DOWN,200-300:RIGHT,310-400:UP
+town01_shore s4_rimelm_door_transition walk 600 5-150:DOWN,160-300:LEFT,310-450:DOWN,460-560:RIGHT
+izumi_walk izumi_arrival_revisit walk 560 5-150:UP,160-300:LEFT,310-450:DOWN,460-540:RIGHT
+doman_run doman_field_card_boot walk 600 5-560:R1,5-150:UP,160-300:LEFT,310-450:DOWN,460-560:RIGHT
+balden_walk balden_field_route_walk walk 600 5-150:UP,160-300:LEFT,310-450:DOWN,460-560:RIGHT
+jou_walk jou_field_card_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+# Dungeons.
+ropeway_walk ropeway_field_route_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+rikuroa_walk rikuroa_field_card_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+chitei2_walk chitei2_corridor_pillars_lit walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+tower_walk tower_field_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+# A house entered, a house left.
+house_in s4_rimelm_door_transition walk 300 5-120:UP
+house_out mei_house_inside_pcsx walk 300 5-120:DOWN
+# The overworlds, with the camera turned.
+map01_walk map01_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
+map02_walk map02_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
+map03_walk map03_field_door_hop walk 420 5-120:DOWN,130-190:L1,200-300:LEFT,310-370:R1
+# The pause menu over a town, and a talk.
+town_menu town01_field_card_boot walk 340 30-33:TRIANGLE,110-113:DOWN,130-133:CROSS,200-203:CIRCLE,250-253:CIRCLE
+npc16_talk town01_npc16_dialogue_first_page walk 360 CROSS@20+24
+# Minigames.
+fishing minigame_fishing_retail_shore fishing 900 - policy=fishing_catch
+baka minigame_baka_fighter_retail_fight baka 600 CROSS/SQUARE@50+20
+slots minigame_slot_machine_retail_reels slots 700 SQUARE/CIRCLE/CROSS@40+20
+dance minigame_dance_retail_ready dance 700 SQUARE/CIRCLE/TRIANGLE@130+16
+hub minigame_muscle_dome_retail_welcome hub 700 -
