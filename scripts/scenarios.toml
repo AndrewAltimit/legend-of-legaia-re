@@ -13161,6 +13161,16 @@ ram_poked = ["MAN region rows (formation pick) and party / monster HP at round p
 topics = ["battle", "party strike", "chitei2", "harvest"]
 
 [[scenarios]]
+label = "battle_chitei2_party_vahn_2143_vs_170_m170"
+backup_fingerprint = "b7663d4b9c3e0bad6492b91285815bc01e9940cfc08a2597f99a759f9ff5b380"
+description = "chitei2 battle, formation [170], party strike: Vahn's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 170, six vsyncs into the strike loop. RETAIL disc: chitei2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS, formation row picked by LEGAIA_WANT. Saved 2139 vsyncs in."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "chitei2"
+ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
+topics = ["battle", "party strike", "chitei2", "harvest"]
+
+[[scenarios]]
 label = "battle_chitei2_party_gala_2143_vs_170_m170"
 backup_fingerprint = "bd35ddd666ddb611518cd7c6cfd4b113474210da24ffd442ea46eb76b440d60d"
 description = "chitei2 battle, formation [170], party strike: Gala's swings (arrows 2 1 4 3, 1 Left 2 Right 3 Down 4 Up; action queue 0D 0C 0F 0E) on seat 3's monster 170, six vsyncs into the strike loop. RETAIL disc: chitei2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_PARTY_ARTS, formation row picked by LEGAIA_WANT. Saved 10009 vsyncs in."
