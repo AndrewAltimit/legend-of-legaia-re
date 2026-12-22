@@ -79,7 +79,7 @@ pub struct Renderer {
     pub(super) display_filter_whole_steps: std::cell::Cell<bool>,
     /// The SSAO enhancement's pre-pass, passes and targets, built on the
     /// first frame it runs ([`Renderer::set_ssao`]).
-    pub(super) ssao_pass: std::cell::RefCell<Option<ssao::SsaoPass>>,
+    pub(super) ssao_pass: std::cell::RefCell<ssao::SsaoPass>,
     /// Whether SSAO is on (default off).
     pub(super) ssao_on: std::cell::Cell<bool>,
     /// The 3D scene's texture filter ([`Renderer::set_texture_filter`]).
@@ -98,9 +98,6 @@ pub struct Renderer {
     pub(super) stage_links: stage_links::StageLinkPipes,
     pub(super) stage_key_target: std::cell::RefCell<Option<stage_links::StageKeyTarget>>,
     pub(super) stage_fx_from: std::cell::Cell<Option<usize>>,
-    /// The scene pipelines' group-2 layout (lights + shadow maps), kept for
-    /// the pipelines built after construction (the SSAO pre-pass).
-    pub(super) scene_lights_bgl: wgpu::BindGroupLayout,
     pub(super) instance: wgpu::Instance,
     pub(super) adapter_line: String,
     /// `None` while the platform holds the window back
@@ -1515,11 +1512,12 @@ impl Renderer {
         Ok(())
     }
 
-    /// How many of the render pipelines are built, of how many: a host whose
+    /// How much of the building of the game's render pipelines is done, of
+    /// how much, each counted by about how long it takes: a host whose
     /// renderer builds them ahead ([`Renderer::new`]) can show a loading
     /// screen until the two are equal instead of waiting in a draw.
     pub fn pipelines_built(&self) -> (usize, usize) {
-        self.pipe_keeper.built(PipelineTier::Scene)
+        self.pipe_keeper.built(PipelineTier::Battle)
     }
 
     /// [`Self::pipelines_built`] counting only the pipelines of `tier` and

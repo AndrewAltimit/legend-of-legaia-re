@@ -177,10 +177,17 @@ stand-alone program that only builds the renderer and lets its four warm-up thre
 the same fault at the same rate, so nothing in the game takes part.
 
 On an NVIDIA adapter every pipeline is therefore created under one lock, which a surface
-configure takes as well (`pipes::driver_lock`; `LEGAIA_DIAG_PIPELINE_SERIAL` overrides it). The
-warm-up threads parse the shader modules in parallel before they start on the pipelines, but
-nearly all of a pipeline's build is the driver's compile, so one at a time a cold warm-up runs
-several times longer. The desktop game keeps a `VkPipelineCache` in the user's cache directory
+configure takes as well (`pipes::driver_lock`; `LEGAIA_DIAG_PIPELINE_SERIAL` overrides it), and
+so does a pass that makes its pipelines on its first use (`pipes::create_pipeline`). The
+warm-up threads parse the shader modules in parallel, then one of them builds the pipelines: the
+2D screens' first, the 3D scene's next, the ones only a battle needs last. A thread drawing a
+frame takes the lock ahead of the warm-up, so it waits for one pipeline at most.
+
+Nearly all of a pipeline's build is the driver's compile, so one at a time a cold warm-up takes
+about 35 seconds on the GB10. The logos and the title need only the first tier, which is built
+within two seconds of the window opening; a field is ready after about 19 and a battle after the
+rest. The order is what makes the difference: with several threads queueing on an ordinary mutex
+the last 2D pipeline came up after 15 seconds. The desktop game keeps a `VkPipelineCache` in the user's cache directory
 for that reason (`launcher::pipeline_cache_dir`), and a start after the first finds its
 pipelines there.
 

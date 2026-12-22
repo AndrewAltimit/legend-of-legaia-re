@@ -293,6 +293,13 @@ impl Renderer {
         // The temporal pass reads the pre-pass's linear depth for its
         // motion, so it runs the pre-pass alone when SSAO itself is off.
         let ssao_on = match &target {
+            // Nothing to occlude on a front-end screen, and the pass's
+            // pipelines may still be building behind it.
+            RenderTarget::Scene(scene)
+                if temporal.is_none() && scene.draws.is_empty() && scene.color_draws.is_empty() =>
+            {
+                false
+            }
             RenderTarget::Scene(scene) => {
                 let (full_w, full_h) = self.target_size();
                 let vp = match temporal {

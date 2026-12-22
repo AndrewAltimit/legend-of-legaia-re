@@ -170,6 +170,7 @@ impl Renderer {
         // what lets sub-unit coplanar-separation nudges (see
         // `legaia_tmd::mesh::coplanar`) hold at every camera distance.
 
+        pipes.set_tier(pipes::PipelineTier::Viewer);
         let flat_mesh = mesh::build_flat_mesh(&device, &mut pipes, view_format, width, height);
         let textured_mesh_pipeline = mesh::build_textured_mesh(
             &device,
@@ -189,6 +190,7 @@ impl Renderer {
         let lines =
             mesh::build_wireframe(&device, view_format, &flat_mesh.uniforms_bgl, &mut pipes);
 
+        pipes.set_tier(pipes::PipelineTier::Scene);
         let scene_uniforms = scene::build_scene_uniforms(&device);
         let light_layer = lighting::build_light_layer(&device);
         let shadow_pass =
@@ -204,6 +206,7 @@ impl Renderer {
             &vram_vertex_layout,
             &mut pipes,
         );
+        pipes.set_tier(pipes::PipelineTier::Viewer);
         let vram_mesh_blend_pipelines = blend::blend_pipelines(
             &mut pipes,
             view_format,
@@ -212,6 +215,7 @@ impl Renderer {
             &vram_mesh.shader,
             &vram_vertex_layout,
         );
+        pipes.set_tier(pipes::PipelineTier::Scene);
         let scene_vram_mesh_blend_pipelines = blend::blend_pipelines(
             &mut pipes,
             view_format,
@@ -235,6 +239,18 @@ impl Renderer {
             &light_layer.bgl,
             &mut pipes,
         );
+        // The phone builds one pipeline at a time under a driver guard, so its
+        // warm-up leaves out a pass it may never draw.
+        if cfg!(target_os = "android") {
+            pipes.set_tier(pipes::PipelineTier::Viewer);
+        }
+        let ssao_pass = super::ssao::SsaoPass::new(
+            &device,
+            view_format,
+            [&scene_uniforms.bgl, &vram_mesh.bgl, &light_layer.bgl],
+            &mut pipes,
+        );
+        pipes.set_tier(pipes::PipelineTier::Battle);
         let stage_links = stage_links::build(
             &device,
             view_format,
@@ -269,7 +285,7 @@ impl Renderer {
             display_filter: std::cell::Cell::new(display_filter::DisplayFilter::Off),
             display_filter_whole_steps: std::cell::Cell::new(false),
             texture_filter: std::cell::Cell::new(Default::default()),
-            ssao_pass: std::cell::RefCell::new(None),
+            ssao_pass: std::cell::RefCell::new(ssao_pass),
             ssao_on: std::cell::Cell::new(false),
             ssao_camera: std::cell::Cell::new(None),
             ssao_params: std::cell::Cell::new(ssao::SsaoParams::default()),
@@ -277,7 +293,6 @@ impl Renderer {
             stage_links,
             stage_key_target: std::cell::RefCell::new(None),
             stage_fx_from: std::cell::Cell::new(None),
-            scene_lights_bgl: light_layer.bgl,
             instance,
             adapter_line,
             surface: Some(surface),

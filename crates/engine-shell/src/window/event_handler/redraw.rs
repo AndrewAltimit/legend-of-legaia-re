@@ -524,8 +524,8 @@ impl PlayWindowApp {
     /// the text pipeline the warm-up builds first. The front end's 2D
     /// screens (logos, title, save list) wait only for the 2D tier
     /// ([`PipelineTier::Ui`], which the warm-up builds first); any other
-    /// screen draws the 3D scene and waits for every pipeline, which go on
-    /// building behind the logos.
+    /// screen draws the 3D scene and waits for its tier, which goes on
+    /// building behind the logos, and a battle for its own after that.
     ///
     /// A frame waits rather than building what it lacks inside its draw: no
     /// tick runs and the tick clock is held, so every game frame is drawn,
@@ -565,7 +565,8 @@ impl PlayWindowApp {
         if self.pipelines_ready || self.scripted_run() {
             return false;
         }
-        let tier = loading_tier(&self.boot_ui);
+        let battle = self.session.frame_draw_mode() == SceneMode::Battle;
+        let tier = loading_tier(&self.boot_ui, battle);
         let Some(((built, total), (all, all_total))) = self
             .win
             .renderer
@@ -1254,13 +1255,17 @@ pub(in crate::window) const QUIET_INPUT: std::time::Duration = std::time::Durati
 );
 
 /// The pipelines a frame on `boot_ui` waits for: the 2D tier on the front
-/// end's screens, every pipeline elsewhere. The scene upload's loading frame
-/// (`upload_assets`) counts the same tier, so the bar never
-/// jumps between two totals.
-pub(in crate::window) fn loading_tier(boot_ui: &BootUiState) -> legaia_engine_render::PipelineTier {
+/// end's screens, the scene's elsewhere, and in a `battle` the battle's own
+/// too. The scene upload's loading frame (`upload_assets`) counts the same
+/// tier, so the bar never jumps between two totals.
+pub(in crate::window) fn loading_tier(
+    boot_ui: &BootUiState,
+    battle: bool,
+) -> legaia_engine_render::PipelineTier {
     use legaia_engine_render::PipelineTier;
     match boot_ui {
         BootUiState::FrontEnd(_) | BootUiState::Continue(_) => PipelineTier::Ui,
+        _ if battle => PipelineTier::Battle,
         _ => PipelineTier::Scene,
     }
 }

@@ -220,11 +220,12 @@ works.
 
 ### Starting the game
 
-*Play* opens the title screen. The game's window first shows a loading bar
-while it prepares its graphics. This takes up to half a minute the first time
-on a computer or after a graphics driver update, and a second or two later.
-Starting a New Game shows a small *Loading* window until the opening is ready,
-with the title music still playing. A save shows one too when its scene takes
+*Play* opens the title screen after a second or two. The first time on a
+computer, or after a graphics driver update, the game goes on preparing its
+graphics behind the logos and the title. This can take half a minute, and
+starting a game or meeting the first battle before it is done shows a loading
+bar until it is. Starting a New Game shows a small *Loading* window until the
+opening is ready, with the title music still playing. A save shows one too when its scene takes
 long enough to notice.
 When you quit the game, the launcher closes too. If the game stops with an
 error, the launcher comes back and says why

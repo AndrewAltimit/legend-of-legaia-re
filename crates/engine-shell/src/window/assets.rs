@@ -156,7 +156,7 @@ impl PlayWindowApp {
             && !self.pipelines_ready
         {
             let (built, total) =
-                r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui));
+                r.pipelines_built_for(super::event_handler::loading_tier(&self.boot_ui, false));
             let (atlas, dark) = super::event_handler::loading_atlas(
                 self.chrome_dark,
                 Some(atlas),

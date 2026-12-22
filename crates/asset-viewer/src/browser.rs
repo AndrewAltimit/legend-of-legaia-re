@@ -655,7 +655,7 @@ impl ApplicationHandler for App {
             }
         };
         let size = window.inner_size();
-        let renderer = match Renderer::new(window.clone(), size.width, size.height) {
+        let renderer = match Renderer::new_with(window.clone(), size.width, size.height, false) {
             Ok(r) => r,
             Err(e) => {
                 self.fatal = Some(anyhow::anyhow!(

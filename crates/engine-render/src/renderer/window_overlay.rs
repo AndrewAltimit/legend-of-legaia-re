@@ -90,9 +90,9 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(SHADER.into()),
             });
         let attributes = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
-        let pipeline = self
-            .device
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let pipeline = super::pipes::create_pipeline(
+            &self.device,
+            &wgpu::RenderPipelineDescriptor {
                 label: Some("window overlay pipeline"),
                 layout: None,
                 vertex: wgpu::VertexState {
@@ -123,7 +123,8 @@ impl Renderer {
                 multisample: Default::default(),
                 multiview_mask: None,
                 cache: None,
-            });
+            },
+        );
         let sampler = self.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window overlay sampler"),
             mag_filter: wgpu::FilterMode::Linear,

@@ -218,13 +218,15 @@ delay it, so the renderer spreads the work out
 - Every pipeline is declared with its descriptor and a tier, and is built by its
   first draw or earlier by a warm-up thread. The thread builds the pipelines of the
   2D screens first (text, textured quad, screen overlay), then those of the 3D
-  scene.
+  scene, then those only a battle draws with. The ambient-occlusion pass and the
+  asset viewer's single-mesh pipelines are left to their first draw.
 - The launcher's window does not use the warm-up, because it draws only a few text
   pipelines. The game's window shows a loading screen (the launcher's background
   and accent colour from the *Menu colours* palette, with a progress bar) until the
   pipelines it needs are built. The logos, title and save list wait for the 2D
-  pipelines, and every other screen waits for all of them. The game does not
-  advance behind the loading screen, so no game frame is changed or skipped.
+  pipelines, a battle for all of them, and every other screen for the 3D scene's.
+  The game does not advance behind the loading screen, so no game frame is changed
+  or skipped.
 - The app sets `files/pipeline-cache/` as the folder for a `VkPipelineCache`
   (`set_pipeline_cache_dir`). The cache is written after the warm-up and when a
   renderer is dropped, so the second launch finds the compiled pipelines.

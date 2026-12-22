@@ -39,14 +39,19 @@
 //! created while another is, or while the window's swapchain is made, has
 //! taken the process down in `libnvidia-glcore` about once in a thousand
 //! starts with the warm-up running. There every pipeline is created under
-//! one lock ([`driver_lock`]), which a surface configure takes too. The
-//! warm-up threads still parse every shader module in parallel first: that
-//! is wgpu's work, not the driver's.
+//! one lock ([`driver_lock`]), which a surface configure takes too, and the
+//! pipelines the optional passes make on their first use
+//! ([`create_pipeline`]). The warm-up threads still parse every shader module
+//! in parallel first: that is wgpu's work, not the driver's. One of them then
+//! goes on to the pipelines, in tier order, and a thread that needs the lock
+//! for a frame is served before it: with four threads queueing on a plain
+//! mutex, the last of the 2D screens' pipelines waited fourteen seconds
+//! behind 3D ones, and the title with it.
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -55,7 +60,64 @@ type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
 /// Whether pipeline creation and surface configuration go one at a time
 /// ([`driver_lock`]): set by the first renderer on an NVIDIA adapter.
 static SERIAL: AtomicBool = AtomicBool::new(false);
-static DRIVER: Mutex<()> = Mutex::new(());
+static DRIVER: DriverQueue = DriverQueue {
+    state: Mutex::new(DriverState {
+        held: false,
+        frames_waiting: 0,
+    }),
+    freed: Condvar::new(),
+};
+
+/// The one-at-a-time lock of [`driver_lock`]. A plain mutex hands itself to
+/// whichever thread asks first after a release, which is nearly always the
+/// warm-up thread that just released it; this one lets a waiting frame go
+/// ahead of the warm-up.
+struct DriverQueue {
+    state: Mutex<DriverState>,
+    freed: Condvar,
+}
+
+struct DriverState {
+    held: bool,
+    /// Threads other than the warm-up's waiting for the lock.
+    frames_waiting: usize,
+}
+
+impl DriverQueue {
+    fn lock(&'static self, warming: bool) -> DriverGuard {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if warming {
+            while st.held || st.frames_waiting > 0 {
+                st = self.freed.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+        } else {
+            st.frames_waiting += 1;
+            while st.held {
+                st = self.freed.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+            st.frames_waiting -= 1;
+        }
+        st.held = true;
+        DriverGuard(self)
+    }
+}
+
+/// [`driver_lock`] held; released on drop.
+pub(crate) struct DriverGuard(&'static DriverQueue);
+
+impl Drop for DriverGuard {
+    fn drop(&mut self) {
+        let mut st = self.0.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.held = false;
+        drop(st);
+        self.0.freed.notify_all();
+    }
+}
+
+thread_local! {
+    /// Set on a warm-up thread: its builds give way to a frame's.
+    static WARMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// PCI vendor id of NVIDIA.
 const NVIDIA_VENDOR: u32 = 0x10DE;
@@ -72,11 +134,21 @@ fn serial_for(vendor: u32) -> bool {
 
 /// Held while a pipeline is created or a surface configured, on a driver
 /// that faults when two threads do either at once (see the module notes);
-/// `None` elsewhere.
-pub(crate) fn driver_lock() -> Option<std::sync::MutexGuard<'static, ()>> {
+/// `None` elsewhere. Not reentrant.
+pub(crate) fn driver_lock() -> Option<DriverGuard> {
     SERIAL
         .load(Ordering::Relaxed)
-        .then(|| DRIVER.lock().unwrap_or_else(|e| e.into_inner()))
+        .then(|| DRIVER.lock(WARMING.get()))
+}
+
+/// Create a pipeline outside [`Pipes`], under [`driver_lock`]: the passes
+/// made when an effect is first drawn, which can be while the warm-up runs.
+pub(crate) fn create_pipeline(
+    device: &wgpu::Device,
+    desc: &wgpu::RenderPipelineDescriptor<'_>,
+) -> wgpu::RenderPipeline {
+    let _driver = driver_lock();
+    device.create_render_pipeline(desc)
 }
 
 /// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.
@@ -136,8 +208,34 @@ pub enum PipelineTier {
     /// everything the logos, the title, the save list and a loading
     /// screen draw.
     Ui,
-    /// The 3D scene and its effects, and anything not declared as [`Self::Ui`].
+    /// The 3D scene and its effects, and anything not declared otherwise.
     Scene,
+    /// What only a battle draws with: its effects against the stage
+    /// (`stage_links`). A field can be walked while these build.
+    Battle,
+    /// The single-mesh targets ([`crate::RenderTarget::VramMesh`] and its
+    /// siblings), which the asset viewer draws and the game never does.
+    /// Never built ahead: the first draw with one builds it.
+    Viewer,
+}
+
+/// About how long a pipeline's cold build takes against the others', in
+/// tenths of a second on the desktop NVIDIA driver: a loading bar counted in
+/// pipelines would run through thirty cheap ones at once and then stand.
+fn build_weight(label: &str) -> usize {
+    if label.starts_with("stage effect")
+        || label.ends_with("(vram mesh)") && !label.contains("shadow")
+    {
+        30
+    } else if label.contains("scene vram mesh") {
+        32
+    } else if label.contains("vram mesh") && !label.contains("shadow") {
+        8
+    } else if label.contains("overlay") || label.contains("color mesh") {
+        2
+    } else {
+        1
+    }
 }
 
 /// The pipeline-cache directory a host named, and whether the GPU-driver
@@ -274,7 +372,7 @@ fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
 pub(crate) struct Pipes {
     device: wgpu::Device,
     cache: Option<Arc<Cache>>,
-    declared: Vec<(PipelineTier, Pipe)>,
+    declared: Vec<(PipelineTier, usize, Pipe)>,
     /// Every module declared, for the warm-up to parse ahead.
     modules: std::cell::RefCell<Vec<Module>>,
     /// The tier [`Self::defer`] gives the pipelines it declares.
@@ -379,20 +477,27 @@ impl Pipes {
             );
             p
         }))));
-        self.declared.push((self.tier, pipe.clone()));
+        self.declared
+            .push((self.tier, build_weight(label), pipe.clone()));
         pipe
     }
 
     /// What is left after construction: the cache to write back on drop and,
-    /// when `warm`, the threads that build every declared pipeline now, tier
-    /// by tier and in declaration order within a tier: each takes the next
-    /// pipeline not yet taken ([`warm_threads`] of them).
+    /// when `warm`, the threads that build every declared pipeline but
+    /// [`PipelineTier::Viewer`]'s now, tier by tier and in declaration order
+    /// within a tier: each takes the next pipeline not yet taken
+    /// ([`warm_threads`] of them; one, on a driver that takes them one at a
+    /// time).
     pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
         let stop = Arc::new(AtomicBool::new(false));
         let mut pipes = self.declared;
-        pipes.sort_by_key(|(tier, _)| *tier);
+        pipes.sort_by_key(|(tier, ..)| *tier);
         if warm {
-            let declared: Arc<[(PipelineTier, Pipe)]> = pipes.clone().into();
+            let declared: Arc<[(PipelineTier, Pipe)]> = pipes
+                .iter()
+                .filter(|(tier, ..)| *tier < PipelineTier::Viewer)
+                .map(|(tier, _, p)| (*tier, p.clone()))
+                .collect();
             // Parsed first, in parallel: a pipeline's build then waits only
             // on the driver (on a serial one, on the driver lock).
             let modules: Arc<[Module]> = self.modules.take().into();
@@ -421,12 +526,18 @@ impl Pipes {
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
                     .spawn(move || {
+                        WARMING.set(true);
                         while let Some(m) = modules.get(next_module.fetch_add(1, Ordering::Relaxed))
                         {
                             if stop.load(Ordering::Relaxed) {
                                 return;
                             }
                             let _ = &**m;
+                        }
+                        // One at a time in the driver: one thread keeps the
+                        // tiers in order, more would only queue behind it.
+                        if n > 0 && SERIAL.load(Ordering::Relaxed) {
+                            return;
                         }
                         loop {
                             if stop.load(Ordering::Relaxed) {
@@ -506,16 +617,19 @@ fn warm_threads() -> usize {
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
     cache: Option<Arc<Cache>>,
-    pipes: Vec<(PipelineTier, Pipe)>,
+    pipes: Vec<(PipelineTier, usize, Pipe)>,
 }
 
 impl PipeKeeper {
-    /// How many of the declared pipelines up to `tier` are built, of how
-    /// many.
+    /// How much of the building of the declared pipelines up to `tier` is
+    /// done, of how much ([`build_weight`]): equal once every one is built.
     pub(crate) fn built(&self, tier: PipelineTier) -> (usize, usize) {
-        let of_tier = || self.pipes.iter().filter(|(t, _)| *t <= tier);
-        let built = of_tier().filter(|(_, p)| p.is_built()).count();
-        (built, of_tier().count())
+        let mut sum = (0, 0);
+        for (_, weight, p) in self.pipes.iter().filter(|(t, ..)| *t <= tier) {
+            sum.0 += if p.is_built() { *weight } else { 0 };
+            sum.1 += *weight;
+        }
+        sum
     }
 }
 
@@ -565,6 +679,42 @@ pub fn stop_pipeline_warmup() {
 
 #[cfg(test)]
 mod tests {
+    /// The warm-up gives way: with the lock held and both waiting, a frame
+    /// is served first, whichever asked first.
+    #[test]
+    fn a_waiting_frame_goes_before_the_warm_up() {
+        use std::sync::{Condvar, Mutex, mpsc};
+        static Q: super::DriverQueue = super::DriverQueue {
+            state: Mutex::new(super::DriverState {
+                held: false,
+                frames_waiting: 0,
+            }),
+            freed: Condvar::new(),
+        };
+        let held = Q.lock(true);
+        let (tx, rx) = mpsc::channel();
+        let ahead = {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                let _g = Q.lock(true);
+                tx.send("warm-up").unwrap();
+            })
+        };
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let frame = std::thread::spawn(move || {
+            let _g = Q.lock(false);
+            tx.send("frame").unwrap();
+        });
+        while Q.state.lock().unwrap().frames_waiting == 0 {
+            std::thread::yield_now();
+        }
+        drop(held);
+        assert_eq!(rx.recv().unwrap(), "frame");
+        assert_eq!(rx.recv().unwrap(), "warm-up");
+        ahead.join().unwrap();
+        frame.join().unwrap();
+    }
+
     #[test]
     fn only_an_nvidia_driver_takes_its_pipelines_one_at_a_time() {
         if std::env::var_os("LEGAIA_DIAG_PIPELINE_SERIAL").is_some() {
