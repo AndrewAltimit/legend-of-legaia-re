@@ -1,88 +1,46 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; cast modules</div>
   <h1>Cast modules: summons and capture-class casts</h1>
-    <p class="lede">A <strong>cast module</strong> is a small program that the battle code loads from the disc to run one cast. Every summon has one, and so does every capture-class cast (Seru capture, the capture Amulet and the special attacks of bosses). There are 64 of them. The battle overlay loads the module into a second area of RAM and calls it every frame until it reports that it is done. The module contains the cast&rsquo;s phases, camera, particle effects, voice cue and damage constants.</p>
+  <p class="lede">A <strong>cast module</strong> is a small program that the battle code loads from the disc to run one cast. Every summon has one, and so does every capture-class cast (Seru capture, the capture Amulet and the special attacks of bosses). There are 64 of them. A module contains the cast&rsquo;s camera moves, particle effects, voice cue and damage constants, and the battle calls it every frame until it reports that it is done.</p>
 </header>
 
 <section class="doc-section" id="overview">
-    <h2>Overview</h2>
-  <p>The <a href="battle-action.html">action state machine</a> loads a module and then calls it once per frame until it finishes. During that time the module controls the camera, the effects, the start of the voice, the strength of each hit and whether the hit can kill. To edit, retarget or reimplement a special attack, start from its module. <a href="cast-pipeline.html">A cast, end to end</a> shows how a cast gets from the menu to the module.</p>
-  <p>This page covers, in the order a cast runs, how an action reaches a module, the image layout, the <code>ctx+0x279</code> phase machine, the tick ABI, the damage shapes, the routine catalogue, the camera, the voice and the Rust port. The reference pages contain the details and the notes on individual modules:</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-internals.html">Image, tick ABI, voice</a></li>
-    <li><a href="cast-module-damage.html">Damage</a></li>
-    <li><a href="cast-module-routines.html">Routine catalogue</a></li>
-    <li><a href="cast-module-notes.html">Module notes</a></li>
-    <li><a href="cast-module-notes-later.html">Later summons and the flute</a></li>
-    <li><a href="cast-module-summons.html">Summon directors</a></li>
-    <li><a href="cast-module-enemy-casts.html">Enemy casts</a></li>
-    <li><a href="cast-module-camera.html">The camera</a></li>
-    <li><a href="cast-module-case-notes.html">Case notes</a></li>
-    <li><a href="cast-module-port.html">What the port runs</a></li>
-  </ul>
-    <p>Related pages:</p>
-  <ul class="bullets">
-    <li>File layout and spawn records: <a href="../formats/slot-b-module-layout.html">the slot b module layout page</a>.</li>
-    <li>The streamed creature / texture side-band: <a href="../formats/summon-readef.html">the summon readef page</a>.</li>
-    <li>The battle action state machine that drives the band: <a href="battle-action.html">the battle action page</a>, and its <a href="battle-action-helpers.html">Seru-magic summon-overlay dispatch</a>.</li>
-    <li>Staged clip sequences per module: <a href="../formats/monster-animation.html#chain">the monster animation page</a>.</li>
-    <li>The damage wrappers and their per-module call census: <a href="battle-formulas.html">the battle formulas page</a>.</li>
-    <li>Per-arm behaviour rows and non-entry addresses: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966">functions/battle.md</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/cast-modules.md">functions/cast-modules.md</a>.</li>
-    <li>What a player-caster port of a module has to change: <a href="../tooling/randomizer.html#delilas-party-swap">the randomizer page</a>.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="terms">
-    <h2>Terms</h2>
-  <p>The reference pages use these terms as defined here.</p>
-  <dl class="kv terms">
-    <dt>Cast module</dt><dd>A small overlay program holding one cast&rsquo;s choreography. The 64 modules are <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries <code>0903..=0966</code>.</dd>
-    <dt>Image</dt><dd>A module&rsquo;s bytes, as extracted from its PROT entry and as they sit in RAM once paged.  All 64 load at the same address, so an address has to be quoted together with its image.</dd>
-    <dt>Battle overlay</dt><dd>The battle code, PROT entry 0898. It holds the tables that name each module&rsquo;s routines, the two tick dispatchers and the damage wrappers.</dd>
-    <dt>Slot B</dt><dd>The side <a href="../reference/glossary.html#t-slot-a-slot-b">overlay window</a> of RAM at <code>0x801F69D8</code> that the battle overlay pages a module into.</dd>
-    <dt>VA</dt><dd>Virtual address: where a byte sits once its image is loaded, the file offset plus <code>0x801F69D8</code>.</dd>
-    <dt>Battle context, <code>ctx</code></dt><dd>The battle&rsquo;s state block, reached through the pointer at <code>0x8007BD24</code>. <code>ctx+0x279</code> is a byte at that offset in it.</dd>
-    <dt>Actor table, seat</dt><dd>The eight actor pointers at <code>0x801C9370</code>. A <a href="../reference/glossary.html#t-seat">seat</a> is one index of it: party <code>0..2</code>, monsters <code>3..7</code>.</dd>
-    <dt>Caster, victim</dt><dd>The seat casting (<code>actor_table[ctx+0x13]</code>) and the seat it targets (<code>actor_table[caster+0x1DD]</code>).</dd>
-    <dt>Creature</dt><dd>The summoned Seru&rsquo;s own body, which takes seat <code>7</code> for the length of a summon.</dd>
-    <dt>Tick</dt><dd>The routine of a module that the battle re-enters every frame. It returns non-zero while the cast is busy and <code>0</code> when it is done.</dd>
-    <dt>Stager</dt><dd>A module&rsquo;s other routine: a switch on an arm index that spawns effect records, called from the cast&rsquo;s move script through <a href="move-vm.html">move-VM</a> opcode <code>0x20</code>.</dd>
-    <dt>Tick body</dt><dd>One whole choreography inside a module. A module that serves several spells holds several bodies.</dd>
-    <dt>Trampoline</dt><dd>A short routine in a capture-class module that reads the queued action id and calls the tick body for it.</dd>
-    <dt>Phase</dt><dd>The module&rsquo;s own state byte, <code>ctx+0x279</code>. Its value selects the arm the tick runs.</dd>
-    <dt>Arm</dt><dd>One case of a switch: of a tick body&rsquo;s phase dispatch, or of a stager&rsquo;s arm-index switch (<a href="../reference/glossary.html#t-arm">glossary</a>).</dd>
-    <dt>Gate</dt><dd>The condition an arm waits on. While it is closed the arm holds and the tick returns busy.</dd>
-    <dt>Countdown</dt><dd>A word in the module&rsquo;s own image that an arm seeds and that is drained a little each pass; the commonest gate.</dd>
-    <dt>Pass</dt><dd>One entry into a tick body. Retail makes one per battle frame, and a battle frame spans the frame step in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
-    <dt>Frame step, speed scalar</dt><dd>Two bytes the countdowns are built from: the frame-delta byte at <code>0x1F800393</code>, which is adaptive and changes inside a cast, and the speed scalar at <code>0x1F80037D</code>.</dd>
-    <dt>Band</dt><dd>Used three ways. The <em>module band</em> is the 64 entries. The <em>summon band</em> and the <em>capture band</em> are its two halves and the battle states that tick them (<code>0x34..0x36</code> and <code>0x70</code>). The <em>Done band</em> is the <a href="cast-pipeline.html#done">closing states</a> of the action state machine after a cast.</dd>
-    <dt>Capture class</dt><dd>The casts whose spell record carries class byte <code>&rsquo;c&rsquo;</code>: Seru capture, the capture item, monster specials and boss cinematics. PROT <code>0935..=0966</code>.</dd>
-    <dt>Staging a clip</dt><dd>Storing an animation clip&rsquo;s id in an actor&rsquo;s <code>+0x1DA</code> byte; the animation tick then commits it as the playing clip.</dd>
-    <dt>Wrapper</dt><dd>One of the three damage-roll routines in the battle overlay that a module calls with its baked power.</dd>
-    <dt>Fold</dt><dd>A port term: the generic damage step the engine&rsquo;s band makes for a cast, one roll with the module&rsquo;s baked power, where no ported tick lands the hit itself.</dd>
-    <dt>Director</dt><dd>A port term: a module&rsquo;s arms as the port runs them. Per arm it carries the gate, the camera shots and drifts, the captions and the seat writes, read off that module&rsquo;s disassembly.</dd>
-    <dt>Retail, port</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the original game; the <a href="../reference/glossary.html#t-port">port</a> is this project&rsquo;s Rust engine.</dd>
-    <dt>Film, recording</dt><dd>A frame-by-frame capture of a retail cast that the port&rsquo;s cast is compared against (<a href="../reference/glossary.html#t-still-film">glossary</a>). Figures such as <code>.964</code> are how closely the port&rsquo;s frames match it.</dd>
-  </dl>
-</section>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  
-  <dl class="kv">
-    <dt>Module band</dt><dd>extraction PROT <code>0903..=0966</code>, 64 images, one per stager-table row</dd>
-    <dt>Load base</dt><dd>slot B, <code>0x801F69D8</code> (shared by all 64, so a VA needs its owning entry)</dd>
-    <dt>Pager</dt><dd><code>FUN_8003EC70(arg)</code>; TOC index = <code>arg + 0x381</code></dd>
-    <dt>Summon tick dispatcher</dt><dd><code>FUN_801F1ED4</code> (0898, file <code>+0x236BC</code>), table <code>0x801CF4EC</code>, row <code>id - 0x81</code></dd>
-    <dt>Capture tick dispatcher</dt><dd><code>FUN_801F2160</code> (0898, file <code>+0x23948</code>), table <code>0x801CF56C</code>, row = spell record <code>+1</code> sub-id</dd>
-    <dt>Stager table</dt><dd><code>0x801F6734</code> (0898, file <code>+0x27F1C</code>), 64 words, called by move-VM opcode <code>0x20</code> through <code>gp[+0x714]</code> = <code>0x8007BA2C</code></dd>
-    <dt>Battle context</dt><dd>pointer at <code>0x8007BD24</code>; module phase byte <code>ctx+0x279</code>, <code>ctx+0x278</code>, caster seat <code>ctx+0x13</code>, band timer <code>ctx+0x6D8</code></dd>
-    <dt>Actor pointer table</dt><dd><code>0x801C9370</code> (<code>DAT_801C9370</code>), eight seats: party <code>0..2</code>, monsters <code>3..7</code>, summon creature seat <code>7</code></dd>
-    <dt>Damage wrappers</dt><dd><code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code>, <code>FUN_801DD6B4</code> in 0898</dd>
-    <dt>Port</dt><dd><code>crates/engine-cast</code> (<code>cast_module_ticks</code>, <code>cast_arm_ticks</code>, <code>seru_magic_ticks</code>, <code>cast_module_camera</code>, <code>cast_fatal_decision</code>); <code>crates/engine-battle-vm</code> (<code>battle_cast_dispatch</code>, <code>battle_cast_cue</code>); band driver <code>crates/engine-core/src/world/battle/cast_band.rs</code>; spawn pool <code>crates/overlay-images/src/cast_effect_pool.rs</code></dd>
-  </dl>
-  <h3 id="the-module-band">The module band</h3>
-  <p>The 64 modules fall into three runs of PROT entries, by who casts them and how the battle reaches them:</p>
+  <h2>One summon, start to end</h2>
+  <figure class="diagram timing-strip ts-words" style="--ticks: 56; --ts-tick: 1rem">
+    <div class="ts-axis"><span class="ts-name">pass</span><span style="--at:0">0</span><span style="--at:11">66</span><span style="--at:14">84</span><span style="--at:31">183</span><span style="--at:38">231</span><span style="--at:41">247</span><span style="--at:55">334</span></div>
+    <div class="ts-lane"><span class="ts-name">Phase</span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:11">0 to 2</span>
+      <span class="ts-bar" style="--at:11; --len:3">3-5</span>
+      <span class="ts-bar" style="--at:14; --len:17">6</span>
+      <span class="ts-bar" style="--at:31; --len:7">7 to 10</span>
+      <span class="ts-bar ts-accent" style="--at:38; --len:3">11</span>
+      <span class="ts-bar" style="--at:41; --len:15">12</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Camera</span>
+      <span class="ts-bar" style="--at:0; --len:12">victim, from above</span>
+      <span class="ts-bar" style="--at:12; --len:19">close on the creature</span>
+      <span class="ts-bar" style="--at:31; --len:10">draws back, follows</span>
+      <span class="ts-bar" style="--at:41; --len:15">the caster</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Creature</span>
+      <span class="ts-bar ts-dim" style="--at:0; --len:11">load wait</span>
+      <span class="ts-bar ts-ok" style="--at:11; --len:3">rises</span>
+      <span class="ts-bar ts-ok" style="--at:14; --len:17">stands</span>
+      <span class="ts-bar ts-ok" style="--at:31; --len:10">fire, then walks in</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Caption</span>
+      <span class="ts-bar" style="--at:14; --len:17">spell name</span>
+      <span class="ts-mark" style="--at:31">attack name</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Victim</span>
+      <span class="ts-bar ts-warn" style="--at:41; --len:15">is hit, then settles</span>
+    </div>
+    <figcaption>Gimard&rsquo;s summon, measured on one cast. The axis counts <strong>passes</strong>, calls of the module, one per battle frame; the bars are rounded to six passes. Battle frames vary in length, so the axis is not a clock.</figcaption>
+  </figure>
+  <p>Before pass 0, the <a href="battle-action.html">action state machine</a> has turned the caster to the target, loaded the module and hidden the party. From then on the module decides what happens: where the camera is, when effects and the voice start, how strong each hit is and whether it can kill. It returns &ldquo;busy&rdquo; from every call until the victim has settled. Then it returns zero, and the battle puts the party back and ends the action.</p>
+  <p>To edit, retarget or reimplement a special attack, start from its module. <a href="cast-pipeline.html">A cast, end to end</a> shows the part before and after this one, and the <a href="#worked-example-prot-0903-gimard">worked example</a> below goes through the phases in the figure.</p>
+  <h3 id="the-module-band">The 64 modules</h3>
+  <p>The 64 modules fall into three runs of <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries (numbered files of the disc archive), by who casts them and how the battle reaches them:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>PROT</th><th>Class</th><th>Reached by</th><th>What it is</th></tr></thead>
@@ -104,8 +62,7 @@
 <section class="doc-section" id="reaching" data-doc-sub="how-an-action-reaches-a-module">
   <h2>How an action reaches a module</h2>
   <span id="the-entry-tables-and-where-the-addresses-live"></span>
-    <p>A module does not contain the addresses of its own entry points. They are in the battle overlay.</p>
-  <p>No entry VA appears in any extracted image as a word, a <code>lui</code>+<code>addiu</code> pair or a <code>jal</code> / <code>j</code> target (five-form sweep, <code>scripts/ghidra-analysis/find-address-word-refs.py</code>) except inside PROT 0898, where they are fixed at link time.</p>
+    <p>All 64 modules load at the same address, <code>0x801F69D8</code>, in an area of RAM called <strong>slot B</strong>. Only one is there at a time. A module does not contain the addresses of its own entry points. They are in the <strong>battle overlay</strong>, the main battle code (PROT 0898).</p>
   <p>Each module has two callable routines, and three tables in 0898 name them:</p>
   <ul class="bullets">
     <li>the <strong>tick</strong>, which the battle re-enters every frame for the length of the cast;</li>
@@ -150,12 +107,13 @@
     <li>Every frame the band&rsquo;s dispatcher calls the tick: <code>FUN_801F1ED4</code> through <code>0x801CF4EC</code> in the summon band, <code>FUN_801F2160</code> through <code>0x801CF56C</code> in the capture band. A capture row may point at a trampoline in the module, which picks the body by action id; an id it does not name returns <code>0</code> and nothing ticks.</li>
     <li>The tick returns non-zero while busy and is re-entered; when it returns <code>0</code> the band exits. There is no timer and no bail-out.</li>
   </ol>
+  <p>No entry VA appears in any extracted image as a word, a <code>lui</code>+<code>addiu</code> pair or a <code>jal</code> / <code>j</code> target (five-form sweep, <code>scripts/ghidra-analysis/find-address-word-refs.py</code>) except inside PROT 0898, where they are fixed at link time. A VA, or virtual address, is where a byte sits once its image is loaded.</p>
   <h3 id="paging-and-the-drive-loop">Paging and the drive loop</h3>
   <p>Battle phase <code>0x28</code> routes a capture-class action to <code>0x6E..0x71</code> and pages the module via <code>FUN_8003EC70(record[+1] + 0x28)</code>. A summon pages with <code>id - 0x79</code>.</p>
   <p>Both arguments index the TOC at <code>+0x381</code>, which is the same entry the tables below reach.</p>
   <div class="callout callout-trap">
         <p class="callout-title">No timeout</p>
-    <p>Phase <code>0x70</code> calls the module&rsquo;s tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit condition never becomes true is a softlock (<a href="../reference/re-do-not-re-walk.html">the re do not re walk page</a>).</p>
+    <p>Phase <code>0x70</code> calls the module&rsquo;s tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit condition never becomes true is a softlock (<a href="../reference/re-do-not-re-walk.html">readings already ruled out</a>).</p>
   </div>
   <p>While a module is resident, the word at <code>0x801F69D8</code> is the module&rsquo;s own word 0.</p>
     <p>The same address has two other meanings in the dumps: PROT 0900&rsquo;s jump-table head, and the world-map band&rsquo;s <code>FUN_801F69D8</code>.</p>
@@ -175,19 +133,6 @@
   </div>
   <p>The summon table names the ticks directly. Most rows of the capture table (21 of 32) point at a <strong>trampoline</strong>, a short routine in the module that selects a tick body by action id, because a module can contain the casts of several monsters. A body therefore has to be identified by its PROT entry and address together. The dispatchers, the stager call, the full trampoline table and the checks behind them are under <a href="cast-module-internals.html#entry-tables">entry tables and trampolines</a>.</p>
   <span id="the-summon-tick"></span><span id="the-capture-class-tick"></span><span id="the-stager"></span><span id="identity-check"></span><span id="capture-class-trampolines"></span><span id="the-trampolines-are-their-own-port-and-one-cell-holds-six-spells"></span><span id="a-body-va-is-not-a-key---only-entry-body-is"></span><span id="prot-0955-is-a-six-spell-cell"></span>
-</section>
-
-<section class="doc-section" id="anatomy" data-doc-sub="image-anatomy">
-  <h2>Image layout</h2>
-  <p>A module image is a few kilobytes of MIPS code and data with no header and no symbol table, so its layout is recovered from the bytes. A function in these images starts at <code>addiu sp, sp, -F</code> and ends at the first <code>jr ra</code> whose delay slot restores the <strong>same</strong> <code>F</code>.</p>
-  <p>The section in full is on <a href="cast-module-internals.html#anatomy">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
-  <ul class="bullets cols-2">
-    <li id="s-the-three-exemplar-images" data-doc-sub="the-three-exemplar-images"><a href="cast-module-internals.html#the-three-exemplar-images">Exemplar images</a></li>
-    <li id="s-inherited-tails" data-doc-sub="inherited-tails"><a href="cast-module-internals.html#inherited-tails"><span id="a-module-image-ends-in-another-images-bytes"></span>Inherited tails</a></li>
-    <li id="s-the-slot-b-base-cross-check" data-doc-sub="the-slot-b-base-cross-check"><a href="cast-module-internals.html#the-slot-b-base-cross-check"><span id="the-three-entries-that-nearly-lost-their-base-row"></span>Slot-B base cross-check</a></li>
-    <li id="s-null-stagers-and-unreferenced-routines" data-doc-sub="null-stagers-and-unreferenced-routines"><a href="cast-module-internals.html#null-stagers-and-unreferenced-routines"><span id="six-of-the-64-stagers-are-a-null-routine"></span>Null stagers and unreferenced routines</a></li>
-    <li id="s-scus-calls-into-slot-b-at-one-va-prot-0920" data-doc-sub="scus-calls-into-slot-b-at-one-va-prot-0920"><a href="cast-module-internals.html#scus-calls-into-slot-b-at-one-va-prot-0920"><span id="the-arm-is-an-in-battle-frame-path-not-a-teardown"></span><span id="scus-calls-into-slot-b-at-one-fixed-va---and-only-prot-0920-arms-it"></span>SCUS call into slot B (PROT 0920)</a></li>
-  </ul>
 </section>
 
 <section class="doc-section" id="phase" data-doc-sub="the-module-phase-machine-ctx--0x279">
@@ -292,18 +237,8 @@
     </tbody>
   </table>
   </div>
-  <p>The run from arm 1 to the hit is about 500 display frames, and the length of battle state <code>0x36</code> is set by the module.</p>
+  <p>The run from arm 1 to the hit is about 500 display frames. That is a separate measurement, so do not convert the pass counts above with it. After the hit, the length of battle state <code>0x36</code> is set by the module.</p>
   <p>Arm details are under <a href="cast-module-port.html#spawn-reports">spawn reports</a> and <a href="cast-module-camera.html#summon-band-camera">the summon-band camera</a>.</p>
-</section>
-
-<section class="doc-section" id="abi" data-doc-sub="tick-abi-caster-victim-staging">
-  <h2>Tick ABI: caster, victim, staging</h2>
-  <p>A tick takes no useful arguments: it finds everything through the battle context and the actor table, at fixed offsets. These are the ones every body uses.</p>
-  <p>The section in full is on <a href="cast-module-internals.html#abi">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
-  <ul class="bullets cols-2">
-    <li id="s-ctx0-is-the-party-count-not-the-actor-count" data-doc-sub="ctx0-is-the-party-count-not-the-actor-count"><a href="cast-module-internals.html#ctx0-is-the-party-count-not-the-actor-count"><code>ctx[+0]</code> and <code>ctx[+1]</code></a></li>
-    <li id="s-the-seat-0-hardcode" data-doc-sub="the-seat-0-hardcode"><a href="cast-module-internals.html#the-seat-0-hardcode"><span id="the-seat-0-hardcode-and-where-it-does-not-hold"></span>Hardcoded seat 0</a></li>
-  </ul>
 </section>
 
 <section class="doc-section" id="damage">
@@ -321,20 +256,6 @@
   </div>
   <p>These modules write HP with the paired accumulate convention, so they keep the invariant the <a href="battle-action-exit-gates.html#hp-gate">HP-readout gate</a> depends on.</p>
   <p>The <a href="cast-module-damage.html">damage page</a> holds the depth: every baked power, the clamp census site by site, and the rules that decide what a hit leaves behind.</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-damage.html#baked-power-constants">Baked power constants</a></li>
-    <li><a href="cast-module-damage.html#astral-slash-rolls-no-wrapper">Astral Slash</a></li>
-    <li><a href="cast-module-damage.html#the-three-clamp-shapes">The three clamp shapes</a></li>
-    <li><a href="cast-module-damage.html#row-sweeps">Row sweeps</a></li>
-    <li><a href="cast-module-damage.html#one-owner-per-hit">Where each hit is applied</a></li>
-    <li><a href="cast-module-damage.html#the-hit-tint-colour-blend-and-impact-selector">Hit tint</a></li>
-    <li><a href="cast-module-damage.html#the-draws-a-recording-names">Draws by module</a></li>
-    <li><a href="cast-module-damage.html#a-bare-stage-byte-waits-for-the-clips-end">Staged clips and the cut bit</a></li>
-    <li><a href="cast-module-damage.html#a-cut-bit-over-the-playing-clip-re-commits-it">Cutting to the clip already playing</a></li>
-    <li><a href="cast-module-damage.html#a-staged-caster-clip-between-its-stage-and-its-idle">The caster's clip in a capture cast</a></li>
-    <li><a href="cast-module-damage.html#stat-block-writers">Stat-block writers</a></li>
-    <li><a href="cast-module-damage.html#cure-tiers">Cure tiers</a></li>
-  </ul>
   <h3 id="damage-exceptions">Split, skipped and multiplied damage</h3>
   <p>Most casts make one roll and one hit. The exceptions are:</p>
   <ul class="bullets">
@@ -346,80 +267,6 @@
   <p id="a-strike-turns-the-body-it-hits">Most modules also turn each struck monster to face a given point, and the knockback follows that facing. The point is the creature, the centre of the stage or a fixed position, depending on the module.</p>
   <p id="instant-kills">Nighto, Aluru, Kemaro, Ultimate Rave and Jedo kill without a damage roll and add the kill to the caster&rsquo;s <strong>Monsters Defeated</strong> record (<code>+0x9C</code>) themselves.</p>
   <p>Each case is described under <a href="cast-module-case-notes.html#damage-cases">case notes</a>.</p>
-</section>
-
-<section class="doc-section" id="routines">
-  <h2>Routine catalogue</h2>
-  <p>Every routine in the band is one of the two routines PROT 0898&rsquo;s tables name per module (the tick and the stager), a body one of those reaches, or an artefact: a null stager, an unreferenced routine, or inherited residue. The <a href="cast-module-routines.html">routine catalogue</a> lists them all with the image that owns each, established from the bytes.</p>
-  <p>Each stager carries a verdict. A stager whose arms only call the spawn routines with a module-resident record pointer is <strong>data</strong>: the spawn pool produces its whole output and it is not a port site. One that reads or writes simulation state is a <strong>port</strong>. The tick bodies are code throughout, and the catalogue groups them by how they are reached: the eleven player-Seru ticks, the other directly-called ticks, the capture-class bodies behind a trampoline, and the phase-chain bodies the port describes as data.</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-routines.html#stagers">Stagers</a></li>
-    <li><a href="cast-module-routines.html#tick-bodies">Tick bodies</a></li>
-    <li><a href="cast-module-routines.html#player-seru-magic-prot-09030913">Player Seru magic (PROT 0903..0913)</a></li>
-    <li><a href="cast-module-routines.html#other-directly-called-ticks">Other directly-called ticks</a></li>
-    <li><a href="cast-module-routines.html#twelve-capture-class-bodies-with-full-ports">Twelve capture-class bodies with full ports</a></li>
-    <li><a href="cast-module-routines.html#fourteen-trampoline-arm-bodies">Fourteen trampoline-arm bodies</a></li>
-    <li><a href="cast-module-routines.html#fourteen-phase-chain-bodies">Fourteen phase-chain bodies</a></li>
-    <li><a href="cast-module-routines.html#split-casts">Casts with four hits</a></li>
-    <li><a href="cast-module-routines.html#settle-waits">Settle waits</a></li>
-  </ul>
-</section>
-
-<section class="doc-section" id="module-notes">
-  <h2>Module notes</h2>
-  <p>The general rules above do not say what a given module does on a given arm. The <a href="cast-module-notes.html">module notes</a> take the player-Seru and summon images in turn and record each one&rsquo;s arms, stores and measured behaviour, beside the rules several of them share: the facing store that turns a struck seat, the body-paced directors, the shatter effect, instant kills, the countdown holds and the side-band poll arm.</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-notes.html#a-strike-turns-the-seat-it-hits">Struck seats' facing</a></li>
-    <li><a href="cast-module-notes.html#prot-0904-theeder">PROT 0904 (Theeder)</a></li>
-    <li><a href="cast-module-notes.html#prot-0905-vera">PROT 0905 (Vera)</a></li>
-    <li><a href="cast-module-notes.html#prot-0906-gizam">PROT 0906 (Gizam)</a></li>
-    <li><a href="cast-module-notes.html#prot-0907-nighto">PROT 0907 (Nighto)</a></li>
-    <li><a href="cast-module-notes.html#prot-0908-zenoir">PROT 0908 (Zenoir)</a></li>
-    <li><a href="cast-module-notes.html#prot-0909-viguro">PROT 0909 (Viguro)</a></li>
-    <li><a href="cast-module-notes.html#prot-0910-swordie">PROT 0910 (Swordie)</a></li>
-    <li><a href="cast-module-notes.html#prot-09110913-arm-holds">PROT 0911..0913 arm holds</a></li>
-    <li><a href="cast-module-notes.html#body-paced-directors">Body-paced directors</a></li>
-    <li><a href="cast-module-notes.html#the-shatter-effect-on-monsters">The shatter effect on monsters</a></li>
-    <li><a href="cast-module-notes.html#instant-kills-records-and-result-lines">Instant kills: records and result lines</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0916-aluru">PROT 0916 (Aluru)</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0920-slippery">PROT 0920 (Slippery)</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0925-the-spikefish-flute">PROT 0925 (the Spikefish flute)</a></li>
-    <li><a href="cast-module-notes-later.html#summon-countdown-holds">Summon countdown holds</a></li>
-    <li><a href="cast-module-notes.html#the-side-band-poll-arm">The side-band poll arm</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0918-0922-and-0927-directors">PROT 0918, 0922 and 0927 directors</a></li>
-  </ul>
-</section>
-
-<section class="doc-section" id="summon-directors">
-  <h2>Summon directors</h2>
-  <p>PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920) are ported as directors, not as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly. The other summon modules run a ported tick body beside their hold tables, and 0926 is a null stub. The <a href="cast-module-summons.html">summon directors</a> page takes those creatures one at a time.</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-summons.html#summon-creature-directors">Summon-creature directors</a></li>
-  </ul>
-</section>
-
-<section class="doc-section" id="enemy-casts">
-  <h2>Enemy casts</h2>
-  <p>The capture-class half of the band, PROT 0935..0966, holds the monster specials and boss cinematics. A cell there can hold several spells behind one trampoline, so the <a href="cast-module-enemy-casts.html">enemy casts</a> page is keyed on module and body.</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-enemy-casts.html#prot-0942-power-up">PROT 0942 (Power Up)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0947-v-windhash-and-neo-windhash">PROT 0947 (V-Windhash and Neo Windhash)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager">Records seated arm by arm</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0952-bloody-horns">PROT 0952 (Bloody Horns)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0935-earthquake">PROT 0935 (Earthquake)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0964-element-change-rogue-wind--thunder--flame">PROT 0964 (Element Change, Rogue Wind / Thunder / Flame)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0941-stone-circle-0xb9">PROT 0941 (Stone Circle, <code>0xB9</code>)</a></li>
-    <li><a href="cast-module-enemy-casts.html#the-stagers-of-the-enemy-cells">Stagers of multi-spell modules</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0948-cross-beam">PROT 0948 (Cross Beam)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0951-scythe-wind">PROT 0951 (Scythe Wind)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0951-chaos-flare">PROT 0951 (Chaos Flare)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0954-fatal-decision">PROT 0954 (Fatal Decision)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-terror-scream">PROT 0955 (Terror Scream)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-white-shield-power-charge-melt-spray">PROT 0955 (White Shield, Power Charge, Melt Spray)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0957-death-game">PROT 0957 (Death Game)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0966-evil-seru-magic">PROT 0966 (Evil Seru Magic)</a></li>
-  </ul>
 </section>
 
 <section class="doc-section" id="camera">
@@ -453,26 +300,41 @@
   <p id="an-arms-step-opens-on-its-second-pass">The frame step of a pass is computed from the cost of earlier frames. An arm that draws a full-screen effect therefore runs its first pass at the old step and changes to a larger step from its second pass (<a href="cast-module-case-notes.html#camera-cases">examples</a>).</p>
   <p id="the-seat-pass-ticks-the-creature">A summoned creature takes its first animation step on the same pass in which it is created, because the actor list reaches the new node later in that pass.</p>
   <p>The port has one director per module, each read off its own tick&rsquo;s instructions: it runs on the phase the body is about to run, withholds the body&rsquo;s pass while an arm&rsquo;s gate holds, and arms the shot both hosts&rsquo; battle camera then walks. A module with no director arms no shot and keeps the held pose.</p>
-  <p>The <a href="cast-module-camera.html">camera page</a> holds the two kernels in full and every module&rsquo;s shots:</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-camera.html#summon-band-camera">Summon-band camera</a></li>
-    <li><a href="cast-module-camera.html#capture-band-spawns">Capture-band spawns</a></li>
-    <li><a href="cast-module-camera.html#the-mystic-shield-effect">The Mystic Shield effect</a></li>
-    <li><a href="cast-module-camera.html#capture-band-camera">Camera in state 0x70</a></li>
-  </ul>
+  <p>The <a href="cast-module-camera.html">camera page</a> holds the two kernels in full and every module&rsquo;s shots.</p>
 </section>
 
 <section class="doc-section" id="voice" data-doc-sub="the-cast-voice-cd-xa">
   <h2>The cast voice (CD-XA)</h2>
-  <p>A cast&rsquo;s spoken line is its module&rsquo;s too. This section covers how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
-  <p>The section in full is on <a href="cast-module-internals.html#voice">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
-  <ul class="bullets cols-2">
-    <li id="s-voice-and-the-drive" data-doc-sub="voice-and-the-drive"><a href="cast-module-internals.html#voice-and-the-drive">Waiting on the CD drive</a></li>
-    <li id="s-the-head-cue" data-doc-sub="the-head-cue"><a href="cast-module-internals.html#the-head-cue"><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</a></li>
-    <li id="s-cue-id-to-file-channel-and-span" data-doc-sub="cue-id-to-file-channel-and-span"><a href="cast-module-internals.html#cue-id-to-file-channel-and-span">Cue id to file, channel and span</a></li>
-    <li id="s-the-side-band-token" data-doc-sub="the-side-band-token"><a href="cast-module-internals.html#the-side-band-token">Side-band token</a></li>
-    <li id="s-per-module-cue-census" data-doc-sub="per-module-cue-census"><a href="cast-module-internals.html#per-module-cue-census">Per-module cue census</a></li>
-  </ul>
+  <p>A cast&rsquo;s spoken line is started by its module. The line is streamed off the disc as CD-XA audio, so the module first <span id="s-voice-and-the-drive" data-doc-sub="voice-and-the-drive"></span><a href="cast-module-internals.html#voice-and-the-drive">waits for the CD drive</a> to reach it and then starts it with <span id="s-the-head-cue" data-doc-sub="the-head-cue"></span><span id="the-casts-own-cd-xa-voice"></span><a href="cast-module-internals.html#the-head-cue">the head cue</a>.</p>
+  <p>The <a href="cast-module-internals.html#voice">voice reference</a> also explains <span id="s-cue-id-to-file-channel-and-span" data-doc-sub="cue-id-to-file-channel-and-span"></span><a href="cast-module-internals.html#cue-id-to-file-channel-and-span">how a cue id becomes a file, a channel and a length</a> and <span id="s-the-side-band-token" data-doc-sub="the-side-band-token"></span><a href="cast-module-internals.html#the-side-band-token">the side-band token</a>, and has <span id="s-per-module-cue-census" data-doc-sub="per-module-cue-census"></span><a href="cast-module-internals.html#per-module-cue-census">a table of the cues of every module</a>.</p>
+</section>
+
+<section class="doc-section" id="colour-wash">
+  <h2>Colour wash</h2>
+  <p>Both cast dispatchers end by calling the battle overlay&rsquo;s colour wash <code>FUN_801F2410</code> whenever the module has armed its alpha (<code>ctx[+0x27A]</code>), so the wash draws on every frame the module ticks. It is a backdrop: retail links it into the farthest ordering-table bucket, so the whole scene, blended parts included, draws over it. A mode byte picks one of two looks.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The two colour wash modes. Band mode: horizontal bands of a fixed line height, each two opaque gouraud quads shading colour A to colour B and back, every colour scaled by the alpha. Scanline mode: every screen line is one or more one-line textured strips that resample a row of an 8-bit texture page through a fixed palette, offset by a sine wobble, so the backdrop ripples. Mule's underwater backdrop is the scanline mode.">
+      <rect class="dg-group" x="10" y="10" width="420" height="200" rx="6"/>
+      <text class="dg-label" x="220" y="34">mode 0: bands</text>
+      <rect class="dg-node-accent" x="40" y="50" width="360" height="22"/>
+      <rect class="dg-node" x="40" y="72" width="360" height="22"/>
+      <rect class="dg-node-accent" x="40" y="94" width="360" height="22"/>
+      <rect class="dg-node" x="40" y="116" width="360" height="22"/>
+      <rect class="dg-node-accent" x="40" y="138" width="360" height="22"/>
+      <text class="dg-sub" x="220" y="184">two opaque POLY_G4 per band, A to B and back</text>
+      <text class="dg-sub" x="220" y="200">0909, 0918, 0922, 0930, 0931, 0946, 0950</text>
+      <rect class="dg-group" x="450" y="10" width="420" height="200" rx="6"/>
+      <text class="dg-label" x="660" y="34">modes 1 and 2: scanlines</text>
+      <path class="dg-edge" d="M480 54 L840 54 M486 62 L846 62 M490 70 L850 70 M492 78 L852 78 M490 86 L850 86 M486 94 L846 94 M480 102 L840 102 M474 110 L834 110 M470 118 L830 118 M468 126 L828 126 M470 134 L830 134 M474 142 L834 142 M480 150 L840 150 M486 158 L846 158"/>
+      <text class="dg-sub" x="660" y="184">one-line POLY_FT4 strips, sine-offset per line</text>
+      <text class="dg-sub" x="660" y="200">0917, 0923, 0928, 0929 (Mule), 0963, 0965</text>
+      <text class="dg-sub" x="440" y="238">both: alpha-scaled, opaque, drawn behind the whole scene</text>
+    </svg>
+    <figcaption>Band mode shades colour bands; the scanline modes resample texture page <code>0xA8</code> (VRAM <code>(512, 0)</code>) through CLUT <code>(0, 488)</code>, one 256-texel row per screen line wrapped across the 320-pixel line. Mode 2 mirrors the second strip.</figcaption>
+  </figure>
+  <p>Both modes are ported in <code>render-kernels::cast_colour_wash</code> (<code>scanline_prims</code> for the textured one). Both hosts composite screen primitives after their 3D pass, so they draw the wash as a primitive on the far plane before the scene. Mule&rsquo;s underwater backdrop is an example of the scanline mode.</p>
+  <p>A retail battle frame normally starts from an opaque black rectangle in the farthest bucket. Some arms replace it with a second, subtractive wash (<code>FUN_8004695C</code>, drained by <code>FUN_80046978</code>). Those arms draw additive layers over the previous frames, and the wash darkens the result a little each frame.</p>
+  <p>Findings on the wash and the ribbons of individual casts are under <a href="cast-module-case-notes.html#wash-cases">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="data-vs-code" data-doc-sub="choreography-data-versus-code">
@@ -512,45 +374,139 @@
   <p>Its lift and camera live in the module&rsquo;s phase machine, reachable only through the capture-class <code>0x63</code> action arm, so a full reskin is a module edit.</p>
 </section>
 
-<section class="doc-section" id="colour-wash">
-  <h2>Colour wash</h2>
-  <p>Both cast dispatchers end by calling the battle overlay&rsquo;s colour wash <code>FUN_801F2410</code> whenever the module has armed its alpha (<code>ctx[+0x27A]</code>), so the wash draws on every frame the module ticks. It is a backdrop: retail links it into the farthest ordering-table bucket, so the whole scene, blended parts included, draws over it. A mode byte picks one of two looks.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The two colour wash modes. Band mode: horizontal bands of a fixed line height, each two opaque gouraud quads shading colour A to colour B and back, every colour scaled by the alpha. Scanline mode: every screen line is one or more one-line textured strips that resample a row of an 8-bit texture page through a fixed palette, offset by a sine wobble, so the backdrop ripples. Mule's underwater backdrop is the scanline mode.">
-      <rect class="dg-group" x="10" y="10" width="420" height="200" rx="6"/>
-      <text class="dg-label" x="220" y="34">mode 0: bands</text>
-      <rect class="dg-node-accent" x="40" y="50" width="360" height="22"/>
-      <rect class="dg-node" x="40" y="72" width="360" height="22"/>
-      <rect class="dg-node-accent" x="40" y="94" width="360" height="22"/>
-      <rect class="dg-node" x="40" y="116" width="360" height="22"/>
-      <rect class="dg-node-accent" x="40" y="138" width="360" height="22"/>
-      <text class="dg-sub" x="220" y="184">two opaque POLY_G4 per band, A to B and back</text>
-      <text class="dg-sub" x="220" y="200">0909, 0918, 0922, 0930, 0931, 0946, 0950</text>
-      <rect class="dg-group" x="450" y="10" width="420" height="200" rx="6"/>
-      <text class="dg-label" x="660" y="34">modes 1 and 2: scanlines</text>
-      <path class="dg-edge" d="M480 54 L840 54 M486 62 L846 62 M490 70 L850 70 M492 78 L852 78 M490 86 L850 86 M486 94 L846 94 M480 102 L840 102 M474 110 L834 110 M470 118 L830 118 M468 126 L828 126 M470 134 L830 134 M474 142 L834 142 M480 150 L840 150 M486 158 L846 158"/>
-      <text class="dg-sub" x="660" y="184">one-line POLY_FT4 strips, sine-offset per line</text>
-      <text class="dg-sub" x="660" y="200">0917, 0923, 0928, 0929 (Mule), 0963, 0965</text>
-      <text class="dg-sub" x="440" y="238">both: alpha-scaled, opaque, drawn behind the whole scene</text>
-    </svg>
-    <figcaption>Band mode shades colour bands; the scanline modes resample texture page <code>0xA8</code> (VRAM <code>(512, 0)</code>) through CLUT <code>(0, 488)</code>, one 256-texel row per screen line wrapped across the 320-pixel line. Mode 2 mirrors the second strip.</figcaption>
-  </figure>
-  <p>Both modes are ported in <code>render-kernels::cast_colour_wash</code> (<code>scanline_prims</code> for the textured one). Both hosts composite screen primitives after their 3D pass, so they draw the wash as a primitive on the far plane before the scene. Mule&rsquo;s underwater backdrop is an example of the scanline mode.</p>
-  <p>A retail battle frame normally starts from an opaque black rectangle in the farthest bucket. Some arms replace it with a second, subtractive wash (<code>FUN_8004695C</code>, drained by <code>FUN_80046978</code>). Those arms draw additive layers over the previous frames, and the wash darkens the result a little each frame.</p>
-  <p>Findings on the wash and the ribbons of individual casts are under <a href="cast-module-case-notes.html#wash-cases">case notes</a>.</p>
+<section class="doc-section" id="anatomy" data-doc-sub="image-anatomy">
+  <h2>Image layout</h2>
+  <p>A module image is a few kilobytes of MIPS code and data with no header and no symbol table, so its layout is recovered from the bytes. A function in these images starts at <code>addiu sp, sp, -F</code> and ends at the first <code>jr ra</code> whose delay slot restores the <strong>same</strong> <code>F</code>.</p>
+  <p>The <a href="cast-module-internals.html#anatomy">image layout reference</a> applies this rule to <span id="s-the-three-exemplar-images" data-doc-sub="the-three-exemplar-images"></span><a href="cast-module-internals.html#the-three-exemplar-images">three fully decoded images</a> and confirms <span id="s-the-slot-b-base-cross-check" data-doc-sub="the-slot-b-base-cross-check"></span><span id="the-three-entries-that-nearly-lost-their-base-row"></span><a href="cast-module-internals.html#the-slot-b-base-cross-check">the load address</a>. It also covers three oddities:</p>
+  <ul class="bullets">
+    <li>many images end in <span id="s-inherited-tails" data-doc-sub="inherited-tails"></span><span id="a-module-image-ends-in-another-images-bytes"></span><a href="cast-module-internals.html#inherited-tails">bytes left over from another image</a>;</li>
+    <li>some stagers are <span id="s-null-stagers-and-unreferenced-routines" data-doc-sub="null-stagers-and-unreferenced-routines"></span><span id="six-of-the-64-stagers-are-a-null-routine"></span><a href="cast-module-internals.html#null-stagers-and-unreferenced-routines">empty, and some routines have no caller</a>;</li>
+    <li>the main executable <span id="s-scus-calls-into-slot-b-at-one-va-prot-0920" data-doc-sub="scus-calls-into-slot-b-at-one-va-prot-0920"></span><span id="the-arm-is-an-in-battle-frame-path-not-a-teardown"></span><span id="scus-calls-into-slot-b-at-one-fixed-va---and-only-prot-0920-arms-it"></span><a href="cast-module-internals.html#scus-calls-into-slot-b-at-one-va-prot-0920">calls into slot B at one address</a>, which only PROT 0920 uses.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="abi" data-doc-sub="tick-abi-caster-victim-staging">
+  <h2>Tick ABI: caster, victim, staging</h2>
+  <p>A tick takes no useful arguments: it finds everything through the battle context and the actor table, at fixed offsets. The <a href="cast-module-internals.html#abi">tick reference</a> lists the ones every body uses. Two of them are easy to misread: <span id="s-ctx0-is-the-party-count-not-the-actor-count" data-doc-sub="ctx0-is-the-party-count-not-the-actor-count"></span><a href="cast-module-internals.html#ctx0-is-the-party-count-not-the-actor-count">what <code>ctx[+0]</code> and <code>ctx[+1]</code> count</a>, and <span id="s-the-seat-0-hardcode" data-doc-sub="the-seat-0-hardcode"></span><span id="the-seat-0-hardcode-and-where-it-does-not-hold"></span><a href="cast-module-internals.html#the-seat-0-hardcode">the casts that always address seat 0</a>.</p>
+</section>
+
+<section class="doc-section" id="routines">
+  <h2>Routine catalogue</h2>
+  <p>Every routine in the band is one of the two routines PROT 0898&rsquo;s tables name per module (the tick and the stager), a body one of those reaches, or an artefact: a null stager, an unreferenced routine, or inherited residue. The <a href="cast-module-routines.html">routine catalogue</a> lists them all with the image that owns each, established from the bytes.</p>
+  <p>For each stager the catalogue says whether it is data or code. A stager whose arms only call the spawn routines with a module-resident record pointer is <strong>data</strong>: the spawn pool produces its whole output and it is not a port site. One that reads or writes simulation state is a <strong>port</strong>. The tick bodies are code throughout, and the catalogue groups them by how they are reached: the eleven player-Seru ticks, the other directly-called ticks, the capture-class bodies behind a trampoline, and the phase-chain bodies the port describes as data.</p>
+</section>
+
+<section class="doc-section" id="module-notes">
+  <h2>Notes on single modules</h2>
+  <p>The general rules above do not say what a given module does on a given arm. That is recorded per module, on three pages:</p>
+  <ul class="bullets">
+    <li><a href="cast-module-notes.html">Module notes</a> take the player-Seru and summon images in turn, and the rules several of them share. The <a href="cast-module-notes-later.html">later summons and the flute</a> are on a page of their own.</li>
+    <li id="summon-directors"><a href="cast-module-summons.html">Summon directors</a> cover PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920). The port runs these as <strong>directors</strong>, not as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly. The other summon modules run a ported tick body beside their hold tables, and 0926 is a null stub.</li>
+    <li id="enemy-casts"><a href="cast-module-enemy-casts.html">Enemy casts</a> cover PROT 0935..0966, the monster specials and boss cinematics. A module there can hold several spells behind one trampoline, so that page is keyed on module and body.</li>
+  </ul>
+  <details class="disclosure">
+    <summary>Find a module by name</summary>
+    <div class="disclosure-body">
+      <p>Player Seru and summons:</p>
+  <ul class="bullets cols-2">
+    <li><a href="cast-module-notes.html#a-strike-turns-the-seat-it-hits">Struck seats' facing</a></li>
+    <li><a href="cast-module-notes.html#prot-0904-theeder">PROT 0904 (Theeder)</a></li>
+    <li><a href="cast-module-notes.html#prot-0905-vera">PROT 0905 (Vera)</a></li>
+    <li><a href="cast-module-notes.html#prot-0906-gizam">PROT 0906 (Gizam)</a></li>
+    <li><a href="cast-module-notes.html#prot-0907-nighto">PROT 0907 (Nighto)</a></li>
+    <li><a href="cast-module-notes.html#prot-0908-zenoir">PROT 0908 (Zenoir)</a></li>
+    <li><a href="cast-module-notes.html#prot-0909-viguro">PROT 0909 (Viguro)</a></li>
+    <li><a href="cast-module-notes.html#prot-0910-swordie">PROT 0910 (Swordie)</a></li>
+    <li><a href="cast-module-notes.html#prot-09110913-arm-holds">PROT 0911..0913 arm holds</a></li>
+    <li><a href="cast-module-notes.html#body-paced-directors">Body-paced directors</a></li>
+    <li><a href="cast-module-notes.html#the-shatter-effect-on-monsters">The shatter effect on monsters</a></li>
+    <li><a href="cast-module-notes.html#instant-kills-records-and-result-lines">Instant kills: records and result lines</a></li>
+    <li><a href="cast-module-notes-later.html#prot-0916-aluru">PROT 0916 (Aluru)</a></li>
+    <li><a href="cast-module-notes-later.html#prot-0920-slippery">PROT 0920 (Slippery)</a></li>
+    <li><a href="cast-module-notes-later.html#prot-0925-the-spikefish-flute">PROT 0925 (the Spikefish flute)</a></li>
+    <li><a href="cast-module-notes-later.html#summon-countdown-holds">Summon countdown holds</a></li>
+    <li><a href="cast-module-notes.html#the-side-band-poll-arm">The side-band poll arm</a></li>
+    <li><a href="cast-module-notes-later.html#prot-0918-0922-and-0927-directors">PROT 0918, 0922 and 0927 directors</a></li>
+  </ul>
+      <p>Monsters and bosses:</p>
+  <ul class="bullets cols-2">
+    <li><a href="cast-module-enemy-casts.html#prot-0942-power-up">PROT 0942 (Power Up)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0947-v-windhash-and-neo-windhash">PROT 0947 (V-Windhash and Neo Windhash)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager">Records seated arm by arm</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0952-bloody-horns">PROT 0952 (Bloody Horns)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0935-earthquake">PROT 0935 (Earthquake)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0964-element-change-rogue-wind--thunder--flame">PROT 0964 (Element Change, Rogue Wind / Thunder / Flame)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0941-stone-circle-0xb9">PROT 0941 (Stone Circle, <code>0xB9</code>)</a></li>
+    <li><a href="cast-module-enemy-casts.html#the-stagers-of-the-enemy-cells">Stagers of multi-spell modules</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0948-cross-beam">PROT 0948 (Cross Beam)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0951-scythe-wind">PROT 0951 (Scythe Wind)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0951-chaos-flare">PROT 0951 (Chaos Flare)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0954-fatal-decision">PROT 0954 (Fatal Decision)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0955-terror-scream">PROT 0955 (Terror Scream)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0955-white-shield-power-charge-melt-spray">PROT 0955 (White Shield, Power Charge, Melt Spray)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0957-death-game">PROT 0957 (Death Game)</a></li>
+    <li><a href="cast-module-enemy-casts.html#prot-0966-evil-seru-magic">PROT 0966 (Evil Seru Magic)</a></li>
+  </ul>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="port">
   <h2>Port coverage</h2>
-  <p>Both hosts run the band through one seam. The spawn pool indexes all 64 entries and parses each image's spawn records off the user's disc, on a module's first read. The tick bodies are ported one function per address: dispatch bound, simulation-state writes, the damage step (baked power, wrapper, clamp shape, accumulate, HP write, reaction stage) and the phase advance.</p>
-  <p>The section in full is on <a href="cast-module-internals.html#port">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
-  <ul class="bullets cols-2">
-    <li id="s-directors" data-doc-sub="directors"><a href="cast-module-internals.html#directors">Directors</a></li>
-    <li id="s-seating" data-doc-sub="seating"><a href="cast-module-internals.html#seating">Record seating per arm</a></li>
-    <li id="s-stagers" data-doc-sub="stagers"><a href="cast-module-internals.html#stagers">Stagers</a></li>
-    <li id="s-waits" data-doc-sub="waits"><a href="cast-module-internals.html#waits">Side-band wait and VRAM recolours</a></li>
-    <li id="s-once-a-pass" data-doc-sub="once-a-pass"><a href="cast-module-internals.html#once-a-pass">Per-pass rates</a></li>
-  </ul>
+  <p>Both hosts run the band through one seam. The spawn pool indexes all 64 entries and parses each image&rsquo;s spawn records off the user&rsquo;s disc, on a module&rsquo;s first read. The tick bodies are ported one function per address: dispatch bound, simulation-state writes, the damage step (baked power, wrapper, clamp shape, accumulate, HP write, reaction stage) and the phase advance.</p>
+  <p><a href="cast-module-port.html">What the port runs</a> goes through it module by module. The <a href="cast-module-internals.html#port">short version</a> covers <span id="s-directors" data-doc-sub="directors"></span><a href="cast-module-internals.html#directors">directors</a>, <span id="s-seating" data-doc-sub="seating"></span><a href="cast-module-internals.html#seating">which records each arm places</a>, <span id="s-stagers" data-doc-sub="stagers"></span><a href="cast-module-internals.html#stagers">stagers</a>, <span id="s-waits" data-doc-sub="waits"></span><a href="cast-module-internals.html#waits">the side-band wait and VRAM recolours</a> and <span id="s-once-a-pass" data-doc-sub="once-a-pass"></span><a href="cast-module-internals.html#once-a-pass">rates per pass</a>.</p>
+</section>
+
+<section class="doc-section" id="terms">
+  <h2>Terms</h2>
+  <p>The reference pages use these terms as defined here.</p>
+  <dl class="kv terms">
+    <dt>Cast module</dt><dd>A small overlay program holding one cast&rsquo;s choreography. The 64 modules are <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries <code>0903..=0966</code>.</dd>
+    <dt>Image</dt><dd>A module&rsquo;s bytes, as extracted from its PROT entry and as they sit in RAM once paged.  All 64 load at the same address, so an address has to be quoted together with its image.</dd>
+    <dt>Battle overlay</dt><dd>The battle code, PROT entry 0898. It holds the tables that name each module&rsquo;s routines, the two tick dispatchers and the damage wrappers.</dd>
+    <dt>Slot B</dt><dd>The side <a href="../reference/glossary.html#t-slot-a-slot-b">overlay window</a> of RAM at <code>0x801F69D8</code> that the battle overlay pages a module into.</dd>
+    <dt>VA</dt><dd>Virtual address: where a byte sits once its image is loaded, the file offset plus <code>0x801F69D8</code>.</dd>
+    <dt>Battle context, <code>ctx</code></dt><dd>The battle&rsquo;s state block, reached through the pointer at <code>0x8007BD24</code>. <code>ctx+0x279</code> is a byte at that offset in it.</dd>
+    <dt>Actor table, seat</dt><dd>The eight actor pointers at <code>0x801C9370</code>. A <a href="../reference/glossary.html#t-seat">seat</a> is one index of it: party <code>0..2</code>, monsters <code>3..7</code>.</dd>
+    <dt>Caster, victim</dt><dd>The seat casting (<code>actor_table[ctx+0x13]</code>) and the seat it targets (<code>actor_table[caster+0x1DD]</code>).</dd>
+    <dt>Creature</dt><dd>The summoned Seru&rsquo;s own body, which takes seat <code>7</code> for the length of a summon.</dd>
+    <dt>Tick</dt><dd>The routine of a module that the battle re-enters every frame. It returns non-zero while the cast is busy and <code>0</code> when it is done.</dd>
+    <dt>Stager</dt><dd>A module&rsquo;s other routine: a switch on an arm index that spawns effect records, called from the cast&rsquo;s move script through <a href="move-vm.html">move-VM</a> opcode <code>0x20</code>.</dd>
+    <dt>Tick body</dt><dd>One whole choreography inside a module. A module that serves several spells holds several bodies.</dd>
+    <dt>Trampoline</dt><dd>A short routine in a capture-class module that reads the queued action id and calls the tick body for it.</dd>
+    <dt>Phase</dt><dd>The module&rsquo;s own state byte, <code>ctx+0x279</code>. Its value selects the arm the tick runs.</dd>
+    <dt>Arm</dt><dd>One case of a switch: of a tick body&rsquo;s phase dispatch, or of a stager&rsquo;s arm-index switch (<a href="../reference/glossary.html#t-arm">glossary</a>).</dd>
+    <dt>Gate</dt><dd>The condition an arm waits on. While it is closed the arm holds and the tick returns busy.</dd>
+    <dt>Countdown</dt><dd>A word in the module&rsquo;s own image that an arm seeds and that is drained a little each pass; the commonest gate.</dd>
+    <dt>Pass</dt><dd>One entry into a tick body. Retail makes one per battle frame, and a battle frame spans the frame step in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
+    <dt>Frame step, speed scalar</dt><dd>Two bytes the countdowns are built from: the frame-delta byte at <code>0x1F800393</code>, which is adaptive and changes inside a cast, and the speed scalar at <code>0x1F80037D</code>.</dd>
+    <dt>Band</dt><dd>Used three ways. The <em>module band</em> is the 64 entries. The <em>summon band</em> and the <em>capture band</em> are its two halves and the battle states that tick them (<code>0x34..0x36</code> and <code>0x70</code>). The <em>Done band</em> is the <a href="cast-pipeline.html#done">closing states</a> of the action state machine after a cast.</dd>
+    <dt>Capture class</dt><dd>The casts whose spell record carries class byte <code>&rsquo;c&rsquo;</code>: Seru capture, the capture item, monster specials and boss cinematics. PROT <code>0935..=0966</code>.</dd>
+    <dt>Staging a clip</dt><dd>Storing an animation clip&rsquo;s id in an actor&rsquo;s <code>+0x1DA</code> byte; the animation tick then commits it as the playing clip.</dd>
+    <dt>Wrapper</dt><dd>One of the three damage-roll routines in the battle overlay that a module calls with its baked power.</dd>
+    <dt>Fold</dt><dd>A port term: the generic damage step the engine&rsquo;s band makes for a cast, one roll with the module&rsquo;s baked power, where no ported tick lands the hit itself.</dd>
+    <dt>Director</dt><dd>A port term: a module&rsquo;s arms as the port runs them. Per arm it carries the gate, the camera shots and drifts, the captions and the seat writes, read off that module&rsquo;s disassembly.</dd>
+    <dt>Retail, port</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the original game; the <a href="../reference/glossary.html#t-port">port</a> is this project&rsquo;s Rust engine.</dd>
+    <dt>Film, recording</dt><dd>A frame-by-frame capture of a retail cast that the port&rsquo;s cast is compared against (<a href="../reference/glossary.html#t-still-film">glossary</a>). Figures such as <code>.964</code> are how closely the port&rsquo;s frames match it.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+  
+  <dl class="kv">
+    <dt>Module band</dt><dd>extraction PROT <code>0903..=0966</code>, 64 images, one per stager-table row</dd>
+    <dt>Load base</dt><dd>slot B, <code>0x801F69D8</code> (shared by all 64, so a VA needs its owning entry)</dd>
+    <dt>Pager</dt><dd><code>FUN_8003EC70(arg)</code>; TOC index = <code>arg + 0x381</code></dd>
+    <dt>Summon tick dispatcher</dt><dd><code>FUN_801F1ED4</code> (0898, file <code>+0x236BC</code>), table <code>0x801CF4EC</code>, row <code>id - 0x81</code></dd>
+    <dt>Capture tick dispatcher</dt><dd><code>FUN_801F2160</code> (0898, file <code>+0x23948</code>), table <code>0x801CF56C</code>, row = spell record <code>+1</code> sub-id</dd>
+    <dt>Stager table</dt><dd><code>0x801F6734</code> (0898, file <code>+0x27F1C</code>), 64 words, called by move-VM opcode <code>0x20</code> through <code>gp[+0x714]</code> = <code>0x8007BA2C</code></dd>
+    <dt>Battle context</dt><dd>pointer at <code>0x8007BD24</code>; module phase byte <code>ctx+0x279</code>, <code>ctx+0x278</code>, caster seat <code>ctx+0x13</code>, band timer <code>ctx+0x6D8</code></dd>
+    <dt>Actor pointer table</dt><dd><code>0x801C9370</code> (<code>DAT_801C9370</code>), eight seats: party <code>0..2</code>, monsters <code>3..7</code>, summon creature seat <code>7</code></dd>
+    <dt>Damage wrappers</dt><dd><code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code>, <code>FUN_801DD6B4</code> in 0898</dd>
+    <dt>Port</dt><dd><code>crates/engine-cast</code> (<code>cast_module_ticks</code>, <code>cast_arm_ticks</code>, <code>seru_magic_ticks</code>, <code>cast_module_camera</code>, <code>cast_fatal_decision</code>); <code>crates/engine-battle-vm</code> (<code>battle_cast_dispatch</code>, <code>battle_cast_cue</code>); band driver <code>crates/engine-core/src/world/battle/cast_band.rs</code>; spawn pool <code>crates/overlay-images/src/cast_effect_pool.rs</code></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="provenance">
@@ -566,7 +522,17 @@
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>The source of record for all eight pages is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener"><code>docs/subsystems/cast-module.md</code></a>.</p>
+  <p>The source of record for all the cast-module pages is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener"><code>docs/subsystems/cast-module.md</code></a>.</p>
+  <p>Related topics, by question:</p>
+  <ul class="bullets">
+    <li>File layout and spawn records: <a href="../formats/slot-b-module-layout.html">the slot b module layout page</a>.</li>
+    <li>The streamed creature / texture side-band: <a href="../formats/summon-readef.html">the summon readef page</a>.</li>
+    <li>The battle action state machine that drives the band: <a href="battle-action.html">the battle action page</a>, and its <a href="battle-action-helpers.html">Seru-magic summon-overlay dispatch</a>.</li>
+    <li>Staged clip sequences per module: <a href="../formats/monster-animation.html#chain">the monster animation page</a>.</li>
+    <li>The damage wrappers and their per-module call census: <a href="battle-formulas.html">the battle formulas page</a>.</li>
+    <li>Per-arm behaviour rows and non-entry addresses: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966">functions/battle.md</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/cast-modules.md">functions/cast-modules.md</a>.</li>
+    <li>What a player-caster port of a module has to change: <a href="../tooling/randomizer.html#delilas-party-swap">the randomizer page</a>.</li>
+  </ul>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="cast-pipeline.html">A cast, end to end</a>
