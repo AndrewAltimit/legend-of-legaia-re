@@ -215,7 +215,10 @@ collision check `FUN_801cfe4c` reads.
 The painted rectangle is `col ∈ [col0, col1+1)`, `row ∈ [row0+1, row1+2)` at
 index `_DAT_1f8003ec + col + row*0x80 + 0x4000`. The **row** bounds carry an
 extra `+1` the column bounds do not (`0x801e1cb4`: `addiu a2, v0, 1` for the
-row start vs the raw `lbu` for the column start).
+row start vs the raw `lbu` for the column start). Those are grid rows: the wall
+probe reads a tile's wall bits from the grid row below it
+([the `+2` Z bias](field-locomotion/collision.md#the-2-z-bias)), so the extra row
+cancels out and the tiles blocked are rows `row0..=row1`.
 
 | Sub `s` | Effect | Width |
 |---|---|---|

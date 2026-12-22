@@ -18,7 +18,7 @@
   </table>
   </div>
   <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 660 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The six bytes 4C 71 05 02 08 03 split into opcode 4C, nibble 7 for wall paint, sub-op 1 for block all, then column 5, row 2, column 8, row 3. Below, a grid of tiles 12 wide and 6 high with columns 5 to 8 of rows 3 and 4 filled in.">
+    <svg viewBox="0 0 660 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The six bytes 4C 71 05 02 08 03 split into opcode 4C, nibble 7 for wall paint, sub-op 1 for block all, then column 5, row 2, column 8, row 3. Below, a grid of tiles 12 wide and 6 high with columns 5 to 8 of rows 2 and 3 filled in.">
       <defs><marker id="mc-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="14" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="57" y="40.5">4C</text><text class="dg-sub" x="57" y="57.5">opcode</text>
       <rect class="dg-node-accent" x="105" y="20" width="86" height="48" rx="4"/><text class="dg-label" x="148" y="40.5">7</text><text class="dg-sub" x="148" y="57.5">wall paint</text>
@@ -58,10 +58,10 @@
       <rect class="dg-node" x="290" y="172" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="320" y="172" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="350" y="172" width="28" height="24" rx="2"/>
-      <rect class="dg-node" x="380" y="172" width="28" height="24" rx="2"/>
-      <rect class="dg-node" x="410" y="172" width="28" height="24" rx="2"/>
-      <rect class="dg-node" x="440" y="172" width="28" height="24" rx="2"/>
-      <rect class="dg-node" x="470" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="380" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="410" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="440" y="172" width="28" height="24" rx="2"/>
+      <rect class="dg-node-accent" x="470" y="172" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="500" y="172" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="530" y="172" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="560" y="172" width="28" height="24" rx="2"/>
@@ -84,10 +84,10 @@
       <rect class="dg-node" x="290" y="224" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="320" y="224" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="350" y="224" width="28" height="24" rx="2"/>
-      <rect class="dg-node-accent" x="380" y="224" width="28" height="24" rx="2"/>
-      <rect class="dg-node-accent" x="410" y="224" width="28" height="24" rx="2"/>
-      <rect class="dg-node-accent" x="440" y="224" width="28" height="24" rx="2"/>
-      <rect class="dg-node-accent" x="470" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="380" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="410" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="440" y="224" width="28" height="24" rx="2"/>
+      <rect class="dg-node" x="470" y="224" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="500" y="224" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="530" y="224" width="28" height="24" rx="2"/>
       <rect class="dg-node" x="560" y="224" width="28" height="24" rx="2"/>
@@ -119,17 +119,17 @@
       <text class="dg-sub" x="574" y="112">11</text>
       <text class="dg-edge-label" x="20" y="150">the tiles it blocks:</text>
       <text class="dg-edge-label" x="20" y="172">columns 5 to 8,</text>
-      <text class="dg-edge-label" x="20" y="194">rows 3 and 4</text>
+      <text class="dg-edge-label" x="20" y="194">rows 2 and 3</text>
     </svg>
-    <figcaption>One <code>0x4C</code> instruction. The first digit of <code>71</code> selects the job, here wall paint, and the second digit selects the sub-op. The columns are the ones the bytes name. The rows are one further down than the bytes say, because the game adds 1 to both row bounds.</figcaption>
+    <figcaption>One <code>0x4C</code> instruction. The first digit of <code>71</code> selects the job, here wall paint, and the second digit selects the sub-op. The other four bytes are the corners of the rectangle, both included.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
     <li><code>4C</code> is the opcode.</li>
     <li><code>7</code> selects the wall painter, and <code>1</code> its sub-op &ldquo;block all&rdquo;.</li>
     <li><code>05 02 08 03</code> are column 5, row 2, column 8 and row 3.</li>
-    <li>The tiles blocked are columns 5 to 8 of rows 3 and 4: both row bounds are one further down than the bytes say.</li>
+    <li>The tiles blocked are columns 5 to 8 of rows 2 and 3.</li>
   </ol>
-  <p>The bytes are invented. The rectangle follows the port&rsquo;s implementation of the op (<code>op_4c_n7</code>) by hand.</p>
+  <p>The bytes are invented. The script was run in the port with the flag clear and with it set, and the wall test (<code>World::field_tile_is_wall</code>) then asked about every tile. With the flag set, nothing is blocked.</p>
 </section>
 
 <section class="doc-section" id="map" data-doc="how-it-works">
@@ -500,7 +500,8 @@
     </tbody>
   </table>
   </div>
-  <p>The row bounds carry an extra <code>+1</code> the column bounds do not. The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
+  <p>The row bounds carry an extra <code>+1</code> the column bounds do not. The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. Those are grid rows. The wall test reads a tile&rsquo;s wall bits from the grid row below the tile (<a href="field-locomotion.html">field locomotion</a>), so the extra <code>1</code> cancels out and the tiles blocked are rows <code>row0</code> to <code>row1</code>.</p>
+  <p>These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
 </section>
 
 <section class="doc-section" id="nibble-8" data-doc="-">

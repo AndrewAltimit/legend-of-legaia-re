@@ -38,7 +38,7 @@ A sweep that reads the whole byte as a wall mask calls every raised tile a wall.
 
 ### Story-conditional wall deltas
 
-Field-VM op `0x4C` (MENU_CTRL) outer nibble 7 (`[4C, 0x7s, b1, b2, b3, b4 (, mask)]`) paints the high-nibble wall bits over a tile rectangle: `col` in `[b1, b3+1)`, `row` in `[b2+1, b4+2)` - the row range carries a `+1` bias the column range does not.
+Field-VM op `0x4C` (MENU_CTRL) outer nibble 7 (`[4C, 0x7s, b1, b2, b3, b4 (, mask)]`) paints the high-nibble wall bits over a tile rectangle: `col` in `[b1, b3+1)`, `row` in `[b2+1, b4+2)` - the row range carries a `+1` bias the column range does not. These are grid rows. The wall probe reads a tile's wall bits from the grid row below it, so the bias cancels and the tiles blocked are rows `b2..=b4`.
 
 Sub-op `s` = `0` clear-walkable / `1` block-all (6-byte ops) / `2` clear-mask / `3` set-mask (7-byte ops with a mask byte). The handler is at `0x801e1c64`, entry `[7]` of the `0x4C` outer-nibble jump table at `0x801CEE60` - an intra-function label inside `FUN_801de840`. Scripts gate these behind system-flag tests; see [`script-vm/opcodes-spawn-state.md`](../script-vm/opcodes-spawn-state.md#0x4c-menu_ctrl---outer-nibble-dispatch).
 
