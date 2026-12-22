@@ -516,6 +516,18 @@ impl LegaiaRuntime {
         }
     }
 
+    /// A `CC F8 50` re-staged the player's model, or the party's lead moved:
+    /// rebuild the rig from the new mesh, the native window's twin
+    /// (`rebind_live_npc_models` there drains the same signal).
+    pub(crate) fn follow_player_rig_change(&mut self) {
+        if let Some(h) = self.scene_host.host_mut()
+            && h.world.take_player_rig_change()
+        {
+            legaia_engine_session::scene_actors::bind_lead_rig(h, self.locomotion_anm.as_ref());
+            self.build_player_rig();
+        }
+    }
+
     /// Resolve the lead's field-form mesh out of the global TMD pool (PROT 0874
     /// §0, seeded by `enter_field_scene`). The clips the world ticks into the
     /// player actor's `pose_frame` are the world's, bound by

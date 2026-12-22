@@ -190,15 +190,7 @@ impl LegaiaRuntime {
         // non-BGM events on it forever: a session's queue grew with every
         // camera beat, item grant and dialog open.
         self.drain_and_route_field_events();
-        // A `CC F8 50` re-staged the player's model this tick: rebuild the
-        // rig from the new mesh, the native window's twin
-        // (`rebind_live_npc_models` there drains the same signal).
-        if let Some(h) = self.scene_host.host_mut()
-            && h.world.take_player_rig_change()
-        {
-            legaia_engine_session::scene_actors::bind_lead_rig(h, self.locomotion_anm.as_ref());
-            self.build_player_rig();
-        }
+        self.follow_player_rig_change();
         self.drive_npc_clips();
         self.step_expansion_preload_when_idle(!entered.is_empty());
         Ok(entered)

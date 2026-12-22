@@ -111,11 +111,13 @@ After a party wipe (`wipe`) the page hands its screen to its own title loop, whi
 tick and lets one animation frame through, and the trace's `pad_pump` line is not compared,
 because the page pumps no world pad under its title. The summary counts those frames.
 
-A scene that lands a save (`flute`, `badge`, `art_noa`, `late_*`) reports trace differences on its
-field ticks while the pictures agree. The lead's first idle pick can fall on either side of tick 1,
-since the page arrives from a running scene. The `cost_parts` player terms also differ: a card
-load prices the scene before the party's mesh swap lands, and the window's run has the swapped
-mesh from the start.
+A scene that lands a save starts both hosts on the same first tick: the shared landing
+(`engine-scene-host::resume::resume_card_load`) settles the party's mesh swap by the saved
+records and opens a game frame, and each host binds the lead for the saved party. VRAM is the
+exception. The page arrives over town01 and the window from a cold start, so a rect that the
+loaded scene never uploads holds other pixels. Where a palette cycler captures such a rect
+(`teien`, the `ladder_*` scenes), `cost_parts` differs in its `cycler_*` terms from tick 2, the
+first frames are priced apart, and a menu can open a frame earlier on one host.
 
 A New Game begun off the title after a wipe starts its opening about ninety ticks sooner on the
 page, whose loading window skips the launch's wait. A scripted window opens no loading window.

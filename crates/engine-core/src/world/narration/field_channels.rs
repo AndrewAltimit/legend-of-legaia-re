@@ -665,18 +665,23 @@ impl World {
         self.field_vm.party_mesh_swap_pending = true;
     }
 
+    /// Run the owed [`Self::apply_party_mesh_swap`], if one is, and tell the
+    /// hosts, whose rigs may be built, when it changed a mesh.
+    pub fn settle_party_mesh_swap(&mut self) {
+        if std::mem::take(&mut self.field_vm.party_mesh_swap_pending)
+            && self.apply_party_mesh_swap()
+        {
+            self.locomotion.player_rig_dirty = true;
+        }
+    }
+
     /// The per-frame half of `FUN_8002519C` over the placement contexts: a
     /// context whose retire bit is up stops existing, and a queued `4C D2`
     /// seats a retired placement again.
     ///
     /// PORT: FUN_8002519C (the retire arm, placement contexts)
     pub(crate) fn sweep_field_channel_lifetimes(&mut self) {
-        // Mid-scene the hosts have built their rigs: tell them.
-        if std::mem::take(&mut self.field_vm.party_mesh_swap_pending)
-            && self.apply_party_mesh_swap()
-        {
-            self.locomotion.player_rig_dirty = true;
-        }
+        self.settle_party_mesh_swap();
         // The re-seat resolves first: a context killed this frame still
         // answers `FUN_8003C83C`, the node stays linked for the walk after
         // next, so `4C D2` on it does nothing.

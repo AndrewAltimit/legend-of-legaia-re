@@ -69,3 +69,69 @@ fn a_scene_less_save_over_the_running_scene_spawns_as_its_entry() {
     assert_ne!(cold, want, "the cold entry's clips differ from the save's");
     assert_eq!(got, want, "the landing seats the save's clips");
 }
+
+/// The lead's clip pick and playhead in the host trace's binding line.
+fn lead_line(rt: &LegaiaRuntime) -> String {
+    let t = rt.debug_host_trace_text();
+    let line = t
+        .lines()
+        .find(|l| l.starts_with("bindings_parts"))
+        .unwrap_or_default();
+    let from = line.find("], Some((").map_or(0, |i| i + 3);
+    let to = line[from..].find("))").map_or(line.len(), |i| from + i);
+    line[from..to].to_string()
+}
+
+/// The loaded scene's first tick opens a game frame on the saved lead,
+/// whatever phase and party the scene behind the menu had: the idle runs from
+/// that tick, and no later one binds the lead over and restarts it.
+#[test]
+fn a_loaded_save_starts_its_lead_the_same_over_any_scene() {
+    let Some(disc) = std::env::var("LEGAIA_DISC_BIN").ok() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let Ok(bytes) = std::fs::read(&disc) else {
+        eprintln!("[skip] disc unreadable");
+        return;
+    };
+    // A save under a lead the page does not boot with.
+    let save = {
+        let mut rt = LegaiaRuntime::new();
+        rt.load_disc(bytes.clone(), String::new())
+            .expect("load_disc");
+        rt.enter_field("map01").expect("enter map01");
+        let party = &mut rt.world_mut().party;
+        party.active_party = vec![1];
+        party.party_count = 1;
+        rt.export_save_core().expect("export")
+    };
+    let land = |ran: Option<u32>| {
+        let mut rt = LegaiaRuntime::new();
+        rt.load_disc(bytes.clone(), String::new())
+            .expect("load_disc");
+        if let Some(ticks) = ran {
+            rt.enter_field("town01").expect("enter town01");
+            for _ in 0..ticks {
+                rt.frame_ticks(1, 0, 0).expect("tick");
+            }
+        }
+        rt.import_save(save.clone()).expect("import");
+        rt.play_resume_save().expect("resume");
+        (0..4)
+            .map(|_| {
+                rt.frame_ticks(1, 0, 0).expect("tick");
+                lead_line(&rt)
+            })
+            .collect::<Vec<_>>()
+    };
+    let fresh = land(None);
+    assert!(
+        fresh[0].starts_with("Some((false, 1, Some("),
+        "the first tick picks Noa's idle: {}",
+        fresh[0]
+    );
+    for ran in [0, 1, 2, 3] {
+        assert_eq!(land(Some(ran)), fresh, "over town01 after {ran} ticks");
+    }
+}

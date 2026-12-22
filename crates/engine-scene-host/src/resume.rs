@@ -228,6 +228,18 @@ pub fn resume_card_load(
     // the save is re-applied: write them again.
     // REF: FUN_8003AEB0 (`0x8003AEEC..0x8003AF28`)
     host.card_load_world().reapply_man_load_entry_flags();
+    // The entry swapped the party's Ra-Seru meshes by the records of the
+    // party behind the menu; retail's reads the saved ones, restored before
+    // the init.
+    // REF: FUN_8001EBEC
+    host.card_load_world().settle_party_mesh_swap();
+    // A load runs the field MAIN INIT a door runs, which returns into the
+    // field's first frame. Left alone, the first frame waited on the phase
+    // the scene behind the menu had stopped at.
+    // REF: FUN_801D6704 (`0x801D7484`)
+    if landing.entered_scene() {
+        host.card_load_world().open_game_frame_after_field_init();
+    }
     host.card_load_hydrated();
     landing
 }
@@ -349,6 +361,28 @@ mod tests {
                 "the loader's flag 7 survives the save applied over the landing"
             );
             assert!(host.hydrated);
+        }
+    }
+
+    /// Wherever the running scene's frame stood, the loaded scene's first
+    /// tick opens a game frame.
+    #[test]
+    fn a_card_load_opens_its_first_game_frame_at_once() {
+        for left_at in [0, 1] {
+            let mut world = legaia_engine_core::world::World::default();
+            let save = world.save_full();
+            world.clock.frame_step = 3;
+            world.clock.actor_vsync_accum = left_at;
+            let mut host = ProbeHost {
+                world,
+                running: Some("town01".into()),
+                enterable: &["map01"],
+                seen_at_entry: Vec::new(),
+                hydrated: false,
+            };
+            resume_card_load(&mut host, save, "map01");
+            let clock = &host.world.clock;
+            assert_eq!(clock.actor_vsync_accum + 1, clock.game_frame_wait());
         }
     }
 

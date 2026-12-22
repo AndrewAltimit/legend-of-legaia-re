@@ -136,6 +136,10 @@ pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
 pub fn bind_lead_rig(host: &mut SceneHost, locomotion_anm: Option<&PlayerAnmBundle>) {
     let rig = host.player_rig_mesh().is_some();
     let world = &mut host.world;
+    // This bind answers every change of the rig up to now. Left up, the
+    // signal of a save's party had the window bind the same rig over on the
+    // first tick and upload the scene's meshes a second time.
+    world.take_player_rig_change();
     world.set_field_player_anim(None);
     if !matches!(world.mode, SceneMode::Field | SceneMode::WorldMap) {
         return;
