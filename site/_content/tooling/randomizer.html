@@ -436,7 +436,7 @@
     <p>The battle list synthesises a 20-byte arts-table record in dead space and jumps the list renderer past its scan into its own hit arm, so retail draws every field; the pager is replaced in place so pages step.</p>
     <p>The pause-menu half detours the menu overlay's panel renderer with routines hosted in that overlay's dead runs.</p>
     <p>Both halves are verified live under PCSX-Redux. Known cosmetic gap: the Triangle prompt's page caption can still read &ldquo;View Hyper Arts list&rdquo; on a later page.</p>
-    <p>The battle-list half needs 613 bytes of the 652-byte verified-dead SCUS arena - hence the exclusivity; the <a href="randomizer-internals.html#arena">arena budget</a> explains why it cannot move into the battle overlay.</p>
+    <p>The battle-list half needs 613 bytes of the 652-byte verified-dead SCUS arena - hence the exclusivity; the <a href="randomizer-code-hooks.html#arena">arena budget</a> explains why it cannot move into the battle overlay.</p>
   </div></details>
 </section>
 
@@ -510,7 +510,7 @@
     <h4 id="the-signed-accrual-tail">The signed accrual tail</h4>
     <p>The gauge is a <code>u16</code> and every retail site clamps only against the 100 ceiling, so a negative value also needs a lower limit where the gauge is used.</p>
     <p>On the damage site the dead ceiling words host a <code>bgez</code> floor. The Spirit tail is shared with the <code>+8</code> every action grants, so the floor and the surviving ceiling do not both fit; they fit because a negative setting makes the AP-Boost-1 arm dead, and its head hosts the relocated over-100 clamp.</p>
-    <p>Consequence: <strong>while a slider is negative, the AP-Boost accessory arm is inert</strong>. Negative modes are statically verified only. The assembled tail is listed on the <a href="randomizer-internals.html#signed-tail">internals page</a>.</p>
+    <p>Consequence: <strong>while a slider is negative, the AP-Boost accessory arm is inert</strong>. Negative modes are statically verified only. The assembled tail is listed on the <a href="randomizer-code-hooks.html#signed-tail">internals page</a>.</p>
   </div></details>
 </section>
 
@@ -813,7 +813,7 @@
     <li><strong>Load-delay slot.</strong> On the R3000, a register that was just loaded is not ready for the next instruction, so every injected routine has a filler instruction between a load and its first use.</li>
     <li><strong>Zero bytes that are in use.</strong> A run of zero bytes can hold injected code only if no code reads it. A region qualifies when it is zero in the clean image, constant across states, outside every known table, <em>and</em> read-watch-verified unreferenced on a live session.</li>
   </ul>
-  <p>Three cases of the second error, and the space calculation behind the options that exclude each other, are on the <a href="randomizer-internals.html#traps">internals page</a>.</p>
+  <p>Three cases of the second error, and the space calculation behind the options that exclude each other, are on the <a href="randomizer-code-hooks.html#traps">internals page</a>.</p>
 </section>
 
 <section class="doc-section" id="group-world">
