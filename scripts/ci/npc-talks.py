@@ -28,9 +28,16 @@ same state, on the talk's own pokes and paging. Each talk scores:
             another value
   after     the talker's heading and clip at the last vsync both sides logged
   open/close  engine minus retail, in vsyncs
+  lag       vsyncs a placement runs behind retail on the same path
 
 The film's input latency (up to two passes) and the end of a page are timing;
-an order of values is not. See `docs/tooling/walk-film.md`.
+an order of values is not. A talk that differs is filmed again on retail's
+recorded random word and frame step (`LEGAIA_SEAT_WALK_RAND`, `_STEP`), and
+with its press moved by the frame the box opened apart: a part that agrees
+there follows from the random sequence, the frame pacing or the press's race
+with the pad read, and the row names which. What still differs is the row's
+`fault`.
+See `docs/tooling/walk-film.md`.
 Output is retail-derived: never commit it.
 """
 import argparse
@@ -160,17 +167,29 @@ def record(todo, cache, iso):
         print(f"{label}: {sum(' ok ' in x for x in log.splitlines())} of {len(flats)}", flush=True)
 
 
-def film(job):
+# The seats a differing talk is filmed again on, and the cause each names. The
+# first that clears a part is its cause.
+# `PRESS` moves the engine's press by the frame its box opened apart, the race
+# of a press that lands as a frame opens.
+SEATS = {"rand": ("RAND",), "step": ("STEP",), "press": ("PRESS",), "rand+step": ("RAND", "STEP"),
+         "press+rand": ("PRESS", "RAND"), "press+rand+step": ("PRESS", "RAND", "STEP")}
+# The furthest a press can be read apart: one frame at step 4.
+RACE = 4
+
+
+def film(job, seats=(), early=0):
     label, flat, cache, out, exe = job
     src, dst = cache / label, out / label
     dst.mkdir(parents=True, exist_ok=True)
     n = read(src / f"{flat}.p.csv")[-1]["vsync"]
     poke, press = (src / f"{flat}.poke").read_text().split()[:2]
+    press = int(press) - early
     env = dict(os.environ, RUST_LOG="error",
-               LEGAIA_RC_WALK_FILM=f"{press}-{int(press) + 4}:CROSS",
+               LEGAIA_RC_WALK_FILM=f"{press}-{press + 4}:CROSS",
                LEGAIA_RC_WALK_POKE=poke,
                LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER), LEGAIA_RC_WALK_TICKS=str(n + 1),
                LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"))
+    env.update({f"LEGAIA_SEAT_WALK_{k}": str(src / f"{flat}.p.csv") for k in seats if k != "PRESS"})
     r = subprocess.run(
         [str(exe), "retail-compare", "--out", str(dst / "rc" / str(flat)), "--library", str(LIBRARY),
          "--extracted-root", str(REPO / "extracted"), "--manifest", str(MANIFEST), "--filter", f"={label}"],
@@ -220,6 +239,21 @@ def h12(v):
     return v & 0xFFF
 
 
+def pose(r):
+    return (h12(r["heading"]), r["clip"], r["x"], r["z"])
+
+
+def lag(rt, et, end, window=48, reach=SETTLE):
+    """The vsyncs (engine minus retail) the engine's track runs apart from
+    retail's over the last `window` vsyncs, where one shift within `reach`
+    explains every one of them; `None` where none does."""
+    for d in sorted(range(-reach, reach + 1), key=abs):
+        pairs = [(at(rt, v), at(et, v + d)) for v in range(max(end - window, 1), end + 1 - max(d, 0))]
+        if pairs and all(a and b and pose(a) == pose(b) for a, b in pairs):
+            return d
+    return None
+
+
 def parked(r):
     return r["x"] >= PARK and r["z"] >= PARK
 
@@ -238,6 +272,8 @@ def compare(cache, out, label, flat):
     press = int(press)
     flat = int(who[0].split(";")[0]) if who else flat
     row = {"talker": flat, "recording": digest}
+    # Placements carry `+0x10 & 0x20000`, placed objects do not.
+    kinds = {"placed" for _, r in rt.get(flat, []) if not int(str(r["flags"] or 0), 16) & 0x20000}
 
     # The dialogue's edges: the pager leaves its rest state, and the touch
     # hold (`*(0x801C6EA4) + 0x62`) rises as the last page closes.
@@ -278,7 +314,9 @@ def compare(cache, out, label, flat):
                      runs(h12(r["heading"]) for r in ep if press - 1 <= r["tick"] <= end)]
     # A record spawned for the talk has a node of its own with no actor behind
     # it: nothing of it is drawn, so it has no pose to pair.
-    if all(not (r["x"] or r["z"]) for _, r in talker_r):
+    # Nor does a placed object the talk ran through (a shop counter): the
+    # engine's film holds the placements.
+    if all(not (r["x"] or r["z"]) for _, r in talker_r) or (not talker_e and row["opens"] == [True, True] and "placed" in kinds):
         row["heading"], row["clip"] = [[], []], [[], []]
         talker_r = talker_e = []
     a, b = at(talker_r, end), at(talker_e, end)
@@ -288,17 +326,30 @@ def compare(cache, out, label, flat):
         a = b = None
     row["after"] = [[h12(a["heading"]), a["clip"], a["x"], a["z"]] if a else None,
                     [h12(b["heading"]), b["clip"], b["x"], b["z"]] if b else None]
-    others = []
+    others, lags = [], []
+    # The talker likewise: a walk or turn it is still in at the end reads a
+    # value short on the side that runs behind.
+    if a and b and pose(a) != pose(b):
+        d = lag(talker_r, talker_e, end)
+        cut_short = all(x[:n] == y[:n] for x, y in (row["heading"], row["clip"]) for n in [min(len(x), len(y))])
+        if d is not None and cut_short:
+            lags.append([flat, d])
+            for k in ("heading", "clip"):
+                row[k] = [row[k][0]] * 2
+            row["after"] = [row["after"][0]] * 2
     for f, tr in rt.items():
         a, b = at(tr, end), at(et.get(f, []), end)
         if f == flat or not a or not b or parked(a):
             continue
-        # Retail's motion stream walks it: where it is in its walk is phase.
         moved = len({(r["x"], r["z"]) for _, r in tr}) > 1
-        if (h12(a["heading"]), a["clip"], a["x"], a["z"]) != (h12(b["heading"]), b["clip"], b["x"], b["z"]):
+        if pose(a) != pose(b):
+            d = lag(tr, et.get(f, []), end)
+            if d is not None:
+                lags.append([f, d])
+                continue
             others.append([f, "moved" if moved else "still",
                            [h12(a["heading"]), a["clip"], a["x"], a["z"]], [h12(b["heading"]), b["clip"], b["x"], b["z"]]])
-    row["others"] = others
+    row["others"], row["lag"] = others, lags
     row["rng"] = next((r["vsync"] for r, e in zip(rp, ep[1:]) if int(str(r["rng"]), 16) != int(str(e["rng"]), 16)), None) \
         if "rng" in rp[0] else None
     return row
@@ -319,14 +370,17 @@ def verdict(r):
 def summary(r):
     off = verdict(r)
     edge = {k: None if r[k] is None else abs(r[k]) for k in ("open", "close")}
-    return {"recording": r["recording"], "off": off, "parts": len(off), **edge}
+    fault = [k for k in off if k not in r.get("cause", {})]
+    return {"recording": r["recording"], "off": off, "fault": fault, "parts": len(fault), **edge}
 
 
 def worse(base, now):
     """What a talk lost against its baseline row, as text."""
     if base["recording"] != now["recording"]:
         return ["the recording is another one: propose the row again"]
-    out = [f"{k} now differs" for k in now["off"] if k not in base["off"]]
+    # A part that agrees on retail's own random word and step is another gate's:
+    # the walk film's random ratchet or the frame-cost films.
+    out = [f"{k} now differs" for k in now["fault"] if k not in base["fault"]]
     for k in ("open", "close"):
         a, b = base[k], now[k]
         if a is not None and b is None:
@@ -360,10 +414,17 @@ def self_test():
     assert verdict(same) == []
     assert verdict(dict(same, heading=[[1, 2, 1], [1, 2]])) == ["heading"]
     assert verdict(dict(same, opens=[True, False])) == ["opens"]
-    row = {"recording": "a", "off": ["others"], "parts": 1, "open": 2, "close": 0}
+    track = [(v, {"heading": v * 8, "clip": 1, "x": 0, "z": 0}) for v in range(1, 80, 2)]
+    late = [(v + 2, r) for v, r in track]
+    assert lag(track, track, 70) == 0 and lag(track, late, 70) == 2
+    assert lag(track, [(v, dict(r, clip=2)) for v, r in track], 70) is None
+    apart = dict(same, heading=[[1, 2, 1], [1, 2]], recording="a", open=0, close=0)
+    assert summary(apart)["fault"] == ["heading"]
+    assert summary(dict(apart, cause={"heading": "rand"}))["fault"] == []
+    row = {"recording": "a", "off": ["others"], "fault": ["others"], "parts": 1, "open": 2, "close": 0}
     assert worse(row, row) == []
-    assert worse(row, dict(row, off=[], open=1)) == []
-    assert worse(row, dict(row, off=["heading"], open=4)) == ["heading now differs", "open 2 -> 4 vsyncs apart"]
+    assert worse(row, dict(row, off=[], fault=[], open=1)) == []
+    assert worse(row, dict(row, off=["heading"], fault=["heading"], open=4)) == ["heading now differs", "open 2 -> 4 vsyncs apart"]
     assert len(worse(row, dict(row, recording="b"))) == 1
     assert len(worse(row, dict(row, close=None))) == 1
     print("npc-talks self-test ok")
@@ -409,17 +470,40 @@ def main():
     for l, f in have:
         if (out / l / f"{f}.actors.csv").is_file():
             rows[f"{l}:{f}"] = compare(cache, out, l, f)
+    apart = [(l, f) for l, f in have if f"{l}:{f}" in rows and verdict(rows[f"{l}:{f}"])]
+    for cause, seats in SEATS.items():
+        seated = out / f"seat-{cause}"
+        raced = {t: rows[f"{t[0]}:{t[1]}"]["open"] or 0 for t in apart}
+        todo_here = [t for t in apart if "PRESS" not in seats or 0 < abs(raced[t]) <= RACE]
+        if not a.no_engine:
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                list(ex.map(lambda t: film((*t, cache, seated, exe), seats, raced[t] if "PRESS" in seats else 0), todo_here))
+        for l, f in todo_here:
+            if (seated / l / f"{f}.actors.csv").is_file():
+                r, still = rows[f"{l}:{f}"], verdict(compare(cache, seated, l, f))
+                # A talk that no longer opens says nothing of the other parts.
+                for k in verdict(r) if "opens" not in still else []:
+                    if k not in still:
+                        r.setdefault("cause", {}).setdefault(k, cause)
     parts = {}
     for name, r in sorted(rows.items()):
         v = verdict(r)
         for k in v:
             parts[k] = parts.get(k, 0) + 1
         if v:
-            print(f"{name}: {' '.join(v)}")
+            cause = r.get("cause", {})
+            print(f"{name}: " + " ".join(f"{k}({cause[k]})" if k in cause else k for k in v))
             for k in v:
                 print(f"    {k:8} {r[k]}" if k in ("before", "others") else f"    {k:8} retail {r[k][0]} engine {r[k][1]}")
+    faults = [n for n, r in rows.items() if summary(r)["fault"]]
     print(f"{len(rows)} talks of {len(todo)} planned, {sum(not verdict(r) for r in rows.values())} the same; off: "
           + (", ".join(f"{k} {n}" for k, n in sorted(parts.items())) or "none"))
+    named = [c for r in rows.values() if not summary(r)["fault"] and verdict(r) for c in [sorted(set(r["cause"].values()))[-1]]]
+    print(f"{len(named)} more agree once seated: " + (", ".join(f"{c} {named.count(c)}" for c in SEATS if c in named) or "nothing")
+          + f"; {len(faults)} still differ")
+    lags = [d for r in rows.values() for _, d in r["lag"]]
+    if lags:
+        print("lag: engine behind retail on the same path " + ", ".join(f"{d:+d} x{lags.count(d)}" for d in sorted(set(lags))))
     for k in ("open", "close"):
         dts = [r[k] for r in rows.values() if r[k] is not None]
         if dts:

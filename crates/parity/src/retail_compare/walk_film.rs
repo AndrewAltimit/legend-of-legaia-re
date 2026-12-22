@@ -23,8 +23,35 @@ pub(super) struct WalkFilm {
     pokes: Vec<Poke>,
     /// `LEGAIA_RC_WALK_PAGE=<n>`: [`Pager`]'s wait.
     page_after: Option<u32>,
+    /// `LEGAIA_SEAT_WALK_RAND=<csv>`: a recording's `rng` word, one a vsync
+    /// ([`retail_column`]). The film's word is set to it ahead of every
+    /// tick, so a wanderer draws what retail's drew and a difference that
+    /// stays is not its phase.
+    rand: Vec<u32>,
+    /// `LEGAIA_SEAT_WALK_STEP=<csv>`: the same for the frame step
+    /// (`0x1F800393`): each game frame opens on retail's, so a difference
+    /// that stays is not the frame-cost model's.
+    steps: Vec<u32>,
     ticks: u64,
     out: std::path::PathBuf,
+}
+
+/// Column `name` of a talk recording (`autorun_field_talk_sweep.lua`'s
+/// `<flat>.p.csv`), row `n` being vsync `n + 1`; empty without the file.
+fn retail_column(var: &str, name: &str, radix: u32) -> Vec<u32> {
+    let Some(text) = std::env::var_os(var).and_then(|p| std::fs::read_to_string(p).ok()) else {
+        return Vec::new();
+    };
+    let mut lines = text.lines();
+    let Some(at) = lines
+        .next()
+        .and_then(|h| h.split(',').position(|c| c == name))
+    else {
+        return Vec::new();
+    };
+    lines
+        .map_while(|l| u32::from_str_radix(l.split(',').nth(at)?, radix).ok())
+        .collect()
 }
 
 /// The box-paging hand both sides of a film share: Cross goes down for
@@ -163,6 +190,8 @@ impl WalkFilm {
             pad_rows,
             pokes,
             page_after,
+            rand: retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16),
+            steps: retail_column("LEGAIA_SEAT_WALK_STEP", "step", 10),
             ticks,
             out,
         })
@@ -866,6 +895,17 @@ impl WalkFilm {
                     hold.seat_stream_left(left);
                 }
                 depart_seat = None;
+            }
+            // Tick `t` runs the frame the recording's vsync `t` shows, so the
+            // word it starts on is the row before's and the step it opens on
+            // is its own row's.
+            if let Some(&r) = (t as usize).checked_sub(2).and_then(|i| self.rand.get(i)) {
+                session.host.world.rng_state = r;
+            }
+            if let Some(&step) = (t as usize).checked_sub(1).and_then(|i| self.steps.get(i)) {
+                let clock = &mut session.host.world.clock;
+                clock.pass_wait = Some(clock.frame_step);
+                clock.next_frame_step = Some(step.clamp(1, 4) as u8);
             }
             // Written between two passes, the probe's poke is read by the pass
             // behind its vsync.
