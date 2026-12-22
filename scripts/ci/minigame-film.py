@@ -214,6 +214,24 @@ def music_edges(rows):
     return sorted(out)
 
 
+# The track word that names no track: a store of it leaves what sounds alone.
+PARK = 0x1000
+
+
+def track_edges(rows):
+    """`(vsync, edge)`: `on:<id>` a track starts, `off` what played stops."""
+    out, now = [], None
+    for i, r in enumerate(rows):
+        was = now
+        if not r["play"]:
+            now = None
+        elif now is None or r["word"] != PARK:
+            now = r["word"]
+        if i and now != was:
+            out.append((r["vsync"], f"on:{now}" if now is not None else "off"))
+    return out
+
+
 def report_cues(retail, engine, out, name="cues"):
     """The two sides' cue stores aligned in order (a longest common
     subsequence of the ids): matched, retail-only and engine-only stores, and
@@ -223,6 +241,9 @@ def report_cues(retail, engine, out, name="cues"):
     if name == "music":
         # The engine's first row is the entry's, written without the director.
         r, e = music_edges(retail), music_edges(engine[1:])
+        fmt = str
+    elif name == "track":
+        r, e = track_edges(retail), track_edges(engine[1:])
         fmt = str
     elif name != "cues":
         r, e = calls(retail, name), calls(engine, name)
@@ -255,7 +276,7 @@ def report_cues(retail, engine, out, name="cues"):
     # The film's constant offset is the state's own vsync phase, so a channel's
     # timing is how far its pairs spread about it.
     mid = sorted(offs)[len(offs) // 2] if offs else 0
-    return dict(retail=len(r), engine=len(e), paired=matched, offset=mid,
+    return dict(retail=len(r), engine=len(e), paired=matched, offset=mid, offsets=offs,
                 spread=max((abs(o - mid) for o in offs), default=0))
 
 
@@ -440,6 +461,12 @@ def main():
             sound[name] = report_cues(retail, engine, out, name)
     if a.voices and "mv" in retail[0] and engine[-1].get("play", -1) != -1:
         sound["music"] = report_cues(retail, engine, out, "music")
+        # The field track's starts and stops, on the film's own clock: a lone
+        # pair spreads about nothing, so its offset is read against the cues'.
+        track = report_cues(retail, engine, out, "track")
+        clock = sound.get("cues", {}).get("offset", 0)
+        track["spread"] = max((abs(o - clock) for o in track["offsets"]), default=0)
+        sound["track"] = track
     mute = calls(engine, "silent")
     if mute:
         print(f"ring cues that came due and started no voice: {sum(int(n) for _, n in mute)}, "

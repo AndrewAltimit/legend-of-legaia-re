@@ -530,6 +530,10 @@ pub struct BattleReturnReads {
     /// where the pack is not known: its settle then stands at
     /// [`BATTLE_RETURN_PACK_SETTLE_VSYNCS`].
     pub pack_walk_cycles: u64,
+    /// The init reads the player pack behind the overlay
+    /// ([`PLAYER_PACK_READ_SETTLE_VSYNCS`]): the way back from a minigame,
+    /// whose return warp zeroes the pack's residency word.
+    pub player_pack_read: bool,
     /// The same reads on a drive that takes time to seek (a console's,
     /// Mednafen's), or `None` for PCSX-Redux's, which answers a read's first
     /// sector in one time whatever the distance.
@@ -546,6 +550,8 @@ pub struct BattleReturnReads {
 pub struct SeekingReturnReads {
     /// The field overlay, PROT 0897.
     pub overlay: u32,
+    /// The player pack, `0` where it is resident.
+    pub player_pack: u32,
     /// The scene's main entry.
     pub block: u32,
     /// The fixed `40` sectors at the head of the scene's block.
@@ -599,7 +605,7 @@ impl SeekingReturnReads {
         let behind = gap::BLOCK + self.fixed;
         let work = battle_return_decode_work_milli(decode_steps) * gap::DECODE_PER_MILLE / 1000;
         let idle = (work as u32).saturating_sub(behind).max(gap::DECODE_FLOOR);
-        gap::LEAD + self.overlay + gap::OVERLAY + self.block + behind + idle
+        gap::LEAD + self.overlay + self.player_pack + gap::OVERLAY + self.block + behind + idle
     }
 
     /// Thousandths of a vsync from there to the store of mode `3`.
@@ -813,8 +819,13 @@ pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
         0
     };
     let tracks = if reads.track_latched { 1 } else { 2 };
+    let settle = if reads.player_pack_read {
+        PLAYER_PACK_READ_SETTLE_VSYNCS
+    } else {
+        BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS
+    };
     let total = u32::from(BATTLE_RETURN_OVERLAY_VSYNCS)
-        + u32::from(BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS)
+        + u32::from(settle)
         + reads.block_read_vsyncs
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
         + battle_return_decode_idle_vsyncs(reads.decode_steps)
@@ -881,11 +892,21 @@ pub fn battle_return_side_band_vsyncs(reads: BattleReturnReads) -> u16 {
 /// to run over (`li a2,0xb4` into `FUN_80062004`).
 pub const BATTLE_RETURN_DECRESCENDO_TICKS: i32 = 0xB4;
 
-/// Vsyncs a party wipe's field init reads between the overlay and the scene's
-/// main entry, where a won fight's return idles
-/// [`BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS`]: a `51`-sector read two vsyncs
-/// behind the overlay's (`33` vsyncs) and `13` idle behind it.
-pub const PARTY_WIPE_EXTRA_READ_VSYNCS: u16 = 48;
+/// Vsyncs a warp-arm field init spends between the overlay's read and the
+/// scene's main entry where the player pack is not resident, against
+/// [`BATTLE_RETURN_OVERLAY_SETTLE_VSYNCS`] where it is: the `51`-sector read
+/// two vsyncs behind the overlay's (`33` vsyncs) and `13` idle behind it.
+/// A party wipe's init and the way back from a minigame both read it; the
+/// return warp zeroes the residency word itself (`FUN_80026018`,
+/// `sw v1,-0x4748(at)` / `sw zero,-0x463c(at)` at `0x80026094..0x800260A0`).
+///
+/// Mode `0x02` on three minigame exits on PCSX-Redux, retail / model: the
+/// pond into `map02` `363` / `362`, the slot machine into `koin1` `351` /
+/// `350`, the dance into `koin3` `362` / `361`. The last two latch the track
+/// ([`BattleReturnReads::track_latched`]): the entry script parks the word.
+///
+/// REF: FUN_80026018, FUN_8001E890
+pub const PLAYER_PACK_READ_SETTLE_VSYNCS: u16 = 48;
 
 /// Vsyncs of game mode `0x16`, CARD INIT, behind a party wipe: the sound
 /// restore's pair, then `33`, `74` (the menu overlay, PROT 0899) and `110`
@@ -922,7 +943,7 @@ pub fn party_wipe_hold_vsyncs(skip_load_holds: bool, reads: BattleReturnReads) -
         0
     };
     let mode2 = u32::from(BATTLE_RETURN_OVERLAY_VSYNCS)
-        + u32::from(PARTY_WIPE_EXTRA_READ_VSYNCS)
+        + u32::from(PLAYER_PACK_READ_SETTLE_VSYNCS)
         + reads.block_read_vsyncs
         + u32::from(BATTLE_RETURN_FIXED_READ_VSYNCS)
         + battle_return_decode_idle_vsyncs(reads.decode_steps)
@@ -1658,6 +1679,7 @@ mod tests {
         // each read, then mode 2 in vsyncs.
         let map01 = SeekingReturnReads {
             overlay: 59_190,
+            player_pack: 0,
             block: 80_520,
             fixed: 21_120,
             pack: 0,
@@ -1668,6 +1690,7 @@ mod tests {
         };
         let town0b = SeekingReturnReads {
             overlay: 59_710,
+            player_pack: 0,
             block: 74_490,
             fixed: 21_230,
             pack: 77_410,

@@ -307,6 +307,7 @@ impl SceneHost {
             pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
                 super::streamed_pack_walk_cycles(&self.index, scene)
             }),
+            player_pack_read: false,
             seeking: self.battle_return_seeks(),
         }
     }
@@ -388,6 +389,7 @@ impl SceneHost {
             .prot_entry;
         Some(init::SeekingReturnReads {
             overlay,
+            player_pack: 0,
             block: main,
             fixed,
             pack,
@@ -433,6 +435,125 @@ impl SceneHost {
                 events,
             });
         }
+    }
+
+    /// The field MAIN INIT of the way back from a minigame: its music in both
+    /// modes, its load in the retail-faithful one. The return warp
+    /// `FUN_80026018` latches mode `2` with the field-entry word at `2`, so it
+    /// is the battle return's init ([`Self::arm_battle_return_field_init_hold`])
+    /// with the player pack to read as well, and the minigame's score, on the
+    /// source a battle's plays from (`0x8007056C`), leaves as the battle score
+    /// does.
+    ///
+    /// The entry script's install slice runs here rather than at the track's
+    /// attach, because it decides what the poller reads: `koin1`'s and
+    /// `koin3`'s park the track word, and a parked word is latched with no
+    /// read (`0x8002454C..0x80024560`). The warp arm does not close the field
+    /// source (`0x801D6A68`), so the slot machine, which plays under the
+    /// casino's own track, comes back with that track still sounding.
+    ///
+    /// REF: FUN_80026018, FUN_801D6704 (the return arm), FUN_800243F0
+    fn open_minigame_return_field_init(&mut self) {
+        use legaia_engine_field::field_events::FieldEvent;
+        use legaia_engine_system::mode_entry_init as init;
+        self.world.player_pack_dropped = false;
+        let take_bgm = |events: &mut Vec<FieldEvent>| -> Vec<FieldEvent> {
+            let (bgm, rest) = std::mem::take(events)
+                .into_iter()
+                .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+            *events = rest;
+            bgm
+        };
+        // The scene's track, queued by `World::restore_minigame_bgm` where the
+        // minigame displaced it.
+        let mut events = take_bgm(&mut self.world.pending_field_events);
+        let displaced = !events.is_empty();
+        // The ramp reads the sound set ahead of the entry script.
+        // REF: FUN_801D6704 (`0x801D6B44..0x801D6B80`)
+        let ramps = displaced && self.world.audio.battle_sound_set >= 0;
+        self.world.run_install_slice_in_load();
+        self.install_pending_record_spawns(false);
+        let mut slice = take_bgm(&mut self.world.pending_field_events);
+        let start = |e: &FieldEvent| match e {
+            FieldEvent::Bgm {
+                text_id,
+                sub_op: 1 | 9,
+            } => Some(*text_id),
+            _ => None,
+        };
+        // The poller runs behind the slice and reads the last word only.
+        if let Some(last) = slice.iter().rposition(|e| start(e).is_some()) {
+            let mut at = 0;
+            slice.retain(|e| {
+                at += 1;
+                at > last || start(e).is_none()
+            });
+        }
+        let parked =
+            slice.iter().find_map(start) == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
+        // The park is all the poller reads, so the scene's track never starts;
+        // the minigame's score has ramped out.
+        if parked && displaced {
+            events = vec![FieldEvent::Bgm {
+                text_id: 0,
+                sub_op: legaia_engine_core::world::BGM_SUB_OP_ENGINE_STOP,
+            }];
+        }
+        events.extend(slice);
+        if self.world.toggles.skip_load_holds {
+            self.world.pending_field_events.extend(events);
+            return;
+        }
+        let mut reads = self.battle_return_reads();
+        reads.track_latched |= parked;
+        reads.player_pack_read = true;
+        if let Some(drive) = reads.seeking.as_mut() {
+            drive.player_pack = self.player_pack_seeking_read();
+            if parked {
+                drive.track = 0;
+            }
+        }
+        let side_band = init::battle_return_side_band_vsyncs(reads);
+        let parked_side_band = self.world.field_init_side_band_parked();
+        self.world.field_init_side_band = side_band;
+        self.world.field_init_hold = init::battle_return_hold_vsyncs(false, reads);
+        if parked_side_band {
+            self.world.field_init_hold = self
+                .world
+                .field_init_hold
+                .saturating_sub(side_band.saturating_sub(1));
+        }
+        self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
+        log::info!(
+            "minigame return: field init holds {} vsyncs (track {}, player pack read)",
+            self.world.field_init_hold,
+            if reads.track_latched {
+                "latched"
+            } else {
+                "read"
+            },
+        );
+        self.bgm_battle_return = (!events.is_empty()).then(|| BattleReturnBgm {
+            ramp_left: ramps.then(|| init::battle_return_ramp_left_vsyncs(reads)),
+            events,
+        });
+    }
+
+    /// The player pack's read (PROT 0874, `51` sectors) behind the field
+    /// overlay's on a drive that takes time to seek, in thousandths of a vsync.
+    // REF: FUN_8001E890
+    fn player_pack_seeking_read(&self) -> u32 {
+        const PROT_LBA: u32 = 242;
+        let place = |idx: usize| {
+            self.index
+                .entries()
+                .get(idx)
+                .map(|e| PROT_LBA + e.start_lba)
+        };
+        let (Some(overlay), Some(pack)) = (place(897), place(874)) else {
+            return 0;
+        };
+        legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(overlay + 74, pack, 51)
     }
 
     /// The battle score's way out of a held battle return, on the hold's
@@ -763,11 +884,13 @@ impl SceneHost {
         // keeps its entity scripts as they were: the overworld's re-entry is
         // not this field re-run.
         // REF: FUN_80026018, FUN_8003ab2c
-        if std::mem::take(&mut self.world.minigames.entry_rerun_pending)
-            && matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field)
-            && !legaia_engine_scene::scene::is_world_map_scene(&self.world.active_scene_label)
-        {
-            self.rerun_scene_entry_script("minigame");
+        if std::mem::take(&mut self.world.minigames.entry_rerun_pending) {
+            if matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field)
+                && !legaia_engine_scene::scene::is_world_map_scene(&self.world.active_scene_label)
+            {
+                self.rerun_scene_entry_script("minigame");
+            }
+            self.open_minigame_return_field_init();
         }
         if was_battle
             && matches!(

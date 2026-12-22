@@ -22,7 +22,9 @@ The set is also a ratchet, held to `scripts/ci/minigame-sound-baseline.json`:
 
 `paired` may not fall; `spread`, `engine_only` and `silent` may not rise. Every film is owed under
 `--check`: one with no cached recording, no engine film or another recording than the baseline's
-fails. Prints `[skip]` when no recording of the set is on this machine. Output is retail-derived:
+fails. A film whose recording logs the music carries a fourth channel, `track`: the field track's
+starts and stops, whose `spread` is the widest offset on the film's own clock (its cues'), so the
+way back to the field is held to retail's load. Prints `[skip]` when no recording of the set is on this machine. Output is retail-derived:
 never commit it. See docs/tooling/minigame-film.md, "The sound set".
 """
 import argparse
@@ -41,6 +43,7 @@ CACHE = REPO / "captures/film-retail/minigame-sound"
 BASELINE = REPO / "scripts/ci/minigame-sound-baseline.json"
 RETAIL = "minigame_film.csv"
 CHANNELS = ("cues", "voices", "clips")
+TRACK = "track"
 KEYS = (("paired", True), ("spread", False), ("engine_only", False))
 
 
@@ -111,6 +114,10 @@ def run_film(a, film, out_root):
         s = sound[c]
         row[c] = {"retail": s["retail"], "paired": s["paired"], "spread": s["spread"],
                   "engine_only": s["engine"] - s["paired"]}
+    if TRACK in sound:
+        s = sound[TRACK]
+        row[TRACK] = {"retail": s["retail"], "paired": s["paired"], "spread": s["spread"],
+                      "engine_only": s["engine"] - s["paired"]}
     row["silent"] = sound["silent"]
     return row, ""
 
@@ -124,7 +131,10 @@ def compare(base, got, errors, names):
             failures.append(f"{name}: " + (errors.get(name, "not measured") if g is None else "no baseline row"
                             if w is None else f"recording {g['recording']}, the baseline holds {w['recording']}"))
             continue
-        moved = [(f"{name}/{c}: {k}", w[c][k], g[c][k], up) for c in CHANNELS for k, up in KEYS]
+        if TRACK in w and TRACK not in g:
+            failures.append(f"{name}/{TRACK}: not measured")
+        held = (*CHANNELS, *(c for c in (TRACK,) if c in w and c in g))
+        moved = [(f"{name}/{c}: {k}", w[c][k], g[c][k], up) for c in held for k, up in KEYS]
         moved.append((f"{name}: silent", w["silent"], g["silent"], False))
         for what, was, now, up in moved:
             if now != was:
@@ -138,7 +148,7 @@ def propose(base, got):
     for name, g in got.items():
         w = out.get(name)
         if w is not None and w["recording"] == g["recording"]:
-            for c in CHANNELS:
+            for c in (*CHANNELS, *(c for c in (TRACK,) if c in w and c in g)):
                 for k, up in KEYS:
                     g[c][k] = (max if up else min)(g[c][k], w[c][k])
             g["silent"] = min(g["silent"], w["silent"])
@@ -151,10 +161,14 @@ def self_test():
         blank = dict(retail=3, paired=3, spread=0, engine_only=0)
         return {"recording": rec, "silent": silent, **{k: {**blank, **c.get(k, {})} for k in CHANNELS}}
     base = {"a": row(), "b": row(), "c": row(), "d": row(), "e": row(cues={"paired": 2, "spread": 4})}
+    left = dict(row(), track=dict(retail=1, paired=1, spread=2, engine_only=0))
+    early = dict(left, track=dict(left["track"], spread=308))
+    gone = [compare({"g": left}, {"g": g}, {}, ["g"])[0] for g in (left, early, row())]
     got = {"a": row(cues={"paired": 2}), "b": row(silent=1), "c": row("q"), "e": row(cues={"spread": 5})}
     failures, rises = compare(base, got, {}, list("abcdef"))
     ok = [f.split(":")[0] for f in failures] == ["a/cues", "b", "c", "d", "e/cues", "f"]
     ok &= [r.split(":")[0] for r in rises] == ["e/cues"]
+    ok &= gone == [[], ["g/track: spread 2 -> 308"], ["g/track: not measured"]]
     p = propose(base, json.loads(json.dumps(got)))
     ok &= p["a"]["cues"]["paired"] == 3 and p["e"]["cues"]["spread"] == 4 and p["c"]["recording"] == "q"
     ok &= pad_spans("1-4:C,A/B@10+5", 25) == "1-4:C,10-13:A,15-18:B,20-23:A" and pad_spans("-", 9) == ""
@@ -192,7 +206,7 @@ def main():
         print(f"[skip] none of {Path(a.set).name}'s {len(todo)} recordings is on this machine ({a.cache})")
         return 0
     rows, errors = {}, {}
-    print(f"{'film':14} " + " ".join(f"{c + ' R/pair/spread/E-only':28}" for c in CHANNELS) + " silent")
+    print(f"{'film':14} " + " ".join(f"{c + ' R/pair/spread/E-only':28}" for c in (*CHANNELS, TRACK)) + " silent")
     for film in todo:
         row, why = run_film(a, film, Path(a.out).resolve())
         if row is None:
@@ -201,7 +215,7 @@ def main():
             continue
         rows[film[0]] = row
         cell = lambda s: f"{s['retail']}/{s['paired']}/{s['spread']}/{s['engine_only']}"
-        print(f"{film[0]:14} " + " ".join(f"{cell(row[c]):28}" for c in CHANNELS) + f" {row['silent']}", flush=True)
+        print(f"{film[0]:14} " + " ".join(f"{cell(row[c]) if c in row else '-':28}" for c in (*CHANNELS, TRACK)) + f" {row['silent']}", flush=True)
     if not (a.check or a.propose):
         return 0
     full = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}

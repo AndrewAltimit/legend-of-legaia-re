@@ -76,11 +76,12 @@ due and started none. The pairing is written to `film-clips.tsv`, and the counts
 Both sides end on the music: `word` (the track word), `play` and `vol` (whether its sequence plays,
 and at what volume) and `mv` (the score's sounding voices), paired as edges in `film-music.tsv`. It
 is a report only, because retail's `play` is the field source's while a minigame's own track sits on
-another. It shows how a minigame is left. On retail the venue's score plays on through the return's
-load and the field's track starts from its head at the end of it: `285` vsyncs after the pond's
-overlay goes, `215` before the hall's own script runs after a dance. The port keeps the departure
-scene loaded under the minigame, so its return has no load and the field's track starts from its
-head at once.
+another. It shows how a minigame is left ([music after a
+minigame](../subsystems/audio/bgm-scene-entry.md#music-after-a-minigame)).
+
+The `track` channel is the part of it the sound set holds: the vsyncs on which a track starts
+(`on:<id>`) and on which the one playing stops (`off`), a store of the park word excepted. Its offsets
+are read against the cues' own, because a film with one such pair has nothing else to spread about.
 
 ## Reading it
 
@@ -276,6 +277,9 @@ holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
 | `fishing_reel`, `fishing_break` | the pond on retail's own frames: each creak, key and release of the reel within a vsync |
 | `fishing_catch` | the hook, the lift and the plate, the engine on its own clock |
 | `fishing_menu` | the pond's menu and the prize list |
+| `fishing_leave` | the pond's menu left for `map02`: the load, and the overworld's track within `2` vsyncs |
+| `slots_quit` | the slot machine left: the casino's track plays across the load |
+| `dance_leave` | a dance with no press, then the hall's judging, its track within `3` vsyncs |
 
 The two fishing replays stop ahead of the frame the pond's `rand()` stream parts on: from vsync
 `1249` of the recorded catch retail draws a fourth word on seven frames in a row where the port

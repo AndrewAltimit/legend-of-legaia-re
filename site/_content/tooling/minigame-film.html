@@ -145,6 +145,9 @@ scripts/ci/minigame-sound-films.py --check --out target/minigame-sound    # engi
       <tr><td><code>fishing_reel</code>, <code>fishing_break</code></td><td>the pond on retail's own frames: each creak, key and release of the reel within a vsync</td></tr>
       <tr><td><code>fishing_catch</code></td><td>the hook, the lift and the plate, the engine on its own clock</td></tr>
       <tr><td><code>fishing_menu</code></td><td>the pond's menu and the prize list</td></tr>
+      <tr><td><code>fishing_leave</code></td><td>the pond's menu left for <code>map02</code>: the load, and the overworld's track within <code>2</code> vsyncs</td></tr>
+      <tr><td><code>slots_quit</code></td><td>the slot machine left: the casino's track plays across the load</td></tr>
+      <tr><td><code>dance_leave</code></td><td>a dance with no press, then the hall's judging, its track within <code>3</code> vsyncs</td></tr>
     </tbody>
   </table>
   <p>The two fishing replays stop ahead of the frame the pond's random stream parts on. In <code>fishing_catch</code> the fight runs on the port's own pace, so its reel calls pair only in part.</p>
