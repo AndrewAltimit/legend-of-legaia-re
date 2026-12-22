@@ -126,7 +126,7 @@
 
 <section class="doc-section" id="frame-order" data-doc="-">
   <h2>Update order within a field frame</h2>
-  <p>Each game frame, retail updates the field by walking three linked lists of actors in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>). List 0 holds the player, the dialogue pager, the running scripts and the camera mover. List 1 holds the ambient parts and list 2 the placements. The order determines whether a change made by one actor is visible to another in the same frame or in the next.</p>
+  <p>Each game frame, retail updates the field by walking linked lists of actors in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>). List 0 holds the player, the dialogue pager, the running scripts and the camera mover. List 1 holds the ambient parts and list 2 the placements. The order determines whether a change made by one actor is visible to another in the same frame or in the next.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three actor lists walked top to bottom. List 0: the player first, then the dialogue pager, the system channel and the scene's record contexts. A camera glide armed by the last record context links a new mover node at the tail of list 0, behind the node the walk is ticking; the walk already read that node's next pointer, which was empty, so the mover's first step is on the next frame. List 1 holds the ambient parts and list 2 the placements.">
       <defs><marker id="cs-fo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
