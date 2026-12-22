@@ -203,6 +203,7 @@ pub fn run_on_platform() -> Result<()> {
 fn run_command(cmd: Cmd) -> Result<()> {
     match cmd {
         Cmd::Launch { .. } => unreachable!("expanded into play-window above"),
+        Cmd::PrepareGraphics { needs } => launcher_window::prepare::run(&needs),
         #[cfg(feature = "oracles")]
         Cmd::RetailCompare(args) => legaia_parity::retail_compare_cli::run(args),
         #[cfg(feature = "oracles")]

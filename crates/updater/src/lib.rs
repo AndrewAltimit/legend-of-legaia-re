@@ -606,7 +606,9 @@ pub fn install(update: &Update, exe: &Path, progress: impl Fn(f32)) -> Result<()
             .map(|b| format!("{b:02x}"))
             .collect();
         if &actual != expected {
-            return Err(format!("{name} does not match the release's SHA256SUMS"));
+            return Err(format!(
+                "the download is damaged ({name} does not match the release's SHA256SUMS)"
+            ));
         }
         let unpacked = staging.join("unpacked");
         std::fs::create_dir_all(&unpacked).map_err(|e| e.to_string())?;
@@ -718,7 +720,7 @@ pub fn install_on(
         .map_err(|e| failed(format!("the download failed: {e}")))?;
         if file_sha256(&part).map_err(failed)? != expected {
             return Err(failed(format!(
-                "{name} does not match the release's SHA256SUMS"
+                "the download is damaged ({name} does not match the release's SHA256SUMS)"
             )));
         }
         std::fs::rename(&part, &package)

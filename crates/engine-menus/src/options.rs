@@ -883,7 +883,8 @@ impl OptionsState {
         toml::Value::Table(kept).try_into().unwrap_or_default()
     }
 
-    /// Persist to a TOML file. Creates parent directories as needed.
+    /// Persist to a TOML file, the old one whole until the new one is.
+    /// Creates parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -891,7 +892,9 @@ impl OptionsState {
             std::fs::create_dir_all(parent)?;
         }
         let text = toml::to_string(self)?;
-        std::fs::write(path, text)?;
+        // Every option of the game is in this one file: a full disk must not
+        // leave it empty.
+        legaia_app_theme::settings_file::write_whole(path, text.as_bytes())?;
         Ok(())
     }
 }

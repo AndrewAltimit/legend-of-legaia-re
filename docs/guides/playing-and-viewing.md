@@ -25,7 +25,7 @@ The French, German, Italian and Spanish discs also play, experimentally
 5. **Press Enter (Start) on the New Game rules screen.** This begins the game
    with the original rules. You can [change the rules](#new-game-rules) first.
 
-![The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA); Play is selected at the top of the buttons on the left, with Play online, Use this disc, Mods, Controls, Recent, Saves folder and Quit under it; the options are listed on the right](../../site/img/guides/launcher-first-run.png)
+![The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA); Play is selected at the top of the buttons on the left, with Play online, Use this disc, Options, Mods, Controls, Recent, Saves folder and Quit under it; the options are listed on the right](../../site/img/guides/launcher-first-run.png)
 
 ### In a browser
 
@@ -626,7 +626,7 @@ An expansion pack adds maps, quests, fights, challenges, trading cards and
 game modes made for the port. It plays with your own disc and contains no data
 from it. One pack comes with every release.
 
-1. On the desktop, press *Mods...* in the launcher, select the pack and press
+1. On the desktop, press *Mods* in the launcher, select the pack and press
    `Enter` to turn it on. In the browser, load your disc, open the *Mods*
    panel above the picture and press *Enable*.
 2. Press *Play*, or *Back to title* on the play page, and start or continue a

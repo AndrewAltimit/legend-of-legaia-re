@@ -107,6 +107,8 @@ use winit::window::WindowId;
 
 #[path = "launcher_window/mobile.rs"]
 mod mobile;
+#[path = "launcher_window/prepare.rs"]
+pub(crate) mod prepare;
 
 /// Debug aid: when set, the launcher writes its first frame to this PNG and
 /// exits (lets a headless check see the screen without a human).
@@ -554,8 +556,8 @@ const ROW_PITCH: i32 = 13;
 /// The option list's inset from the panel's top and bottom edges.
 const LIST_INSET: i32 = 5;
 /// How many option-list lines (rows and group headings) the panel shows on
-/// the base stage; a taller window shows more ([`visible_lines`]).
-const VISIBLE_LINES: usize = visible_lines(0);
+/// the base stage; a taller window shows more ([`option_lines_shown`]).
+const VISIBLE_LINES: usize = option_lines_shown(0);
 /// The option list's length in lines: its rows, its group headings and the
 /// closing *All options back to default* row.
 /// The PAL speed row is not counted: listed on a PAL disc alone, it is the
@@ -582,6 +584,12 @@ const fn visible_lines(extra: i32) -> usize {
     ((STAGE_H + extra - PAD - COLUMNS_Y - 2 * LIST_INSET) / ROW_PITCH) as usize
 }
 
+/// [`visible_lines`] of the option list, whose first line is the search and
+/// filter row ([`Item::OptFilter`]), which does not scroll.
+const fn option_lines_shown(extra: i32) -> usize {
+    visible_lines(extra) - 1
+}
+
 /// One line of the option list: a group heading or a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Line {
@@ -592,16 +600,23 @@ enum Line {
     ResetAll,
 }
 
-/// The option list's lines in screen order.
-fn option_lines() -> Vec<Line> {
-    let mut v = Vec::with_capacity(launcher::option_rows().len() + 6);
-    for &(heading, row) in launcher::option_rows() {
-        if let Some(h) = heading {
-            v.push(Line::Heading(h));
+/// The option list's lines in screen order, `rows` of them listed: each
+/// group's heading over its first listed row. `whole`: the list is not a
+/// search's result, so it ends on the row that resets everything.
+fn option_lines(rows: &[OptionRow], whole: bool) -> Vec<Line> {
+    let mut v = Vec::with_capacity(rows.len() + 10);
+    let mut group = "";
+    for &row in rows {
+        let g = launcher::group_of(row);
+        if g != group {
+            group = g;
+            v.push(Line::Heading(g));
         }
         v.push(Line::Row(row));
     }
-    v.push(Line::ResetAll);
+    if whole {
+        v.push(Line::ResetAll);
+    }
     v
 }
 
@@ -627,8 +642,8 @@ fn scroll_to_reveal(lines: &[Line], scroll: usize, idx: usize, shown: usize) -> 
     s.min(max)
 }
 
-/// How long after the last letter the next one adds to the search rather
-/// than starting a new one ([`LauncherApp::find_typed`]).
+/// How long after the last letter of a search Space still types a space
+/// rather than pressing the focused row ([`LauncherApp::find_typed`]).
 const FIND_IDLE: Duration = Duration::from_secs(2);
 
 /// The rows of help text the section index leaves free above it, in stage
@@ -685,6 +700,8 @@ enum Item {
     Play,
     Online,
     ChooseDisc,
+    /// The button that shows the options in the right column.
+    Options,
     Expansion,
     Panel,
     DataFolder,
@@ -696,6 +713,9 @@ enum Item {
     BindReset,
     /// The option list's last row: every option back on its default.
     OptReset,
+    /// The line over the option list: the text being looked for, and
+    /// whether every setting is listed or the changed ones alone.
+    OptFilter,
     /// The Controls page's way to the device page ([`mobile`]).
     Device,
     /// The button that opens the Recent page.
@@ -708,10 +728,11 @@ enum Item {
     Update,
 }
 
-const BUTTONS: [Item; 8] = [
+const BUTTONS: [Item; 9] = [
     Item::Play,
     Item::Online,
     Item::ChooseDisc,
+    Item::Options,
     Item::Expansion,
     Item::Panel,
     Item::Recent,
@@ -909,6 +930,9 @@ struct LauncherApp {
     failure_report: Option<String>,
     /// The file it is about, for Ctrl+L: what a crash left, else the log.
     failure_file: Option<PathBuf>,
+    /// The process compiling the game's graphics ahead of *Play*, while it
+    /// runs ([`prepare`]), and how far it was when last asked, in percent.
+    preparing: Option<(prepare::Preparing, u8)>,
     clipboard: crate::desktop::Clipboard,
     /// Path typed into the window (fallback when no file dialog is available).
     typed: String,
@@ -922,6 +946,16 @@ struct LauncherApp {
     /// the last one was: after [`FIND_IDLE`] the next letter starts over.
     find: String,
     find_at: Instant,
+    /// The next letter starts a new search: a key or a click used the list
+    /// since the last one.
+    find_done: bool,
+    /// The player was told that the game cannot be saved
+    /// ([`saves_problem`]): the next Play starts it.
+    unsaved_ok: bool,
+    /// The rows that were off their default when the list was set to show
+    /// the changed settings alone; `None` lists every setting. A row put
+    /// back stays listed until then, so it does not vanish under the hand.
+    changed_only: Option<Vec<OptionRow>>,
     /// The section of the help box's index under the cursor
     /// ([`Self::section_index`]).
     hover_section: Option<&'static str>,
@@ -929,7 +963,7 @@ struct LauncherApp {
     /// on it steps the value back.
     back_arrow: std::cell::Cell<Option<Rect>>,
     /// Whether a mounted memory card holds a save: the *Recent* button then
-    /// reads *Continue...* ([`Self::refresh_saves`]).
+    /// reads *Continue* ([`Self::refresh_saves`]).
     has_saves: bool,
     game: Option<Running>,
     /// When the window last opened (input settles for a moment after).
@@ -1034,6 +1068,7 @@ impl LauncherApp {
             hover_saved: None,
             failure_report: None,
             failure_file: None,
+            preparing: None,
             clipboard: Default::default(),
             typed: String::new(),
             opened: None,
@@ -1041,6 +1076,9 @@ impl LauncherApp {
             cursor: None,
             find: String::new(),
             find_at: Instant::now(),
+            find_done: false,
+            unsaved_ok: false,
+            changed_only: None,
             hover_section: None,
             back_arrow: Default::default(),
             has_saves: false,
@@ -1783,6 +1821,16 @@ impl LauncherApp {
             self.focus = Item::DataFolder;
             return;
         }
+        // A game that cannot be saved is found out hours later. Said once:
+        // a second Play starts it all the same.
+        if !self.unsaved_ok
+            && let Some(lines) = saves_problem()
+        {
+            self.status = Some(lines);
+            self.unsaved_ok = true;
+            return;
+        }
+        self.unsaved_ok = false;
         // The disc played becomes the newest of the remembered ones.
         if self.settings.recent_discs.first() != Some(&info.path) {
             self.settings.remember_disc(&info.path);
@@ -1795,6 +1843,7 @@ impl LauncherApp {
         }
         // An earlier game's, so it is not taken for this one's.
         let _ = take_crash_file();
+        self.stop_preparing();
         match spawn_game(&info, &self.settings, online, resume) {
             Ok(g) => {
                 log::info!("launcher: game started on {}", info.bin.display());
@@ -2552,8 +2601,9 @@ impl LauncherApp {
     fn horizontal(&mut self, dir: i8, evl: &ActiveEventLoop) {
         match self.focus {
             Item::Opt(_) => self.activate(self.focus, dir, evl),
-            Item::OptReset if dir < 0 => self.switch_column(),
-            Item::OptReset => {}
+            Item::OptFilter if self.find.is_empty() => self.activate(self.focus, dir, evl),
+            Item::OptReset | Item::OptFilter if dir < 0 => self.switch_column(),
+            Item::OptReset | Item::OptFilter => {}
             Item::Bind(_) | Item::BindReset | Item::Device if dir < 0 => self.focus = Item::Panel,
             Item::Bind(_) | Item::BindReset | Item::Device => {}
             Item::RecentRow(_) if dir < 0 => self.focus = self.list_button(),
@@ -2912,6 +2962,16 @@ impl LauncherApp {
         } else if self.update_busy && self.game.is_none() {
             evl.set_control_flow(ControlFlow::Wait);
         }
+        // An install that failed says why at once, and leaves the button
+        // that tries again under the hand.
+        if self.update_busy
+            && !busy
+            && let legaia_updater::State::Failed(..) = self.updater.state()
+            && self.panel == Panel::Options
+        {
+            self.focus = Item::Update;
+            self.status = None;
+        }
         self.update_busy = busy;
         if let legaia_updater::State::Installed(v) = self.updater.state() {
             self.updater = legaia_updater::Checker::off();
@@ -2942,6 +3002,39 @@ impl LauncherApp {
         }
     }
 
+    /// Follow the graphics preparation: redraw as its share grows.
+    fn poll_preparing(&mut self, evl: &ActiveEventLoop) {
+        let Some((run, shown)) = &mut self.preparing else {
+            return;
+        };
+        match run.percent() {
+            Some(p) => {
+                if p != *shown {
+                    *shown = p;
+                    self.win.request_redraw();
+                }
+                evl.set_control_flow(ControlFlow::WaitUntil(
+                    Instant::now() + Duration::from_millis(250),
+                ));
+            }
+            None => {
+                self.preparing = None;
+                self.win.request_redraw();
+                if self.game.is_none() && !self.updater.busy() {
+                    evl.set_control_flow(ControlFlow::Wait);
+                }
+            }
+        }
+    }
+
+    /// Stop the graphics preparation: the game about to start goes on from
+    /// what it has built.
+    fn stop_preparing(&mut self) {
+        if let Some((run, _)) = self.preparing.take() {
+            run.stop();
+        }
+    }
+
     /// Install the update on offer, unless a game is running from this
     /// folder.
     fn start_update(&mut self) {
@@ -2952,8 +3045,19 @@ impl LauncherApp {
             )]);
             return;
         }
+        // It runs from the file the update replaces.
+        self.stop_preparing();
+        let version = self.updater.available().map(|u| u.version);
         self.updater.install();
-        self.status = None;
+        self.status = version.map(|v| {
+            vec![(
+                format!(
+                    "Downloading version {v}. The launcher opens again by itself when it is \
+                     installed."
+                ),
+                DIM,
+            )]
+        });
     }
 
     /// Activate the focused control (`dir` steps an option backwards).
@@ -2979,6 +3083,16 @@ impl LauncherApp {
                 } else {
                     self.panel = Panel::Mods;
                     self.build_recent();
+                }
+            }
+            Item::Options => self.show_options(),
+            Item::OptFilter => {
+                if self.find.is_empty() {
+                    self.toggle_changed_only();
+                } else {
+                    self.find.clear();
+                    self.status = None;
+                    self.opt_scroll = 0;
                 }
             }
             Item::Panel => {
@@ -3167,7 +3281,57 @@ impl LauncherApp {
             self.leave_page();
             return true;
         }
-        false
+        self.clear_filter()
+    }
+
+    /// List every setting again, the focus where it was; `false` when they
+    /// all were.
+    fn clear_filter(&mut self) -> bool {
+        let filtered = !self.find.is_empty() || self.changed_only.is_some();
+        if filtered {
+            self.find.clear();
+            self.changed_only = None;
+            self.status = None;
+            self.reveal_focus();
+        }
+        filtered
+    }
+
+    /// Show the settings that were changed alone, or every one again.
+    fn toggle_changed_only(&mut self) {
+        self.changed_only = match self.changed_only.take() {
+            Some(_) => None,
+            None => Some(self.changed_rows()),
+        };
+        self.opt_scroll = 0;
+        self.status = None;
+    }
+
+    /// The listed rows that are off their default.
+    fn changed_rows(&self) -> Vec<OptionRow> {
+        launcher::option_rows()
+            .iter()
+            .map(|(_, r)| *r)
+            .filter(|r| !r.is_default(&self.options, &self.settings))
+            .collect()
+    }
+
+    /// The rows the option list shows: those the typed text finds, those
+    /// changed, or all of them.
+    fn shown_rows(&self) -> Vec<OptionRow> {
+        let all = launcher::option_rows().iter().map(|(_, r)| *r);
+        if !self.find.trim().is_empty() {
+            return launcher::matching_options(&self.find);
+        }
+        match &self.changed_only {
+            Some(rows) => all.filter(|r| rows.contains(r)).collect(),
+            None => all.collect(),
+        }
+    }
+
+    /// The option list's lines as it is filtered.
+    fn shown_lines(&self) -> Vec<Line> {
+        option_lines(&self.shown_rows(), self.find.trim().is_empty())
     }
 
     fn leave_page(&mut self) {
@@ -3180,6 +3344,13 @@ impl LauncherApp {
             Item::RecentRow(_) => self.focus = button,
             _ => {}
         }
+    }
+
+    /// The *Options* button: the options in the right column, from any page.
+    fn show_options(&mut self) {
+        self.finder = None;
+        self.panel = Panel::Options;
+        self.status = None;
     }
 
     /// Whether the right column shows a list of rows (the Recent page or
@@ -3448,9 +3619,6 @@ impl LauncherApp {
     /// The help box's last line: the keys that work the screen, or the
     /// controller's buttons while one was used last.
     fn key_hint(&self) -> String {
-        if !self.find.is_empty() {
-            return format!("Find: {}_", self.find);
-        }
         match self.pad_last {
             None if crate::platform::get().is_some() => mobile::TOUCH_HINT.to_string(),
             None => KEY_HINT.to_string(),
@@ -4033,8 +4201,11 @@ impl LauncherApp {
         }
         match self.panel {
             Panel::Options => {
-                v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r)));
-                v.push(Item::OptReset);
+                v.push(Item::OptFilter);
+                v.extend(self.shown_rows().into_iter().map(Item::Opt));
+                if self.find.trim().is_empty() {
+                    v.push(Item::OptReset);
+                }
             }
             Panel::Controls => {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
@@ -4069,16 +4240,17 @@ impl LauncherApp {
         if self.panel != Panel::Options {
             return;
         }
-        let n = launcher::option_rows().len() as i32;
+        let rows = self.shown_rows();
+        let n = rows.len() as i32;
+        if n == 0 {
+            return;
+        }
         let cur = match self.focus {
-            Item::Opt(r) => launcher::option_rows()
-                .iter()
-                .position(|(_, o)| *o == r)
-                .unwrap_or(0) as i32,
+            Item::Opt(r) => rows.iter().position(|o| *o == r).unwrap_or(0) as i32,
             _ if delta < 0 => n,
             _ => -1,
         };
-        self.focus = Item::Opt(launcher::option_rows()[(cur + delta).clamp(0, n - 1) as usize].1);
+        self.focus = Item::Opt(rows[(cur + delta).clamp(0, n - 1) as usize]);
         self.status = None;
         self.reveal_focus();
     }
@@ -4093,7 +4265,7 @@ impl LauncherApp {
             Item::OptReset => Line::ResetAll,
             _ => return,
         };
-        let lines = option_lines();
+        let lines = self.shown_lines();
         if let Some(idx) = lines.iter().position(|l| *l == want) {
             self.opt_scroll = scroll_to_reveal(&lines, self.opt_scroll, idx, self.lines_shown());
         }
@@ -4106,7 +4278,7 @@ impl LauncherApp {
             self.recent_scroll = (self.recent_scroll as i32 + lines).clamp(0, max) as usize;
             return;
         }
-        let max = option_lines().len().saturating_sub(self.lines_shown()) as i32;
+        let max = self.shown_lines().len().saturating_sub(self.lines_shown()) as i32;
         self.opt_scroll = (self.opt_scroll as i32 + lines).clamp(0, max) as usize;
     }
 
@@ -4119,6 +4291,7 @@ impl LauncherApp {
         self.focus = match self.focus {
             right @ (Item::Opt(_)
             | Item::OptReset
+            | Item::OptFilter
             | Item::Bind(_)
             | Item::BindReset
             | Item::RecentRow(_)) => {
@@ -4131,7 +4304,10 @@ impl LauncherApp {
             button => {
                 self.left_at.0 = button;
                 let first = match self.panel {
-                    Panel::Options => Item::Opt(launcher::option_rows()[0].1),
+                    Panel::Options => self
+                        .shown_rows()
+                        .first()
+                        .map_or(Item::OptFilter, |r| Item::Opt(*r)),
                     Panel::Controls => Item::Bind(0),
                     Panel::Recent | Panel::Mods | Panel::Device => self.first_recent_row(),
                 };
@@ -4155,7 +4331,12 @@ impl LauncherApp {
 
     /// How many list lines the right panel shows in the window as it is.
     fn lines_shown(&self) -> usize {
-        visible_lines(self.stage().extra)
+        let extra = self.stage().extra;
+        if self.panel == Panel::Options {
+            option_lines_shown(extra)
+        } else {
+            visible_lines(extra)
+        }
     }
 
     /// Lay the screen out; `hits` gets each control's stage rectangle.
@@ -4173,7 +4354,12 @@ impl LauncherApp {
         c.full_width(HEADER_H, 1, RULE);
         c.text_scaled(PAD, 7 + sq / 2, TITLE, GOLD, 2);
         let key_hint = self.key_hint();
-        let head = header_right(c, &key_hint, self.updater.is_latest());
+        let head = header_right(
+            c,
+            &key_hint,
+            self.updater.is_latest(),
+            self.preparing.as_ref().map(|(_, p)| *p),
+        );
         c.text(head.version.0, head.version.1, &head.version_text, FAINT);
         c.text(head.hint.0, head.hint.1, &key_hint, DIM);
 
@@ -4186,22 +4372,16 @@ impl LauncherApp {
         let more = self.settings.expansion_stack.len();
         let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
         let expansion_label = match &self.expansion {
-            _ if self.panel == Panel::Mods => "Options".to_string(),
-            None => "Mods...".to_string(),
-            _ if set_bad => "Mods: cannot play".to_string(),
-            Some(Ok(info)) if info.playable() => {
-                // A name reads from its start: a long one keeps its head.
-                let tail = if more > 0 {
-                    format!(" +{more}")
-                } else {
-                    String::new()
-                };
-                c.ellipsize_right(
-                    &format!("Pack: {}{tail}", info.short_name),
-                    LEFT_W + left_extra(c.stage.extra_w) - 12,
-                )
-            }
-            Some(_) => "Pack: has errors".to_string(),
+            None => "Mods".to_string(),
+            Some(Ok(info)) if info.playable() && !set_bad => format!("Mods: {} on", more + 1),
+            Some(_) => "Mods: error".to_string(),
+        };
+        // The button of the page on show.
+        let page = match self.panel {
+            Panel::Options => Item::Options,
+            Panel::Mods => Item::Expansion,
+            Panel::Controls | Panel::Device => Item::Panel,
+            Panel::Recent => Item::Recent,
         };
         for (i, item) in BUTTONS.iter().enumerate() {
             let r = button_rect(i, c.stage.extra_w, split);
@@ -4219,6 +4399,10 @@ impl LauncherApp {
                 (false, true, false) => (BUTTON, INK),
             };
             c.rect(r, bg);
+            if *item == page {
+                // Marked as the focused row of a list is: the page's button.
+                c.rect(Rect::new(r.x, r.y, 3, r.h), GOLD);
+            }
             if focused {
                 c.outline(r, FOCUS_RING);
             }
@@ -4234,21 +4418,17 @@ impl LauncherApp {
                         "Choose disc..."
                     }
                 }
-                Item::Panel => match self.panel {
-                    Panel::Controls => "Options",
-                    _ => "Controls",
-                },
-                Item::Recent => match self.panel {
-                    Panel::Recent => "Options",
-                    _ if self.has_saves => "Continue...",
-                    _ => "Recent",
-                },
+                Item::Options => "Options",
+                Item::Panel => "Controls",
+                Item::Recent if self.has_saves => "Continue",
+                Item::Recent => "Recent",
                 Item::Expansion => &expansion_label,
                 Item::DataFolder if crate::platform::get().is_some() => "Back up",
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
                 Item::Opt(_)
                 | Item::OptReset
+                | Item::OptFilter
                 | Item::Bind(_)
                 | Item::BindReset
                 | Item::Device
@@ -4362,9 +4542,7 @@ impl LauncherApp {
     /// The keys that move round the list, under the index.
     fn index_hint(&self) -> String {
         match self.pad_last {
-            None => "Type a word to find a setting. Shift+Up/Down: next section. \
-                     Shift+Delete: reset it."
-                .into(),
+            None => "Shift+Up/Down: next section. Shift+Delete: reset it.".into(),
             Some(g) => format!(
                 "{} / {}: the section before or after.",
                 self.pad_label("L2", g),
@@ -4441,6 +4619,7 @@ impl LauncherApp {
         else {
             return;
         };
+        self.clear_filter();
         self.status = None;
         self.focus = Item::Opt(launcher::option_rows()[i].1);
         self.scroll_to_focused_section();
@@ -4450,7 +4629,7 @@ impl LauncherApp {
     /// section's rows are the ones on show.
     fn scroll_to_focused_section(&mut self) {
         let Item::Opt(row) = self.focus else { return };
-        let lines = option_lines();
+        let lines = self.shown_lines();
         if let Some(i) = lines.iter().position(|l| *l == Line::Row(row)) {
             let max = lines.len().saturating_sub(self.lines_shown());
             self.opt_scroll = i.saturating_sub(1).min(max);
@@ -4462,7 +4641,10 @@ impl LauncherApp {
         if self.panel != Panel::Options {
             return;
         }
-        let rows: Vec<OptionRow> = launcher::option_rows().iter().map(|(_, r)| *r).collect();
+        let rows = self.shown_rows();
+        if rows.is_empty() {
+            return;
+        }
         let cur = match self.focus {
             Item::Opt(r) => rows.iter().position(|o| *o == r),
             _ => None,
@@ -4524,8 +4706,9 @@ impl LauncherApp {
         self.panel == Panel::Options && (self.disc.is_some() || matches!(self.focus, Item::Opt(_)))
     }
 
-    /// Letters typed at the option list: the focus goes to the setting they
-    /// name ([`launcher::find_option`]). `old` is what was typed just before.
+    /// Letters typed at the option list: it shows the settings they name
+    /// ([`launcher::matching_options`]) with the focus on the best of them
+    /// ([`launcher::find_option`]). `old` is what was typed just before.
     /// A path's first characters (`/`, `C:`) go to the disc path instead:
     /// `false` then, with those characters in [`Self::typed`].
     fn find_typed(&mut self, old: String, text: &str) -> bool {
@@ -4539,21 +4722,30 @@ impl LauncherApp {
         }
         self.find = old + text;
         self.find_at = Instant::now();
+        self.find_done = false;
         self.look_for_setting();
         true
     }
 
     fn look_for_setting(&mut self) {
         self.status = None;
+        self.opt_scroll = 0;
         if self.find.trim().is_empty() {
+            self.reveal_focus();
             return;
         }
-        match launcher::find_option(&self.find, 0) {
-            Some(i) => {
-                self.focus = Item::Opt(launcher::option_rows()[i].1);
+        let rows = self.shown_rows();
+        let best = launcher::find_option(&self.find, 0)
+            .map(|i| launcher::option_rows()[i].1)
+            .filter(|r| rows.contains(r))
+            .or(rows.first().copied());
+        match best {
+            Some(row) => {
+                self.focus = Item::Opt(row);
                 self.reveal_focus();
             }
             None => {
+                self.focus = Item::OptFilter;
                 self.status = Some(vec![(
                     format!(
                         "No setting is called \"{}\". Esc clears it.",
@@ -4709,14 +4901,73 @@ impl LauncherApp {
         }
     }
 
+    /// The line over the option list ([`Item::OptFilter`]): the text being
+    /// looked for and how many settings it finds, or how to look and
+    /// whether every setting is listed.
+    fn filter_row(&self, c: &mut Canvas, panel: Rect, y: i32, hits: &mut Vec<(Item, Rect)>) {
+        let r = Rect::new(panel.x + 4, y - 1, panel.w - 14, ROW_PITCH);
+        hits.push((Item::OptFilter, r));
+        let focused = self.focus == Item::OptFilter;
+        if focused {
+            c.focus_row(r);
+        }
+        let right = panel.x + panel.w - 16;
+        let (value, ink) = if !self.find.is_empty() {
+            (format!("{} found", self.shown_rows().len()), DIM)
+        } else if self.changed_only.is_some() {
+            ("Changed only".to_string(), GOLD)
+        } else {
+            match self.changed_rows().len() {
+                0 => ("All".to_string(), DIM),
+                n => (format!("All ({n} changed)"), DIM),
+            }
+        };
+        let value = if focused && self.find.is_empty() {
+            format!("< {value} >")
+        } else {
+            value
+        };
+        let vx = right - c.width(&value);
+        c.text(vx, y, &value, ink);
+        let room = vx - 8 - (panel.x + 10);
+        if !self.find.is_empty() {
+            // The end of a long text is what is being typed.
+            let text = c.ellipsize_left(&format!("Find: {}_", self.find), room);
+            c.text(panel.x + 10, y, &text, GOLD);
+            return;
+        }
+        let label = if self.pad_last.is_some() || crate::platform::get().is_some() {
+            "Settings shown"
+        } else {
+            "Type to find a setting"
+        };
+        let label = if c.width(label) <= room {
+            label
+        } else {
+            "Type to find"
+        };
+        c.text(panel.x + 10, y, label, FAINT);
+    }
+
     fn options_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
         c.list_mark = c.draws.len();
         self.back_arrow.set(None);
         let retail = self.settings.switches.retail;
-        let lines = option_lines();
-        let shown = visible_lines(c.stage.extra);
+        let lines = self.shown_lines();
+        let shown = option_lines_shown(c.stage.extra);
         let scroll = self.opt_scroll.min(lines.len().saturating_sub(shown));
         let mut y = panel.y + LIST_INSET;
+        self.filter_row(c, panel, y, hits);
+        y += ROW_PITCH;
+        if !lines.iter().any(|l| matches!(l, Line::Row(_))) {
+            let none = if self.find.trim().is_empty() {
+                "Every setting is on its default."
+            } else {
+                "No setting matches."
+            };
+            c.text(panel.x + 10, y + ROW_PITCH, none, DIM);
+            y += 3 * ROW_PITCH;
+        }
         for line in lines.iter().skip(scroll).take(shown) {
             let row = match *line {
                 Line::Heading(h) => {
@@ -4802,7 +5053,7 @@ impl LauncherApp {
         if lines.len() > shown {
             let track = Rect::new(
                 panel.x + panel.w - 6,
-                panel.y + LIST_INSET,
+                panel.y + LIST_INSET + ROW_PITCH,
                 2,
                 shown as i32 * ROW_PITCH,
             );
@@ -5045,11 +5296,30 @@ impl LauncherApp {
                              address and code. In a game already running, Tab opens the same \
                              screen."
                 .into(),
-            Item::Expansion if self.panel == Panel::Mods => {
-                "Back to the options. Right or Tab goes to \
-                                                             the list; Enter turns a pack on or \
-                                                             off."
+            Item::Options if self.panel == Panel::Options => {
+                "The settings, on the right. Right or Tab goes to them.".into()
+            }
+            Item::Options => "Show the settings on the right.".into(),
+            Item::OptFilter if !self.find.is_empty() => {
+                "The settings whose name, section or help has what you typed. Esc shows every \
+                 setting again."
                     .into()
+            }
+            Item::OptFilter if self.changed_only.is_some() => {
+                "Only the settings you changed. Delete on one puts it back. Enter shows every \
+                 setting again."
+                    .into()
+            }
+            Item::OptFilter if self.pad_last.is_some() => {
+                "Enter lists only the settings you changed, and every setting again.".into()
+            }
+            Item::OptFilter => {
+                "Type a word, such as volume, to list only the settings it names. Enter lists \
+                 only the ones you changed."
+                    .into()
+            }
+            Item::Expansion if self.panel == Panel::Mods => {
+                "Right or Tab goes to the list. Enter there turns a pack on or off.".into()
             }
             Item::Expansion => match (&self.expansion, &self.set_report) {
                 (_, Some(r)) if !r.ok() => format!(
@@ -5071,9 +5341,9 @@ impl LauncherApp {
                 (Some(_), _) => self.expansion_problem().unwrap_or_default(),
             },
             Item::Panel => match self.panel {
-                Panel::Controls => "Back to the options. Right or Tab goes to the keys. In the \
-                                    game, F12 lists the toggle keys too; Page Up / Page Down \
-                                    quick save and quick load."
+                Panel::Controls => "Right or Tab goes to the keys. In the game, F12 lists the \
+                                    toggle keys too; Page Up / Page Down quick save and quick \
+                                    load."
                     .into(),
                 _ => "See and change the keyboard keys. In the game, F12 or Select+Start opens \
                       settings, cheats, scenes, tools and the key list."
@@ -5111,9 +5381,10 @@ impl LauncherApp {
             Item::Quit => "Close the launcher. Esc.".into(),
             Item::Update => match self.updater.state() {
                 legaia_updater::State::Failed(u, why) => format!(
-                    "The update to {} failed: {why} Nothing was changed. Enter or click \
+                    "The update to {} failed: {} Nothing was changed. Enter or click \
                      tries again.",
-                    u.version
+                    u.version,
+                    sentence(&why)
                 ),
                 _ => match self.updater.available() {
                     Some(u) if crate::platform::get().is_some() => format!(
@@ -5247,6 +5518,16 @@ impl LauncherApp {
             log::error!("launcher render: {e:#}");
         } else if !self.drawn {
             self.drawn = true;
+            // The window is up and answers: what the game will need from the
+            // graphics driver can be made now.
+            if crate::platform::get().is_none()
+                && let Some(needs) = self.win.renderer().and_then(|r| r.pipeline_needs())
+            {
+                match prepare::Preparing::start(&needs) {
+                    Ok(p) => self.preparing = Some((p, 0)),
+                    Err(e) => log::warn!("launcher: {e:#}"),
+                }
+            }
             legaia_engine_render::profile::startup("launcher: first frame");
             log::info!("launcher: first frame drawn");
         }
@@ -5324,6 +5605,7 @@ impl ApplicationHandler for LauncherApp {
         }
         self.poll_game(evl);
         self.poll_update(evl);
+        self.poll_preparing(evl);
         self.pad_input(evl);
     }
 
@@ -5431,7 +5713,7 @@ impl ApplicationHandler for LauncherApp {
                 ..
             } => {
                 self.pad_last = None;
-                self.find.clear();
+                self.find_done = true;
                 // A click while the Controls page waits for a key calls it off.
                 if self.awaiting_key().is_some() {
                     self.capture_key(PhysicalKey::Code(winit::keyboard::KeyCode::Escape));
@@ -5517,22 +5799,30 @@ impl ApplicationHandler for LauncherApp {
                     return;
                 }
                 let typing = !self.typed.is_empty();
-                // Any key but the next letter ends a search; a pause starts
-                // a new one.
-                let found = std::mem::take(&mut self.find);
-                let finding = !found.is_empty() && self.find_at.elapsed() < FIND_IDLE;
+                // The search's text stays, and with it the short list, while
+                // the arrows and Enter work the list; the next letter after
+                // one of those starts a new search.
+                let finding =
+                    !self.find.is_empty() && !self.find_done && self.panel == Panel::Options;
+                // Space right after a letter is a space; later it presses.
+                let spelling = finding && self.find_at.elapsed() < FIND_IDLE;
+                if !matches!(
+                    event.logical_key,
+                    Key::Named(NamedKey::Shift | NamedKey::Backspace | NamedKey::Space)
+                        | Key::Character(_)
+                ) {
+                    self.find_done = true;
+                }
                 match &event.logical_key {
                     // Shift alone: a capital letter, or a Shift+arrow, follows.
-                    Key::Named(NamedKey::Shift) => self.find = found,
-                    Key::Named(NamedKey::Escape) if !found.is_empty() => self.status = None,
+                    Key::Named(NamedKey::Shift) => {}
                     Key::Named(NamedKey::Backspace) if finding => {
-                        self.find = found;
                         self.find.pop();
                         self.find_at = Instant::now();
                         self.look_for_setting();
                     }
-                    Key::Named(NamedKey::Space) if finding => {
-                        self.find_typed(found, " ");
+                    Key::Named(NamedKey::Space) if spelling => {
+                        self.find_typed(self.find.clone(), " ");
                     }
                     Key::Named(NamedKey::Escape) => {
                         if typing {
@@ -5647,7 +5937,11 @@ impl ApplicationHandler for LauncherApp {
                         if !(self.modifiers.control_key() || self.modifiers.super_key())
                             && let Some(t) = &event.text
                         {
-                            let old = if finding { found } else { String::new() };
+                            let old = if finding {
+                                self.find.clone()
+                            } else {
+                                String::new()
+                            };
                             if !typing
                                 && self.letters_find()
                                 && !t.chars().any(char::is_control)
@@ -6221,6 +6515,28 @@ fn card_badge(card: Option<&Result<launcher::CardInfo, String>>) -> Option<(Stri
     }
 }
 
+/// Why the game could not be saved, in the help box's lines: a card's worth
+/// is written to the saves folder and taken away again. `None`: it can be.
+fn saves_problem() -> Option<Vec<(String, Role)>> {
+    use legaia_app_theme::settings_file::{can_write, write_problem};
+    let card = launcher::own_card_path();
+    let dir = card.parent()?;
+    let error = can_write(dir, CARD_BYTES).err()?;
+    log::warn!("launcher: {} cannot be written: {error}", dir.display());
+    // The folder is relative to the data directory the launcher runs in.
+    let full = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let (why, what_to_do) = write_problem(Path::new(&short_folder(&full)), &error);
+    Some(vec![
+        ("The game would not be able to save.".into(), WARN),
+        (why, WARN),
+        (what_to_do.into(), INK),
+        ("Play again starts the game anyway.".into(), DIM),
+    ])
+}
+
+/// A PlayStation memory card's size, what a save writes.
+const CARD_BYTES: usize = 128 * 1024;
+
 /// *Saves folder*'s help: the game's own card is in that folder; an
 /// emulator card can ride beside it as card 2 (`--card`).
 ///
@@ -6616,9 +6932,9 @@ fn sentence(s: &str) -> String {
     }
 }
 
-/// The rows the buttons take: the last two (the saves folder and Quit) share
-/// one, so the help box under them keeps room for a whole message.
-const BUTTON_ROWS: i32 = BUTTONS.len() as i32 - 2;
+/// The rows the buttons take: those after the first [`FULL_BUTTONS`] share
+/// one by twos, so the help box under them keeps room for a whole message.
+const BUTTON_ROWS: i32 = FULL_BUTTONS + (BUTTONS.len() as i32 - FULL_BUTTONS) / 2;
 
 /// A button label that fits a button `w` stage pixels wide, with a margin
 /// on each side: the label itself, else its short form, else the label
@@ -6632,9 +6948,7 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     }
     let short = match label {
         "Saves folder" => Some("Saves"),
-        "Back to options" => Some("Options"),
         "Play online" => Some("Online"),
-        "Continue..." => Some("Continue"),
         _ => None,
     };
     match short {
@@ -6710,8 +7024,9 @@ const ONLINE_INDEX: usize = 1;
 const BUTTON_GAP: i32 = 4;
 
 fn button_rect_at(i: usize, extra_w: i32) -> Rect {
-    // The first four buttons take a row each; the rest pair up, two to a
-    // row (Controls / Recent, Saves folder / Quit).
+    // The first three buttons take a row each; the rest pair up, two to a
+    // row: the four pages of the right column (Options / Mods, Controls /
+    // Recent), then Saves folder / Quit.
     let i = i as i32;
     let left_w = LEFT_W + left_extra(extra_w);
     if i < FULL_BUTTONS {
@@ -6729,7 +7044,7 @@ fn button_rect_at(i: usize, extra_w: i32) -> Rect {
 }
 
 /// How many of [`BUTTONS`] take a whole row.
-const FULL_BUTTONS: i32 = 4;
+const FULL_BUTTONS: i32 = 3;
 
 /// The help box under the buttons, on a stage [`Stage::extra`] rows taller
 /// and [`Stage::extra_w`] columns wider than the base one.
@@ -6953,7 +7268,10 @@ struct HeaderRight {
 ///
 /// `latest`: the update check found this the newest release, which the
 /// version line says when the header has the room beside the title.
-fn header_right(c: &Canvas, hint: &str, latest: bool) -> HeaderRight {
+///
+/// `preparing`: how far the graphics preparation is ([`prepare`]), said in
+/// the version's place while it runs.
+fn header_right(c: &Canvas, hint: &str, latest: bool, preparing: Option<u8>) -> HeaderRight {
     let sq = c.stage.squeeze;
     // The band shows stage rows `sq .. HEADER_H`: two 12-row lines 3 apart,
     // centred in them.
@@ -6967,6 +7285,10 @@ fn header_right(c: &Canvas, hint: &str, latest: bool) -> HeaderRight {
         .filter(|_| latest)
         .find(|t| right - c.width(t) >= title_end + 8)
         .unwrap_or(plain);
+    let version_text = match preparing {
+        Some(p) => format!("Preparing graphics {p}%"),
+        None => version_text,
+    };
     HeaderRight {
         version: (right - c.width(&version_text), top),
         hint: (right - c.width(hint), top + 15),
@@ -7182,8 +7504,8 @@ mod tests {
         // A very tall window stops at the whole list.
         let huge = stage_for((960, 3000));
         assert_eq!(huge.extra, MAX_EXTRA_H);
-        assert!(visible_lines(huge.extra) >= option_lines().len());
-        assert!(visible_lines(huge.extra - ROW_PITCH) < option_lines().len());
+        assert!(option_lines_shown(huge.extra) >= all_lines().len());
+        assert!(option_lines_shown(huge.extra - ROW_PITCH) < all_lines().len());
         assert!(huge.origin.1 > 0, "past the list the stage centres again");
         // The columns end on the same row on any stage.
         for extra in [0, 70, MAX_EXTRA_H] {
@@ -7627,9 +7949,15 @@ mod tests {
         }
     }
 
+    /// The unfiltered option list.
+    fn all_lines() -> Vec<Line> {
+        let rows: Vec<OptionRow> = launcher::option_rows().iter().map(|(_, r)| *r).collect();
+        option_lines(&rows, true)
+    }
+
     #[test]
     fn option_scroll_reveals_rows_and_their_headings() {
-        let lines = option_lines();
+        let lines = all_lines();
         assert!(
             lines.len() > VISIBLE_LINES,
             "the list is longer than the panel"
@@ -8138,7 +8466,7 @@ mod tests {
             for st in stages {
                 c.stage = st;
                 for (hint, latest) in hints.iter().flat_map(|h| [(h, false), (h, true)]) {
-                    let h = header_right(&c, hint, latest);
+                    let h = header_right(&c, hint, latest, None);
                     let ok = h.hint.0 >= title_end + 8
                         && h.version.0 >= title_end + 8
                         && h.version.1 >= st.squeeze
@@ -8264,6 +8592,51 @@ mod tests {
         assert!(app.find_typed(String::new(), "C"));
         assert!(!app.find_typed("C".into(), ":"), "a drive letter");
         assert_eq!(app.typed, "C");
+    }
+
+    /// The list shows what the letters find under its own headings, keeps it
+    /// while the arrows work it, and `Esc` lists every setting again.
+    #[test]
+    fn letters_shorten_the_list_until_esc() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        let all = app.shown_lines().len();
+        app.focus = Item::Opt(OptionRow::Preset);
+        assert!(app.find_typed(String::new(), "volume"));
+        let rows = app.shown_rows();
+        assert!(rows.contains(&OptionRow::MusicVolume) && rows.len() < 6);
+        assert!(app.shown_lines().contains(&Line::Heading("Sound")));
+        assert!(!app.shown_lines().contains(&Line::ResetAll));
+        app.step_option(100);
+        assert_eq!(app.focus, Item::Opt(*rows.last().unwrap()));
+        assert!(app.go_back(), "Esc ends the search, not the launcher");
+        assert_eq!(app.shown_lines().len(), all);
+        assert_eq!(app.focus, Item::Opt(*rows.last().unwrap()));
+        assert!(!app.go_back());
+        // Nothing found leaves the focus on the search itself.
+        assert!(app.find_typed(String::new(), "qqq"));
+        assert_eq!(app.focus, Item::OptFilter);
+        assert!(app.shown_rows().is_empty());
+        app.step_option(1);
+        app.step_section(1);
+        assert_eq!(app.focus, Item::OptFilter);
+    }
+
+    /// The changed settings alone: a row put back keeps its place until the
+    /// whole list is shown again.
+    #[test]
+    fn the_changed_settings_can_be_listed_alone() {
+        let mut app = LauncherApp::new(None, None, Default::default(), None);
+        app.options = Default::default();
+        app.settings = Default::default();
+        assert!(app.changed_rows().is_empty());
+        let row = OptionRow::MusicVolume;
+        row.adjust(&mut app.options, &mut app.settings, -1);
+        app.toggle_changed_only();
+        assert_eq!(app.shown_rows(), [row]);
+        row.adjust(&mut app.options, &mut app.settings, 1);
+        assert_eq!(app.shown_rows(), [row], "still under the hand");
+        app.toggle_changed_only();
+        assert_eq!(app.shown_rows().len(), launcher::option_rows().len());
     }
 
     /// `Esc` (and Circle) takes back an armed second press before it leaves
@@ -8408,13 +8781,12 @@ mod tests {
             "Choose disc...",
             "Change disc...",
             "Controls",
-            "Back to options",
-            "Mods...",
-            "Mods: cannot play",
             "Options",
-            "Pack: has errors",
+            "Mods",
+            "Mods: 12 on",
+            "Mods: error",
             "Recent",
-            "Continue...",
+            "Continue",
             "Saves folder",
             "Quit",
         ];

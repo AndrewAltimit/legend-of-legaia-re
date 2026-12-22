@@ -2316,6 +2316,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "legaia-actor-formats",
+ "legaia-app-theme",
  "legaia-art",
  "legaia-disc-patch",
  "legaia-engine-battle",

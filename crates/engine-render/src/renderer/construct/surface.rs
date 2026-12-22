@@ -11,7 +11,8 @@ pub(crate) struct SurfaceParts {
     pub(crate) adapter_line: String,
     /// The adapter's identity, which keys its pipeline cache.
     pub(crate) adapter_info: wgpu::AdapterInfo,
-    pub(crate) surface: wgpu::Surface<'static>,
+    /// `None` for [`open_offscreen`], which presents nothing.
+    pub(crate) surface: Option<wgpu::Surface<'static>>,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
     pub(crate) config: wgpu::SurfaceConfiguration,
@@ -108,14 +109,7 @@ pub(crate) fn configure_surface(
     height: u32,
 ) -> SurfaceParts {
     let info = adapter.get_info();
-    let adapter_line = format!(
-        "{} ({:?}, {:?} backend, driver {})",
-        info.name,
-        info.device_type,
-        info.backend,
-        // The version is in `driver_info`, where the backend gives one.
-        format!("{} {}", info.driver, info.driver_info).trim()
-    );
+    let adapter_line = adapter_line(&info);
     legaia_app_theme::crash_report::set_gpu(&adapter_line);
     log::info!("wgpu adapter: {adapter_line}");
 
@@ -152,7 +146,7 @@ pub(crate) fn configure_surface(
         instance,
         adapter_line,
         adapter_info: info,
-        surface,
+        surface: Some(surface),
         device,
         queue,
         config,
@@ -160,4 +154,62 @@ pub(crate) fn configure_surface(
         upscaler: None,
         upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
     }
+}
+
+/// An adapter in one line: its name, type, backend and driver.
+fn adapter_line(info: &wgpu::AdapterInfo) -> String {
+    format!(
+        "{} ({:?}, {:?} backend, driver {})",
+        info.name,
+        info.device_type,
+        info.backend,
+        // The version is in `driver_info`, where the backend gives one.
+        format!("{} {}", info.driver, info.driver_info).trim()
+    )
+}
+
+/// The adapter and device a window would get, with no window: what a run that
+/// only fills the pipeline cache needs ([`Renderer::prepare_pipelines`]).
+/// `format` is the view format the windows on this screen use.
+pub(super) async fn open_offscreen(format: wgpu::TextureFormat) -> Result<SurfaceParts> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::PRIMARY,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+            apply_limit_buckets: false,
+        })
+        .await
+        .context("request adapter")?;
+    let (device, queue) = adapter
+        .request_device(&device_descriptor(&adapter))
+        .await
+        .context("request device")?;
+    let info = adapter.get_info();
+    Ok(SurfaceParts {
+        instance,
+        adapter_line: adapter_line(&info),
+        adapter_info: info,
+        surface: None,
+        device,
+        queue,
+        config: wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width: 1,
+            height: 1,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+        },
+        view_format: format,
+        upscaler: None,
+        upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
+    })
 }

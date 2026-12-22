@@ -2502,6 +2502,35 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
         .or_else(|| from_here().find(|&i| option_rows()[i].1.help().to_lowercase().contains(&q)))
 }
 
+/// The rows of [`option_rows`] every word of `query` names, in list order:
+/// those with each word at the start of a word of their name or their
+/// section's, else those whose help holds them all as well. What the
+/// launcher's list shows while a player types.
+pub fn matching_options(query: &str) -> Vec<OptionRow> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let named = |row: &OptionRow| {
+        let name = format!("{} {}", row.label(), group_of(*row)).to_lowercase();
+        words.iter().all(|w| {
+            name.split([' ', '-'])
+                .any(|part| part.starts_with(w.as_str()))
+        })
+    };
+    let rows = || option_rows().iter().map(|(_, r)| *r);
+    let hits: Vec<OptionRow> = rows().filter(named).collect();
+    if !hits.is_empty() {
+        return hits;
+    }
+    rows()
+        .filter(|row| {
+            let text = format!("{} {} {}", row.label(), group_of(*row), row.help()).to_lowercase();
+            words.iter().all(|w| text.contains(w.as_str()))
+        })
+        .collect()
+}
+
 /// The options and launch switches the original game plays with: the
 /// options under `OptionsState::pin_retail`, the switches at
 /// `WorldToggles::pin_retail`'s values. [`OptionRow::original_value`] and

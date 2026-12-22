@@ -1524,6 +1524,15 @@ impl Renderer {
         self.pipe_keeper.built(tier)
     }
 
+    /// What a process of its own needs to be told to fill the pipeline cache
+    /// for the game's window ([`Renderer::prepare_pipelines`]), or `None`
+    /// with nothing to do: this program has filled it for this screen format
+    /// and driver before, or there is no cache to fill (no directory named,
+    /// not Vulkan).
+    pub fn pipeline_needs(&self) -> Option<String> {
+        self.pipe_keeper.needs()
+    }
+
     /// The pixel size a [`TextOverlay`]'s draw rectangles are laid out in:
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {

@@ -86,8 +86,8 @@ page](playing-and-viewing-options.md) covers each setting.
 
 ### Playing the Sample Expansion Pack
 
-In the launcher, click *Mods...*, select the sample pack under *Installed,
-off* and press `Enter`. The button then reads *Pack: Sample*, and *Play*
+In the launcher, click *Mods*, select the sample pack under *Installed,
+off* and press `Enter`. The button then reads *Mods: 1 on*, and *Play*
 starts the game with the pack. Its entrance is in Rim Elm and opens when the
 party reaches level 30, so a save from late in the game is the quickest way
 in. The Journal (Select on the pause menu) tracks its quests. To go back to
@@ -102,7 +102,7 @@ Clicking it downloads the archive for your system, checks it against
 `SHA256SUMS` and installs it over the unpacked folder. Your settings and saves
 are kept ([details](../tooling/releases.md#updating-in-place)).
 
-![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.51.0](../../site/img/guides/launcher-update.png)
+![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.51.0](../../site/img/guides/launcher-update.png)
 
 The launcher with an update available: the gold button beside *Play online*.
 

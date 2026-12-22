@@ -33,12 +33,12 @@ box says what dropping the file will do.
 
 ### Expansion packs
 
-1. Drop the `.lxpack` on the launcher, or choose *Mods...*, then *Add a
+1. Drop the `.lxpack` on the launcher, or choose *Mods*, then *Add a
    pack...*.
 2. The launcher checks the pack. If it has errors, the launcher refuses it and
    lists the first few. Otherwise it copies the pack into the packs folder and
-   turns it on. The *Mods...* button then shows the pack's name, for example
-   *Pack: Sample*, or *Pack: Sample +1* when a second pack is on.
+   turns it on. The *Mods* button then shows how many packs are on
+   (*Mods: 1 on*).
 3. Press *Play*. New Game and Continue use the pack, and the launcher
    remembers the choice.
 
@@ -75,7 +75,7 @@ refused:
 
 ### The Mods page
 
-*Mods...* on the launcher opens the Mods page:
+*Mods* on the launcher opens the Mods page:
 
 ![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder.](../../site/img/guides/launcher-mods-page.png)
 
@@ -318,7 +318,7 @@ limit and then showed as 0 or a negative number. To repair a save:
 
 |  | Desktop launcher | Browser play page |
 |---|---|---|
-| See and order mods | *Mods...* page | *Mods* panel |
+| See and order mods | *Mods* page | *Mods* panel |
 | Add a pack | Drop it, or *Add a pack...* | Drop it anywhere, or *Install another pack* |
 | Where packs are kept | `packs/` in the saves folder | The browser's pack library |
 | Turn a pack off | `Enter` on its Mods row | *Disable* on its row |

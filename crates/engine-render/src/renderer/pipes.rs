@@ -27,6 +27,14 @@
 //! entries once full), and with pipelines made one at a time (below) a cold
 //! warm-up runs several times longer.
 //!
+//! A cold warm-up is long enough to wait for, so the launcher starts it
+//! before the game does: a window that builds nothing ahead can ask what the
+//! cache still lacks ([`crate::Renderer::pipeline_needs`]) and have a process
+//! of its own fill it ([`crate::Renderer::prepare_pipelines`]). A finished
+//! warm-up leaves a file beside the cache naming the program, the screen
+//! format and the adapter it was for ([`ReadyMark`]); while that matches,
+//! there is nothing to do ahead.
+//!
 //! The warm-up thread is inside the driver for as long as a pipeline compiles,
 //! which on a cold driver cache (a first launch, a new build) is seconds. A
 //! process that ends then runs the driver's library destructors under that
@@ -283,10 +291,83 @@ pub(crate) fn cache_features(adapter: &wgpu::Adapter) -> wgpu::Features {
 struct Cache {
     cache: wgpu::PipelineCache,
     file: PathBuf,
+    ready: ReadyMark,
+}
+
+/// The file a finished warm-up leaves beside the cache: `text` names the
+/// screen format, the adapter with its driver, and this program's own file
+/// (its size and time), so another build, another driver or another screen
+/// format prepares again.
+struct ReadyMark {
+    file: PathBuf,
+    /// What the pipelines depend on besides the program
+    /// ([`crate::Renderer::pipeline_needs`]).
+    needs: String,
+    text: String,
+}
+
+impl ReadyMark {
+    fn new(cache_file: &Path, format: wgpu::TextureFormat, adapter_line: &str) -> Self {
+        let exe = std::env::current_exe().ok();
+        let stem = exe
+            .as_deref()
+            .and_then(|p| p.file_stem())
+            .map_or_else(|| "program".into(), |s| s.to_string_lossy().into_owned());
+        let build = exe.and_then(|p| std::fs::metadata(p).ok()).map(|m| {
+            let secs = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            (m.len(), secs)
+        });
+        let needs = format!("{format:?} {adapter_line}");
+        Self {
+            file: cache_file.with_extension(format!("{stem}.ready")),
+            text: format!("{needs}\n{build:?}\n"),
+            needs,
+        }
+    }
+
+    /// Whether a warm-up with these very needs has finished.
+    fn is_set(&self) -> bool {
+        std::fs::read_to_string(&self.file).is_ok_and(|t| t == self.text)
+    }
+
+    fn set(&self) {
+        if let Err(e) = write_atomically(&self.file, self.text.as_bytes()) {
+            log::warn!(
+                "pipeline cache: could not write {}: {e}",
+                self.file.display()
+            );
+        }
+    }
+}
+
+/// The view format and the adapter line of a
+/// [`crate::Renderer::pipeline_needs`] text.
+pub(crate) fn split_needs(needs: &str) -> Option<(wgpu::TextureFormat, &str)> {
+    use wgpu::TextureFormat as F;
+    let (format, adapter) = needs.split_once(' ')?;
+    // Every format a swapchain offers, as `choose_surface_format` views it.
+    [
+        F::Bgra8Unorm,
+        F::Rgba8Unorm,
+        F::Rgb10a2Unorm,
+        F::Rgba16Float,
+    ]
+    .into_iter()
+    .find(|f| format!("{f:?}") == format)
+    .map(|f| (f, adapter))
 }
 
 impl Cache {
-    fn open(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Option<Cache> {
+    fn open(
+        device: &wgpu::Device,
+        info: &wgpu::AdapterInfo,
+        format: wgpu::TextureFormat,
+        adapter_line: &str,
+    ) -> Option<Cache> {
         let dir = cache_dir()?;
         if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
             return None;
@@ -309,7 +390,8 @@ impl Cache {
             file.display(),
             data.map_or(0, |d| d.len())
         );
-        Some(Cache { cache, file })
+        let ready = ReadyMark::new(&file, format, adapter_line);
+        Some(Cache { cache, file, ready })
     }
 
     fn save(&self) {
@@ -380,8 +462,13 @@ pub(crate) struct Pipes {
 }
 
 impl Pipes {
-    pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
-        let cache = Cache::open(device, info).map(Arc::new);
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        info: &wgpu::AdapterInfo,
+        format: wgpu::TextureFormat,
+        adapter_line: &str,
+    ) -> Pipes {
+        let cache = Cache::open(device, info, format, adapter_line).map(Arc::new);
         if serial_for(info.vendor) {
             SERIAL.store(true, Ordering::Relaxed);
         }
@@ -547,7 +634,15 @@ impl Pipes {
                             let Some((tier, p)) = declared.get(i) else {
                                 return;
                             };
+                            let built = Instant::now();
                             let _ = &**p;
+                            // Kept at once when it took long: whichever way
+                            // this process ends, the next need not repeat it.
+                            if built.elapsed() >= SLOW_BUILD
+                                && let Some(c) = &cache
+                            {
+                                crate::profile::uncounted(|| c.save());
+                            }
                             if *tier == PipelineTier::Ui
                                 && ui_left.fetch_sub(1, Ordering::AcqRel) == 1
                             {
@@ -564,7 +659,10 @@ impl Pipes {
                                     t0.elapsed().as_secs_f64() * 1e3
                                 );
                                 if let Some(c) = cache {
-                                    crate::profile::uncounted(|| c.save());
+                                    crate::profile::uncounted(|| {
+                                        c.save();
+                                        c.ready.set();
+                                    });
                                 }
                                 return;
                             }
@@ -590,6 +688,10 @@ impl Pipes {
         }
     }
 }
+
+/// A pipeline that took this long is written to the cache as soon as it is
+/// built, not with the rest at the end.
+const SLOW_BUILD: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// How many threads build the pipelines ahead. A pipeline's build is mostly
 /// the driver compiling its shaders, which runs on the calling thread, so a
@@ -630,6 +732,13 @@ impl PipeKeeper {
             sum.1 += *weight;
         }
         sum
+    }
+
+    /// What the cache still has to be filled for
+    /// ([`crate::Renderer::pipeline_needs`]).
+    pub(crate) fn needs(&self) -> Option<String> {
+        let c = self.cache.as_ref()?;
+        (!c.file.is_file() || !c.ready.is_set()).then(|| c.ready.needs.clone())
     }
 }
 
@@ -713,6 +822,27 @@ mod tests {
         assert_eq!(rx.recv().unwrap(), "warm-up");
         ahead.join().unwrap();
         frame.join().unwrap();
+    }
+
+    /// The needs a window names reach the preparing process whole, and a
+    /// mark counts for the same needs alone.
+    #[test]
+    fn a_ready_mark_answers_for_its_own_needs() {
+        let dir = std::env::temp_dir().join(format!("legaia-ready-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("key.bin");
+        let format = wgpu::TextureFormat::Bgra8Unorm;
+        let mark = super::ReadyMark::new(&cache, format, "Card (Vulkan backend, driver 1)");
+        assert_eq!(
+            super::split_needs(&mark.needs),
+            Some((format, "Card (Vulkan backend, driver 1)"))
+        );
+        assert!(!mark.is_set());
+        mark.set();
+        assert!(mark.is_set());
+        let newer = super::ReadyMark::new(&cache, format, "Card (Vulkan backend, driver 2)");
+        assert!(!newer.is_set());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

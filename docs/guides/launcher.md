@@ -6,7 +6,7 @@ your saves, and starts the game.
 
 ## What you can do in it
 
-![The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its scroll bar, starting with Start here, Window and Graphics](../../site/img/desktop/port-launcher.jpg)
+![The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its scroll bar, starting with Start here, Window and Graphics](../../site/img/desktop/port-launcher.jpg)
 
 | Button | Does |
 |---|---|
@@ -14,21 +14,37 @@ your saves, and starts the game.
 | *Play online* | Starts the game at the [multiplayer screen](playing-online.md) |
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
-| *Mods...* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off |
-| *Controls* | [Changes the keys and controller buttons](playing-and-viewing.md#change-the-keys-and-buttons). While that page is open, the button reads *Options* and returns to the options |
-| *Recent*, or *Continue...* when you have a save | Lists your [discs, saves and memory cards](#recent-discs-saves-and-cards) |
+| *Options* | Shows [the options](#finding-a-setting) on the right |
+| *Mods* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on |
+| *Controls* | [Changes the keys and controller buttons](playing-and-viewing.md#change-the-keys-and-buttons) |
+| *Recent*, or *Continue* when you have a save | Lists your [discs, saves and memory cards](#recent-discs-saves-and-cards) |
 | *Saves folder* | Opens the folder with your saves |
 | *Quit* | Closes the launcher |
 
-The options on the right are described on [their own
+*Options*, *Mods*, *Controls* and *Recent* change what is on the right, and a
+gold bar marks the one on show.
+
+### Finding a setting
+
+Type a word, such as *volume*, and the list shows only the settings it names,
+or those whose help mentions it. `Esc` shows every setting again.
+
+The line above the list says how many settings you changed. Press `Enter` on
+it, click it or press Cross to list only those. `Delete` or Square puts one
+back on its default, and the last row puts back all of them.
+
+Each option is described on [the options
 page](playing-and-viewing-options.md#options). On a window much taller than
 4:3 (1280x1024, for example), the help box also lists the option sections and
 how many settings you changed in each. Click one to go to it.
 
+### Updates
+
 The version is at the top right, followed by *up to date* when the update
 check finds nothing newer. The update button downloads the release, checks it
 and installs it over the release folder. Settings and saves are kept
-([releases](../tooling/releases.md#updating-in-place)). The button reads
+([releases](../tooling/releases.md#updating-in-place)). If the update cannot be
+installed, the help box says why and the button tries again. The button reads
 *Update x.y.z* where there is less room.
 
 ## Choosing the disc
@@ -117,7 +133,7 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 
 ## Recent discs, saves and cards
 
-*Recent* (or *Continue...*) lists what you used before:
+*Recent* (or *Continue*) lists what you used before:
 
 | Group | Rows | `Enter` | `Delete`, `Shift`+`Enter`, right-click |
 |---|---|---|---|
@@ -138,14 +154,22 @@ back and says why
 
 ### Loading bars
 
-The first time on a computer, or after a graphics driver update, the game goes
-on preparing its graphics behind the logos and the title. This can take half a
-minute. If you start a game or meet the first battle before it is done, a
-loading bar shows until it is.
+The first time on a computer, or after a graphics driver update, the graphics
+have to be prepared, which can take half a minute. The launcher does this while
+it is open and shows *Preparing graphics* with a percentage at the top right.
+You can press *Play* at any time: the game goes on from there behind the logos
+and the title, and shows a loading bar if you start a game or meet the first
+battle before it is done.
 
 Starting a New Game shows a small *Loading* window until the opening is ready,
 with the title music still playing. A save shows one too when its scene takes
 long enough to notice.
+
+### When the game could not save
+
+*Play* first checks that the saves folder can be written to. If it cannot (the
+disk is full, or the folder is read-only), the help box says which folder it is
+and what to do. Press *Play* again to start the game anyway.
 
 ### Other ways to start the same game
 
@@ -191,7 +215,7 @@ key.
 | `Shift`+`Enter`, right-click, a click on the `<` beside a value | Change an option back, or switch to the next remembered disc, pack or card |
 | `Page Up` / `Page Down`, `Home` / `End` | Move through the option list a page at a time, or to its ends |
 | `Shift`+`Up` / `Shift`+`Down` | Go to the previous or next section |
-| Typing a word | Find a setting by its name, or by a word of its help (*volume*, *flash*). The header shows what was typed; `Esc` clears it |
+| Typing a word | [List only the settings](#finding-a-setting) it names. `Esc` shows them all |
 | `Delete` (`Backspace` with nothing typed), middle-click an option | Reset it |
 | `Shift`+`Delete` on an option | Reset its section |
 | `Enter` twice on *All options back to default* (the list's last row) | Reset every option. Keys, the disc and saves are not changed |
@@ -201,7 +225,7 @@ key.
 | `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
 | `Shift`+`Up` / `Shift`+`Down` on the *Mods* page | Move a pack up or down in the order |
 | `Ctrl`+`L` | After a crash, open the crash report, or the log if there is none |
-| `Esc` | Go back a level (the disc finder to its page, a page to the options), or quit from the options |
+| `Esc` | Go back a level (the disc finder to its page, a page or a search to the options), or quit from the options |
 
 With a controller:
 

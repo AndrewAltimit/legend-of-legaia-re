@@ -191,6 +191,12 @@ the last 2D pipeline came up after 15 seconds. The desktop game keeps a `VkPipel
 for that reason (`launcher::pipeline_cache_dir`), and a start after the first finds its
 pipelines there.
 
+The launcher fills that cache while it is open, in a process of its own (`legaia-engine
+prepare-graphics`, `launcher_window::prepare`), so a driver fault or a compile's lock never
+reaches its window. *Play* closes the process, which keeps what it has built. A `.ready` file
+beside the cache holds the adapter, the surface format and the program it was filled for; while
+it matches, nothing is started.
+
 <a id="a-native-child-that-hangs-before-its-window-maps"></a>
 
 ## Native process that hangs at startup

@@ -128,7 +128,7 @@ folder in the four folders above the running program, the same walk as
 `find_engine`, which reaches the archive's top level from
 `command-line-tools/` and from inside a `.app`. A `cargo build` in
 `target/<profile>/` reaches the checkout's `packs/` the same way. The
-launcher's *Mods...* page lists the packs it finds there
+launcher's *Mods* page lists the packs it finds there
 and in the per-user packs folder (an installed copy of a pack id hides the
 bundled one), `legaia-engine packs` lists both folders, and
 `play-window --expansion sample` resolves the id in the same order.

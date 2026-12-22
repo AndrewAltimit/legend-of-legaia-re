@@ -46,6 +46,8 @@ fn a_lazy_pipeline_is_built_by_its_first_use_only() {
     let mut pipes = Pipes::new(
         &device,
         &wgpu::AdapterInfo::new(wgpu::DeviceType::Other, wgpu::Backend::Noop),
+        wgpu::TextureFormat::Bgra8Unorm,
+        "test adapter",
     );
     let a = declare(&mut pipes, &device);
     let b = declare(&mut pipes, &device);
@@ -67,6 +69,8 @@ fn the_warm_up_builds_every_declared_pipeline() {
     let mut pipes = Pipes::new(
         &device,
         &wgpu::AdapterInfo::new(wgpu::DeviceType::Other, wgpu::Backend::Noop),
+        wgpu::TextureFormat::Bgra8Unorm,
+        "test adapter",
     );
     let all: Vec<Pipe> = (0..3).map(|_| declare(&mut pipes, &device)).collect();
     let _keeper = pipes.finish(true);

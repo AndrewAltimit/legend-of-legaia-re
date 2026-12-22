@@ -36,7 +36,8 @@
   </figure>
   <p>The left panel lists the entries of the game's main archive (<code>PROT.DAT</code>), with the kind of data in each and its size. They are grouped by their name on the disc and the place they belong to (<code>town01 - Rim Elm</code>).</p>
   <ul class="bullets">
-    <li>Search (<kbd>Ctrl</kbd>+<kbd>F</kbd>) matches the disc name, the place, the kind of data and the entry number. <kbd>Esc</kbd> or the <em>x</em> clears it, and <kbd>Down</kbd> goes to the first match. <em>Characters &amp; monsters</em> and <em>Music &amp; movies</em> have the same search.</li>
+    <li>With nothing selected, the right side has buttons for the first things to look at: Rim Elm in 3D, the characters and monsters, the people of Rim Elm, and the music.</li>
+    <li>Search (<kbd>Ctrl</kbd>+<kbd>F</kbd>) matches the disc name, the place, the kind of data and the entry number. Above the matches are links to the characters, monsters, songs and people of a place with that name. <kbd>Esc</kbd> or the <em>x</em> clears it, and <kbd>Down</kbd> goes to the first match. <em>Characters &amp; monsters</em> and <em>Music &amp; movies</em> have the same search.</li>
     <li>The category menu shows one kind of data. <em>Show all</em> clears the search and the category.</li>
     <li>The arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move through the list.</li>
     <li><em>Disc files</em> at the bottom lists the files on the disc, each with a save button.</li>
@@ -61,8 +62,8 @@
     <figcaption><em>Map</em>: Rim Elm, with the insides of its houses beside the village as the game keeps them.</figcaption>
   </figure>
   <dl class="kv terms">
-    <dt>Textures</dt><dd><p>Export one image or all of them as PNG. <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer shows the position of the pixel.</p><p>Many textures have several palettes. If an image looks like static, try other positions of the palette slider.</p></dd>
-    <dt>3D model</dt><dd><p>Export as OBJ or as a textured glTF (<code>.glb</code>), which Blender opens directly. The model has the game's own shading, or no texture and a viewer light.</p><p>Most scene models use textures from another entry of their scene. Turn on <em>scene</em> to load those.</p></dd>
+    <dt>Textures</dt><dd><p>Export one image or all of them as PNG. <em>Copy</em> puts the image on the clipboard. <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer shows the position of the pixel.</p><p>Many textures have several palettes. If an image looks like static, try other positions of the palette slider.</p></dd>
+    <dt>3D model</dt><dd><p>Export as OBJ or as a textured glTF (<code>.glb</code>), which Blender opens directly. <em>Copy</em> puts the picture on show on the clipboard, here and in the Map, character and people views. The model has the game's own shading, or no texture and a viewer light.</p><p>Most scene models use textures from another entry of their scene. Turn on <em>scene</em> to load those.</p></dd>
     <dt>Map</dt><dd>The whole place the entry belongs to, put together as in the game and seen from above. Drag to turn it, drag with the right button (or hold <kbd>Shift</kbd>) to move, and scroll to zoom. Export the place as a textured <code>.glb</code>. The people are not in it.</dd>
     <dt>Audio</dt><dd>Play the samples of a sound bank one by one, or play a music sequence through a bank you choose. Export as WAV.</dd>
     <dt>Text</dt><dd><p>Shows a scene's dialog and other messages. <em>Find</em> keeps the lines with the words you type, <em>Copy</em> copies the lines shown, and you can export them as text. Item names are written out; clear <em>Item names</em> to see the codes that a language pack uses.</p><p>The dialog and character scripts of a place are in its <em>Scene textures and models</em> entry. Its <em>Maps and scripts</em> entries have a button that opens it.</p></dd>
@@ -146,7 +147,7 @@
     <figcaption>The light colours, from <em>View</em> &gt; <em>Menu colours</em>.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept.</li>
+    <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept. If it cannot be installed, the red banner says why.</li>
     <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
     <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text. When the game stopped with an error, the button is <em>Copy report</em>, which adds the end of the log for a bug report, and <em>Show log</em> opens the log's folder.</li>
     <li>If Explorer itself crashed, the banner says so at the next start. <em>Copy report</em> then copies the crash file, <code>legaia-explorer-last-crash.txt</code>, which is beside the settings file.</li>

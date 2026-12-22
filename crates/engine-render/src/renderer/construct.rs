@@ -137,6 +137,40 @@ impl Renderer {
     where
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
+        let parts = surface::open_surface(window, width, height).await?;
+        Ok(Self::from_parts(parts, warm_pipelines))
+    }
+
+    /// Fill the pipeline cache with no window: build every pipeline the game
+    /// draws with ahead, on the graphics card and for the screen format a
+    /// window's [`Self::pipeline_needs`] named, telling `progress` how much
+    /// is done of how much ([`Self::pipelines_built`]). Returns whether they
+    /// were built: not on another graphics card than the window's.
+    ///
+    /// A process of its own runs this while the launcher waits for *Play*:
+    /// beside the launcher's window it would hold up a resize for as long as
+    /// one pipeline compiles (`pipes::driver_lock`).
+    pub fn prepare_pipelines(needs: &str, mut progress: impl FnMut(usize, usize)) -> Result<bool> {
+        let (format, adapter) = pipes::split_needs(needs).context("unknown screen format")?;
+        let parts = pollster::block_on(surface::open_offscreen(format))?;
+        if parts.adapter_line != adapter {
+            log::info!("pipelines: {} is not {adapter}", parts.adapter_line);
+            return Ok(false);
+        }
+        let r = Self::from_parts(parts, true);
+        loop {
+            let (built, total) = r.pipelines_built();
+            progress(built, total);
+            if built >= total {
+                return Ok(true);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+
+    /// The renderer on an opened device; `warm_pipelines` as in
+    /// [`Self::new_with`].
+    fn from_parts(parts: surface::SurfaceParts, warm_pipelines: bool) -> Self {
         let surface::SurfaceParts {
             instance,
             adapter_line,
@@ -148,10 +182,11 @@ impl Renderer {
             view_format,
             upscaler,
             upscaler_reason,
-        } = surface::open_surface(window, width, height).await?;
+        } = parts;
+        let (width, height) = (config.width, config.height);
         temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
-        let mut pipes = pipes::Pipes::new(&device, &adapter_info);
+        let mut pipes = pipes::Pipes::new(&device, &adapter_info, view_format, &adapter_line);
         // The 2D screens' pipelines are the warm-up's first tier: a host
         // can end its loading screen on them while the 3D ones go on.
         pipes.set_tier(pipes::PipelineTier::Ui);
@@ -266,7 +301,7 @@ impl Renderer {
         let depth_view = create_depth_view(&device, config.width, config.height);
         let pipe_keeper = pipes.finish(warm_pipelines);
         crate::profile::startup("shaders + layouts (pipelines deferred)");
-        Ok(Self {
+        Self {
             pipe_keeper,
             fog_volume_pass: std::cell::RefCell::new(None),
             fog_volume_active: std::cell::Cell::new(false),
@@ -295,7 +330,7 @@ impl Renderer {
             stage_fx_from: std::cell::Cell::new(None),
             instance,
             adapter_line,
-            surface: Some(surface),
+            surface,
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,
@@ -433,6 +468,6 @@ impl Renderer {
             screen_overlay_sorted_drawn: std::cell::Cell::new(false),
             viewport_fill_vbuf,
             viewport_fill_ibuf,
-        })
+        }
     }
 }

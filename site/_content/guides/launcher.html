@@ -7,8 +7,8 @@
 <section class="doc-section" id="launcher">
   <h2>What you can do in it</h2>
   <figure class="screenshot">
-    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its scroll bar, starting with Start here, Window and Graphics" loading="lazy">
-    <figcaption>The disc is at the top, the buttons are on the left and the options on the right. The selected button is filled in, and the box under the buttons explains it.</figcaption>
+    <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready; the Play button; Play online beside a gold-ringed Update button; Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, with a help box under them; the version and the key reminder at the top right; and the option list with its scroll bar, starting with Start here, Window and Graphics" loading="lazy">
+    <figcaption>The disc is at the top, the buttons are on the left and the options on the right. The selected button is filled in, and the box under the buttons explains it. <em>Options</em>, <em>Mods</em>, <em>Controls</em> and <em>Recent</em> change what is on the right, and a gold bar marks the one on show.</figcaption>
   </figure>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -18,16 +18,21 @@
       <tr><td><em>Play online</em></td><td>Starts the game at the <a href="playing-online.html">multiplayer screen</a></td></tr>
       <tr><td><em>Update to x.y.z</em></td><td>Appears when a newer release is out. Installs it and opens the launcher again</td></tr>
       <tr><td><em>Choose disc...</em>, later <em>Change disc...</em></td><td><a href="#choosing-the-disc">Chooses the disc image</a></td></tr>
-      <tr><td><em>Mods...</em></td><td>Turns <a href="installing-mods.html#mods-page">expansion packs and disc patches</a> on and off</td></tr>
-      <tr><td><em>Controls</em></td><td><a href="playing-and-viewing.html#launcher-keys">Changes the keys and controller buttons</a>. While that page is open, the button reads <em>Options</em> and returns to the options</td></tr>
-      <tr><td><em>Recent</em>, or <em>Continue...</em> when you have a save</td><td>Lists your <a href="#recent">discs, saves and memory cards</a></td></tr>
+      <tr><td><em>Options</em></td><td>Shows <a href="#finding-a-setting">the options</a> on the right</td></tr>
+      <tr><td><em>Mods</em></td><td>Turns <a href="installing-mods.html#mods-page">expansion packs and disc patches</a> on and off. Reads <em>Mods: 1 on</em> while a pack is on</td></tr>
+      <tr><td><em>Controls</em></td><td><a href="playing-and-viewing.html#launcher-keys">Changes the keys and controller buttons</a></td></tr>
+      <tr><td><em>Recent</em>, or <em>Continue</em> when you have a save</td><td>Lists your <a href="#recent">discs, saves and memory cards</a></td></tr>
       <tr><td><em>Saves folder</em></td><td>Opens the folder with your saves</td></tr>
       <tr><td><em>Quit</em></td><td>Closes the launcher</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The options on the right are described on <a href="playing-and-viewing-options.html#launcher-options">their own page</a>. On a window much taller than 4:3 (1280x1024, for example), the help box also lists the option sections and how many settings you changed in each. Click one to go to it.</p>
-  <p id="updating">The version is at the top right, followed by <em>up to date</em> when the update check finds nothing newer. The update button downloads the release, checks it and installs it over the release folder. Settings and saves are kept (<a href="../tooling/releases.html#updating">releases</a>). The button reads <em>Update x.y.z</em> where there is less room.</p>
+  <h3 id="finding-a-setting">Finding a setting</h3>
+  <p>Type a word, such as <em>volume</em>, and the list shows only the settings it names, or those whose help mentions it. <kbd>Esc</kbd> shows every setting again.</p>
+  <p>The line above the list says how many settings you changed. Press <kbd>Enter</kbd> on it, click it or press Cross to list only those. <kbd>Delete</kbd> or Square puts one back on its default, and the last row puts back all of them.</p>
+  <p>Each option is described on <a href="playing-and-viewing-options.html#launcher-options">the options page</a>. On a window much taller than 4:3 (1280x1024, for example), the help box also lists the option sections and how many settings you changed in each. Click one to go to it.</p>
+  <h3 id="updating">Updates</h3>
+  <p>The version is at the top right, followed by <em>up to date</em> when the update check finds nothing newer. The update button downloads the release, checks it and installs it over the release folder. Settings and saves are kept (<a href="../tooling/releases.html#updating">releases</a>). If the update cannot be installed, the help box says why and the button tries again. The button reads <em>Update x.y.z</em> where there is less room.</p>
 </section>
 
 <section class="doc-section" id="choosing-the-disc">
@@ -88,7 +93,7 @@
 
 <section class="doc-section" id="recent">
   <h2>Recent discs, saves and cards</h2>
-  <p><em>Recent</em> (or <em>Continue...</em>) lists what you used before:</p>
+  <p><em>Recent</em> (or <em>Continue</em>) lists what you used before:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Group</th><th>Rows</th><th><kbd>Enter</kbd></th><th><kbd>Delete</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click</th></tr></thead>
@@ -158,8 +163,10 @@
     <figcaption>What happens after you press <em>Play</em>. The copy kept while you play lets you continue after a crash.</figcaption>
   </figure>
   <h3 id="first-start-wait">Loading bars</h3>
-  <p>The first time on a computer, or after a graphics driver update, the game goes on preparing its graphics behind the logos and the title. This can take half a minute. If you start a game or meet the first battle before it is done, a loading bar shows until it is.</p>
+  <p>The first time on a computer, or after a graphics driver update, the graphics have to be prepared, which can take half a minute. The launcher does this while it is open and shows <em>Preparing graphics</em> with a percentage at the top right. You can press <em>Play</em> at any time: the game goes on from there behind the logos and the title, and shows a loading bar if you start a game or meet the first battle before it is done.</p>
   <p>Starting a New Game shows a small <em>Loading</em> window until the opening is ready, with the title music still playing. A save shows one too when its scene takes long enough to notice.</p>
+  <h3 id="cannot-save">When the game could not save</h3>
+  <p><em>Play</em> first checks that the saves folder can be written to. If it cannot (the disk is full, or the folder is read-only), the help box says which folder it is and what to do. Press <em>Play</em> again to start the game anyway.</p>
   <h3 id="other-ways">Other ways to start the same game</h3>
   <ul class="bullets">
     <li><em>Play</em> in Legaia Explorer, or <code>legaia-engine launch --disc &lt;bin&gt;</code>, starts the game on that disc with the settings from the launcher, without opening it.</li>
@@ -187,7 +194,7 @@
       <tr><td><kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click, a click on the <code>&lt;</code> beside a value</td><td>Change an option back, or switch to the next remembered disc, pack or card</td></tr>
       <tr><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Move through the option list a page at a time, or to its ends</td></tr>
       <tr><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd></td><td>Go to the previous or next section</td></tr>
-      <tr><td>Typing a word</td><td>Find a setting by its name, or by a word of its help (<em>volume</em>, <em>flash</em>). The header shows what was typed; <kbd>Esc</kbd> clears it</td></tr>
+      <tr><td>Typing a word</td><td><a href="#finding-a-setting">List only the settings</a> it names. <kbd>Esc</kbd> shows them all</td></tr>
       <tr><td><kbd>Delete</kbd> (<kbd>Backspace</kbd> with nothing typed), middle-click an option</td><td>Reset it</td></tr>
       <tr><td><kbd>Shift</kbd>+<kbd>Delete</kbd> on an option</td><td>Reset its section</td></tr>
       <tr><td><kbd>Enter</kbd> twice on <em>All options back to default</em> (the list's last row)</td><td>Reset every option. Keys, the disc and saves are not changed</td></tr>
@@ -197,7 +204,7 @@
       <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, a click on the help box</td><td>Copy the report of a game that stopped with an error, for a bug report</td></tr>
       <tr><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd> on the <em>Mods</em> page</td><td>Move a pack up or down in the order</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>After a crash, open the crash report, or the log if there is none</td></tr>
-      <tr><td><kbd>Esc</kbd></td><td>Go back a level (the disc finder to its page, a page to the options), or quit from the options</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Go back a level (the disc finder to its page, a page or a search to the options), or quit from the options</td></tr>
     </tbody>
   </table>
   </div>
