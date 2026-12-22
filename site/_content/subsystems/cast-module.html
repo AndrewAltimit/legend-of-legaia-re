@@ -220,7 +220,7 @@
   <p>Theeder, Nighto and Zenoir (PROT 0904, 0907 and 0908) use the battle&rsquo;s own timer <code>ctx[+0x6D8]</code> as their countdown. The instructions and measured values are under <a href="cast-module-internals.html#phase-details">phase machine details</a>.</p>
   <span id="two-store-forms-write-the-phase"></span>
   <h3 id="worked-example-prot-0903-gimard">Worked example: PROT 0903 (Gimard)</h3>
-  <p>PROT 0903 is Gimard, the first player Seru spell: thirteen arms and <code>0xFF</code>. Dwell is in module ticks from one driven cast at a frame step of <code>4</code> (see <a href="cast-module-port.html">measured arm timing</a>).</p>
+  <p>PROT 0903 is Gimard, the first player Seru spell: thirteen arms and <code>0xFF</code>. Dwell counts module passes in one driven cast (see <a href="cast-module-port.html">measured arm timing</a>). A pass lasts the frame step, one to four vsyncs.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Arm</th><th>What it does</th><th>Dwell</th></tr></thead>
@@ -242,7 +242,7 @@
     </tbody>
   </table>
   </div>
-  <p>The run from arm 1 to the hit is about 500 display frames. That is a separate measurement, so do not convert the pass counts above with it. After the hit, the length of battle state <code>0x36</code> is set by the module.</p>
+  <p>From arm 1 to the hit is <code>246</code> passes, the sum of arms 1 to 11, and <code>621</code> vsyncs in a recorded cast. The two numbers do not convert by one frame step: retail runs <code>134</code> of those passes at step <code>1</code> (arms 1 to 3, and <code>68</code> of arm 6&rsquo;s <code>99</code>) and most of the rest at <code>4</code>. After the hit, the length of battle state <code>0x36</code> is set by the module.</p>
   <p>Arm details are under <a href="cast-module-port.html#spawn-reports">spawn reports</a> and <a href="cast-module-camera.html#summon-band-camera">the summon-band camera</a>.</p>
 </section>
 

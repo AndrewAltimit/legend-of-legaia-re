@@ -123,8 +123,9 @@ steps.
 ### Player-Seru walks
 
 From `party_basic_attack_vs_gobu_gobu` (one party seat, one monster seat,
-scripted-fight flag `ctx[+0x287] = 0`), frame step `4`. An arm absent from a
-row was never entered.
+scripted-fight flag `ctx[+0x287] = 0`). An arm absent from a row was never
+entered. Dwell counts passes, and a pass lasts one to four vsyncs: retail opens
+each cast at frame step `1` or `2` and runs most later arms at `3` or `4`.
 
 | PROT | Arm dwell, phase `0` upward |
 |---|---|

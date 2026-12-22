@@ -333,8 +333,9 @@ The port's module ticks are one vsync each (`World::module_pass` runs `delta` of
 
 ### Worked example: PROT 0903 (Gimard)
 
-Thirteen arms and `0xFF`. Dwell is in module ticks from one driven cast at a
-frame step of `4` (see [measured arm timing](timing.md#measured-arm-timing)).
+Thirteen arms and `0xFF`. Dwell counts module passes in one driven cast (see
+[measured arm timing](timing.md#measured-arm-timing)). A pass lasts the frame
+step, one to four vsyncs.
 
 | Arm | What it does | Dwell |
 |---:|---|---:|
@@ -355,8 +356,12 @@ frame step of `4` (see [measured arm timing](timing.md#measured-arm-timing)).
 
 Arm 11's `3/2` depends on the victim's HP after the hit. The port applies that hit one pass later, so on arm 12's first tick the victim is still standing. Without a correction the first case 8 would frame on `0x1200` where retail's reads `0xC00`, and the shot would cover five sixths of its TR z gap on that pass where retail covers a third. The port passes the corrected depth to case 8, which reads `ctx[+0x6D0]` as it builds (`0x801D67C8`), instead of the value the host installed ahead of the tick (`BattleCamera::set_action_depth_raw`).
 
-The run from arm 1 to the hit is about 500 display frames, so the module, not
-a fixed stager script, sets how long battle state `0x36` lasts. Arm details
+From arm 1 to the hit is `246` passes, the sum of arms 1 to 11, and `621` vsyncs
+in the cast-sequence recording of spell `0x81` (arm 1 on vsync `431`, the
+victim's HP on `1052`). The two numbers do not convert by one frame step: retail
+runs `134` of those passes at step `1` (arms 1 to 3, and `68` of arm 6's `99`),
+the first of arm 4 and `15` of arm 6 at `3`, and the rest at `4`. The module, not
+a fixed stager script, therefore sets how long battle state `0x36` lasts. Arm details
 are under [spawn reports](port-spawns.md#a-module-that-reports-its-spawns) and
 [the summon-band camera](camera.md#summon-band-camera).
 
