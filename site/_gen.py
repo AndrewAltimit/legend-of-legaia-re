@@ -1151,6 +1151,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/art-data-cues.html", "Tactical Arts: hit effects during play", "formats/art-data-cues", "formats/art-data-cues.html"),
     ("formats/dialog-font.html",   "Dialog font",                   "formats/dialog-font",        "formats/dialog-font.html"),
     ("formats/sfx-table.html",     "SFX descriptor table",          "formats/sfx-table",          "formats/sfx-table.html"),
+    ("formats/sfx-table-playback.html", "Sound effects: open banks and playback", "formats/sfx-table-playback", "formats/sfx-table-playback.html"),
     ("formats/sound-driver.html",  "Sound-driver paths",            "formats/sound-driver",       "formats/sound-driver.html"),
     ("formats/pochi.html",         "Pochi-filler placeholders",     "formats/pochi",              "formats/pochi.html"),
     ("formats/ringside-still.html","Headerless 16bpp stills",       "formats/ringside-still",     "formats/ringside-still.html"),
@@ -1177,6 +1178,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/steal-table.html",   "Steal table",                   "formats/steal-table",        "formats/steal-table.html"),
     ("formats/new-game-table.html","New-game party template",       "formats/new-game-table",     "formats/new-game-table.html"),
     ("formats/summon-readef.html", "summon.dat / readef.DAT slots", "formats/summon-readef",      "formats/summon-readef.html"),
+    ("formats/summon-readef-playback.html", "Summon and art files: streaming and playback", "formats/summon-readef-playback", "formats/summon-readef-playback.html"),
     # The port's own formats
     ("formats/expansion-pack.html", "Expansion packs: format",      "formats/expansion-pack",     "formats/expansion-pack.html"),
     ("formats/expansion-pack-battle.html", "Expansion packs: battles", "formats/expansion-pack-battle", "formats/expansion-pack-battle.html"),
