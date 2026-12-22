@@ -44,7 +44,8 @@
     </tbody>
   </table>
   <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="playing-and-viewing.html#where-files-live">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
-  <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and many browsers clear it along with the browsing history or the cache, so a routine clean-up can lose a game. A private window, another browser or another computer starts with an empty card. Export your saves to a file regularly: <em>Export</em> on the memory card in its slot (a card with saves you have not exported yet shows <em>not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel. The exported card loads in an emulator too, and importing the file brings the game back.</p>
+  <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and many browsers clear it along with the browsing history or the cache, so a routine clean-up can lose a game. A private window, another browser or another computer starts with an empty card.</p>
+  <p>Export your saves to a file regularly: <em>Export</em> on the memory card in its slot (a card with saves you have not exported yet shows <em>not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel. The exported card loads in an emulator too, and importing the file brings the game back.</p>
 
   <h3 id="emulator-saves">Can I use my saves from an emulator?</h3>
   <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>).</p>
@@ -149,6 +150,9 @@
   </table>
   <p>To change the keys and buttons, use <em>Key Config</em> (press Select on the pause menu's Options screen) or the launcher's <em>Controls</em> page. The mouse moves the camera: drag to turn it, use the wheel to zoom, and double-click to reset it.</p>
 
+  <h3 id="run">How do I run?</h3>
+  <p>Hold Cross, Square or R1 while you walk. To run all the time, change <em>Field Move</em> on the pause menu's Options screen; the same buttons then make you walk.</p>
+
   <h3 id="pause-menu">How do I open the menu?</h3>
   <p>Press Triangle, as in the original, or Start. On the desktop, <kbd>F12</kbd> (or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens the port's own settings panel and pauses the game. Pressing <kbd>Esc</kbd> twice quits the desktop game, so save first.</p>
 
@@ -187,7 +191,8 @@
     <li>From a terminal, <code>play-window --party noa,gala</code> starts with that party.</li>
   </ul>
   <p>A character who has not joined yet gets the stats the game gives them when they join. One who has already joined keeps their level, equipment and arts. The story flags do not change, so the story does not know that someone joined early.</p>
-  <p>Terra is not on the desktop list. In the original she never joins the field party; she is a computer-controlled companion in Noa's battles at certain points in the story, and the game adds her by itself. If you name her on the play page or with <code>--party</code> (<code>noa,terra</code>), she joins in the same way: in battle only, last, computer-controlled, beside one or two others. This sets her companion flag, which stays set until the story clears it.</p>
+  <p>Terra is not on the desktop list. In the original she never joins the field party; she is a computer-controlled companion in Noa's battles at certain points in the story, and the game adds her by itself.</p>
+  <p>If you name her on the play page or with <code>--party</code> (<code>noa,terra</code>), she joins in the same way: in battle only, last, computer-controlled, beside one or two others. This sets her companion flag, which stays set until the story clears it.</p>
   <p>To change levels, money and items, see <a href="playing-and-viewing.html#cheats">cheats</a>.</p>
 </section>
 
@@ -204,7 +209,8 @@
   <p>While a pack is on, press Select in the pause menu to open its Journal. See <a href="playing-expansion-packs.html">Playing an expansion pack</a> and <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
 
   <h3 id="pal-disc">Can I play with a European (PAL) disc, in French, German, Italian or Spanish?</h3>
-  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies. The opening, the first town, its pause menu and a battle have been checked on all four discs. Shops, minigames and the rest of the story have not been. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
+  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies.</p>
+  <p>The opening, the first town, its pause menu and a battle have been checked on all four discs. Shops, minigames and the rest of the story have not been. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
   <p>The game runs at the USA disc's speed by default. The <em>PAL speed (50 Hz)</em> setting, shown while a PAL disc is in use, plays at the PAL game's slower 50&nbsp;Hz pace.</p>
   <p>The English European and Japanese discs do not play. The randomizer, the ROM patcher, translations and mods need the USA disc, so to combine one of those languages with them, use a USA disc and a translation.</p>
 

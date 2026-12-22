@@ -40,8 +40,14 @@
       <tr><td><a href="playing-and-viewing.html#portable-mode">Portable mode</a></td><td><code>portable-data/legaia-engine</code> in the game's folder</td></tr>
     </tbody>
   </table>
-  <p>An installed pack is stored there as <code>&lt;id&gt;.lxpack</code>, so you can delete the downloaded file, and installing a newer version replaces the older one. You can also copy an <code>.lxpack</code> or a pack folder into <code>packs/</code> yourself. A pack folder that you drop on the launcher is not copied; it is read from where it is, so later edits to it take effect. <code>legaia-engine packs</code> lists the packs found. The packs included with the release are listed after yours.</p>
-  <p>To change packs while the game runs, drop one on the game window or use the <em>Expansion pack</em> row on the <code>F12</code> Tools page; its <em>None</em> turns the pack off, as the play page&rsquo;s <em>Disable</em> does. This does not work during a fight, a movie or an open menu, or while you stand on one of the pack&rsquo;s own maps.</p>
+  <p>An installed pack is stored there as <code>&lt;id&gt;.lxpack</code>, so you can delete the downloaded file, and installing a newer version replaces the older one. You can also copy an <code>.lxpack</code> or a pack folder into <code>packs/</code> yourself.</p>
+  <p>A pack folder that you drop on the launcher is not copied; it is read from where it is, so later edits to it take effect. <code>legaia-engine packs</code> lists the packs found. The packs included with the release are listed after yours.</p>
+  <p>To change packs while the game runs, drop one on the game window or use the <em>Expansion pack</em> row on the <code>F12</code> Tools page; its <em>None</em> turns the pack off, as the play page&rsquo;s <em>Disable</em> does. Start or continue a game first. A change is refused:</p>
+  <ul class="bullets">
+    <li>during a fight, a movie, an open menu or a scene change;</li>
+    <li>while you stand on one of the pack&rsquo;s own maps, if you choose <em>None</em> or a pack without that map;</li>
+    <li>when the two packs give the heroes different models (<a href="#party">packs that change the party</a>).</li>
+  </ul>
 
   <h3 id="mods-page">The Mods page</h3>
   <p><em>Mods...</em> on the launcher opens the Mods page:</p>

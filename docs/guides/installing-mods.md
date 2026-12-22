@@ -64,8 +64,14 @@ found. The packs included with the release are listed after yours.
 
 To change packs while the game runs, drop one on the game window or use the
 *Expansion pack* row on the `F12` Tools page; its *None* turns the pack off,
-as the play page's *Disable* does. This does not work during a fight, a movie
-or an open menu, or while you stand on one of the pack's own maps.
+as the play page's *Disable* does. Start or continue a game first. A change is
+refused:
+
+- during a fight, a movie, an open menu or a scene change;
+- while you stand on one of the pack's own maps, if you choose *None* or a pack
+  without that map;
+- when the two packs give the heroes different models
+  ([packs that change the party](#packs-that-change-the-party)).
 
 ### The Mods page
 

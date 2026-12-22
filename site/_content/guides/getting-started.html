@@ -62,11 +62,12 @@
   </ol>
   <p>The game starts with the port's enhancements on. To play it as it shipped, set the launcher's first row, <em>Look and feel</em>, to <em>Original</em>. <a href="playing-and-viewing.html">Playing the game</a> covers the controls, and the <a href="playing-and-viewing-options.html">options page</a> covers each setting.</p>
   <h3 id="sample-pack">Playing the Sample Expansion Pack</h3>
-  <p>In the launcher, click <em>Mods...</em>, select the sample pack under <em>Installed, off</em> and press <kbd>Enter</kbd>. The button then reads <em>Pack: Sample</em>, and <em>Play</em> starts the game with the pack. Its entrance is in Rim Elm and opens when the party reaches level 30, so a save from late in the game is the quickest way in. The Journal (Select on the pause menu) tracks its quests. To go back to the original game, press <kbd>Delete</kbd> on the button. <a href="playing-expansion-packs.html">Playing an expansion pack</a> has more.</p>
+  <p>In the launcher, click <em>Mods...</em>, select the sample pack under <em>Installed, off</em> and press <kbd>Enter</kbd>. The button then reads <em>Pack: Sample</em>, and <em>Play</em> starts the game with the pack. To go back to the original game, press <kbd>Delete</kbd> on the button.</p>
+  <p>The pack's entrance is in Rim Elm and opens when the party reaches level 30, so a save from late in the game is the quickest way in. The Journal (Select on the pause menu) tracks its quests. <a href="playing-expansion-packs.html">Playing an expansion pack</a> has more.</p>
   <h3 id="updates">Updates</h3>
   <p>When a newer release is out, the launcher shows an <em>Update to x.y.z</em> button beside <em>Play online</em>, and Legaia Explorer shows one beside its <em>Play</em>. Clicking it downloads the archive for your system, checks it against <code>SHA256SUMS</code> and installs it over the unpacked folder. Your settings and saves are kept (<a href="../tooling/releases.html#updating">details</a>).</p>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-update.png" width="960" height="720" alt="The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.51.0" loading="lazy">
+    <img src="../img/guides/launcher-update.png" width="960" height="720" alt="The launcher with the disc ready: Play, then Play online beside a gold Update button, Change disc, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right" loading="lazy">
     <figcaption>The launcher with an update available: the gold button beside <em>Play online</em>.</figcaption>
   </figure>
 </section>
@@ -127,6 +128,9 @@
   <p><a href="extracting-assets.html">Extracting assets</a> shows how to get textures, models, music and other files out of this folder. The <a href="playing-from-a-terminal.html#asset-viewer">asset viewer</a> and the <a href="modding-and-translation.html">modding tools</a> read either this folder or the disc image.</p>
   <h3 id="extraction-steps">Extraction steps and options</h3>
   <p>The program prints the disc image's SHA-256 and region, then runs eight steps, each logged as <code>step N/8</code>:</p>
+  <details class="disclosure">
+    <summary>The eight steps and what each one writes</summary>
+    <div class="disclosure-body">
   <ol>
     <li>List and copy the disc's 45 files (an ISO9660 file system).</li>
     <li>Split <code>PROT.DAT</code>, the game's main archive, into its 1233 entries, named from <code>CDNAME.TXT</code>.</li>
@@ -184,6 +188,8 @@
     </svg>
     <figcaption>Steps 1 and 6 read the disc image. The other steps work on files written by earlier ones. Most of the tools below take the <code>PROT/</code> folder from step 2 as input.</figcaption>
   </figure>
+    </div>
+  </details>
   <p>To skip the SHA-256 or an optional step, pass <code>--skip-verify</code>, <code>--skip-png</code>, <code>--skip-xa</code>, <code>--skip-catalog</code> or <code>--skip-font</code>.</p>
   <p>The eight steps do not export every texture. <code>--all-textures</code> adds a ninth step that writes each TIM, raw or LZS-compressed, as <code>.tim</code> and <code>.png</code> under <code>tim_scan/</code>. You can also do this afterwards with <code>asset tim-scan</code> and <code>tim convert-dir</code>, as <a href="extracting-assets.html">Extracting assets</a> describes.</p>
   <div class="see-also">
@@ -197,8 +203,11 @@
 
 <section class="doc-section" id="tool-index">
   <h2>Programs in the archive</h2>
+  <p>To play or to use Legaia Explorer you do not need this list. The command-line programs are grouped by what they are for: open a group to see them.</p>
   <p>Except for Legaia Explorer, these are in the <code>command-line-tools</code> folder. Each one answers <code>--help</code> and <code>--version</code>, and each subcommand has its own help (for example <code>./asset monster-archive --help</code>). In a source build the same programs are in <code>target/release/</code> after <code>cargo build --release</code>, so replace <code>./tool</code> with <code>./target/release/tool</code>.</p>
-  <h3>Extraction</h3>
+  <details class="disclosure">
+    <summary>Extraction</summary>
+    <div class="disclosure-body">
   <table>
     <thead><tr><th>Program</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -216,7 +225,11 @@
       <tr><td><code>font-extract</code></td><td>Dialog-font atlas + width table, straight from the disc.</td></tr>
     </tbody>
   </table>
-  <h3>Playing, modding and game data</h3>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Playing, modding and game data</summary>
+    <div class="disclosure-body">
   <table>
     <thead><tr><th>Program</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -230,7 +243,11 @@
       <tr><td><code>cheat-tool</code></td><td>GameShark cheat-database parser with the Legaia NTSC-U databases built in.</td></tr>
     </tbody>
   </table>
-  <h3>Reverse engineering</h3>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Reverse engineering</summary>
+    <div class="disclosure-body">
   <table>
     <thead><tr><th>Program</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -243,6 +260,8 @@
       <tr><td><code>pcsxr-state</code></td><td>PCSX-Redux save-state reader: scene, game mode and player position; RAM windows; VRAM. Source build only.</td></tr>
     </tbody>
   </table>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="see-also">
