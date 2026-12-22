@@ -63,7 +63,7 @@
   <h3 id="the-three-exemplar-images">Exemplar images</h3>
   <p>The three Delilas signature modules are fully decoded and show the three head shapes:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Module</th><th>Size</th><th>Head shape</th><th>Tick trampoline</th><th>Tick body</th></tr></thead>
     <tbody>
       <tr><td>PROT 958</td><td><code>0x3000</code> B</td><td>256-entry VA dispatch table fills file <code>0x0..0x400</code> (default arm <code>0x801F8CFC</code>)</td><td><code>0x801F8E60</code></td><td><code>0x801F6DD8</code> = file <code>+0x400</code>, 8024 B</td></tr>
@@ -198,7 +198,7 @@
   <h2>Tick interface</h2>
   <p>A tick takes no useful arguments. It finds everything through the battle context and the actor table, at fixed offsets. These are the ones every body uses:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Datum</th><th>Where</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>ctx</td><td><code>*0x8007BD24</code></td><td>battle context</td></tr>
@@ -309,7 +309,7 @@
   <p>The 21 trampolines name <strong>48</strong> <code>(action id -&gt; body)</code> arms over 32 distinct bodies.</p>
   <p>Eleven cells hold more than one choreography, so a dispatcher keyed on the PROT entry alone runs the wrong one for the cell&rsquo;s other ids.</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Owner</th><th>Trampoline</th><th>Action id -&gt; tick body</th></tr></thead>
     <tbody>
       <tr><td>938 (<code>cast_chaos_breath</code>)</td><td><code>0x801F7A40</code></td><td><code>0x4E</code> -&gt; <code>0x801F726C</code>, <code>0xB7</code> -&gt; <code>0x801F69EC</code></td></tr>
@@ -402,7 +402,7 @@
   <h4 id="how-a-countdown-drains">Countdowns</h4>
   <p>The countdown's per-pass drain is part of each arm's code, so one word can be drained at different rates. Three forms appear, two of them inside one body:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Drain per pass</th><th>Arm</th><th>Instructions</th></tr></thead>
     <tbody>
       <tr><td><code>*(0x1F800393) * *(0x1F80037D)</code></td><td>PROT 0940 <code>0x50</code> arm 1; PROT 0941 <code>0x51</code>'s last arm</td><td><code>lbu 0x69(v0)</code> / <code>lbu 0x7f(v0)</code> off <code>0x1F800314</code>, <code>mult</code>, <code>mflo</code>, <code>subu</code> at <code>0x801F7A88..0x801F7AA4</code>, <code>0x801F7CCC..0x801F7CE8</code></td></tr>

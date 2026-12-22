@@ -130,7 +130,7 @@
   <h3>CD polling during voice clips</h3>
   <p>While a voice clip plays, the clip sequencer polls the drive from inside the CD interrupt, issuing the next position query the moment the last one answers, until the head passes the clip&rsquo;s end. How much CPU those polls take depends on how fast the drive answers:</p>
   <div class="table-wrap">
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Machine</th><th>A command is answered after</th><th>Share of the CPU the polls take</th></tr></thead>
     <tbody>
       <tr><td>PCSX-Redux</td><td><code>0x800</code> cycles, every command</td><td>about two thirds - a voiced summon arm costs three times its own work, step <code>4</code></td></tr>

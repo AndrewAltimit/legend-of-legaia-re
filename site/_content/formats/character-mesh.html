@@ -114,7 +114,7 @@ rec   id  slot_size   data_off   dec_size    tmd
     </svg>
     <figcaption>The two pipelines that put a party member into the global mesh pool. Only the top one starts from a whole model.</figcaption>
   </figure>
-  <table>
+  <table class="stack">
     <thead><tr><th></th><th>Field form</th><th>Battle form</th><th>Baka Fighter form</th></tr></thead>
     <tbody>
       <tr><td>Where you see it</td><td>Towns, dungeons, the world map</td><td>Battles</td><td>The Baka Fighter minigame (default gear)</td></tr>
@@ -138,7 +138,7 @@ rec   id  slot_size   data_off   dec_size    tmd
 <section class="doc-section" id="on-disc-layout">
   <h2>Field form - PROT 0874</h2>
   <p>PROT 0874 (extraction label <code>befect_data</code>; in retail space it is the <code>player_data</code> define's <code>player.lzs</code>, raw TOC <code>0x36C</code>) is a three-descriptor <a href="lzs.html">LZS</a> container (<a href="asset-descriptor.html"><code>parse_player_lzs(buf, 3)</code></a> shape; <a href="asset-descriptor.html">asset descriptor</a>, <a href="scene-bundles.html">scene bundles</a>). The entry is exactly <code>0x19800</code> bytes and carries one section for each thing a field character needs:</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Section</th><th>Decoded size</th><th>Content</th></tr></thead>
         <tbody>
           <tr><td>&sect;0</td><td><code>0xB49C</code> (46 236)</td><td><a href="pack.html"><code>container-formats::pack</code></a> of five Legaia TMDs</td></tr>
@@ -169,7 +169,7 @@ rec   id  slot_size   data_off   dec_size    tmd
         </tbody>
       </table></div>
   <p>&sect;0 decompresses to a canonical <a href="pack.html">pack</a> of five Legaia TMDs:</p>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Slot</th><th>Body offset</th><th><code>nobj</code> (disc)</th><th>Body bytes (runtime)</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td>0</td><td><code>0x0018</code></td><td>12</td><td>13 220</td><td>Vahn - party slot 0</td></tr>
@@ -352,7 +352,7 @@ rec   id  slot_size   data_off   dec_size    tmd
         </tbody>
       </table></div>
       <p>The two battle-loader walks, identified from a battle save state's RAM:</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th></th><th>Byte-offset walk</th><th>Word-offset walk</th></tr></thead>
         <tbody>
           <tr><td>Site</td><td><code>0x8005255C..0x8005259C</code> (phase <code>0x0C</code>)</td><td><code>0x800525A0..0x80052600</code></td></tr>
@@ -415,7 +415,7 @@ rec   id  slot_size   data_off   dec_size    tmd
   <details class="disclosure" id="readers">
     <summary>Provenance: the retail readers - loaders, assembler and battle install, function by function</summary>
     <div class="disclosure-body">
-  <table>
+  <table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Field install chain</td><td><code>FUN_80020224</code> &rarr; <code>FUN_8001F05C</code> case 2 &rarr; <code>FUN_80026B4C</code></td><td>Descriptor walk installing PROT 0874 &sect;0's five field TMDs into <code>DAT_8007C018[0..=4]</code>. Field caller: <code>FUN_801D6704</code> &rarr; <code>FUN_80020118</code> &rarr; <code>FUN_8001E890</code>. Port: <code>seed_global_tmd_pool_from_befect_data</code>.</td><td>-</td></tr>

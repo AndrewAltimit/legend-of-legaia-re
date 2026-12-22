@@ -89,7 +89,7 @@
   </ul>
   <p>The steal is in one arm of <code>FUN_8004AD80</code> (<code>0x8004B29C..0x8004B65C</code>, see <code>ghidra/scripts/funcs/8004ad80.txt</code>; the routine's whole row is in the <a href="../reference/functions.html">function directory</a>). The arm runs when a monster seat (<code>&gt;= 3</code>) commits the end of its <strong>knockdown</strong> clip - the installed entry's tag byte is <code>4</code> (<code>0x8004B0A4</code>) - with live HP <code>+0x14C == 0</code>. The table is therefore read only for a monster that died.</p>
   <p>The arm first checks the monster's cell of the stolen band <code>0x801C8FE0</code> (<a href="#stolen-band">below</a>). With the cell empty it runs the steal attack, as eight tests in this order:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Order</th><th>Test</th><th>Site</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>acting seat <code>ctx[+0x13] &lt; 3</code> (a party member holds the action)</td><td><code>0x8004B3C8</code></td></tr>
@@ -124,7 +124,7 @@
   <p>Record 91 is the full-width bar that slides from <code>(16, 236)</code> up to the active-actor bar's position <code>(16, 194)</code>, width 288 - the bottom bar the <code>player_steal_skeleton_banner</code> capture shows the line in.</p>
   <h3 id="stolen-band">Stolen-item display (PROT 0941)</h3>
   <p>The same arm also returns stolen items. PROT 0941's enemy Steal (<code>0x51</code>, <code>FUN_801F730C</code>) is the band's writer: the item a thief took lands at <code>0x801C8FE0 + (seat - 3) * 4</code>.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>What the thief stole from</th><th>Store site</th><th>Return caption</th></tr></thead>
     <tbody>
       <tr><td>the party's bag</td><td><code>0x801F7960</code></td><td>template <code>0x80077A4C</code> + tail <code>0x8007B694</code></td></tr>

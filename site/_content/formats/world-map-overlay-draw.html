@@ -61,7 +61,7 @@
     </svg>
     <figcaption>Slot 4 reaches the screen only through the animated draw: the clip poses each piece, but the vertices come from an ordinary model in the global TMD table, and the primitive dispatcher never receives the slot-4 buffer.</figcaption>
   </figure>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Step</th><th>Function</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>install</td><td><code>FUN_8001F05C</code> case 5 (<code>0x8001F38C</code>)</td><td><code>_DAT_8007B888</code> = the LZS-decoded slot-4 buffer</td></tr>
@@ -134,7 +134,7 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
   <p>The GTE opcodes in its window include <code>4A280030</code> (MVMVA) and <code>4B400006</code> (NCLIP).</p>
   <p>While the world-map overlay is paged in, the <code>map01</code> RAM window holds a 75 KB GP0-primitive pool (<code>0x20</code>-byte records, command bytes such as <code>0x7D</code> / <code>0x7F</code>) at <code>_DAT_8007B8D0 - 0x12800</code>. That is where posed objects land.</p>
   <h3 id="jump-tables">Jump tables and handler banks</h3>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Table</th><th>Address</th><th>When used</th></tr></thead>
     <tbody>
       <tr><td>SCUS handlers</td><td><code>0x8007657C</code></td><td>Default</td></tr>
@@ -149,7 +149,7 @@ if (fade_flags != 0) {
     if ((cmd_flags &amp; 0x20000000) != 0) _DAT_1f800028 = 0xF0;
 }</code></pre>
   <p>The two inner <code>if</code>s are sequential, so <code>0x20000000</code> takes precedence when both are set.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th><code>fade_flags</code></th><th><code>cmd_flags</code> bits</th><th>Bank offset</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td><code>== 0</code></td><td>(ignored)</td><td><code>0x00</code></td><td>Bank 0 - kinds 12..19 use the <code>0x80043658..0x80043F10</code> handler set</td></tr>
@@ -234,7 +234,7 @@ if (fade_flags != 0) {
 8001b474  jal 0x80043390
 8001b478  _move a0,s3</code></pre>
   <p>The <code>0x801BA000</code> working buffer: Register snapshots at the cluster-A PCs show <code>a1 = 0x801BA8E4</code> and <code>a2 = 0x801BA7F8</code>, both in a working buffer that is separate from the type-5 buffer. Its writers are:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>First-write PC</th><th>RA</th><th>Writer</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>+0x7F8</code> (vertex base)</td><td><code>0x80028710</code> / <code>0x8002871C</code></td><td><code>0x8001B160</code></td><td><code>FUN_80028158</code> (5580 B)</td><td>Per-frame procedural mesh builder, called from <code>FUN_8001ADA4</code> case 4</td></tr>
@@ -249,7 +249,7 @@ if (fade_flags != 0) {
   </details>
   <h3 id="cross-kingdom-hits">Per-kingdom dispatcher load</h3>
   <p>Exec-breakpoint hit counts at the cluster-A handler PCs and the cluster-B PC over one warp transition (<code>LEGAIA_PC_CAP=50000</code>, 1800 vsyncs, no PC saturating the cap). These measure <strong>prim-dispatcher work per kingdom</strong>, not slot-4 reads.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Kingdom</th><th>Capture state</th><th>Cluster A total</th><th>Cluster B</th><th>Cluster A RAs</th></tr></thead>
     <tbody>
       <tr><td>Drake</td><td>on <code>map01</code>, held Up</td><td>71,331</td><td>178</td><td><code>0x8001B47C</code>, <code>0x8001BC8C</code>, <code>0x801F78D4</code></td></tr>
@@ -260,7 +260,7 @@ if (fade_flags != 0) {
   <details class="disclosure">
     <summary>Hits per kind handler</summary>
     <div class="disclosure-body">
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Kind handler (bank 1)</th><th>Sampled PC</th><th>Drake</th><th>Sebucus</th><th>Karisto</th></tr></thead>
     <tbody>
       <tr><td>13 (<code>0x80044A3C</code>)</td><td><code>0x80044B00</code></td><td>9,465</td><td>2,040</td><td>49</td></tr>
@@ -327,7 +327,7 @@ LEGAIA_LUA=scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua \
         vertex_base_ptr (u32) + vertex_count (u32), then 0x14 bytes of state</code></pre>
   <h3 id="readers">Readers</h3>
   <p>Every reader accesses <code>DAT_8007C018[*]</code> read-only.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Function</th><th>Index</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>FUN_80021B04</code> (SCUS actor allocator)</td><td><code>actor[+0x64].i16</code></td><td>Fills <code>actor[+0x44] = [count, mesh_ptr[count]]</code> from TMD groups</td></tr>
@@ -356,7 +356,7 @@ LEGAIA_LUA=scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua \
     </tbody>
   </table></div>
   <p>Entry contents (per <code>scripts/asset-investigation/classify_dat_8007c018.py</code> (<code>scripts/asset-investigation/classify_dat_8007c018.py</code>)):</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Index range</th><th>Count</th><th>Content</th></tr></thead>
     <tbody>
       <tr><td><code>[0..4]</code></td><td>5</td><td>Character-mesh TMDs at <code>0x8014D554..0x801585C0</code>, <code>group_count</code> 10/10/10/3/2</td></tr>
@@ -371,7 +371,7 @@ LEGAIA_LUA=scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua \
   <h3 id="disc-side-source-of-04">Disc-side source of <code>[0..4]</code></h3>
   <p>The five character-mesh TMDs come from <strong>PROT entry 0874</strong>, section 0. Extraction index 874 is raw TOC index <code>0x36C</code> (876), which is what the CDNAME <code>player_data</code> define and the dev path <code>data\field\player.lzs</code> name (<a href="cdname.html#numbering-space">cdname</a>). Extraction entry 0876 is a different file (a VAB + TIM_LIST + SEQ stream with no TMDs). <a href="character-mesh.html">character-mesh</a> owns this container; the summary here is the provenance for the pool entries.</p>
   <p>PROT 0874 is a 3-descriptor LZS container:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Section</th><th>Type byte</th><th>Compressed size</th><th>File offset</th><th>Content</th></tr></thead>
     <tbody>
       <tr><td>0</td><td><code>0x01</code></td><td><code>0xB49C</code> (46 236 B)</td><td><code>0x20</code></td><td>5-TMD character pack</td></tr>

@@ -102,7 +102,7 @@
     <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">pack0</span><span class="bm-name">anim batches</span><span class="bm-size">count + u32[count] + bodies</span></div>
     <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">pack1</span><span class="bm-name">effect scripts</span><span class="bm-size">count + u32[count] + bodies</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0</code></td><td>u32</td><td><code>pack0_offset</code></td><td>absolute file offset; fixed up to a pointer on first init</td></tr>
@@ -129,7 +129,7 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+6</span><span class="bm-name">tpage</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+7</span><span class="bm-name">reserved</span><span class="bm-size">u8</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0</code></td><td>u8</td><td><code>u</code></td><td>source texel U within the texture page</td></tr>
@@ -227,7 +227,7 @@
   <h2 id="battle-effect-cluster-befect_data">The battle effect cluster (<code>befect_data</code>)</h2>
   <p><code>efect.dat</code> is one of four dev-named files in the retail <code>befect_data</code> CDNAME block. The block's defines are <code>872..875</code>, which are <strong>extraction entries 0870..0873</strong> under the <a href="cdname.html#numbering-space">&minus;2 numbering correction</a>.</p>
   <p>The battle scene loader <code>FUN_800520F0</code> pulls them as a sequential state machine (sub-state byte at <code>gp+0xa59</code>). Retail cannot open files by the developer path, so each load resolves through the <strong>raw TOC index</strong> (<code>FUN_8003e8a8</code>; raw = extraction + 2). The map below is read off <code>ghidra/scripts/funcs/800520f0.txt</code> and byte-checked per entry.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Loader case</th><th>Dev-path string (address)</th><th>Raw index</th><th>Extraction</th><th>Content</th></tr></thead>
     <tbody>
       <tr><td><code>0x8</code></td><td><code>h:\prot\battle\etim.dat</code> (<code>0x80015358</code>)</td><td><code>0x368</code></td><td><strong>0870</strong></td><td>effect texture pages (3-TIM pack)</td></tr>
@@ -242,7 +242,7 @@
     <p>The extraction filename labels for 0870 / 0871 read <code>sound_data</code>, a product of the +2 label shift. Extraction 0874 is the retail <code>player_data</code> file (<code>player.lzs</code>), not effect content: its three LZS sections are the field character mesh pack, auxiliary models and field-character textures (<a href="character-mesh.html">character-mesh</a>).</p></aside>
 
   <h3 id="entry-contents">Entry contents (byte-checked)</h3>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Entry</th><th>Dev name</th><th>Structure</th></tr></thead>
     <tbody>
       <tr><td>0870</td><td><code>etim.dat</code></td><td>16-byte pack header, then three 64&times;256 4bpp TIMs</td></tr>
@@ -334,7 +334,7 @@
 <section class="doc-section" id="how-a-move-reaches-this-2d-pool---the-bit-7-multiplex">
   <h2>Moves and the 2D pool</h2>
   <p>A battle move does not name an effect script directly. It carries lists of effect-id bytes, and each byte selects one of two id spaces by its top bit. Two producers walk such lists and call the spawn wrapper <code>FUN_801DFDF0</code>.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Byte</th><th>Path</th><th>What runs</th></tr></thead>
     <tbody>
       <tr><td>bit 7 clear, <code>0x01..=0x63</code></td><td>3D move-FX</td><td>prototype <code>0x801F6324[id]</code> staged through <code>FUN_80050ED4</code> &rarr; <code>FUN_80021B04</code> (the move-VM scene graph, not this pool)</td></tr>
@@ -372,7 +372,7 @@
     <summary>The full join: 28 effect keys and the move ids that cite them</summary>
     <div class="disclosure-body">
       <p>"Fired from" is the union over a key's citers: <em>contact</em> = cited from <code>+0x12</code> only, <em>launch</em> = from <code>+0x16</code> only, <em>both</em> = cited from <code>+0x12</code> by some move and from <code>+0x16</code> by some move.</p>
-      <div class="table-wrap"><table class="compact">
+      <div class="table-wrap"><table class="compact stack">
         <thead><tr><th>Key</th><th>Triggering move ids</th><th>Fired from</th></tr></thead>
         <tbody>
           <tr><td><code>efect2d 0x0B</code></td><td><code>0x37</code>, <code>0x3F</code>, <code>0x69</code></td><td>both</td></tr>
@@ -423,7 +423,7 @@
   <details class="disclosure">
     <summary>Provenance: the battle-overlay consumers and captures</summary>
     <div class="disclosure-body">
-  <table>
+  <table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Init / pack fixup</td><td><code>0x801DE914</code> (via loader case <code>0xE</code>)</td><td>2-pack wrapper, offset-to-pointer fixup, table-head record, pool size 5008</td><td><code>funcs/overlay_battle_801de914.txt</code></td></tr>

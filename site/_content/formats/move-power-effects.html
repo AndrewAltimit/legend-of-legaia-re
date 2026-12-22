@@ -12,7 +12,7 @@
     <li>The <code>+0x16</code> list is the <strong>landing's</strong>: spawned on the target (<code>0x801E0E00..0x801E0F60</code> on the hand-over and <code>0x801E1400..0x801E155C</code> on arrival).</li>
   </ul>
   <p>Bit 7 of each byte selects one of two id spaces, and the two walks do not test the low range alike:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Entry</th><th><code>+0x16</code> (landing)</th><th><code>+0x12</code> (flight)</th></tr></thead>
     <tbody>
       <tr><td><code>0x00</code></td><td>terminator</td><td>terminator</td></tr>
@@ -41,7 +41,7 @@
 
   <h3 id="effect-lists-the-aux-tables">Side tables</h3>
   <p>Both lists index the same tables, which follow the power table in PROT 0898. <code>legaia_game_tables::move_power::EffectAuxTables</code> parses all three.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>VA</th><th>File</th><th>Table</th><th>Contents</th></tr></thead>
     <tbody>
       <tr><td><code>0x801f6324</code></td><td><code>0x27B0C</code></td><td>effect-prototype pointers</td><td>61 &times; <code>u32</code> overlay VA, one per id, each pointing at a variable-length move-VM scene-graph record</td></tr>

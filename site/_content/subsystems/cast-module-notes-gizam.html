@@ -66,7 +66,7 @@
   <p>The director frames arms 0 and 1 on the caster and arms 7..12 on the creature. Arm 9 frames the creature's display pair <code>+0x3C</code> / <code>+0x40</code> (<code>0x801F7058</code>), the others its seat. No arm moves the creature: it stays where <code>FUN_801F19EC</code> leaves it, on the caster (<a href="cast-module-port-creature.html#the-creature-seat">the creature seat</a>).</p>
   <p>Arm 13's exit cuts to the struck target at yaw <code>-facing</code> of the creature (<code>0x801F7514..0x801F75CC</code>, <code>cast_module_camera::gizam_sweep_exit_shot</code>):</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Target</th><th>Focus</th><th>Pitch</th><th>TR y</th><th>TR z</th></tr></thead>
     <tbody>
       <tr><td>Group (<code>caster[+0x1DD] &gt;= 8</code>)</td><td>The negated centroid <code>FUN_801DCEAC</code> returns</td><td><code>0x80</code></td><td><code>0x500</code></td><td>Three times the group's extent</td></tr>

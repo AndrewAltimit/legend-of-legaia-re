@@ -230,7 +230,7 @@
   <details class="disclosure">
     <summary>Table: learned slot &rarr; action constant and art, per character</summary>
     <div class="disclosure-body">
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Slot</th><th>Constant</th><th>Vahn</th><th>Noa</th><th>Gala</th></tr></thead>
         <tbody>
           <tr><td><code>0x00</code></td><td><code>0x1B</code></td><td>Vahn's Craze</td><td>Noa's Ark</td><td>Biron Rage</td></tr>
@@ -261,7 +261,7 @@
   <details class="disclosure">
     <summary>Table: animation slot &rarr; art, per character</summary>
     <div class="disclosure-body">
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Anim</th><th>Vahn</th><th>Noa</th><th>Gala</th></tr></thead>
         <tbody>
           <tr><td><code>0x00</code></td><td>Spirit</td><td>Spirit</td><td>Spirit</td></tr>
@@ -292,7 +292,7 @@
 <section class="doc-section" id="miracle-arts">
   <h2>Miracle Arts</h2>
   <p>Each character has one Miracle Art. When the player enters its exact command sequence, the runtime <strong>clears the whole action queue</strong> and writes the art's replacement string.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Character</th><th>Art</th><th>RAM</th><th>Record-file offset</th><th>Command sequence</th></tr></thead>
     <tbody>
       <tr><td>Vahn</td><td>Vahn's Craze</td><td><code>0x64F4</code></td><td><code>0x0CDC</code></td><td>R D L U L U R D L</td></tr>
@@ -329,7 +329,7 @@
     <p>Laying the three arts end to end (<code>&uarr;&darr;&uarr; &darr;&uarr;&uarr;&uarr; &uarr;&darr;&uarr;</code>) tokenizes to four arts and does not trigger.</p>
   </aside>
   <p>Every retail Super derives to a unique shortest input of 7..=9 arrows. Fourteen of fifteen agree with the independent walkthrough table; Dragon Fangs' printed six-arrow input drops one and never performs Swan Driver, where the derived <code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&darr;</code> does.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Character</th><th>Super Art</th><th>Chain</th><th>Input</th><th>AP</th></tr></thead>
     <tbody>
       <tr><td>Vahn</td><td>Tri-Somersault</td><td>Somersault, Cyclone, Somersault</td><td><code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&uarr;</code></td><td>60</td></tr>
@@ -461,7 +461,7 @@
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <p>The fixed fields are read off the overlay damage kernel, queue builder and cue player's disassembly; the Super tables are validated against a captured resident queue, and every record's command bytes agree with the SCUS name table's glyph strings.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Part</th><th>Level</th><th>Basis</th></tr></thead>
     <tbody>
       <tr><td>Combo at record <code>+0</code>, <code>0xD0</code> stride</td><td>Confirmed</td><td>savestate-proven; decoded <code>record0</code> byte-matches live RAM</td></tr>
@@ -476,7 +476,7 @@
     <summary>Provenance: functions and tables</summary>
     <div class="disclosure-body">
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Damage kernel</td><td><code>FUN_801EC3E4</code> (overlay 0898)</td><td>Reads the strike's power byte at <code>art_record[+0x24 + cursor]</code>, cursor at <code>actor+0x1F4</code>; bounds <code>+0x7A</code> to <code>&lt; 6</code>.</td><td>-</td></tr>

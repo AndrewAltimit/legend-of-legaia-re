@@ -42,7 +42,7 @@
     <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a>, <a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/move-vm.html">Move VM</a>, <a href="../tooling/randomizer.html">Randomizer</a> (move-power slider)</dd>
   </dl>
   <p>The power table shares one band of the overlay with the map that indexes it and the tables its records index:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Thing</th><th>Runtime VA</th><th>File offset</th><th>Shape</th></tr></thead>
     <tbody>
       <tr><td>id &rarr; index map</td><td><code>0x801F4E63</code></td><td><code>0x2664B</code> (table &minus; <code>0xF9</code>)</td><td><code>0x80</code> bytes, move ids <code>0x00..=0x7F</code></td></tr>
@@ -145,7 +145,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
 <pre><code>record = &amp;table[ map[ actor[0x1df] ] ]</code></pre>
   <p>A map byte of <code>0x00</code> or <code>0xFF</code> means "no power record". The map resolves move ids <code>0x04..=0x74</code> to indices <code>0x01..=0x2b</code>; record 0 is an all-zero unused slot.</p>
   <p>The move id is the same id space as the SCUS spell-name table (<code>DAT_800754C8</code>, <a href="spell-table.html">spell table</a>), which labels the records:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Records</th><th>Move ids</th><th>What they are</th></tr></thead>
     <tbody>
       <tr><td><code>0x01..=0x0f</code></td><td><code>0x04..=0x1f</code></td><td>the spell table's unnamed <strong>internal enemy-attack tiers</strong> (escalating-power triplets)</td></tr>
@@ -245,7 +245,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
 <section class="doc-section" id="power-shifts">
   <h2>Power in the damage routine</h2>
   <p><code>FUN_801dd0ac</code> loads <code>+0x00</code> at three sites and derives the terms below. Two bound a random roll, and the others are summed into the damage accumulator.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Load</th><th>Derived</th><th>Shift site</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 2</code></td><td><code>0x801dd1cc</code> (<code>sll 0x10; sra 0x12</code>)</td><td>roll modulus, <code>div</code> at <code>0x801dd1d4</code></td></tr>
@@ -278,7 +278,7 @@ sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]</cod
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <p>The table is Confirmed two ways: every field read is pinned in the instruction stream of its three readers, and the raw PROT bytes byte-match the in-RAM table across unrelated battle states.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Damage kernel</td><td><code>FUN_801dd0ac</code></td><td>Reads <code>+0x00</code> only (three <code>lhu</code>, sign-extended); stride built as <code>13a &lt;&lt; 1</code>; table base materialised at <code>0x801dd1a0</code> and <code>0x801dd36c</code>; the summon arm skips the table.</td><td><code>overlay_battle_action_801dd0ac.txt</code></td></tr>

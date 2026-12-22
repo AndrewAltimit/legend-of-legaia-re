@@ -7,7 +7,7 @@
 <section class="doc-section" id="effect-texels">
   <h2 id="effect-texels-in-vram---pixel-verified">Pixel sources</h2>
   <p>The atlas carries only VRAM coordinates, so something else has to put texels there. Two texture pools serve battle effects, and both are verified pixel for pixel against captures.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Pool</th><th>Source</th><th>Residency</th><th>VRAM</th></tr></thead>
     <tbody>
       <tr><td><code>etim.dat</code></td><td>extraction 0870</td><td><strong>battle-only</strong>, uploaded on battle entry</td><td>pages <code>(320,0)</code> / <code>(384,0)</code> / <code>(448,0)</code>, CLUT rows 474..476</td></tr>
@@ -111,7 +111,7 @@
     <div class="bm-cell" style="--w:8"><span class="bm-off">+12</span><span class="bm-name">word_offsets[1..29]</span><span class="bm-size">28 &times; u32</span></div>
     <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">pack +0x78</span><span class="bm-name">29 TMDs</span><span class="bm-size">to end of payload</span></div>
   </div>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Size</th><th>What the bundle reading called it</th><th>What it is</th></tr></thead>
     <tbody>
       <tr><td><code>+0</code></td><td>u32</td><td>magic <code>0x02018B0C</code></td><td>chunk header: type <code>0x02</code>, length <code>0x018B0C</code></td></tr>

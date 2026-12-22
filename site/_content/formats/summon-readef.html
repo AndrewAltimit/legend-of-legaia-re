@@ -154,7 +154,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
     </div>
   </details>
   <p>The ids fall in three bands, each with its own group shape, and the bands tile both files exactly:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Action ids</th><th>File</th><th>Group shape</th><th>Slots</th></tr></thead>
     <tbody>
       <tr><td><code>0x01..=0x1A</code></td><td><code>readef.DAT</code></td><td>3 slots <code>[texture, aux, aux]</code>; the all-texture band <code>base 0x0C..=0x36</code> ships two texture pages</td><td>26 &times; 3 = 78</td></tr>
@@ -202,7 +202,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
     <div class="bm-cell bm-dim bm-var" style="--w:12"><span class="bm-off">+0x204 / +0x404</span><span class="bm-name">4bpp texture page, 256 rows</span><span class="bm-size">0x8000 / 0x10000 by mode</span></div>
   </div>
   <p><code>mode</code> sets both the CLUT row count and the page width:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th><code>mode</code></th><th>CLUT rows</th><th>Page at</th><th>Page width (halfwords)</th><th>Page bytes</th></tr></thead>
     <tbody>
       <tr><td>0</td><td>one</td><td><code>+0x204</code></td><td>64</td><td><code>0x8000</code></td></tr>
@@ -229,7 +229,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
     <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">+0x4C</span><span class="bm-name">per-part offsets</span><span class="bm-size">u32 &times; parts</span></div>
     <div class="bm-cell bm-var" style="--w:6"><span class="bm-off">next</span><span class="bm-name">link targets</span><span class="bm-size">u32 &times; links</span></div>
   </div>
-  <table>
+  <table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>u32</td><td>name offset</td><td>NUL-terminated attack-name string.</td></tr>
@@ -283,7 +283,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
     <div class="bm-cell" style="--w:8"><span class="bm-off">+0x01E0</span><span class="bm-name">texture page</span><span class="bm-size">0x8000</span></div>
     <div class="bm-cell" style="--w:8"><span class="bm-off">+0x81E0</span><span class="bm-name">part pool</span><span class="bm-size">0x8620</span></div>
   </div>
-  <table>
+  <table class="stack">
     <thead><tr><th>Offset</th><th>Content</th><th>Destination</th></tr></thead>
     <tbody>
       <tr><td><code>+0x0000</code></td><td>240 BGR555 entries, STP bit forced on non-zero entries</td><td>VRAM <code>(0, 486)</code> as a 240&times;1 rect</td></tr>
@@ -310,7 +310,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
     <li>Slot 0 of entry 894 (mode 2) matches the same state's VRAM byte-for-byte: 512-byte CLUT row at <code>(0, 488)</code> and 65 536-byte texture page at <code>(512, 0)</code> (128 halfwords &times; 256 rows).</li>
   </ul>
   <details class="disclosure"><summary>Routines behind this page</summary>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Battle-action SM, case <code>0x32</code></td><td><code>FUN_801E295C</code></td><td>Action id &rarr; base slot byte; bit 7 file select</td><td><code>funcs/overlay_battle_801e295c.txt</code></td></tr>

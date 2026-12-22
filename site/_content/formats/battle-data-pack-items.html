@@ -11,7 +11,7 @@
   <p>An item can be separated by the primitive's CLUT word (<code>cba</code>): a weapon is drawn from its own palette column, and across all 81 section-2 / section-3 records <strong>no primitive mixes the two</strong>. The item is an exact primitive subset of the bone object, selected by material.</p>
   <p>Geometry alone is not enough. Connectivity splits Gala's and most of Noa's weapons off cleanly but not Vahn's, which weld to the fist at the grip aperture. The joint shows which palette group is which: a TMD object is authored about its own bone origin, so the flesh half always reaches the origin and the held item never does.</p>
   <p>Classes over the 81 held-item records (<code>equip_item</code>):</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Class</th><th>Records</th><th>Shape</th></tr></thead>
     <tbody>
       <tr><td><code>own-object</code></td><td>6</td><td>The item is already its own <code>0xFE</code> object - retail shipped the split.</td></tr>
@@ -31,7 +31,7 @@
   <h3 id="item-cut-the-item-alone-an-opinionated-cut-with-a-committed-rule-table">Item-only extraction</h3>
   <p>The disc does not define where an item ends and the hand begins: the section replaces the whole hand object, and nothing says which primitives are the axe and which are Vahn's wrist strap (which the palette cut, being about material, claims as item). The item-alone export therefore uses a fixed rule plus a per-record override table, and every result says whether an override applied (<code>equip_isolate</code>, table <code>crates/actor-formats/data/equip-isolation.toml</code>).</p>
   <p>The rule: the item is everything the section adds, except the character's own flesh and unchanged pieces of the character. "Unchanged" is tested in one of two ways, chosen per section:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Sections</th><th>Reading</th><th>Body =</th></tr></thead>
     <tbody>
       <tr><td>headgear (1), held items (2 / 3)</td><td><strong>colour diff</strong></td><td>a primitive whose sampled texels mostly (<code>&gt;= 0.5</code>) reappear, within one 5-bit step per channel, in what the <em>bare</em> counterpart object samples. The bare hand and head are exactly "no item".</td></tr>

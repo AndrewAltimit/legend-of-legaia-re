@@ -35,7 +35,7 @@
 
   <h3 id="one-region-per-mode">Slots 2 and 6</h3>
   <p>Every mode's initialiser refills the shared region with its own bank, and one latch (<code>0x8007BAFC</code>, also addressed as <code>gp+0x7E4</code>) decides whether the field bank needs reloading. The table is read off every <code>FUN_8001FC00</code> / <code>FUN_8001E54C</code> pair, every <code>FUN_8001FF58</code> (VAB close) call, and the latch's three writers.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Step</th><th>Site</th><th>Effect on slots 2 / 6</th></tr></thead>
     <tbody>
       <tr><td>field init</td><td><code>FUN_801D6704</code> <code>0x801D684C..0x801D68B8</code>, <code>0x801D6FF4..0x801D7048</code> (PROT 0897)</td><td>closes <code>2</code>, <code>7</code>, <code>8</code>, <code>11</code>; loads PROT 0876 into <code>6</code> and sets the latch, only while the latch is clear</td></tr>
@@ -48,7 +48,7 @@
     </tbody>
   </table></div>
   <p>Read as states, the region is in one of four:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>State</th><th>Region holds</th><th>Leaves by</th></tr></thead>
     <tbody>
       <tr><td>Field</td><td>slot 6 open (PROT 0876), latch set</td><td>a scene change (no reload, stays); mode <code>0x14</code> init to Battle; a warp to Minigame; op <code>0x36</code> sub 3 to Closed</td></tr>
@@ -114,7 +114,7 @@
 
   <h3 id="ring" data-doc-sub="cue-ring">Cue ring</h3>
   <p>The cue ring is two arrays: <code>DAT_8007B6D8[4]</code> holds <code>i16</code> cue ids, and its sibling <code>DAT_8007C338[4]</code> holds a <code>u32</code> countdown in vsyncs per slot. One function ages it and another drains it; the per-frame mode handlers run <code>FUN_8001698C</code> &rarr; <code>FUN_80016444</code> &rarr; <code>FUN_80016B6C</code> in that order.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Step</th><th>Function</th><th>Behaviour</th></tr></thead>
     <tbody>
       <tr><td>Age</td><td><code>FUN_8001698C</code> (<code>0x80016AF4..0x80016B54</code>)</td><td>Timer zero: clear the id to <code>-1</code>. Otherwise subtract the adaptive frame step <code>DAT_1F800393</code>, floored at zero</td></tr>
@@ -143,7 +143,7 @@
 
   <h3 id="field-producers">Field cues</h3>
   <p>Two field scripts reach <code>FUN_80035B50</code>, passing the cue id straight from their bytecode - static ids and per-scene ids <code>&ge; 0x200</code> alike. A third producer, the move VM running a scene's ambient effect parts, stores into slot 3 directly.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Producer</th><th>Call site</th><th>Argument</th></tr></thead>
     <tbody>
       <tr><td>field VM op <code>0x36</code>, <code>word0 = 0x8000</code> (sub <code>0</code>)</td><td><code>jal 0x80035B50</code> at <code>0x801E0348</code> (PROT 0897)</td><td><code>a0 = (s16)word1</code>, the cue id</td></tr>
@@ -163,7 +163,7 @@
 
   <h3 id="voices">Voice allocation</h3>
   <p>Which hardware voices a cue takes depends on bit <code>0x20</code> of its <code>n</code> byte. <code>FUN_80016B6C</code>'s two key-on loops use separate voice ranges.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Mode</th><th>Voices</th><th>State</th></tr></thead>
     <tbody>
       <tr><td>One-shot (<code>n &amp; 0x20 == 0</code>)</td><td><code>23 - cursor</code>, descending</td><td>Rolling cursor <code>gp+0x4BC</code>, wrapped when it <em>exceeds</em> the limit (so the limit value is used). Limit <code>3</code>, or <code>1</code> in game modes <code>3</code> and <code>0x17</code>. Each voice is stopped before reprogramming</td></tr>

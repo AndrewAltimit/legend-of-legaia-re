@@ -15,7 +15,7 @@
   </ul>
   <h3 id="text-budgets">Pixel room per surface</h3>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Surface</th><th>Pad</th><th>Room</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>Field dialog box row</td><td>1</td><td>244 px</td><td>Three rows per page; the page-advance hand covers the last two rows from 228 px in</td></tr>
@@ -40,7 +40,7 @@
     <li><code>0xCE</code> escapes advance the table's <code>+2</code> byte for a sprite escape. A numeric escape (<code>string_id == 0</code>) draws through <code>FUN_80034B78</code> and advances <code>8</code> px per digit - not the table's <code>32</code>, which only the measurer <code>FUN_80035F04</code> uses.</li>
     <li><code>0xCF</code> (and its author alias <code>0xFF</code>) changes ink and adds nothing.</li>
   </ul>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Token</th><th>Splices in</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td><code>0xC1</code></td><td>a party member's display name</td><td>record <code>+0x2A7</code>; argument <code>0x63</code> = the character <code>DAT_80084597</code> names</td></tr>

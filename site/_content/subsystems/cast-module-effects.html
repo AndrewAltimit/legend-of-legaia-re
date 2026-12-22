@@ -11,7 +11,7 @@
   <p>The selector controls particles: the anim decode <code>FUN_8004998C</code> emits an effect-<code>0x0B</code> fire puff off a selector-<code>1</code> body once its node's red lane reaches <code>0xB0</code>, and an effect-<code>0x10</code> spark off a selector-<code>2</code> one (<a href="battle-action-helpers.html#a-burning-body-sheds-puffs-only-when-it-is-drawn">the emitter</a>), for as long as the tint state machine keeps the byte.</p>
   <p>Blade Breath's burning victim, for example, comes from that emitter and not from a spawn record of the module: PROT 0962's arm 3 writes <code>1</code> (<code>0x801F7F68</code>) and the fire comes off Gala's body on the anim tick's accumulator.</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Module</th><th>Arm, edge</th><th>Seat</th><th><code>+0x04</code></th><th><code>+0x21F</code></th></tr></thead>
     <tbody>
       <tr><td>0904 Theeder</td><td>4, pass (<code>0x801F6EDC</code>); 5's pass clears it (<code>0x801F70AC</code>)</td><td>creature</td><td>-</td><td><code>2</code></td></tr>
@@ -59,7 +59,7 @@
   <h3 id="pool-effects-spawned-by-a-tick">Pool effects spawned by a tick</h3>
   <p>Some arms call the <code>efect.dat</code> pool spawner <code>FUN_801DFDF0(id, point, angle)</code> after their part spawns, and the effect's children draw on the stream from that pass on. The port carries them as <code>ArmDirection::effects</code>, staged behind the arm's seats on the same anchor:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Module</th><th>Arm</th><th>Effect</th><th>Point</th><th>Angle</th></tr></thead>
     <tbody>
       <tr><td>0905 Vera</td><td>9, pass (<code>0x801F7B9C..0x801F7BA8</code>)</td><td><code>0x14</code></td><td>the restored target's <code>+0x34</code></td><td>its heading</td></tr>

@@ -38,7 +38,7 @@
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+clut_a_off</span><span class="bm-name">texture block A</span><span class="bm-size">to clut_b_off</span></div>
     <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+clut_b_off</span><span class="bm-name">texture block B</span><span class="bm-size">to budget</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00..+0x2C</code></td><td>action-offset table</td><td>12 populated <code>u32</code> slots, each the offset of an action entry</td><td>Confirmed</td></tr>
@@ -56,7 +56,7 @@
   </aside>
   <h3 id="actions-action-entries">Action entries</h3>
   <p>The table's entries are the character's <strong>battle action-animation records</strong>, the same per-action entry family as the monster archive's (<a href="monster-animation.html">monster animation</a>). The entry header is <code>0xAC</code> bytes:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Entry offset</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>action tag / power run</td><td>Tag equals the slot index in <code>record[0]</code>; on swing and art entries <code>+0x00..+0x03</code> is the per-strike power run</td></tr>
@@ -80,7 +80,7 @@
   <h2>The animation table</h2>
   <h3 id="actions-runtime-action-table">Runtime action table</h3>
   <p>The runtime table (rebased copies at <code>0x801C9360 + slot*4</code>, built by <code>FUN_80052FA0</code>) is wider than the 12 disc words:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Slots</th><th>Source</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td><code>0x00..0x0B</code></td><td><code>record[0]</code> entries</td><td>Reactions, idle, block</td></tr>
@@ -130,7 +130,7 @@
   <p>A Tactical Art is split over two files. The player file has the art&rsquo;s record: its name, its button sequence and the frames on which it hits. The movement is in <code>readef.DAT</code>, compressed.</p>
   <h3 id="art-bank-art-animation-bank-record-0-0x58">Art-animation bank (record[0] +0x58)</h3>
   <p>The self-relative word at <code>record[0]</code> <code>+0x58</code> locates the bank: <code>[u32 count]</code> then <code>count</code> <code>0xD0</code>-stride records starting at <code>bank + 4</code>. Each record is a <code>0x24</code>-byte arts-matcher head plus a standard <code>0xAC</code>-byte action entry (<code>0x24 + 0xAC = 0xD0</code> exactly):</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Record offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>u8 x 0x0A</td><td><code>combo</code></td><td>Arts-matcher direction commands (1..4), zero-terminated; empty on the base records</td></tr>
@@ -294,7 +294,7 @@
     <summary>Sweep coverage: every word-width access at displacement <code>0x5c</code>, site by site</summary>
     <div class="disclosure-body">
       <p>Coverage: the negative is re-derived word-wise from bytes, not from the Ghidra dump corpus, over <code>SCUS_942.54</code> plus all 83 mapped overlay images - 518,656 instruction words. There are <strong>eight</strong> word-width (<code>lw</code>/<code>sw</code>) accesses at displacement <code>0x5c</code> with a base register other than <code>sp</code>, and none reads a <code>record[0]</code> pointer:</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Site</th><th>Access</th><th>What the base is</th></tr></thead>
         <tbody>
           <tr><td><code>0x800532D4</code> / <code>0x800532E4</code> (SCUS)</td><td><code>lw</code> / <code>sw</code></td><td>the relocation above - the read-modify-write itself.</td></tr>

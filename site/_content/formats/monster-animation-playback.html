@@ -82,7 +82,7 @@
   </details>
   <h4 id="which-byte-a-cast-actually-plays">Cast clip byte</h4>
   <p>The action seed sends the cast to one of three bands, which take the caster's clip from different places:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Route</th><th>Taken when</th><th>Caster clip</th></tr></thead>
     <tbody>
       <tr><td>action phase <code>0x28 &rarr; 0x29</code></td><td>the spell record's class byte is <code>&gt;= 0x14</code> (or the id <code>&gt;= 0x65</code>) and not <code>0x63</code></td><td><code>+0x1E0</code>, staged by the <code>0x29</code> arm</td></tr>
@@ -146,7 +146,7 @@
         <li>the ~936-byte tail the modules share - including a <code>sb zero,0x1DA(s0)</code> at <code>0x801F96F4</code> is a common epilogue and stages nothing for the move.</li>
       </ul>
       <p>Two staging idioms appear. A <strong>literal</strong> seeds or jumps the chain; a <strong>stepper</strong> advances it in place (<code>lbu +0x1DA; addiu +1; sb</code>):</p>
-      <table>
+      <table class="stack">
         <thead><tr><th>Module</th><th>Idiom</th><th>Sites</th></tr></thead>
         <tbody>
           <tr><td>Gi</td><td>literal seed</td><td><code>li v0,0xA</code> at <code>0x801F6F88</code></td></tr>
@@ -343,7 +343,7 @@
   <p>Every action entry sits on a word boundary of a word-aligned block, so the low byte of <code>entry + 0x13</code> is one of the 64 values <code>0x13 + 4k</code>, and the tick reads <code>entry[0x23 + 4k]</code> as RAM holds it: the high byte of a head word or, from <code>k = 0x1B</code>, a byte of the animation stream.</p>
   <p>RAM differs from the decoded block at the words the loader relocates, and one of them is in reach. The loader rewrites every entry's <code>+0x88</code> to the absolute address of its own <code>+0x8C</code> stream (<code>addiu v0,v1,0x8c; sw v0,0x88(v1)</code> at <code>0x8005473C..0x80054740</code>), so <code>k = 0x1A</code> reads that address's high byte, <code>0x80</code>.</p>
   <p>The value of <code>k</code> depends on the fight, and it can be worked out from the disc. The battle heap starts empty for every fight and allocates in a fixed order (<a href="../subsystems/battle-internals.html#heap-budget">battle</a>), so a monster block's address follows from three inputs:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Input</th><th>Rule</th><th>Instructions</th></tr></thead>
     <tbody>
       <tr><td>Load order</td><td>Blocks load in ascending monster id order, not seat order</td><td>outer loop <code>s5</code> <code>0x800543EC..0x800549F0</code>; seat match <code>0x80054414..0x8005442C</code>; pointer copy <code>0x80054454..0x800544F0</code></td></tr>

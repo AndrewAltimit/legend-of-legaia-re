@@ -104,7 +104,7 @@ rotation  (47, 4087, 12)     4096 is a full turn: +4.1, -0.8 and +1.1 degrees</c
     <div class="bm-cell bm-pad" style="--w:4"><span class="bm-off">+0x88</span><span class="bm-name">stream ptr</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x8C</span><span class="bm-name">packed stream</span><span class="bm-size">2 + parts &times; frames &times; 9</span></div>
   </div>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>u8</td><td>action tag</td><td>Semantic tag (idle / walk / flinch / knockdown / attack &hellip;), <em>not</em> an index - <a href="#action-tags">table below</a></td></tr>
@@ -271,7 +271,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   <p>When all four slots are used, the helper returns an address instead of a frame; see <a href="monster-animation-playback.html#four-slot-beats">lists with four beats</a>.</p>
   <h3 id="effect-script">Effect script (<code>+0x14..+0x53</code>)</h3>
   <p>Every per-action entry's head carries the action's <strong>battle effect script</strong>: up to eight 8-byte records the battle anim-node tick walks once per frame to place the action's visual effects. Retail walk clips carry per-footfall dust records, hit reactions carry impact flashes, and monster casts carry per-frame emitter trains.</p>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>u8</td><td><code>frame_gate</code></td><td>Skip while anim <code>frame + 1 &lt; gate</code>; 0 ends the walk</td></tr>
@@ -332,7 +332,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x08</span><span class="bm-name">record count</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent bm-var" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">records</span><span class="bm-size">each 3 &times; u32 + count &times; 8 B</span></div>
   </div>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>u8</td><td>-</td><td>unread</td></tr>
@@ -384,7 +384,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   <details class="disclosure" id="provenance-detail">
     <summary>The routines, what each proves, and its dump</summary>
     <div class="disclosure-body">
-  <table>
+  <table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Packed-stream decoder</td><td><code>FUN_8004998C</code></td><td>9-byte / six-field unpack; frame interpolation, linear + angle-wrap, with the Euler-flip retry</td><td><code>ghidra/scripts/funcs/8004998c.txt</code></td></tr>

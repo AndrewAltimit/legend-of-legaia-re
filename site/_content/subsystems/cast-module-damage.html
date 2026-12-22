@@ -106,7 +106,7 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   </ul>
   <p>Measured rolls (<code>capture</code>, one driven cast each; see <a href="cast-module-port-timing.html#measured-arm-timing">measured arm timing</a>):</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>PROT</th><th>Call site</th><th><code>a0</code></th><th>Wrapper return</th><th>HP lost</th></tr></thead>
     <tbody>
       <tr><td>0903</td><td><code>0x801F74AC</code></td><td><code>0x12</code></td><td>247 / 417</td><td>76 (bar emptied) / 417</td></tr>
@@ -127,7 +127,7 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
   <span id="the-two-aoe-sweeps"></span><span id="only-chaos-breath-draws-between-seats"></span><span id="each-of-the-three-raises-its-numerals"></span>
   <p>Some modules hit a whole row at once. Two stagers do it, driven by the move script through opcode <code>0x20</code> rather than by the phase machine:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th></th><th>PROT 0927 (Juggernaut) <code>0x801F85A8</code></th><th>PROT 0966 (Evil Seru Magic) <code>0x801F8D64</code></th></tr></thead>
     <tbody>
       <tr><td>seats swept</td><td><code>actor_table[3 ..]</code>, the enemy row</td><td><code>actor_table[0 ..]</code>, the party row</td></tr>

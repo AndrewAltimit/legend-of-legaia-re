@@ -145,7 +145,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
 <section class="doc-section" id="inline-control-bytes" data-doc="inline-control-bytes,escape-table-0x80074050">
   <h2>Control bytes and escapes</h2>
   <p>Six kinds of byte reach the renderer's per-byte loop.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Byte</th><th>Operand</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>0x00</code></td><td>-</td><td>String terminator</td></tr>
@@ -166,7 +166,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x02</span><span class="bm-name">advance_px</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x03</span><span class="bm-name">y_offset / counter</span><span class="bm-size">i8</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00</code></td><td>2</td><td><code>i16</code></td><td><code>string_id</code>: 0 prints a number; non-zero is a sprite id for <code>FUN_8002C488</code></td></tr>
@@ -296,7 +296,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     </svg>
     <figcaption>Every byte but the four control bytes reaches the common advance tail; a space (<code>0x20</code>) takes the advance without emitting a sprite. The optional unit cap - the typewriter&rsquo;s reveal counter - counts glyphs, line breaks and whole escapes; an ink change does not count.</figcaption>
   </figure>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Step</th><th>Function</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Source preprocessor</td><td><code>FUN_80036514</code></td><td>Expands authoring-time <code>^X</code> (<code>0x5E</code>) escapes into the runtime <code>0xCE (X-0x2D)</code> escape stream</td></tr>
@@ -353,7 +353,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </table>
   </div>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Single-line renderer</td><td><code>FUN_80036888</code></td><td>Width table at <code>DAT_80073F1C + c</code>; U/V formula; escape-table layout at <code>0x80074050</code>; sprite call and counter read; CLUT base <code>0x7F86</code>; <code>0xCF</code> palette case; advance tail at <code>0x80036B9C</code></td><td><code>funcs/80036888.txt</code></td></tr>

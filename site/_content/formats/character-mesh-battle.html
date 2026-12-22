@@ -195,7 +195,7 @@
       <p><code>FUN_8001A55C</code>'s first argument is an <strong>output-byte budget</strong> (decremented per literal and per match-copied byte). A decoder that ignores it runs into the next record; <code>psx_lzs::decompress(stream, budget)</code> honours it. At load time <code>FUN_80052770</code> stages the five sections in RAM at a <code>0x2000</code> stride.</p>
   <h4 id="palette-parsers">Parser palette choice</h4>
   <p>Each section ships one CLUT per equipment id plus an <code>id == 0</code> default, so the result depends on what is equipped. Port crate: <code>legaia_actor_formats::battle_char_palette</code>.</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Entry point</th><th>Follows equipment?</th><th>Use</th></tr></thead>
         <tbody>
           <tr><td><code>battle_char_assembly::character_texture_uploads</code></td><td>yes</td><td><code>record[0]</code>'s two blocks + the five <em>selected</em> sections; reproduces rows 481..483 cell-for-cell, including late-game Ra-Seru armour</td></tr>
@@ -220,7 +220,7 @@
   <p>Which routine reads the file, where it is on the disc, and which routines put the finished mesh into the table the renderer reads.</p>
   <h3 id="player-file-source">Load addresses of the player files</h3>
       <p><code>FUN_80052770</code> opens each file through the dual-mode wrapper <code>FUN_800558FC(path, …, char+0x360)</code>. The ISO9660 branch <code>FUN_800608F0</code> is a stub that only raises a break exception on this build, so the load always goes through <code>FUN_8003E8A8(char+0x360)</code>, which reads <code>toc[idx+2]</code> from the in-RAM PROT TOC (<code>0x801C70F0</code>) as a sector offset into <code>PROT.DAT</code>. There is no <code>DATA\</code> tree on the disc.</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Player</th><th>Raw TOC <code>char+0x360</code></th><th>Extraction</th><th><code>PROT.DAT</code> offset</th><th>Size</th></tr></thead>
         <tbody>
           <tr><td>Vahn</td><td><code>0x361</code></td><td>0863</td><td><code>0x36E8000</code></td><td>338 sectors</td></tr>
@@ -233,7 +233,7 @@
 
   <h3 id="who-installs">Mesh installation</h3>
       <p>The generic registrar <code>tmd_register</code> (<code>FUN_80026B4C</code>, store at <code>0x80026BA8</code>) is called from two static SCUS functions, both reached indirectly through battle state dispatch, so a static xref on <code>0x8007C018</code> finds no writer. A write-watchpoint on <code>DAT_8007C018[0..2]</code> across a live field&rarr;battle transition (<code>autorun_battle_party_mesh_install.lua</code>) catches all installs at <code>game_mode 0x15</code>:</p>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack">
         <thead><tr><th>Function</th><th>Loop</th><th>Registers</th><th>Caller <code>ra</code></th></tr></thead>
         <tbody>
           <tr><td><code>FUN_800513F0</code> (battle scene-loader state)</td><td><code>while (i &lt; 3)</code>, gated by <code>DAT_8007BD10[i] != 0</code></td><td><code>*(actor + 0x50) + 0x18</code>, <code>actor = *(0x801C9360 + i*4)</code></td><td><code>0x8005148C</code></td></tr>

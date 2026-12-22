@@ -65,7 +65,7 @@
   <span id="reading-an-entry"></span><span id="a-strike-turns-the-seat-it-hits"></span>
   <p>Most hit loops turn the struck seat toward a point with a facing store, <code>+0x46 = FUN_80019B28(..)</code>. The reaction's knockback runs along the facing, so it carries the body straight away from that point. A strike without the store would throw the body along the facing that battle setup gave it.</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Module</th><th>Arm</th><th>Store</th><th>The seat faces</th><th>Port</th></tr></thead>
     <tbody>
       <tr><td>0904 Theeder</td><td>12</td><td><code>0x801F7E58..0x801F7E7C</code></td><td>the creature</td><td><code>World::face_theeder_victims</code></td></tr>
@@ -248,7 +248,7 @@
   <p>Retail drains a pass's <code>scalar * step</code> (or <code>step</code>, or <code>step &lt;&lt; 1</code>) in one <code>subu</code>, and every compare after it reads the stored word. The port drains a tick at a time, so a compare made once a pass, or one whose effect belongs to the whole pass, has to read <code>ModuleCountdown::pass_end</code>: the word the pass opened on less the whole pass.</p>
   <p>These arms compare against something other than zero:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Arm</th><th>Retail</th><th>A tick-at-a-time read takes</th><th>Film on <code>--retail-steps</code>, pass end / tick read</th></tr></thead>
     <tbody>
       <tr><td>Blazing Slash (0958) arm 22, the paced flame and hit</td><td><code>0x801F8878..0x801F888C</code></td><td>the opening tick's word</td><td><code>.988</code> / <code>.958</code></td></tr>

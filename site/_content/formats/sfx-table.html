@@ -48,7 +48,7 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+4</span><span class="bm-name">id category</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+5</span><span class="bm-name">zero</span><span class="bm-size">3 B</span></div>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Name</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0</code></td><td>u8</td><td><code>p</code></td><td>Program / VAG index: selects the bank's program-attribute entry (the instrument)</td></tr>
@@ -88,7 +88,7 @@
 
   <h3 id="ids-above-0x200">Ids <code>0x200</code> and above</h3>
   <p>Both readers resolve the gate's other arm out of the sound subsystem's <strong>current-bundle</strong> slot <code>_DAT_8007B8D0</code>. The row layout is the one above.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Cue id</th><th>Descriptor address</th><th>Source</th></tr></thead>
     <tbody>
       <tr><td><code>&lt; 0x200</code></td><td><code>DAT_8006F198 + id*8</code></td><td>the static table (<code>table + id*8</code>)</td></tr>
@@ -100,7 +100,7 @@
     <li><code>FUN_80016B6C</code> (<code>0x80016C24..0x80016CB0</code>) does the same, then prints the <code>setbl</code> line off <code>+0..+4</code>.</li>
   </ul>
   <p>The slot points at the most recently loaded bundle:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Context</th><th>Occupant</th><th>Set by</th></tr></thead>
     <tbody>
       <tr><td>Field</td><td>the <strong>scene's own record 0</strong> of its prescript bundle, sized per scene (jou reserves 96 rows and fills 40; rugi carries 21)</td><td><code>FUN_8001F7C0</code> at <code>0x8001F864</code>, on every field load</td></tr>
@@ -121,7 +121,7 @@
     <p class="callout-title">SFX bank and music bank</p>
     <p>"The SFX bank is the scene's music VAB" is true only of slot 1, and no descriptor keys slot 1.</p>
   </aside>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Category / slot</th><th>Descriptors</th><th>Bank</th><th>Typical cues</th><th>Loaded by</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>16</td><td>System bank, <strong>PROT 0868</strong> (resident)</td><td>Shared UI: <code>0x1A</code>, confirm <code>0x20</code>, cursor <code>0x21</code>, buzz <code>0x23</code>, cancel <code>0x37</code></td><td>boot</td></tr>
@@ -175,7 +175,7 @@
   <h3 id="slot-loaders">PROT entries and slots</h3>
   <p>A bank reaches a slot through one call pair. <code>FUN_8001FC00(raw_toc_index, category, buf, append, len)</code> streams the entry into a staging buffer; <strong><code>FUN_8001E54C(category, buf, len)</code></strong> installs it.</p>
   <p>The installer indexes the same mixer record (<code>0x80091508 + category*12</code>), takes the header buffer from <code>+0</code> and the VAB slot from <code>+8</code>, and walks the chunk list. Chunk type <code>1</code> / <code>3</code> goes to <code>FUN_8002630C</code> &rarr; <code>FUN_80068D34</code> (<code>SsVabOpenHead</code>, sticky, SPU address from the per-slot table at <code>0x800917B0</code>) &rarr; <code>FUN_80069170</code> (<code>SsVabTransBody</code>).</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Slot</th><th>Filler</th><th>Call site</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>PROT 0868</td><td>resident system bank</td></tr>
@@ -332,7 +332,7 @@
   </table></div>
   <p>The per-mode occupant of the shared region is engine state, not a table (<code>World::sync_sfx_residency</code>).</p>
   <h3 id="tests">Tests</h3>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Test</th><th>Crate</th><th>What it pins</th></tr></thead>
     <tbody>
       <tr><td><code>sfx_table_real</code></td><td>game-tables</td><td>layout and anchors against the real executable</td></tr>
@@ -350,7 +350,7 @@
   <h2>Evidence</h2>
   <p>The table is decoded from the disc and cross-checked byte for byte against live RAM: the window at <code>0x8006F198</code> in a catalogued mednafen state parses to the identical 100 descriptors as <code>SCUS_942.54</code>. Anchor ids: <code>0x1A</code> = program 3 / tone 0 / note 67, and <code>0x4C</code> = program 3 / tone 8 (voice count 2). The bank routing is pinned by the initialiser's own writes and by byte matches against the extracted VABs.</p>
   <details class="disclosure"><summary>Provenance by function</summary><div class="disclosure-body">
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Per-actor trigger</td><td><code>FUN_800250D4</code> (<code>0x800250F4..14C</code>)</td><td>8-byte stride at <code>DAT_8006F198</code>; <code>&lt; 0x200</code> gate; voice-count key-on</td><td><code>funcs/800250d4.txt</code></td></tr>

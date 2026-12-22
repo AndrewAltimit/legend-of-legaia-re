@@ -18,7 +18,7 @@
   </table></div>
   <p>The consumer is the per-frame facial animator <code>FUN_8004C7B4</code>, called from the render-node update <code>FUN_80047430</code> with the node's <code>+0x68</code> anim cursor (in integer keyframes) as the frame counter, for every party member except Terra (char index 3 is skipped). The eye/mouth identity is pinned visually from battle captures: the <code>+0x8C</code> frames are the wide two-eye band (frame 1 a narrowed blink) and the <code>+0x98</code> frames the closed / open mouth shapes.</p>
   <p>Activity rule: a record is active while <code>start &lt;= clip_frame &lt;= end</code> (<code>end != 0</code>, counter clamped at <code>0xFE</code>). Its <code>frame_id</code> selects a face frame from the static per-character SCUS tables:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Table</th><th>Address</th><th>Shape</th></tr></thead>
     <tbody>
       <tr><td>Eye-frame source x/y</td><td><code>DAT_80076824/26</code></td><td>Stride 4, eight frames per character, char stride <code>0x20</code></td></tr>
@@ -69,7 +69,7 @@
   <p>A window is active while <code>start &lt;= clip_frame &lt;= end</code> with <code>end != 0</code> - the facial tracks' activity rule without the <code>frame_id</code> byte. The consumer is <code>FUN_8004CCD4</code>, called back to back with the facial animator from <code>FUN_80047430</code> under the same guards (party render slots, Terra skipped, animator not paused).</p>
   <p>It swaps meshes: it writes Legaia-TMD object pointers into the render node's per-channel model table (<code>*(node+0x44) + 4 + channel*4</code>, the array the draw pass <code>FUN_80048A08</code> hands to <code>tmd_render</code> once per animation channel).</p>
   <p>The swappable objects are the sections' <strong>surplus objects</strong> (<code>nobj</code> larger than the loader frame's attach count). The splice <code>FUN_800536BC</code> tags each section's surplus <code>0xFF</code> (the first) / <code>0xFE</code> (the rest); the post-pass <code>FUN_80053898</code> then retags:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Tag</th><th>Retagged into</th><th>Post-sort position</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>0xFE</code></td><td><code>0x64</code> band</td><td>Directly after the skeleton bones</td><td><em>Extra animated part</em>, driven by the extra stream channels that exist only in its own section's swing streams (the "+2 channels"). The pair ordinal (count of <code>0xFF</code> objects seen so far) is recorded at <code>ctx+0x240+slot</code></td></tr>

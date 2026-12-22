@@ -47,7 +47,7 @@
   <p><code>FUN_801d8de8</code> is the HUD-element / message raiser (port: <code>BattleActionHost::ui_element</code>), not a camera command; the routine's only camera-adjacent writes are the banner-width words <code>DAT_800773AA</code> / <code>DAT_800773B2</code>. The action state machine raises the plan at the tail of its <code>ActionSeed</code> state - see <a href="../subsystems/battle-action.html">battle action</a>.</p>
 
   <h3 id="the-cue-tables">The cue tables</h3>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Table VA</th><th>Indexed by</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>0x801F6418</code></td><td>cue code (1-byte stride)</td><td>CLUT <strong>source x</strong>; a nonzero entry copies a palette row</td></tr>
@@ -85,7 +85,7 @@
 
   <h3 id="impact-effect-class">Impact-effect class (entry <code>+0x7A</code>)</h3>
   <p>Entry <code>+0x7A</code> is a <code>1..=5</code> selector (<code>0</code> = none), bounded by <code>FUN_801ec3e4</code>'s <code>sltiu v0,v0,6</code>. That routine stores the selector at <code>actor[+0x21F]</code> and the row it indexes out of <code>0x801F53D4</code> at <code>actor[+0x04]</code>. Two renderers read those, and neither consults the cue records:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Reader</th><th>What it draws</th><th>Gate</th></tr></thead>
     <tbody>
       <tr><td><code>FUN_8004998c</code></td><td>an element spark streamed along the swing path at random cadence: <code>efect.dat</code> sprite <code>0x0B</code> for selector <code>1</code>, <code>0x10</code> for selector <code>2</code></td><td><code>actor[+0x21F]</code> non-zero</td></tr>

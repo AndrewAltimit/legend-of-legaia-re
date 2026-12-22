@@ -30,7 +30,7 @@
   <h3 id="directors">Directors</h3>
   <p>A <strong>director</strong> is the port's version of a module's arms. For each arm it holds the gate, the shots and drifts, the captions and the seat writes, read from that module's disassembly. There are three kinds, depending on how much of the body the port has.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Kind</th><th>Modules</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Body-paced</td><td><code>0910..0913</code></td><td>The tick body is ported and holds its own arms; the director runs ahead of it, never holds, and is called again behind a body that has let its arm through, so each arm's pass shot, caption and spawns land on the pass itself.</td></tr>

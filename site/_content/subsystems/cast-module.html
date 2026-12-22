@@ -42,7 +42,7 @@
   <h3 id="the-module-band">The 64 modules</h3>
   <p>The 64 modules fall into three runs of <a href="../reference/glossary.html#t-prot-dat">PROT</a> entries (numbered files of the disc archive), by who casts them and how the battle reaches them:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>PROT</th><th>Class</th><th>Reached by</th><th>What it is</th></tr></thead>
     <tbody>
       <tr><td><code>0903..=0913</code></td><td>player Seru magic</td><td>action ids <code>0x81..=0x8B</code>, <code>0x801CF4EC</code> rows 0..10</td><td>Gimard, Theeder, Vera, Gizam, Nighto, Zenoir, Viguro, Swordie, Orb, Freed, Nova</td></tr>
@@ -127,7 +127,7 @@
     <h3 id="the-three-tables-in-prot-0898">Tables in PROT 0898</h3>
   <p>Two tables name the ticks, one per half of the band, and the third names the stagers:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Table</th><th>Dispatcher</th><th>Index</th><th>Entry it reaches</th><th>Battle-SM call sites</th></tr></thead>
     <tbody>
       <tr><td><code>0x801CF4EC</code>, 32 slots</td><td><code>FUN_801F1ED4</code></td><td><code>id - 0x81</code>, bounded <code>&lt; 0x20</code></td><td>PROT <code>903 + row</code>: the tick, called directly</td><td><code>0x801E4B1C</code>, <code>0x801E4C7C</code>, <code>0x801E4CA8</code></td></tr>
@@ -250,7 +250,7 @@
   <h2>Damage</h2>
   <p>Each hit is one call into a roll wrapper with a <strong>power baked into the module image</strong>, then an apply: clamp the roll against the victim's HP, accumulate into the damage-popup word, write HP back. A cast never reads the <a href="../formats/move-power.html">move-power table</a> for its magnitude. The capture-class wrappers differ in the stat they read and in the resist ladder: <code>FUN_801DD4B0</code> reads the INT word (<code>+0x168</code>) and respects the party's elemental resists, <code>FUN_801DD6B4</code> reads the ATK word (<code>+0x158</code>) and bypasses them (see <a href="battle-formulas.html">battle formulas</a>).</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Clamp shape</th><th>Cap</th><th>Compare</th><th>Can kill</th><th>Negative roll</th></tr></thead>
     <tbody>
       <tr><td>A (most sites)</td><td>live HP</td><td>unsigned</td><td>yes</td><td>reads as huge, rewritten to the whole bar: kills</td></tr>
@@ -353,7 +353,7 @@
   <h4 id="the-spawn-layer-is-data">Spawns</h4>
   <p>Each module reaches the pool spawner <code>FUN_80050ED4</code> from hardcoded <code>jal</code> sites, and at each one <code>a2</code> is a constant module-resident pointer and <code>a3</code> a scale literal:</p>
   <div class="table-wrap">
-  <table class="compact">
+  <table class="compact stack">
     <thead><tr><th>Module</th><th>Spawn sites</th><th>Distinct records</th><th>Record band</th><th>Scales</th></tr></thead>
     <tbody>
       <tr><td>958</td><td>15</td><td>14</td><td><code>0x801F8EB8..0x801F9348</code></td><td><code>0x1000</code> at every site</td></tr>

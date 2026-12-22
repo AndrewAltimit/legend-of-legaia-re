@@ -71,7 +71,7 @@
     <figcaption>The actor pointer table. A combatant keeps the same slot number for the whole battle.</figcaption>
   </figure>
   <p>The fields other routines read:</p>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Type</th><th>Field</th></tr></thead>
     <tbody>
       <tr><td>+0x07</td><td>u8</td><td>Per-actor state byte; drives the action state machine</td></tr>
@@ -100,7 +100,7 @@
   <h2>Battle context struct</h2>
   <p>One struct, the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, describes the battle in progress. It holds the state bytes of the two state machines that run a round: the <strong>menu machine</strong> (the state machine that takes the player's commands) walks <code>+0x06</code>, and the <strong>action machine</strong> (the one that plays committed commands out) walks <code>+0x07</code>.</p>
   <p>Only the first 32 bytes vary between captures; beyond <code>+0x40</code> is text-rendering scratch.</p>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Type</th><th>Field</th></tr></thead>
     <tbody>
       <tr><td>+0x00 / +0x01</td><td>u8</td><td>Party count / monster count (the seat-table row selectors)</td></tr>
@@ -158,7 +158,7 @@
   </aside>
   <h3>Resident allocations</h3>
   <p>The table lists every node resident once the fight has settled. It comes from an allocator-breakpoint trace with each caller resolved, for formation <code>[108,3]</code> (Mad Ogre + Demon Fly) on the Karisto world map with a one-member party:</p>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Allocation</th><th>Bytes</th><th>KiB</th><th>Allocated by</th></tr></thead>
     <tbody>
       <tr><td>Sound resource block</td><td><code>0x6800</code></td><td>26.0</td><td><code>FUN_8001E1B4</code> at <code>0x8001E244</code></td></tr>
@@ -193,7 +193,7 @@
   <h2>Camera and seats</h2>
   <p>The orbit camera (game mode <code>0x15</code>) projects a world vertex as <code>screen = H &middot; (R &middot; v + TR) / Z</code>, with the constants below.</p>
   <p>The base matrix holds <code>16384 · I</code>, a uniform 4x world scale composed under each actor. With that scale the small battle meshes project at retail size against the same deep translation the backdrop uses at 1x.</p>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Constant</th><th>Value</th><th>Note</th></tr></thead>
     <tbody>
       <tr><td>pitch</td><td>32</td><td>12-bit angle, 4096 = 360&deg;</td></tr>
@@ -251,7 +251,7 @@
   </div>
   <p class="hint">Widths are schematic. The pool is 15 &times; 16 BGR555 CLUTs (<code>0x1E0</code> bytes), then a 4bpp page 128 or 256 texels wide &times; 256 rows.</p>
   <h3 id="monster-record-source-layout">Stat head</h3>
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Field</th><th>Destination</th></tr></thead>
     <tbody>
       <tr><td>+0x00</td><td>Name offset (a <code>^</code>+letter prefix is the element badge: A Fire, B Thunder, C Wind, D Water, E Earth, F Light, G Dark, H Evil)</td><td>actor <code>+0x1BC</code></td></tr>
@@ -419,7 +419,7 @@
   <h3 id="cast-module-damage">How a module applies damage</h3>
   <p>A module makes one call per hit into a roll wrapper with a power constant baked into the module image, so a capture cast never reads the move-power table for its magnitude. There are three apply shapes over the band's 79 wrapper call sites:</p>
   <div class="table-wrap">
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Apply shape</th><th>Floor</th><th>Can it kill or heal?</th><th>Call sites</th></tr></thead>
     <tbody>
       <tr><td>Unsigned clamp to HP</td><td>0</td><td>Can kill</td><td>70</td></tr>
@@ -442,7 +442,7 @@
     <li><p><strong>Fork.</strong> With the survived latch and story flag 0 both clear, MAIN INIT writes <code>game_mode = 0x16</code> (CARD), entry context <code>1</code>: the title screen, cursor on Continue.</p><p class="provenance"><code>FUN_8003AEB0</code></p></li>
   </ol>
   <p>MAIN INIT reads three flags:</p>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Latch</th><th>Set by</th><th>Cleared by</th><th>Role</th></tr></thead>
     <tbody>
       <tr><td><code>0x8007BD60</code> bit <code>0x80</code></td><td>Battle load; victory reward path; successful escape</td><td>The end-of-action wipe scans</td><td>Party-survived - a wipe is the only battle end that leaves it clear</td></tr>
@@ -499,7 +499,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <table class="data-table">
+  <table class="data-table stack">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump / probe</th></tr></thead>
     <tbody>
       <tr><td>Stage setup + seats</td><td><code>FUN_800513F0</code></td><td>Seat tables, seat-to-actor copy, size byte, dome as two actors</td><td><code>ghidra/scripts/funcs/800513f0.txt</code></td></tr>

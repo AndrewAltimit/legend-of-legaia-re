@@ -134,7 +134,7 @@
   </div>
   <p>The full field table follows. The quoted names are the GameShark cheat labels that pinned each offset, and a <em>note</em> link leads to the field's entry under <a href="#contradictions">Field notes</a>.</p>
   <div class="table-scroll">
-  <table class="layout">
+  <table class="layout stack">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>+0x000</code></td><td>4</td><td><code>xp_cumulative</code></td><td>cumulative experience - "Max Exp" target; what the level-up applier compares against the threshold</td></tr>
@@ -295,7 +295,7 @@
 
   <h3 id="battle-records" data-doc-sub="battle-records"><code>+0x98</code> / <code>+0x9C</code> / <code>+0xE8</code> / <code>+0xEC</code>: battle records</h3>
   <p>The records page <code>FUN_801ED710</code> prints four per-character <code>u32</code> words, capped at 999 on screen only. Each has its writers in battle code, and the port (<code>legaia_save::BattleRecords</code>) writes them where they do.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Offset</th><th>Record</th><th>Counts</th><th>Writer</th></tr></thead>
     <tbody>
       <tr><td><code>+0x98</code></td><td><strong>Knockouts</strong></td><td>the character's cries the battle cue walker reaches</td><td><code>FUN_800508DC</code>, <code>0x800509BC..0x800509EC</code></td></tr>
@@ -336,7 +336,7 @@
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <p>Each offset is cross-referenced against at least two of three independent sources:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Source</th><th>Anchor</th><th>What it establishes</th></tr></thead>
     <tbody>
       <tr><td>Stat aggregator (event-driven)</td><td><code>FUN_80042558</code></td><td>live-stat block layout, the <code>0x3E7</code> live clamp</td></tr>
@@ -353,7 +353,7 @@
     <div class="disclosure-body">
       <p>Vahn's addresses; Noa (<code>+0x414</code>) and Gala (<code>+0x828</code>) shift each by one stride.</p>
       <div class="table-scroll">
-      <table>
+      <table class="stack">
         <thead><tr><th>Cheat</th><th>Address (Vahn)</th><th>Offset</th><th>Field</th></tr></thead>
         <tbody>
           <tr><td>100 AP</td><td><code>0x80084816</code></td><td><code>+0x10E</code></td><td>sp_curr_live</td></tr>
