@@ -378,6 +378,8 @@ const NAV = [
       { href: 'formats/expansion-pack-items.html', text: 'Packs: items and shops', key: 'formats/expansion-pack-items', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-arts.html', text: 'Packs: arts and Seru', key: 'formats/expansion-pack-arts', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-audio.html', text: 'Packs: audio', key: 'formats/expansion-pack-audio', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-modes.html', text: 'Packs: cards and game modes', key: 'formats/expansion-pack-modes', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-bundle.html', text: 'Packs: sharing and updating', key: 'formats/expansion-pack-bundle', indent: true, kind: 'more' },
       { heading: 'Names that are not formats' },
       { href: 'formats/field-pack.html', text: 'Field-pack: a chunk header', key: 'formats/field-pack' },
       { href: 'formats/navmesh.html', text: 'Navmesh: a scratch buffer', key: 'formats/navmesh' },

@@ -1,0 +1,203 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; sharing, updating and combining</div>
+  <h1>Expansion packs: sharing, updating and combining</h1>
+  <p class="lede">A finished pack is shared as one <code>.lxpack</code> file. This page covers that file, the checks it passes on someone else&rsquo;s computer, what happens to a save when the pack is updated, and how several packs play together.</p>
+</header>
+
+<section class="doc-section" id="the-lxpack-bundle">
+  <h2>The <code>.lxpack</code> file</h2>
+  <p>The shareable form of a pack is one file: <code>bundle::write_bundle</code> archives a <code>PackFiles</code> tree and <code>bundle::read_bundle</code> restores it.</p>
+  <p>The bundle adds no metadata of its own - the manifest is <code>pack.toml</code>, one of the files - and no timestamps, so the same tree always gives the same bytes. All integers are little-endian.</p>
+  <p>A bundle is a fixed header, a table with one record per file, the files' bytes, and a checksum over all of it.</p>
+  <h3 id="bundle-file">The whole file</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">0x00</span><span class="bm-name">header</span><span class="bm-size">16 B</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">0x10</span><span class="bm-name">entry table, path order</span><span class="bm-size">one record per entry</span></div>
+    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">after table</span><span class="bm-name">data</span><span class="bm-size">sum of stored lengths</span></div>
+    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">end - 32</span><span class="bm-name">trailer</span><span class="bm-size">32 B</span></div>
+  </div>
+  <p>The data region follows the table: each entry's stored bytes back to back in table order, with no padding. The file ends with a 32-byte SHA-256 of every byte before it.</p>
+  <h3 id="bundle-example">A bundle byte by byte</h3>
+  <p>These are the real bytes of the <a href="expansion-pack.html#example">two-file example pack</a>, bundled with <code>asset expansion bundle</code>. The file is 386 bytes long.</p>
+  <div class="table-wrap">
+  <table class="data-table compact stack">
+    <thead><tr><th>At</th><th>Bytes</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td><code>4C&nbsp;58&nbsp;50&nbsp;41&nbsp;43&nbsp;4B&nbsp;1A&nbsp;0A</code></td><td>the magic, <code>LXPACK</code> and two control bytes</td></tr>
+      <tr><td><code>0x08</code></td><td><code>01&nbsp;00</code> <code>00&nbsp;00</code> <code>02&nbsp;00&nbsp;00&nbsp;00</code></td><td>bundle version 1, no flags, two entries</td></tr>
+      <tr><td><code>0x10</code></td><td><code>0B&nbsp;00</code> <code>01</code> <code>00</code></td><td>first entry: a path of 11 bytes, compressed</td></tr>
+      <tr><td><code>0x14</code></td><td><code>18&nbsp;01&nbsp;00&nbsp;00</code> <code>AE&nbsp;00&nbsp;00&nbsp;00</code></td><td>280 bytes when unpacked, 174 in the file</td></tr>
+      <tr><td><code>0x1C</code></td><td>32 bytes</td><td>the digest of the unpacked file</td></tr>
+      <tr><td><code>0x3C</code></td><td><code>battle.toml</code></td><td>the path</td></tr>
+      <tr><td><code>0x47</code></td><td>53 bytes</td><td>second entry: <code>pack.toml</code>, 56 bytes, stored as it is</td></tr>
+      <tr><td><code>0x7C</code></td><td>174 bytes, then 56</td><td>the two files, back to back</td></tr>
+      <tr><td><code>0x162</code></td><td>32 bytes</td><td>the digest of everything before it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The small file is stored without compression because compressing it would not make it smaller. The version is checked before the digest, so a file from a newer writer is refused with the right message.</p>
+  <h3 id="bundle-header">Header (16 bytes)</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">0x00</span><span class="bm-name">magic</span><span class="bm-size">8 B</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">0x08</span><span class="bm-name">version</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">0x0A</span><span class="bm-name">flags</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">0x0C</span><span class="bm-name">entry count</span><span class="bm-size">u32</span></div>
+  </div>
+  <table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td>8</td><td>Magic <code>LXPACK\x1A\n</code> (<code>4C 58 50 41 43 4B 1A 0A</code>)</td></tr>
+      <tr><td><code>0x08</code></td><td>2</td><td>Bundle format version, <code>1</code></td></tr>
+      <tr><td><code>0x0A</code></td><td>2</td><td>Flags, <code>0</code></td></tr>
+      <tr><td><code>0x0C</code></td><td>4</td><td>Entry count</td></tr>
+      <tr><td><code>0x10</code></td><td></td><td>Entry table, then data, then trailer</td></tr>
+    </tbody>
+  </table>
+  <h3 id="bundle-entry">Entry-table record (44 bytes + path)</h3>
+  <p>The table holds one record per file, in path-byte order with no duplicates:</p>
+  <div class="byte-map">
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">path len</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x02</span><span class="bm-name">method</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+0x03</span><span class="bm-name">0</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">raw len</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">stored len</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell bm-dim" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">SHA-256</span><span class="bm-size">32 B</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x2C</span><span class="bm-name">path</span><span class="bm-size">path len</span></div>
+  </div>
+  <p class="dg-note">The digest cell is drawn at a quarter of its width.</p>
+  <table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>2</td><td>Path length in bytes</td></tr>
+      <tr><td><code>+0x02</code></td><td>1</td><td>Method: <code>0</code> stored, <code>1</code> raw DEFLATE (RFC 1951)</td></tr>
+      <tr><td><code>+0x03</code></td><td>1</td><td>Reserved, <code>0</code></td></tr>
+      <tr><td><code>+0x04</code></td><td>4</td><td>Raw (decompressed) length</td></tr>
+      <tr><td><code>+0x08</code></td><td>4</td><td>Stored length</td></tr>
+      <tr><td><code>+0x0C</code></td><td>32</td><td>SHA-256 of the raw bytes</td></tr>
+      <tr><td><code>+0x2C</code></td><td>path length</td><td>Path, UTF-8</td></tr>
+    </tbody>
+  </table>
+  <h3 id="bundle-rules">Rules for the writer and the reader</h3>
+  <ul class="bullets">
+    <li>The writer deflates an entry only when that makes it smaller.</li>
+    <li>Before it uses the table, the reader checks the magic, the file size against <code>MAX_BUNDLE_LEN</code>, the version, the flags and the trailer. The version is checked before the checksum, so a bundle from a newer writer is reported as such.</li>
+    <li>Then the table: the reader refuses unsorted or duplicate paths, unknown methods, a stored entry whose lengths differ and trailing bytes, inflates each entry to exactly its declared length, and checks each entry's digest.</li>
+    <li>A path must be relative, <code>/</code>-separated, at most 255 bytes, with no empty, <code>.</code> or <code>..</code> component and none of <code>\</code>, <code>:</code> or NUL, which keeps an unpacked bundle inside its output directory on every host.</li>
+    <li>Limits: 16384 entries, 64 MiB per entry and 512 MiB in total once decompressed.</li>
+    <li>Error kinds: every refusal carries a <code>bundle::BundleErrorKind</code> inside its error - <code>not_a_bundle</code>, <code>corrupt</code>, <code>unsupported_version</code>, <code>too_large</code> or <code>bad_path</code> - so that a program can show its own message to the user.</li>
+    <li>Layout only: <code>asset expansion bundle</code> writes only the files of the <a href="expansion-pack.html#layout">layout</a>, which is everything the loader reads, so a bundle unpacks to exactly the editable tree and the workbench's import-and-export reproduces it byte for byte.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="sharing-and-trust">
+  <h2>Sharing and trust</h2>
+  <p>Players download packs from people they do not know, so a pack's contents are <strong>data only</strong>.</p>
+  <ul class="bullets">
+    <li>Nothing in a pack is executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text.</li>
+    <li>No scripting language: a cutscene, a boss script or a quest is a fixed vocabulary of steps the engine's own kernels run, bounded by the validator.</li>
+    <li>No fetches: no field holds a URL the engine fetches; <code>homepage</code> is shown, never followed.</li>
+  </ul>
+  <p><code>share::import_bundle</code> is the one gate a shared <code>.lxpack</code> passes through, on every reader (the workbench's Open and drop, the play page's library and its install, the launcher's check). The gates run in this order:</p>
+  <table>
+    <thead><tr><th>Gate</th><th>Refuses</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td>1. Bundle</td><td>Not an <code>.lxpack</code>; a newer bundle format; a file, entry or tree over its size limit; a bad checksum, length or table; a path that could leave the pack directory</td><td><code>not_a_bundle</code>, <code>unsupported_version</code>, <code>too_large</code>, <code>corrupt</code>, <code>bad_path</code></td></tr>
+      <tr><td>2. Trust (<code>validate::trust_issues</code>)</td><td>A disc file or disc format by name; a program, script or scriptable document anywhere in the tree; an asset outside the type allowlist, without its type's signature, carrying disc bytes, or over the asset budgets</td><td><code>unsafe</code></td></tr>
+      <tr><td>3. Format</td><td>A newer pack format, or a newer engine than this one</td><td><code>newer_format</code>, <code>older_format</code>, <code>newer_engine</code></td></tr>
+      <tr><td>4. Parse</td><td><code>pack.toml</code> or a section that does not parse</td><td><code>unparsable</code></td></tr>
+    </tbody>
+  </table>
+  <p>The program, script and scriptable-document names the trust gate refuses include <code>.js</code>, <code>.html</code>, <code>.svg</code>, <code>.wasm</code>, <code>.exe</code>, <code>.sh</code>, <code>.py</code> and <code>.lua</code>.</p>
+  <p>A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack.</p>
+  <p>The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Limits of the checks</p>
+    <p>The checks catch accidents and obvious attempts to disguise a file. They do not detect data hidden in a valid PNG or Ogg file, and they cannot tell whether pasted text came from the game. The author is responsible for a pack's content. The engine ensures that opening a pack only adds content to the game.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="save-compatibility">
+  <h2>Save compatibility</h2>
+  <p>The save's expansion block (<a href="expansion-pack-quests.html#saves">quests and saves</a>) records the pack version it was written under and names pack content by id, so a save outlives a pack update.</p>
+  <p>A save made with one version of a pack and loaded with another goes through <code>legaia_engine_expansion::save_compat::reconcile</code> whenever its progress is adopted for the active pack - on a load with the pack active, or when the pack activates after the load:</p>
+  <table>
+    <thead><tr><th>Saved entry</th><th>When the pack no longer defines it</th></tr></thead>
+    <tbody>
+      <tr><td>Quest, challenge, once-only boss</td><td>Dropped. A kept quest's objective progress is resized to its current objective count (new objectives start at zero).</td></tr>
+      <tr><td>Pack-map location</td><td>Dropped; the resume lands in the map's base scene.</td></tr>
+      <tr><td>Card, booster set</td><td>Dropped with all copies; the duel deck and seen marks keep the cards that remain.</td></tr>
+      <tr><td>Pack item held or worn, art, spell</td><td>Dropped; a worn slot falls empty (the retail record's byte under pack gear is already <code>0</code>).</td></tr>
+      <tr><td>Pack flags and counters</td><td>Kept: free-form names, not definitions.</td></tr>
+    </tbody>
+  </table>
+  <p>The load always succeeds, and no progress is made up for missing entries. The report (<code>CompatReport</code>) is logged line by line and shown as one toast on both hosts (<code>Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped</code>), and the play page's expansion status repeats it (<code>World::expansion_compat_report</code>). The next save writes the reconciled progress under the new version.</p>
+</section>
+
+<section class="doc-section" id="diff-and-changelog">
+  <h2>Diff and changelog</h2>
+  <p><code>diff::diff_packs(old, new)</code> compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. It sorts what it finds into entries:</p>
+  <ul class="bullets">
+    <li>Collections: Within a file, every top-level key that holds a table of entries (<code>monsters</code>) or an array of tables with an <code>id</code> (<code>quests</code>, <code>cards</code>) is a collection. Its entries are matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value.</li>
+    <li>Settings: Other top-level keys are entries of the file's <code>settings</code>.</li>
+    <li>Whole files: each map file is an entry of <code>maps</code>, each asset of <code>assets</code> (by content), and the manifest one entry of its own.</li>
+  </ul>
+  <p><code>PackDiff::bump</code> reads the change as semver; the manifest's own fields do not count:</p>
+  <table class="narrow">
+    <thead><tr><th>The diff holds</th><th>Bump</th></tr></thead>
+    <tbody>
+      <tr><td>A removal</td><td>major (it can break saves and dependent packs); below <code>1.0.0</code> it bumps the minor</td></tr>
+      <tr><td>An addition</td><td>minor</td></tr>
+      <tr><td>A change alone</td><td>patch</td></tr>
+    </tbody>
+  </table>
+  <p><code>suggested_version</code> applies it to the old version, and <code>changelog</code> drafts a Markdown section (<code>## 0.2.0</code>, then Added / Changed / Removed lines naming each entry and its file) for the top of <code>CHANGELOG.md</code>. The <a href="../tooling/expansion-workbench.html">workbench</a>'s Share panel and <code>asset expansion diff</code> both run it.</p>
+</section>
+
+<section class="doc-section" id="one-active-pack">
+  <h2>Several packs at once</h2>
+  <p>The runtime activates <strong>one pack</strong>: <code>World::activate_expansion</code> replaces the active one, and every runtime seat holds that one pack.</p>
+  <p>Several packs play at once by being composed into one pack before activation: <code>stack::compose</code> orders the members, merges their file trees, and the parser, validator and activation read the result like any pack.</p>
+  <p>One pack passes through unchanged. Every host composes the same way: <code>play-window</code> with <code>--expansion</code> given more than once, the launcher's Mods page, and the play page's library (<code>expansion_set_check</code> / <code>expansion_set_bundle</code>).</p>
+  <p>Load order is the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a <code>conflicts</code> entry naming another member refuses the set before anything activates.</p>
+  <table>
+    <thead><tr><th>What two packs both carry</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>A content id (<code>[lines.x]</code>), an array entry with the same <code>id</code>, a map file, an asset with other bytes</td><td>A clash that refuses the set, naming both packs, unless the later pack <code>requires</code> the earlier: then the later wins, with a warning</td></tr>
+      <tr><td>A setting (a value, or a section table of values such as <code>[xp_curve]</code>)</td><td>The later pack wins whole, with a warning</td></tr>
+      <tr><td>Arrays of tables (<code>[[cards]]</code>)</td><td>Kept side by side, in load order</td></tr>
+      <tr><td>A party override (<code>party.toml</code>)</td><td>One per set: the last carrier in load order gives it, and each one dropped is named</td></tr>
+    </tbody>
+  </table>
+  <p>Merged, the members share one namespace, so <code>base:thing</code> is rewritten to <code>thing</code> and resolves. The merged manifest is the first pack's, with the names joined and <code>requires</code> / <code>conflicts</code> cleared, so a set's save progress sits in the first pack's <code>LXP1</code> block and its allocated id spaces are numbered once.</p>
+  <h3 id="clashes-by-target">Clashes by target</h3>
+  <p>Two packs can change the same game data under ids of their own, which the by-id merge keeps side by side. After merging, <code>compose</code> keys what each member changes by the thing itself (<code>stack::Clash</code>, in the report's <code>clashes</code> as well as its errors or warnings):</p>
+  <table>
+    <thead><tr><th>Target</th><th>Key</th><th>When the later pack <code>requires</code> the earlier</th></tr></thead>
+    <tbody>
+      <tr><td><code>battle.toml</code> <code>[[encounters]]</code></td><td>The <code>scene</code> (a retail scene or a pack table name)</td><td>The later override replaces the earlier one</td></tr>
+      <tr><td><code>arts.toml</code> art</td><td>The character and its arrows</td><td>Still refused: the arts bank matches one art per input</td></tr>
+      <tr><td>A map's <code>[[entrances]]</code></td><td>The retail scene, the rectangles overlapping</td><td>Both kept, with a warning</td></tr>
+    </tbody>
+  </table>
+  <p>An unrelated pair refuses the set, naming the target and both packs' entries. The launcher's Mods page and the play page's library show each clash on the packs it involves, and <code>legaia-mod validate --with &lt;pack&gt;</code> checks a project beside the packs it is meant to play with. What a pack adds beside retail data rather than over it (quests from the same retail NPC, card rewards on the same monster, spells on the same base cast) stays side by side.</p>
+  <h3 id="per-pack-state-design-not-built">Per-pack state (design, not built)</h3>
+<p>A set saves as one pack: its progress is the first member's <code>LXP1</code> block, and its allocated ids are numbered over the merged tree, so a save made with <code>base + addon</code> loaded with <code>base</code> alone adopts the add-on's flags as <code>base</code>'s, and adding a member can renumber another's formations.</p>
+  <p>The design closes that in three steps, each usable alone:</p>
+  <ol class="bullets">
+    <li><strong>ownership</strong> (<code>compose</code> writes a reserved <code>stack.toml</code> naming the members and the owner of each id; flags and counters belong to their first writer)</li>
+    <li><strong>per-pack progress</strong> (one <code>LXP1</code> block per member, each adopted by id whatever the order, a missing member's kept dormant)</li>
+    <li><strong>per-pack id spaces</strong> (each member's formations, tracks and queue bytes allocated in its own run, so adding a member at the end renumbers nothing)</li>
+  </ol>
+  <p>The smallest slice is the ownership step plus a save tail record naming the set's members, so a loaded save can say which member is missing.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Pack pages</span>
+    <a href="expansion-pack.html">Expansion packs: the format</a>
+    <a href="../guides/contributing-mods.html">Contributing mods</a>
+    <a href="../tooling/expansion-workbench.html">Expansion workbench</a>
+    <a href="expansion-pack-quests.html#saves">Quests and saves</a>
+  </div>
+</section>
