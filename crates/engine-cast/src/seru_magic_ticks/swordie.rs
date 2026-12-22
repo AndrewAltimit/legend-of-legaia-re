@@ -313,6 +313,8 @@ pub fn swordie_tick(
                 s.staged_anim = SWORDIE_ARM2_CLIP;
                 s.restage = SWORDIE_ARM2_CLIP;
                 s.render_flag = 0;
+                // `sw a2,0x4(s2)` at `0x801F6E58`, behind the installer.
+                s.present_04 = SWORDIE_SEAT_COLOUR;
                 // The creature appears whole: `sh zero,0x1ba(s2)` at
                 // `0x801F6E28`.
                 s.shatter = 0;
@@ -328,6 +330,7 @@ pub fn swordie_tick(
         SWORDIE_STREAK_ARM => {
             if let Some(s) = seats.get_mut(summon_seat as usize) {
                 s.render_flag = 0;
+                s.present_04 = SWORDIE_SEAT_COLOUR;
                 // `sh zero,0x1ba(s2)` at `0x801F6E8C`.
                 s.shatter = 0;
             }
@@ -680,6 +683,11 @@ pub fn swordie_blade_pose(
     let yaw = i32::from(h2) + turn;
     ([x as i16, y as i16, z as i16], [0, yaw as i16, 0])
 }
+
+/// The colour word arms 2 and 3 stand the creature on (`lui 0x2008` /
+/// `ori 0x200` at `0x801F6E0C` and `0x801F6E70`): neutral, over the
+/// installer's white.
+pub const SWORDIE_SEAT_COLOUR: u32 = 0x2008_0200;
 
 /// The arm PROT 0910 drains its wind-up timer in and, on its pass, frees the
 /// strike clip (`0x801F76B4`).
