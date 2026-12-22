@@ -1,8 +1,117 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; legaia tmd (3d mesh)</div>
   <h1>Legaia TMD models <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">TMD is the 3D model format of the PlayStation SDK. A model is a list of points and a list of triangles and quads, each drawn with a texture or a flat colour. Legaia's characters, monsters, buildings and props use a custom variant of it, which standard TMD tools reject or draw incorrectly. This page specifies that variant.</p>
+  <p class="lede">A TMD is a 3D model: a list of points in space, and a list of triangles and four-sided faces that connect them, each drawn with a texture or plain colours. Every character, monster, building and prop in Legaia is one. The format comes from the PlayStation SDK, and Legaia uses its own variant, which standard TMD tools reject or draw incorrectly. This page shows a two-triangle model byte by byte, then specifies the variant.</p>
 </header>
+
+<section class="doc-section" id="how-a-model-is-stored">
+  <h2>A two-triangle model</h2>
+  <p>A model has one or more <em>objects</em>, such as the limbs of a character. Each object owns a list of points (<em>vertices</em>) and a list of faces (<em>primitives</em>). A face does not repeat its corner coordinates: it refers to entries in the point list, so neighbouring faces can share a corner. Faces of the same kind are stored together in a <em>group</em>.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A model of one square, 120 bytes. The file is a 12-byte header, a 28-byte object entry, an 8-byte group header, two 12-byte triangle records, 16 unused bytes, and four 8-byte points. The object entry holds the offsets of the triangles and of the points. The first triangle record is a colour, E0 80 20, and three offsets into the point list, 0, 8 and 16, which are points 0, 1 and 2. Point 0 is top left, 1 top right, 2 bottom left, 3 bottom right. The second triangle is blue and uses points 1, 3 and 2.">
+      <defs><marker id="tmdex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="72">The file</text>
+      <text class="dg-sub dg-start" x="8" y="92">120 bytes</text>
+      <rect class="dg-node" x="116.0" y="50" width="75.6" height="52" rx="0"/>
+      <text class="dg-label" x="153.8" y="71.5">header</text>
+      <text class="dg-sub" x="153.8" y="91.5">12</text>
+      <rect class="dg-node-accent" x="191.6" y="50" width="176.4" height="52" rx="0"/>
+      <text class="dg-label" x="279.8" y="71.5">object entry</text>
+      <text class="dg-sub" x="279.8" y="91.5">28</text>
+      <rect class="dg-node" x="368.0" y="50" width="50.4" height="52" rx="0"/>
+      <text class="dg-sub" x="393.2" y="71.5">group</text>
+      <text class="dg-sub" x="393.2" y="91.5">8</text>
+      <rect class="dg-node-ok" x="418.4" y="50" width="75.6" height="52" rx="0"/>
+      <text class="dg-label" x="456.2" y="71.5">triangle</text>
+      <text class="dg-sub" x="456.2" y="91.5">12</text>
+      <rect class="dg-node" x="494.0" y="50" width="75.6" height="52" rx="0"/>
+      <text class="dg-label" x="531.8" y="71.5">triangle</text>
+      <text class="dg-sub" x="531.8" y="91.5">12</text>
+      <rect class="dg-group" x="569.6" y="50" width="100.8" height="52" rx="0"/>
+      <text class="dg-label" x="620" y="71.5">unused</text>
+      <text class="dg-sub" x="620" y="91.5">16</text>
+      <rect class="dg-node-accent" x="670.4" y="50" width="201.6" height="52" rx="0"/>
+      <text class="dg-label" x="771.2" y="71.5">4 points</text>
+      <text class="dg-sub" x="771.2" y="91.5">4 x 8 bytes</text>
+      <path class="dg-edge" d="M254.6 48 V32 H393.2 V46" marker-end="url(#tmdex)"/>
+      <path class="dg-edge" d="M317.6 48 V16 H771.2 V46" marker-end="url(#tmdex)"/>
+      <text class="dg-sub" x="763.2" y="34" style="text-anchor:end">where the points start</text>
+      <path class="dg-edge-dim" d="M418.4 102 L116 160 M494 102 L496 160"/>
+      <text class="dg-label dg-start" x="8" y="186">Triangle 1</text>
+      <text class="dg-sub dg-start" x="8" y="206">12 bytes</text>
+      <rect class="dg-node-ok" x="116" y="160" width="150" height="52" rx="0"/>
+      <text class="dg-label" x="191" y="181.5">E0 80 20 20</text>
+      <text class="dg-sub" x="191" y="201.5">colour</text>
+      <rect class="dg-node" x="266" y="160" width="75" height="52" rx="0"/>
+      <text class="dg-label" x="303.5" y="181.5">00 00</text>
+      <text class="dg-sub" x="303.5" y="201.5">offset 0</text>
+      <rect class="dg-node" x="341" y="160" width="75" height="52" rx="0"/>
+      <text class="dg-label" x="378.5" y="181.5">08 00</text>
+      <text class="dg-sub" x="378.5" y="201.5">offset 8</text>
+      <rect class="dg-node" x="416" y="160" width="80" height="52" rx="0"/>
+      <text class="dg-label" x="456" y="181.5">10 00</text>
+      <text class="dg-sub" x="456" y="201.5">offset 16</text>
+      <rect class="dg-group" x="496" y="160" width="60" height="52" rx="0"/>
+      <text class="dg-sub" x="526" y="191.5">pad</text>
+      <text class="dg-label dg-start" x="8" y="296">The points</text>
+      <text class="dg-sub dg-start" x="8" y="316">x, y, z</text>
+      <rect class="dg-node-accent" x="116" y="276" width="120" height="52" rx="0"/>
+      <text class="dg-label" x="176" y="297.5">point 0</text>
+      <text class="dg-sub" x="176" y="317.5">-100, -100, 0</text>
+      <rect class="dg-node-accent" x="242" y="276" width="120" height="52" rx="0"/>
+      <text class="dg-label" x="302" y="297.5">point 1</text>
+      <text class="dg-sub" x="302" y="317.5">100, -100, 0</text>
+      <rect class="dg-node-accent" x="368" y="276" width="120" height="52" rx="0"/>
+      <text class="dg-label" x="428" y="297.5">point 2</text>
+      <text class="dg-sub" x="428" y="317.5">-100, 100, 0</text>
+      <rect class="dg-node" x="494" y="276" width="120" height="52" rx="0"/>
+      <text class="dg-label" x="554" y="297.5">point 3</text>
+      <text class="dg-sub" x="554" y="317.5">100, 100, 0</text>
+      <path class="dg-edge" d="M303 212 V246 H176 V272" marker-end="url(#tmdex)"/>
+      <path class="dg-edge" d="M378 212 V240 H326 V272" marker-end="url(#tmdex)"/>
+      <path class="dg-edge" d="M456 212 V246 H428 V272" marker-end="url(#tmdex)"/>
+      <text class="dg-sub" x="176" y="350">offset 0</text>
+      <text class="dg-sub" x="302" y="350">offset 8</text>
+      <text class="dg-sub" x="428" y="350">offset 16</text>
+      <text class="dg-sub" x="554" y="350">offset 24</text>
+      <text class="dg-sub dg-start" x="116" y="396">An offset counts bytes from the first point, and a point is 8 bytes:</text>
+      <text class="dg-sub dg-start" x="116" y="418">offset 16 is point 2.</text>
+      <path d="M680 190 L850 190 L680 360 Z" style="fill:#e08020"/>
+      <path d="M850 190 L850 360 L680 360 Z" style="fill:#2080e0"/>
+      <text class="dg-label" x="678" y="182">0</text>
+      <text class="dg-label" x="852" y="182">1</text>
+      <text class="dg-label" x="678" y="382">2</text>
+      <text class="dg-label" x="852" y="382">3</text>
+      <text class="dg-sub" x="765" y="412">as drawn</text>
+    </svg>
+    <figcaption>A square made of two triangles, written and read back with the project's own TMD code. The first row is the whole file, to scale. The lines under the first triangle lead from each offset to its point. This model has plain colours; a textured triangle also names a place in a <a href="tim.html">texture</a> for each corner.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>A square made of two triangles is a file of 120 bytes:</p>
+  <ul class="bullets">
+    <li>a 12-byte header and one 28-byte object entry, which says where the triangles and the points start;</li>
+    <li>an 8-byte group header, then two triangles of 12 bytes each;</li>
+    <li>16 unused bytes, then four points of 8 bytes each.</li>
+  </ul>
+  <p>The first triangle is <code>E0 80 20 20 00 00 08 00 10 00</code> and two bytes of padding: an orange colour word, then the offsets 0, 8 and 16 into the point list. A point is 8 bytes, so these are points 0, 1 and 2, three corners of the square. The second triangle is blue and uses points 1, 3 and 2.</p></div>
+  <p>The game reads the object entry to find both lists, moves the points with the object's position and pose, and then draws the faces group by group.</p>
+  <h3 id="file-layout">File layout</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">header</span><span class="bm-size">12 B</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x0C</span><span class="bm-name">objects</span><span class="bm-size">nobj &times; 28 B</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">12 + vert_top</span><span class="bm-name">vertices</span><span class="bm-size">n_vert &times; 8 B</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">12 + normal_top</span><span class="bm-name">normals</span><span class="bm-size">n_normal &times; 8 B</span></div>
+    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">12 + prim_top</span><span class="bm-name">primitive section</span><span class="bm-size">groups, n_primitive records</span></div>
+  </div>
+  <p>The primitive section is a chain of groups, each an 8-byte header followed by <code>count</code> uniform records and one record-sized footer that no walker reads:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">group</span><span class="bm-name">header</span><span class="bm-size">8 B</span></div>
+    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">+8</span><span class="bm-name">records</span><span class="bm-size">count &times; ilen &times; 4 B</span></div>
+    <div class="bm-cell bm-pad bm-var" style="--w:3"><span class="bm-off">&nbsp;</span><span class="bm-name">footer</span><span class="bm-size">ilen &times; 4 B</span></div>
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">next group</span><span class="bm-name">header</span><span class="bm-size">8 B</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+8</span><span class="bm-name">records</span><span class="bm-size">&hellip;</span></div>
+  </div>
+  <p>Pointer fields in the object table are offsets from the end of the 12-byte header; every block after the object table belongs to one object.</p>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -29,24 +138,6 @@
     <li><strong>Record shape</strong> - the renderer finds a group's record layout in a 6-row table. It does not use the stock mode byte.</li>
     <li><strong>Shading</strong> - most rows carry a colour word that modulates the texel; only the &ldquo;lit&rdquo; rows carry normals, and only the field's per-primitive dispatcher shades them through the GTE light (<a href="#no-lighting">below</a>).</li>
   </ul>
-
-  <h3 id="file-layout">File layout</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">header</span><span class="bm-size">12 B</span></div>
-    <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x0C</span><span class="bm-name">objects</span><span class="bm-size">nobj &times; 28 B</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">12 + vert_top</span><span class="bm-name">vertices</span><span class="bm-size">n_vert &times; 8 B</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">12 + normal_top</span><span class="bm-name">normals</span><span class="bm-size">n_normal &times; 8 B</span></div>
-    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">12 + prim_top</span><span class="bm-name">primitive section</span><span class="bm-size">groups, n_primitive records</span></div>
-  </div>
-  <p>The primitive section is a chain of groups, each an 8-byte header followed by <code>count</code> uniform records and one record-sized footer that no walker reads:</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">group</span><span class="bm-name">header</span><span class="bm-size">8 B</span></div>
-    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">+8</span><span class="bm-name">records</span><span class="bm-size">count &times; ilen &times; 4 B</span></div>
-    <div class="bm-cell bm-pad bm-var" style="--w:3"><span class="bm-off">&nbsp;</span><span class="bm-name">footer</span><span class="bm-size">ilen &times; 4 B</span></div>
-    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">next group</span><span class="bm-name">header</span><span class="bm-size">8 B</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+8</span><span class="bm-name">records</span><span class="bm-size">&hellip;</span></div>
-  </div>
-  <p>Pointer fields in the object table are offsets from the end of the 12-byte header; every block after the object table belongs to one object.</p>
 
 </section>
 
@@ -172,10 +263,15 @@
       <tr><td>5, 7</td><td>0, 1</td><td><code>byte4</code> (7 / 6)</td><td><code>byte4 + 2</code> (9 / 8)</td></tr>
     </tbody>
   </table>
+  <details class="disclosure">
+    <summary>Which of the two offsets the data confirms</summary>
+    <div class="disclosure-body">
   <p>They agree except on the lit textured rows 0 / 1, where <code>FUN_8002735c</code>'s <code>byte4 + 2</code> fallback reads past the vertex indices and into the normal-index block that trails them.</p>
   <p>The on-disc packets put the four vertex indices of a lit textured quad at byte 12 for both rows (layouts <a href="#lit-textured-records">below</a>), so <code>legaia_tmd::descriptor</code> resolves <code>6</code> (u16 units) for both. That is what <code>FUN_80029888</code> computes for row 1; for row 0 its result (<code>byte4</code> = 7 &rarr; byte 14) does not match the data.</p>
   <p>The offset was checked across every field / town env pack (10229 lit quads, 107 scenes): offset 12 is the only candidate with zero out-of-range indices, and it leaves the quads planar (0.78 units mean out-of-plane, vs 65-166 for 14 / 16 / 18). The regression test is <code>crates/engine-scene/tests/env_mesh_prims_disc.rs</code>.</p>
   <p>With the <code>FUN_8002735c</code> offset, the indices of rows 0 / 1 quads exceed the object's vertex count, and a mesh builder drops those primitives. Houses then render with most of their faces missing; Rim Elm object 137, for example, kept 58 of its 163 prims.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="per-prim-colour">

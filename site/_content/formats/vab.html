@@ -1,8 +1,118 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; vab sound bank</div>
   <h1>VAB sound bank <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">A VAB is Sony's standard PlayStation instrument bank. It holds <em>programs</em> (instruments) made of <em>tones</em> (variants for a key range), and each tone points to a compressed sample that the sound chip plays. All of Legaia's sequenced music and sound effects use VAB banks; the notes of a track are stored separately in a <a href="seq.html">SEQ</a>. This page describes the bank layout, how banks are stored on the disc, and how a program and key select a sample.</p>
+  <p class="lede">A VAB is a set of instruments for the PlayStation sound chip. It holds short recordings (<em>samples</em>) and the tables that say which recording to play, and how fast, for each instrument and key. Legaia's sequenced music and sound effects all play through VAB banks; the notes of a track are in a separate <a href="seq.html">SEQ</a> file. This page follows one note to its sample, then gives the bank layout and how banks are stored on the disc.</p>
 </header>
+
+<section class="doc-section" id="from-a-note-to-a-sample">
+  <h2>From a note to a sample</h2>
+  <p>A bank has three levels. A <strong>program</strong> is an instrument. It is made of <strong>tones</strong>, each covering a range of keys, because one recording stretched over a whole keyboard sounds wrong at the ends. A tone names a <strong>sample</strong>, the recording itself, and holds its volume, its envelope and the key at which it sounds natural.</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a note finds its sample in a small invented bank. The music asks for program 5, key 60. The program table has 128 slots; only 0 and 5 are used, with 1 and 2 tones. There is one tone page for each used program, so program 5 is the second used program and has the second page, page 1. In that page tone 0 covers keys 0 to 59 and tone 1 covers keys 60 to 127. Key 60 is in tone 1, which names sample 3 and has its natural key at 72. Sample 3 is played 12 keys below that, at half speed.">
+      <defs><marker id="vabex" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="28">The note</text>
+      <rect class="dg-node-ok" x="150" y="8" width="250" height="34" rx="5"/>
+      <text class="dg-label" x="275" y="30.5">program 5, key 60</text>
+      <text class="dg-label dg-start" x="8" y="96">Programs</text>
+      <text class="dg-sub dg-start" x="8" y="116">128 slots</text>
+      <rect class="dg-node" x="150" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="195" y="97.5">0</text>
+      <text class="dg-sub" x="195" y="117.5">1 tone</text>
+      <rect class="dg-group" x="240" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="285" y="97.5">1</text>
+      <text class="dg-sub" x="285" y="117.5">not used</text>
+      <rect class="dg-group" x="330" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="375" y="97.5">2</text>
+      <text class="dg-sub" x="375" y="117.5">not used</text>
+      <rect class="dg-group" x="420" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="465" y="97.5">3</text>
+      <text class="dg-sub" x="465" y="117.5">not used</text>
+      <rect class="dg-group" x="510" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="555" y="97.5">4</text>
+      <text class="dg-sub" x="555" y="117.5">not used</text>
+      <rect class="dg-node-ok" x="600" y="76" width="90" height="52" rx="0"/>
+      <text class="dg-label" x="645" y="97.5">5</text>
+      <text class="dg-sub" x="645" y="117.5">2 tones</text>
+      <rect class="dg-group" x="690" y="76" width="180" height="52" rx="0"/>
+      <text class="dg-label" x="780" y="97.5">6 to 127</text>
+      <text class="dg-sub" x="780" y="117.5">not used</text>
+      <path class="dg-edge" d="M400 25 H645 V72" marker-end="url(#vabex)"/>
+      <text class="dg-label dg-start" x="8" y="196">Tone pages</text>
+      <text class="dg-sub dg-start" x="8" y="216">one per used</text>
+      <text class="dg-sub dg-start" x="8" y="234">program</text>
+      <rect class="dg-node" x="150" y="176" width="200" height="52" rx="0"/>
+      <text class="dg-label" x="250" y="197.5">page 0</text>
+      <text class="dg-sub" x="250" y="217.5">for program 0</text>
+      <rect class="dg-node-ok" x="350" y="176" width="200" height="52" rx="0"/>
+      <text class="dg-label" x="450" y="197.5">page 1</text>
+      <text class="dg-sub" x="450" y="217.5">for program 5</text>
+      <path class="dg-edge-dim" d="M195 128 L240 172" marker-end="url(#vabex)"/>
+      <path class="dg-edge" d="M645 128 V152 H450 V172" marker-end="url(#vabex)"/>
+      <text class="dg-sub dg-start" x="570" y="200">program 5 is the second one in use,</text>
+      <text class="dg-sub dg-start" x="570" y="220">so it has the second page</text>
+      <text class="dg-label dg-start" x="8" y="300">Tones</text>
+      <text class="dg-sub dg-start" x="8" y="320">of page 1</text>
+      <path class="dg-edge-dim" d="M350 228 L150 280 M550 228 L690 280"/>
+      <rect class="dg-node" x="150" y="280" width="270" height="52" rx="0"/>
+      <text class="dg-label" x="285" y="301.5">tone 0: keys 0 to 59</text>
+      <text class="dg-sub" x="285" y="321.5">natural key 60, sample 2</text>
+      <rect class="dg-node-ok" x="420" y="280" width="270" height="52" rx="0"/>
+      <text class="dg-label" x="555" y="301.5">tone 1: keys 60 to 127</text>
+      <text class="dg-sub" x="555" y="321.5">natural key 72, sample 3</text>
+      <text class="dg-sub dg-start" x="706" y="310">key 60 is here</text>
+      <text class="dg-label dg-start" x="8" y="400">Samples</text>
+      <rect class="dg-node" x="150" y="384" width="120" height="48" rx="0"/>
+      <text class="dg-label" x="210" y="403.5">1</text>
+      <text class="dg-sub" x="210" y="423.5">32 bytes</text>
+      <rect class="dg-node" x="270" y="384" width="180" height="48" rx="0"/>
+      <text class="dg-label" x="360" y="403.5">2</text>
+      <text class="dg-sub" x="360" y="423.5">48 bytes</text>
+      <rect class="dg-node-ok" x="450" y="384" width="240" height="48" rx="0"/>
+      <text class="dg-label" x="570" y="403.5">3</text>
+      <text class="dg-sub" x="570" y="423.5">64 bytes</text>
+      <path class="dg-edge-dim" d="M285 332 L345 380" marker-end="url(#vabex)"/>
+      <path class="dg-edge" d="M570 332 V380" marker-end="url(#vabex)"/>
+      <text class="dg-sub dg-start" x="706" y="404">12 keys below 72:</text>
+      <text class="dg-sub dg-start" x="706" y="424">played at half speed</text>
+    </svg>
+    <figcaption>One note of an invented bank with two programs and three samples, checked with the project's bank parser and playback code. The natural key is the key at which a sample plays at its recorded speed; each 12 keys below it halve the speed. The field that holds it is <code>center</code>.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>An invented bank uses two of its 128 program slots, 0 and 5. The music asks for program 5, key 60:</p>
+  <ol class="bullets">
+    <li>Tone pages exist only for used programs. Program 5 is the second one in use, so it has the second page, page 1.</li>
+    <li>In that page, tone 0 covers keys 0 to 59 and tone 1 covers keys 60 to 127. Key 60 is in tone 1.</li>
+    <li>Tone 1 names sample 3 and has its natural key (<code>center</code>) at 72.</li>
+    <li>Key 60 is 12 keys below 72, so sample 3 plays at half speed.</li>
+  </ol></div>
+  <h3 id="bank-on-the-disc">A bank on the disc</h3>
+  <p>Most music banks are stored beside the track that uses them, in one entry of the main archive. The bank is cut in two there, with a 4-byte header in front of each part:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 870 88" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vabwrap-title">
+      <title id="vabwrap-title">How a music bank sits inside a scene streaming container</title>
+      <text x="20" y="22" class="dg-edge-label">+0</text>
+      <rect x="20" y="30" width="72" height="48" class="dg-group"/>
+      <text x="56" y="50" class="dg-label">chunk 0</text>
+      <text x="56" y="66" class="dg-sub">4 bytes</text>
+      <text x="102" y="22" class="dg-edge-label">+4 = VAB offset 0</text>
+      <rect x="102" y="30" width="222" height="48" class="dg-node-accent"/>
+      <text x="213" y="50" class="dg-label">VAB header part</text>
+      <text x="213" y="66" class="dg-sub">programs, tones, sizes</text>
+      <rect x="334" y="30" width="72" height="48" class="dg-group"/>
+      <text x="370" y="50" class="dg-label">chunk 1</text>
+      <text x="370" y="66" class="dg-sub">4 bytes</text>
+      <rect x="416" y="30" width="200" height="48" class="dg-node-accent"/>
+      <text x="516" y="50" class="dg-label">VAG bodies</text>
+      <text x="516" y="66" class="dg-sub">SPU-ADPCM, 16-byte blocks</text>
+      <rect x="626" y="30" width="72" height="48" class="dg-group"/>
+      <text x="662" y="50" class="dg-label">chunk 2</text>
+      <text x="662" y="66" class="dg-sub">4 bytes</text>
+      <rect x="708" y="30" width="152" height="48" class="dg-node-accent"/>
+      <text x="784" y="50" class="dg-label">SEQ track</text>
+      <text x="784" y="66" class="dg-sub">the notes</text>
+    </svg>
+    <figcaption>Most retail music is a bank followed by its sequence inside a scene's streaming entry, with the bank split over two chunks. Chunk 0's length covers the header part only, so the bank is not contiguous: the chunk-1 header sits between the size table and the first sample block. The body chunk has no magic number and is identified by its length, because the two payloads add up to the bank's declared size. In six entries the SEQ chunk comes before the body chunk. <code>SceneAssets::seq_in_stream_entries</code> and <code>bgm_seq_offset</code> slice past the wrappers.</figcaption>
+  </figure>
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -27,39 +137,6 @@
     <li>The sample rate is encoded in <code>center</code>. A 22.05 kHz body is authored with its <code>center</code> key an octave high. A port that also scales by 22050/44100 plays everything an octave low.</li>
   </ul>
 
-  <figure class="overlay-strip">
-    <svg viewBox="0 0 870 88" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A scene streaming entry: 4-byte chunk header, VAB bank, 4-byte chunk header, SEQ track" aria-labelledby="vabwrap-title">
-      <title id="vabwrap-title">How a music bank sits inside a scene streaming container</title>
-      <style>
-        .vw-box  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
-        .vw-soft { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .vw-lab  { font: 13.5px var(--font-body, sans-serif); fill: currentColor; }
-        .vw-sub  { font: 12.5px var(--font-body, sans-serif); fill: var(--text-muted); }
-        .vw-off  { font: 12px var(--font-mono, monospace); fill: var(--accent); }
-      </style>
-      <text x="20" y="22" class="vw-off">+0</text>
-      <rect x="20" y="30" width="72" height="48" class="vw-soft"/>
-      <text x="56" y="50" class="vw-lab" text-anchor="middle">chunk 0</text>
-      <text x="56" y="66" class="vw-sub" text-anchor="middle">4 bytes</text>
-      <text x="102" y="22" class="vw-off">+4 = VAB offset 0</text>
-      <rect x="102" y="30" width="222" height="48" class="vw-box"/>
-      <text x="213" y="50" class="vw-lab" text-anchor="middle">VAB header part</text>
-      <text x="213" y="66" class="vw-sub" text-anchor="middle">pBAV - ProgAtr - tone pages - sizes</text>
-      <rect x="334" y="30" width="72" height="48" class="vw-soft"/>
-      <text x="370" y="50" class="vw-lab" text-anchor="middle">chunk 1</text>
-      <text x="370" y="66" class="vw-sub" text-anchor="middle">4 bytes</text>
-      <rect x="416" y="30" width="200" height="48" class="vw-box"/>
-      <text x="516" y="50" class="vw-lab" text-anchor="middle">VAG bodies</text>
-      <text x="516" y="66" class="vw-sub" text-anchor="middle">SPU-ADPCM, 16-byte blocks</text>
-      <rect x="626" y="30" width="72" height="48" class="vw-soft"/>
-      <text x="662" y="50" class="vw-lab" text-anchor="middle">chunk 2</text>
-      <text x="662" y="66" class="vw-sub" text-anchor="middle">4 bytes</text>
-      <rect x="708" y="30" width="152" height="48" class="vw-box"/>
-      <text x="784" y="50" class="vw-lab" text-anchor="middle">SEQ track</text>
-      <text x="784" y="66" class="vw-sub" text-anchor="middle">pQES - events - FF 2F</text>
-    </svg>
-    <figcaption>Most retail music is a bank followed by its sequence inside a scene's streaming entry, with the bank split over two chunks. Chunk 0's length covers the header part only, so the bank is not contiguous: the chunk-1 header sits between the size table and the first sample block. The body chunk has no magic number and is identified by its length, because the two payloads add up to the bank's declared size. In six entries the SEQ chunk comes before the body chunk. <code>SceneAssets::seq_in_stream_entries</code> and <code>bgm_seq_offset</code> slice past the wrappers.</figcaption>
-  </figure>
 </section>
 
 <section class="doc-section" id="layout">
@@ -173,10 +250,15 @@
     </tbody>
   </table></div>
   <p>Bank <em>i</em> occupies <code>[start_sector[i] &lt;&lt; 11, start_sector[i + 1] &lt;&lt; 11)</code>, as in the <a href="prot.html">PROT TOC</a>.</p>
+  <details class="disclosure">
+    <summary>How the game reads one bank</summary>
+    <div class="disclosure-body">
   <p>Each bank is a two-chunk stream in the shape above, then a zero terminator, then sector slack the builder left its previous buffer contents in (banks 61 and 62 carry bank 60's bytes from the same buffer offset). Nothing reads past <code>fsize</code>.</p>
   <p>The reader is <code>FUN_8003E104(bank, slot, dest)</code>: it checks <code>bank</code> against the count word, forms <code>start</code> and <code>end</code> from <code>table[bank]</code> / <code>table[bank + 1]</code>, and shifts both left by 11 (<code>ghidra/scripts/funcs/8003e104.txt</code>). The check only prints &ldquo;ERR monster over&rdquo; (<code>0x8003E14C</code>) and falls through, so a bank at or past the count still reads, off whatever words follow the table. The port's kernel is <code>vab_multi_bank::bank_read</code>, run against the routine by the retail kernel differential. Its three callers pass <code>monster_id - 1</code>.</p>
   <p>The index is resident at <code>0x801C8980</code> because the boot image stages it: PROT <code>0895</code> reads one sector of raw TOC <code>0x37D</code> (= extraction 891) and <code>memcpy</code>s <code>0x400</code> bytes of it there.</p>
   <p>The parser is <code>legaia_container_formats::vab_multi_bank</code>; the whole entry accounts structurally in <a href="../tooling/byte-accounting.html">byte accounting</a>.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="program-slots-vs-tone-pages">

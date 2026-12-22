@@ -104,6 +104,20 @@ chooses tri vs quad. So e.g. flags `0x1B` → row 2, byte3 0x00 → **F4** (flat
 quad), flags `0x1D` → row 3, byte3 0x02 → **G3** (gouraud tri), `0x1F` → row 3
 → **G4**.
 
+### A two-triangle example
+
+An invented square of two flat untextured triangles, written by `legaia_tmd::encode` and read back by `legaia_tmd::parse`, is 120 bytes:
+
+| File offset | Bytes | Part |
+|---|---|---|
+| `0x00` | 12 | header, `nobj` = 1 |
+| `0x0C` | 28 | object entry: `vert_top` `0x4C` (file `0x58`), `n_vert` 4, `prim_top` `0x1C` (file `0x28`), `n_primitive` 2 |
+| `0x28` | `02 00 19 00 04 03 01 21` | group header: count 2, flags `0x19` (row 2, `F3`), `ilen` 3 |
+| `0x30` | `E0 80 20 20 00 00 08 00 10 00 00 00` | colour word, vertex byte offsets 0, 8, 16 (vertices 0, 1, 2), pad |
+| `0x3C` | `20 80 E0 20 08 00 18 00 10 00 00 00` | colour word, vertices 1, 3, 2, pad |
+| `0x48` | 16 | zeros, not read |
+| `0x58` | 32 | four vertices: (-100, -100, 0), (100, -100, 0), (-100, 100, 0), (100, 100, 0) |
+
 ### Vertex-index offset
 
 The per-prim byte stride is `ilen * 4`; the vertex-index read offset comes from

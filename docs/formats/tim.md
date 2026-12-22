@@ -28,6 +28,10 @@ An image block's pixel width is `w * 4` at 4bpp and `w * 2` at 8bpp, because one
 
 The streaming-file TIMs all carry `flags = 8`: 4bpp indexed with a CLUT.
 
+### A decoded example
+
+An invented 8x8 picture at 4bpp is 96 bytes: 8 of file header, a 44-byte CLUT block (12 + 16 entries of 2 bytes) and a 44-byte image block (12 + 32 bytes of indices, `w = 2`). Four bytes make one row of pixels, and the low nibble of each byte is the left pixel, so the row `10 22 22 01` is the indices `0 1 2 2 2 2 1 0`. With the CLUT `0000 4106 1B1F 18D4 ...`, `psx_tim::decode_rgba8` gives transparent, blue (49, 66, 132), yellow (255, 198, 49) and red (165, 49, 49) for the indices 0 to 3.
+
 ## VRAM placement
 
 VRAM is one 1024x512 grid of 16-bit words that holds the framebuffers, every texture page and every palette. A TIM upload is two rectangle copies into it:
