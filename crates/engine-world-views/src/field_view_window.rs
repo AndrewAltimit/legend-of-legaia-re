@@ -15,6 +15,7 @@ use legaia_engine_scene::field_view_window::{
     preset_only_scale, view_cells, wide_ground_window, wide_window, widened_ground_window,
     widened_window,
 };
+use legaia_render_kernels::prim_near_reject::LongReach;
 
 /// How this frame's camera stands against retail's, for the visible-tile
 /// crop ([`field_view_cells`]).
@@ -88,25 +89,36 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
     }
 }
 
-/// Whether a field frame shows more of the scene than retail's picture: a
-/// view the crop widens or frees ([`crop_framing_at`]). Both play hosts then
-/// keep the long panels the console's polygon-size limit skips
-/// (`legaia_render_kernels::prim_near_reject::keep_long`).
+/// Which primitives past the console's polygon-size limit a field frame
+/// keeps, on both play hosts (`legaia_render_kernels::prim_near_reject::keep_long`).
 ///
-/// A shot a script stages answers `false` at every width: it is framed
-/// against the limit. `edbylon`'s room has its near wall between the camera
-/// and the beds, skipped on the console, and kept it blacked out the left of
-/// the picture.
-pub fn shows_past_retail(
+/// A view the crop widens or frees ([`crop_framing_at`]) shows more of the
+/// scene than retail's picture and keeps the long panels.
+///
+/// A shot a script stages is framed against the limit: `edbylon`'s room has
+/// its near wall between the camera and the beds, skipped on the console,
+/// and kept it blacked out the left of the picture. A wide view of one keeps
+/// the sky alone, whose skipped panels lie beside the 4:3 picture.
+pub fn long_reach(
     world: &World,
     draw_mode: SceneMode,
     camera: &Camera,
     debug_camera: bool,
     widen: f32,
-) -> bool {
-    draw_mode == SceneMode::Field
-        && !scripted_shot(world)
-        && (widen > 1.0 || crop_framing(world, camera, debug_camera) != CropFraming::Retail)
+) -> LongReach {
+    if draw_mode != SceneMode::Field {
+        LongReach::Off
+    } else if scripted_shot(world) {
+        if widen > 1.0 {
+            LongReach::Sky
+        } else {
+            LongReach::Off
+        }
+    } else if widen > 1.0 || crop_framing(world, camera, debug_camera) != CropFraming::Retail {
+        LongReach::Panels
+    } else {
+        LongReach::Off
+    }
 }
 
 /// [`crop_framing`] for a widescreen view `widen` times wider than the 4:3
@@ -699,15 +711,16 @@ mod tests {
     }
 
     /// A widened follow view keeps the long panels; a shot a script stages
-    /// is framed against the console's limit and never does.
+    /// is framed against the console's limit, and a wide view of it keeps
+    /// the sky alone.
     #[test]
-    fn a_scripted_shot_keeps_the_polygon_limit_at_every_width() {
+    fn a_wide_scripted_shot_keeps_the_sky_alone() {
         let mut world = World::new();
         world.mode = SceneMode::Field;
         let cam = Camera::default();
-        let past = |w: &World, widen| shows_past_retail(w, SceneMode::Field, &cam, false, widen);
-        assert!(!past(&world, 1.0));
-        assert!(past(&world, 16.0 / 12.0));
+        let reach = |w: &World, widen| long_reach(w, SceneMode::Field, &cam, false, widen);
+        assert_eq!(reach(&world, 1.0), LongReach::Off);
+        assert_eq!(reach(&world, 16.0 / 12.0), LongReach::Panels);
         world.cutscene.timeline = Some(
             legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(
                 vec![0x4A, 0xFF, 0x7F],
@@ -718,7 +731,8 @@ mod tests {
             slot: 0,
             value: 300,
         }];
-        assert!(!past(&world, 16.0 / 12.0));
+        assert_eq!(reach(&world, 1.0), LongReach::Off);
+        assert_eq!(reach(&world, 16.0 / 12.0), LongReach::Sky);
     }
 
     /// The follow camera's knobs, a wider distance preset and the debug

@@ -575,6 +575,17 @@ impl PlayWindowApp {
 
     /// The frame's clear colour.
     pub(super) fn frame_clear_color(&self, game_over_hold: bool) -> Option<[f32; 4]> {
+        // `LEGAIA_DIAG_CLEAR_RGB=<rrggbb>`: a colour no scene holds, so a
+        // capture shows which pixels nothing draws to.
+        static MARK: std::sync::OnceLock<Option<[f32; 4]>> = std::sync::OnceLock::new();
+        if let Some(mark) = *MARK.get_or_init(|| {
+            let v = std::env::var("LEGAIA_DIAG_CLEAR_RGB").ok()?;
+            let v = u32::from_str_radix(&v, 16).ok()?;
+            let c = |shift: u32| ((v >> shift) & 0xFF) as f32 / 255.0;
+            Some([c(16), c(8), c(0), 1.0])
+        }) {
+            return Some(mark);
+        }
         // The clear colour is the shared engine-ui selector on every
         // frame, the one the browser play page reads too: retail black for
         // the boot UI, field / cutscene frames and stage battles alike

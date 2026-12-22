@@ -129,22 +129,52 @@ pub fn shader_params_linked(
 /// Shader twins: `PRIM_LONG_REACH`.
 pub const LONG_REACH_SZ: i32 = 1024;
 
-/// [`shader_params`] for a frame that shows more of the scene than retail's
-/// (`field_view_window::shows_past_retail`): a clean frame then keeps an
-/// oversize primitive whose farthest corner is at least [`LONG_REACH_SZ`]
-/// ahead. Carried as the sign of the near floor's lane; a PSX-mode frame
-/// ignores it, and the near reject itself is unchanged.
-pub fn keep_long(params: [f32; 4]) -> [f32; 4] {
-    [params[0], params[1], params[2], -params[3]]
+/// [`LONG_REACH_SZ`] for a wide view of a shot a script stages
+/// ([`LongReach::Sky`]). The script framed the shot against the limit, which
+/// keeps a room's near wall off the picture, so only a panel of a sky that
+/// far off stays. `korout`'s dome surrounds the bridge: the panel beside the
+/// lens is skipped, and a wide view of the shot showed black there.
+/// Shader twins: `PRIM_SKY_REACH`.
+pub const SKY_REACH_SZ: i32 = 8192;
+
+/// Which primitives past the polygon-size limit a clean frame keeps because
+/// it shows more of the scene than retail's (`field_view_window::long_reach`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LongReach {
+    /// None: retail's picture.
+    #[default]
+    Off,
+    /// Those reaching [`LONG_REACH_SZ`] ahead.
+    Panels,
+    /// Those reaching [`SKY_REACH_SZ`] ahead.
+    Sky,
+}
+
+/// [`shader_params`] for a frame that keeps the oversize primitives `reach`
+/// names. Carried in the near floor's lane: its sign, and a half on top for
+/// [`LongReach::Sky`]. A PSX-mode frame ignores it, and the near reject
+/// itself is unchanged.
+pub fn keep_long(params: [f32; 4], reach: LongReach) -> [f32; 4] {
+    let floor = match reach {
+        LongReach::Off => params[3],
+        LongReach::Panels => -params[3],
+        LongReach::Sky => -params[3] - 0.5,
+    };
+    [params[0], params[1], params[2], floor]
 }
 
 /// Whether [`keep_long`] keeps a primitive whose corners sit at
 /// `view_depths` past the polygon-size limit.
 pub fn long_kept(params: [f32; 4], view_depths: &[f32]) -> bool {
+    let reach = if params[3].fract() == 0.0 {
+        LONG_REACH_SZ
+    } else {
+        SKY_REACH_SZ
+    };
     params[3] < 0.0
         && view_depths
             .iter()
-            .any(|&w| screen_z(w * params[1]) >= LONG_REACH_SZ)
+            .any(|&w| screen_z(w * params[1]) >= reach)
 }
 
 /// The view depth (clip `w`) that `buckets` ordering-table slots span under

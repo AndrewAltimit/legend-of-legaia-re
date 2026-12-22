@@ -290,8 +290,8 @@ impl LegaiaRuntime {
             ),
             camera_frame::prim_link_scale(mode, retail_camera, curve_scale),
         );
-        let long = self.scene_host.host_cam().is_some_and(|(host, camera)| {
-            legaia_engine_world_views::field_view_window::shows_past_retail(
+        let reach = self.scene_host.host_cam().map(|(host, camera)| {
+            legaia_engine_world_views::field_view_window::long_reach(
                 &host.world,
                 mode,
                 camera,
@@ -299,11 +299,8 @@ impl LegaiaRuntime {
                 self.page_toggles.view_widen,
             )
         });
-        if long {
-            legaia_render_kernels::prim_near_reject::keep_long(params).to_vec()
-        } else {
-            params.to_vec()
-        }
+        legaia_render_kernels::prim_near_reject::keep_long(params, reach.unwrap_or_default())
+            .to_vec()
     }
 
     /// This frame's GTE register limits for the scene pass - the `[sz_per_w,

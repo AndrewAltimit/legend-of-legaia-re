@@ -93,7 +93,7 @@ the Mednafen capture, leave out. PSX mode keeps the console's limit, or the
 capture's emulator's.
 
 A field frame that shows more than retail's picture - widescreen, a distance
-preset, a re-aimed view (`field_view_window::shows_past_retail`) - also keeps an
+preset, a re-aimed view (`field_view_window::long_reach`) - also keeps an
 oversize primitive that runs far ahead of the eye, with a corner at `SZ` `1024`
 or more (`prim_near_reject::keep_long`, `LONG_REACH_SZ`). The walls of
 `juui1`'s tunnel are long panels that
@@ -102,9 +102,15 @@ the holes fall at or past the edge of its 4:3 picture. A wider view showed them
 as black wedges that came and went as the camera moved. A pillar beside the
 lens stands wholly near the eye and is still skipped. The near reject applies as
 before: without it, dark stair panels a few units from the eye cover a corner of
-`koin3` and `korb2`. A shot a script stages keeps the limit at every width: it
-is framed against it. `edbylon`'s near wall stands between the camera and the
-beds, and drawing it blacked out the left of the picture.
+`koin3` and `korb2`. 
+
+A shot a script stages is framed against the limit, so a 4:3 view of one skips
+what the console skips. `edbylon`'s near wall stands between the camera and the
+beds, and drawing it blacked out the left of the picture. A wide view keeps a
+panel that reaches `SZ` `8192` (`LongReach::Sky`, `SKY_REACH_SZ`), farther than a
+room's wall. That is a sky's: `korout`'s dome surrounds the bridge, and without
+the panel beside the lens the wide view of the bridge shots showed black at the
+left.
 
 <a id="a-near-body-that-survives-the-limit"></a>
 

@@ -185,7 +185,8 @@ impl<'a> HostView<'a> {
                 (&[], &[], 0)
             };
             let own = world.fog_quads().iter().chain(beside);
-            let pool = world.fog_quads().len() + beside.len();
+            let own_len = world.fog_quads().len();
+            let pool = own_len + beside.len();
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
             out.reserve(pool + 2 * margin.len());
@@ -208,7 +209,9 @@ impl<'a> HostView<'a> {
                     t.depth = t.depth.map(|d| d.with_scene_key(key));
                 }
                 match prim {
-                    ScreenPrim::Textured(t) if i >= pool => {
+                    ScreenPrim::Textured(t)
+                        if i >= pool || (i >= own_len && beside_half_is_stale(&t)) =>
+                    {
                         out.extend(margin_sheet_pieces(&t).map(ScreenPrim::Textured));
                     }
                     prim => out.push(prim),
@@ -778,6 +781,27 @@ fn cast_ribbon_prims_at(
 /// takes to come up to full ([`margin_sheet_pieces`]).
 pub const FOG_MARGIN_RAMP: f32 = 48.0;
 
+/// How far into the 4:3 display, in stage pixels, the half of a pool sheet
+/// that the pass left out as beside it (`FogPool::beside_quads`) may stand
+/// in the frame drawn ([`beside_half_is_stale`]).
+pub const FOG_BESIDE_REACH: f32 = 32.0;
+
+/// Whether the camera has cut since the pass that left this half out of the
+/// 4:3 display: it now stands further into the display than the smooth
+/// camera's step between two passes can carry it.
+///
+/// Such a half stood wholly beside the display when the pass emitted it, so
+/// drawn whole through the next shot's camera it is light the 4:3 frame does
+/// not have. In `retona` `P2[10]` it put a white band across the sky on the
+/// first frame of three shots. It draws as a margin sheet instead
+/// ([`margin_sheet_pieces`]).
+fn beside_half_is_stale(q: &legaia_render_kernels::screen_prim::ScreenQuad) -> bool {
+    let xs = q.xy.map(|(x, _)| f32::from(x));
+    let lo = xs.into_iter().fold(f32::MAX, f32::min);
+    let hi = xs.into_iter().fold(f32::MIN, f32::max);
+    hi.min(320.0) - lo.max(0.0) > FOG_BESIDE_REACH
+}
+
 /// A margin fog sheet (`FogPool::margin`) as the widened frame draws it: the
 /// parts of it beside the 4:3 display, each lit from nothing at the
 /// display's edge to full [`FOG_MARGIN_RAMP`] pixels out.
@@ -900,6 +924,28 @@ mod tests {
         assert_eq!(right.len(), 1);
         assert_eq!(right[0].xy, q(400, 480).xy);
         assert_eq!(right[0].gouraud, Some([0x40_40_40; 4]));
+    }
+
+    #[test]
+    fn a_half_left_out_beside_the_display_is_stale_after_a_cut() {
+        let q = |x0: i16, x1: i16| legaia_render_kernels::screen_prim::ScreenQuad {
+            xy: [(x0, 10), (x1, 10), (x0, 60), (x1, 60)],
+            uv: [(0, 0), (64, 0), (0, 32), (64, 32)],
+            clut: 0,
+            tpage: 0,
+            color: 0x40_40_40,
+            gouraud: None,
+            semi_transparent: true,
+            ot_index: 0,
+            depth: None,
+        };
+        // Where the pass left it, and a smooth camera's step on: whole.
+        assert!(!beside_half_is_stale(&q(320, 460)));
+        assert!(!beside_half_is_stale(&q(300, 440)));
+        assert!(!beside_half_is_stale(&q(-150, 20)));
+        // Through the next shot's camera: over the display.
+        assert!(beside_half_is_stale(&q(100, 240)));
+        assert!(beside_half_is_stale(&q(-60, 80)));
     }
 
     const AABB: SceneBox = ([0.0, -500.0, 0.0], [4000.0, 0.0, 2000.0]);

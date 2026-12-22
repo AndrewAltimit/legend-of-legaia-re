@@ -163,7 +163,11 @@ window's integer-stage rect and the page's even-width canvas crop alike:
   the widened screen (`FogQuad::reproject`); against the 4:3 one the margins'
   fog blinked out on every other vsync of a walk. A sheet standing over the
   old edge keeps the half the 4:3 test leaves out (`FogPool::beside_quads`),
-  drawn whole, so it does not end in a straight cut.
+  drawn whole, so it does not end in a straight cut. After a camera cut the
+  sheets are still the last shot's until the next pass, and such a half can
+  stand anywhere in the new one: past 32 stage pixels into the column it draws
+  as a margin sheet does (`screen_passes::FOG_BESIDE_REACH`). Drawn whole, it
+  put a white band across `retona` `P2[10]`'s sky on the first frame of a shot.
 - Fog on the ground the view gains. The emitter names tiles of the 4:3
   view's window alone, so past the old edge the fog thinned to a tenth. Each
   sheet the spawner seats therefore seats a margin sheet on either side, one

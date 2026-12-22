@@ -209,6 +209,8 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
 
 // `prim_near_reject::LONG_REACH_SZ`.
 const PRIM_LONG_REACH: i32 = 1024;
+// `prim_near_reject::SKY_REACH_SZ`.
+const PRIM_SKY_REACH: i32 = 8192;
 
 // Whether the draw is pinned to the far bucket (`pin_to_far_bucket`, whose
 // depth row is `FAR_BUCKET_DEPTH` times its `w` row): the battle ground grid.
@@ -268,7 +270,7 @@ fn prim_near_rejected(
             if (c0.w > 3.5) {
                 far = max(far, prim_sz(m, c3, p.y));
             }
-            if (far >= PRIM_LONG_REACH) {
+            if (far >= select(PRIM_LONG_REACH, PRIM_SKY_REACH, fract(-p.w) > 0.25)) {
                 return false;
             }
         }

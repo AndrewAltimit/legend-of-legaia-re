@@ -747,7 +747,7 @@ impl PlayWindowApp {
                 retail_camera,
                 self.overworld_curve_scale(cutscene_cam),
             ),
-            legaia_engine_world_views::field_view_window::shows_past_retail(
+            legaia_engine_world_views::field_view_window::long_reach(
                 &self.session.host.world,
                 self.session.frame_draw_mode(),
                 &self.session.camera,

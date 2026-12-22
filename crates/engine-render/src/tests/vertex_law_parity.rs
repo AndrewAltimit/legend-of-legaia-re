@@ -1038,7 +1038,8 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
     let mut mn = Machine::new(&native, no_fetch());
     let mut mp = Machine::new(&page, no_fetch());
     let retail = pnr::shader_params(Some((1.0, 3)), Some(256.0));
-    let wide = pnr::keep_long(retail);
+    let wide = pnr::keep_long(retail, pnr::LongReach::Panels);
+    let sky = pnr::keep_long(retail, pnr::LongReach::Sky);
     // A wall 200 units beside the eye, from behind it to `far` ahead.
     let wall = |far: f32| {
         [
@@ -1053,6 +1054,9 @@ fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
         (4000.0, wide, false, true),
         (900.0, wide, false, false),
         (4000.0, wide, true, false),
+        (4000.0, sky, false, false),
+        (9000.0, sky, false, true),
+        (9000.0, sky, true, false),
     ] {
         let c = wall(far);
         let depths = c.map(|p| p[2] + 2400.0);

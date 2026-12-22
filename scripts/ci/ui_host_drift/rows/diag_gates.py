@@ -233,6 +233,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_MAX", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cap; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_BODIES", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every battle body a tick (drawn, triangles, position) to bodies.csv; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PARTS", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every live part of the cast scene to parts.csv; draws nothing"},
+    {"env": "LEGAIA_DIAG_CLEAR_RGB", "additive": False, "note": "the frame's clear colour as rrggbb, so a capture shows which pixels nothing draws to (widescreen-sweep.py's gap test); changes no geometry"},
     {"env": "LEGAIA_DIAG_CAST_HIDE", "additive": False, "note": "leave the cast scene's parts seated from these record VAs out of the draw lists, to name the part a film frame shows; draws less, never more"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR", "additive": False, "note": "cast film: seat the caster's clip and cursor on the cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_SPECIAL_WORD", "additive": False, "note": "retail-compare image child, a Muscle Dome leg's state: stamp the special-battle word the arena session holds, so the fight's spoils gates read it; draws less (no result window), never more"},

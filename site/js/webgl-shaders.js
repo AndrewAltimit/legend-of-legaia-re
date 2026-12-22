@@ -687,6 +687,8 @@ bool primReachesFront(mat4 m) {
 
 /* prim_near_reject::LONG_REACH_SZ. */
 const int PRIM_LONG_REACH = 1024;
+/* prim_near_reject::SKY_REACH_SZ. */
+const int PRIM_SKY_REACH = 8192;
 bool primNearRejected(mat4 m, bool clean) {
   if (u_prim_near.x < 0.5 || a_prim_c0.w < 2.5) return false;
   int shift = int(u_prim_near.z);
@@ -716,7 +718,7 @@ bool primNearRejected(mat4 m, bool clean) {
       int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
         max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
       if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));
-      if (far >= PRIM_LONG_REACH) return false;
+      if (far >= (fract(-u_prim_near.w) > 0.25 ? PRIM_SKY_REACH : PRIM_LONG_REACH)) return false;
     }
     bool g0 = primCornerGarbled(m, a_prim_c0.xyz);
     bool g1 = primCornerGarbled(m, a_prim_c1);
