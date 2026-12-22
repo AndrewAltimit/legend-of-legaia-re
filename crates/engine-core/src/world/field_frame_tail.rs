@@ -423,6 +423,9 @@ impl World {
     /// PORT: FUN_801DE840 (`4C C0`, the clip-phase randomiser)
     pub(crate) fn randomize_npc_clip_phase(&mut self, slot: u8) -> bool {
         let pending = self.npcs.anim_cues.get(&slot).map(|&(_, id, _)| id);
+        if pending.is_none() && self.npcs.clip_held.contains(&slot) {
+            return false;
+        }
         let move_id = pending
             .or_else(|| self.npcs.clip_current.get(&slot).copied())
             .or_else(|| self.npcs.clip_cursors.get(&slot).map(|c| c.anim_id));
@@ -522,10 +525,12 @@ impl World {
         party_bank: bool,
         rebind: bool,
     ) {
-        self.npcs.phase_draws.remove(&slot);
+        // Move `0` binds nothing (`blez` at `0x8002052C`): the cursor, and
+        // the spawner's phase draw waiting for the hosts' bind, stand.
         if move_id == 0 {
             return;
         }
+        self.npcs.phase_draws.remove(&slot);
         let Some(c) = self.npcs.clip_cursors.get_mut(&slot) else {
             return;
         };

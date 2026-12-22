@@ -106,6 +106,11 @@ impl World {
     ///
     /// REF: FUN_800204F8 (the re-point at `0x8002057C..0x800205A8`)
     pub(crate) fn play_object_prop_clip(&mut self, key: u16, clip: u8, flags: u16, rate: i16) {
+        // Move `0` binds nothing and stops the consumer (`0x8002052C`).
+        if clip == 0 {
+            self.hold_object_prop_clip(key);
+            return;
+        }
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
         // The move write a re-stage's hold waits on.

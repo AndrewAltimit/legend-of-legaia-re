@@ -500,12 +500,10 @@ impl FieldHostImpl<'_> {
             // `+0x5E = 0xFFFE` on the NPC arm too (`0x801DEAAC`): the clip
             // restarts even when it is the one playing.
             self.restart_run_clip(ctx, slot, move_id, true);
-            self.world
-                .npcs
-                .anim_cues
-                .insert(slot, (1, move_id, Vec::new()));
-            self.world.npcs.poked_cues.insert(slot);
-            self.world.npcs.poke_flags.insert(slot, ctx.local_flags);
+            self.world.seat_npc_run_anim(slot, move_id);
+            if move_id != 0 {
+                self.world.npcs.poke_flags.insert(slot, ctx.local_flags);
+            }
             self.world.script_npc_move(slot, move_id);
             let party_bank =
                 ctx.flags & legaia_engine_field::field_player_clip::PARTY_BANK_FLAG != 0;
@@ -649,6 +647,9 @@ impl FieldHostImpl<'_> {
                     self.bind_run_clip(ctx, slot, move_id);
                 } else {
                     self.restart_run_clip(ctx, slot, move_id, false);
+                    if move_id == 0 {
+                        self.world.stop_npc_move(slot);
+                    }
                 }
             }
             return;

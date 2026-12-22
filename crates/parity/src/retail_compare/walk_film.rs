@@ -1320,13 +1320,21 @@ impl WalkFilm {
                 let h = world.npcs.heading(slot).wrapping_sub(0x800);
                 // The placement's clip cursor, against retail's `+0x5C` /
                 // `+0x68` / `+0x6A`; `-1` for an actor no clip is bound to.
-                let (clip, cursor, rate) = world
-                    .npcs
-                    .clip_cursors
-                    .get(&slot)
-                    .map_or((-1, -1, -1), |c| {
-                        (i32::from(c.anim_id), i32::from(c.cursor), i32::from(c.rate))
-                    });
+                let (clip, cursor, rate) =
+                    world
+                        .npcs
+                        .clip_cursors
+                        .get(&slot)
+                        .map_or((-1, -1, -1), |c| {
+                            // A stopped actor's `+0x5C` reads `0`; its clip
+                            // pointer and cursor stand.
+                            let clip = if world.npcs.clip_held.contains(&slot) {
+                                0
+                            } else {
+                                i32::from(c.anim_id)
+                            };
+                            (clip, i32::from(c.cursor), i32::from(c.rate))
+                        });
                 writeln!(
                     a,
                     "{t},{},{x},{z},{h},{clip},{cursor},{rate}",

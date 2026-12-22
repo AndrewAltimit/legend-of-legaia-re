@@ -854,6 +854,7 @@ impl World {
         self.npcs.tilts.remove(&slot);
         self.npcs.faces.remove(&slot);
         self.npcs.clip_current.remove(&slot);
+        self.npcs.clip_held.remove(&slot);
     }
 
     /// The clip-phase `rand()` draw of every placement the spawn loop
