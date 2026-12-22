@@ -110,6 +110,25 @@ included.
 
 ## Writing the files by hand
 
+### What is in a pack folder
+
+```text
+harbor_tales/
+  pack.toml                      id, name, version, authors (required)
+  maps/first_map.toml            one file for each new place
+  battle.toml                    monsters, fights and bosses
+  quests.toml                    quests and challenges
+  dialog.toml, cutscenes.toml    what people say, and scripted scenes
+  cards.toml, modes.toml         trading cards and game modes
+  items, arts, spells, audio, progression, party (.toml)
+  assets/                        your own PNG, glTF, Ogg, WAV and text files
+```
+
+*Save .lxpack* on the workbench, or `asset expansion bundle` in a terminal,
+puts them into one file to share.
+
+### The smallest pack
+
 The smallest pack is a manifest, `pack.toml`, with an `id`, a `name` and a
 `version`. Leaving out `description`, `authors` or `license` gives a warning.
 Every other part of a pack is optional and has its own file:

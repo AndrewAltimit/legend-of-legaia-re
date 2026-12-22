@@ -21,12 +21,14 @@
   <p>The checks panel lists three warnings (no description, authors or licence), which you clear on the <em>Manifest</em> tab.</p>
 
   <h3 id="first-map">2. Place objects, paint the map and add a character</h3>
-  <p>A map opens in <em>Place objects</em>, with the 3D view above a palette of pictures of your disc's objects, sorted by category, with a search box. Click a picture, and a ghost of the object follows the pointer. Click the ground to put it down. <kbd>R</kbd> turns it, and <kbd>Esc</kbd> or a right click stops placing. Click a placed object to move, turn, copy or delete it. <em>+ New map</em> starts another map from a small sample that you can test-play at once, and <em>Fullscreen</em> (<kbd>F11</kbd>) enlarges the builder.</p>
+  <p>A map opens in <em>Place objects</em>, with the 3D view above a palette of pictures of your disc's objects, sorted by category, with a search box. Click a picture, and a ghost of the object follows the pointer.</p>
+  <p>Click the ground to put it down. <kbd>R</kbd> turns it, and <kbd>Esc</kbd> or a right click stops placing. Click a placed object to move, turn, copy or delete it. <em>+ New map</em> starts another map from a small sample that you can test-play at once, and <em>Fullscreen</em> (<kbd>F11</kbd>) enlarges the builder.</p>
   <figure class="screenshot">
     <img src="../img/guides/expansion/03-map.png" width="659" height="358" alt="The tile painter: a tool bar (paint, fill, pick, select, spawn, exit, trigger, encounters, prop, NPC, sculpt) above an 11 by 6 grid of green floor tiles inside a dark wall ring, two wall pillars, the spawn as a green circle, two orange trigger zones and a purple NPC square" loading="lazy">
     <figcaption>The painter: floor tiles in the legend's colours, walls dark, the spawn green, trigger zones orange, the NPC purple.</figcaption>
   </figure>
-  <p><em>Map settings</em> opens the tile painter and the map's forms in a drawer beside the view. In its <em>Map settings</em> box, pick a base scene: the map uses that scene's textures, meshes and characters on your own floor. Paint with the legend's characters (<code>#</code> wall, <code>.</code> floor), then pick the <em>NPC</em> tool and click a tile. In the NPC's form, choose its model from the base scene's characters, its line (<code>welcome</code>) and its id (<code>harbor_master</code>, which a quest's talk objective refers to).</p>
+  <p><em>Map settings</em> opens the tile painter and the map's forms in a drawer beside the view. In its <em>Map settings</em> box, pick a base scene: the map uses that scene's textures, meshes and characters on your own floor.</p>
+  <p>Paint with the legend's characters (<code>#</code> wall, <code>.</code> floor), then pick the <em>NPC</em> tool and click a tile. In the NPC's form, choose its model from the base scene's characters, its line (<code>welcome</code>) and its id (<code>harbor_master</code>, which a quest's talk objective refers to).</p>
   <figure class="screenshot">
     <img src="../img/guides/expansion/04-dialog.png" width="676" height="541" alt="The Dialog tab: the line welcome with its speaker and text, and under it the row check showing each text-box row as the game draws it" loading="lazy">
     <figcaption>The <em>Dialog</em> tab: a line and its row check. The game's text boxes do not wrap, so a row past 36 characters is flagged.</figcaption>
@@ -67,7 +69,7 @@
   <p>The checks run after every edit, against your disc. Each one names its file and field. Click it to open the tab on that field, or press <kbd>F8</kbd> to step through them. A pack with an error does not export.</p>
 
   <h3 id="first-play">7. Play it</h3>
-  <p><em>Play this map</em> opens the play page on the map you are editing. While that page is open, clicking <em>Play this map</em> again reloads the pack in place, without a fade and with the player where they stand. <em>Live</em> does the same after every edit. <em>Play pack</em> opens the play page with the pack loaded, from the start.</p>
+  <p><em>Play this map</em> (under <em>More</em> when the window is narrow) opens the play page on the map you are editing. While that page is open, clicking <em>Play this map</em> again reloads the pack in place, without a fade and with the player where they stand. <em>Live</em> does the same after every edit. <em>Play pack</em> opens the play page with the pack loaded, from the start.</p>
 
   <h3 id="first-share">8. Export and share</h3>
   <figure class="screenshot">
@@ -116,6 +118,45 @@
 
 <section class="doc-section" id="by-hand" data-doc="writing-the-files-by-hand">
   <h2>Writing the files by hand</h2>
+  <h3 id="pack-folder">What is in a pack folder</h3>
+  <p>A pack kept as a folder looks like this. Only <code>pack.toml</code> is required, and you add the other files as you need them. The workbench writes the same files.</p>
+  <figure class="diagram dg-has-alt" id="pack-folder-figure">
+    <svg viewBox="0 0 860 392" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The files of a pack folder named harbor_tales. pack.toml: The pack's id, name, version and authors. Required. maps/first_map.toml: One file for each new place. battle.toml: Monsters, fights and bosses. quests.toml: Quests and challenges. dialog.toml, cutscenes.toml: What people say, and scripted scenes. cards.toml, modes.toml: Trading cards and game modes. items, arts, spells, audio, progression, party: More .toml files, one for each subject. assets/: Your own PNG, glTF, Ogg, WAV and text files. The folder is bundled into one file, harbor_tales.lxpack, which is the file to share.">
+      <defs><marker id="pk-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="6" y="6" width="630" height="380" rx="6"/>
+      <text class="dg-label dg-start dg-code" x="22" y="32">harbor_tales/</text>
+      <text class="dg-sub dg-start" x="150" y="32">the pack's folder</text>
+      <path class="dg-edge-dim" d="M34 44 V341"/>
+      <path class="dg-edge-dim" d="M34 75 H50"/><rect class="dg-node-accent" x="50" y="60" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="80" style="font-size:12px">pack.toml</text><text class="dg-sub dg-start" x="352" y="80">Id, name, version, authors. Required.</text>
+      <path class="dg-edge-dim" d="M34 113 H50"/><rect class="dg-node" x="50" y="98" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="118" style="font-size:12px">maps/first_map.toml</text><text class="dg-sub dg-start" x="352" y="118">One file for each new place</text>
+      <path class="dg-edge-dim" d="M34 151 H50"/><rect class="dg-node" x="50" y="136" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="156" style="font-size:12px">battle.toml</text><text class="dg-sub dg-start" x="352" y="156">Monsters, fights and bosses</text>
+      <path class="dg-edge-dim" d="M34 189 H50"/><rect class="dg-node" x="50" y="174" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="194" style="font-size:12px">quests.toml</text><text class="dg-sub dg-start" x="352" y="194">Quests and challenges</text>
+      <path class="dg-edge-dim" d="M34 227 H50"/><rect class="dg-node" x="50" y="212" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="232" style="font-size:12px">dialog.toml, cutscenes.toml</text><text class="dg-sub dg-start" x="352" y="232">What people say, and scripted scenes</text>
+      <path class="dg-edge-dim" d="M34 265 H50"/><rect class="dg-node" x="50" y="250" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="270" style="font-size:12px">cards.toml, modes.toml</text><text class="dg-sub dg-start" x="352" y="270">Trading cards and game modes</text>
+      <path class="dg-edge-dim" d="M34 303 H50"/><rect class="dg-node" x="50" y="288" width="290" height="30" rx="5"/><text class="dg-label dg-start" x="60" y="308" style="font-size:12px">items, arts, spells, audio, progression, party</text><text class="dg-sub dg-start" x="352" y="308">More .toml files, one for each subject</text>
+      <path class="dg-edge-dim" d="M34 341 H50"/><rect class="dg-node-ok" x="50" y="326" width="290" height="30" rx="5"/><text class="dg-label dg-start dg-code" x="60" y="346" style="font-size:12px">assets/</text><text class="dg-sub dg-start" x="352" y="346">Your own PNG, glTF, Ogg, WAV and text files</text>
+      <path class="dg-edge" d="M636 196 H676" marker-end="url(#pk-arrow)"/>
+      <rect class="dg-node-accent" x="680" y="162" width="172" height="68" rx="6"/><text class="dg-label dg-code" x="766" y="190" style="font-size:12px">harbor_tales.lxpack</text><text class="dg-sub" x="766" y="212">one file to share</text>
+    </svg>
+    <figcaption>The files of a pack. <em>Save .lxpack</em> on the workbench, or <code>asset expansion bundle</code> in a terminal, puts them into one file.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+  <table class="compact">
+    <thead><tr><th>In <code>harbor_tales/</code></th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>pack.toml</code></td><td>The pack's id, name, version and authors. Required.</td></tr>
+      <tr><td><code>maps/first_map.toml</code></td><td>One file for each new place</td></tr>
+      <tr><td><code>battle.toml</code></td><td>Monsters, fights and bosses</td></tr>
+      <tr><td><code>quests.toml</code></td><td>Quests and challenges</td></tr>
+      <tr><td><code>dialog.toml, cutscenes.toml</code></td><td>What people say, and scripted scenes</td></tr>
+      <tr><td><code>cards.toml, modes.toml</code></td><td>Trading cards and game modes</td></tr>
+      <tr><td><code>items, arts, spells, audio, progression, party</code></td><td>More .toml files, one for each subject</td></tr>
+      <tr><td><code>assets/</code></td><td>Your own PNG, glTF, Ogg, WAV and text files</td></tr>
+    </tbody>
+  </table>
+  <p>Bundled, the folder becomes one file to share: <code>harbor_tales.lxpack</code>.</p>
+  </div>
+  <h3 id="smallest-pack">The smallest pack</h3>
   <p>The smallest pack is a manifest, <code>pack.toml</code>, with an <code>id</code>, a <code>name</code> and a <code>version</code>. Leaving out <code>description</code>, <code>authors</code> or <code>license</code> gives a warning. Every other part of a pack is optional and has its own file. This example is a manifest and a <code>battle.toml</code>:</p>
 <pre><code># pack.toml
 id = "tower"
@@ -154,9 +195,11 @@ formations = [{ formation = "ogre_pack", weight = 1 }]</code></pre>
   </table>
   <p>Ids are lowercase <code>[a-z0-9_]</code> (cards and mode instances may use <code>-</code>), unique within their kind across the pack, and have no <code>:</code> where they are defined. A file under <code>assets/</code> must be a PNG, glTF, Ogg, WAV or text file, and nothing in it may come from the disc (<a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">the rule</a>).</p>
   <h3 id="ui-layout">UI layout</h3>
-  <p>A pack can rearrange the widescreen HUD with a <code>ui_layout.toml</code> in its <code>assets/</code> folder. The file has a section for each preset it changes: <code>[wide]</code> for <em>Wide</em> and <code>[wide_large]</code> for <em>Wide Large</em>. The <em>Original</em> preset is the PlayStation's layout and cannot be changed. Within a preset, rules are set per group: <code>battle</code>, <code>field_hud</code>, <code>dialogue</code>, <code>menu</code>, <code>shop</code> or <code>save</code> (the pause menu's Save and Load screen). A group you include replaces the port's own rules for it, and a group you leave out keeps them.</p>
+  <p>A pack can rearrange the widescreen HUD with a <code>ui_layout.toml</code> in its <code>assets/</code> folder. The file has a section for each preset it changes: <code>[wide]</code> for <em>Wide</em> and <code>[wide_large]</code> for <em>Wide Large</em>. The <em>Original</em> preset is the PlayStation's layout and cannot be changed.</p>
+  <p>Within a preset, rules are set per group: <code>battle</code>, <code>field_hud</code>, <code>dialogue</code>, <code>menu</code>, <code>shop</code> or <code>save</code> (the pause menu's Save and Load screen). A group you include replaces the port's own rules for it, and a group you leave out keeps them.</p>
   <p>A rule applies to the screen elements whose centre lies in its <code>region</code> (<code>[x, y, w, h]</code> on the 320&times;240 picture). It places them by an anchor (<code>h</code>: <code>left</code>, <code>centre</code>, <code>right</code>; <code>v</code>: <code>top</code>, <code>middle</code>, <code>bottom</code>), a <code>pull</code> toward the screen edge, an <code>offset</code> and a <code>scale</code>.</p>
-  <p>The file is read when the pack loads. If a preset or group name is misspelt, the log reports the line and the file is ignored. An unknown key inside a group or a rule has no effect; the load log, <code>legaia-mod validate</code> and <code>asset expansion validate</code> each report it as a warning, for example <code>wide_large.battle.rules[0].scal</code>. To try a layout for a single session, pass the file with <code>play-window --ui-layout-file</code>, which refuses to start if a name is misspelt. How the presets use the rules is in <a href="../subsystems/renderer-port.html#ui-layout-presets">the renderer notes</a>.</p>
+  <p>The file is read when the pack loads. If a preset or group name is misspelt, the log reports the line and the file is ignored. An unknown key inside a group or a rule has no effect; the load log, <code>legaia-mod validate</code> and <code>asset expansion validate</code> each report it as a warning, for example <code>wide_large.battle.rules[0].scal</code>.</p>
+  <p>To try a layout for a single session, pass the file with <code>play-window --ui-layout-file</code>, which refuses to start if a name is misspelt. How the presets use the rules is in <a href="../subsystems/renderer-port.html#ui-layout-presets">the renderer notes</a>.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Key</th><th>Where</th><th>Default</th><th>Meaning</th></tr></thead>

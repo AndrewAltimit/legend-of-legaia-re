@@ -22,18 +22,21 @@
     <li>From level 30, you can also go to the tower with <em>Travel</em> in the Journal (Select on the pause menu).</li>
     <li>The Journal lists the quests, the challenges with your best scores, and your cards.</li>
   </ol>
-  <p>To look around earlier, choose one of the pack's maps in the play page's Scenes list, use the <em>Unlock all Travel maps</em> cheat, or start on a map from a terminal:</p>
-<pre><code># Native, straight onto the tower's first floor
-legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
-    --expansion packs/sample --map genesis_1f</code></pre>
-  <p>The release archive contains the pack as <code>packs/sample.lxpack</code>. From a source checkout, make it with <code>asset expansion bundle packs/sample -o sample.lxpack</code>, or load the sample pack on the workbench and use <em>Save .lxpack</em> or <em>Play pack</em>.</p>
+  <p>To look around earlier, open the play page's <em>Scene picker</em> and choose one of the pack's maps, or use the <em>Unlock all Travel maps</em> cheat.</p>
+  <h3 id="play-terminal">From a terminal</h3>
+  <p>This command starts on the tower's first floor. It works in the unpacked release, which contains the pack as <code>packs/sample.lxpack</code>:</p>
+<pre><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
+    --expansion sample --map genesis_1f</code></pre>
+  <p>In a source checkout, make the pack file with <code>asset expansion bundle packs/sample -o sample.lxpack</code>, or load the sample pack on the workbench and use <em>Save .lxpack</em> or <em>Play pack</em>.</p>
   <p><a href="playing-expansion-packs.html">Playing an expansion pack</a> has more on loading, the Journal and saves.</p>
 </section>
 
 <section class="doc-section" id="story" data-doc="-">
   <h2>Story</h2>
-  <p>On the cliffs past Rim Elm stands Genesis Tower, a sea tower older than the Mist. The islanders say its foundation stone was cut from a root of the first Genesis Tree. Its bell once called the fishing boats home through the fog, until the Mist's first breath came in off the sea and the last Warden, Ysolde, sealed it under that stone and bound herself there to hold it. The bell has been silent ever since, and Rim Elm half forgot the tower.</p>
-  <p>Now the Genesis Trees are pushing the Mist back, and what is left of it sinks toward the tower, carrying what it swallowed. Each floor has a keeper that will not let go. The party climbs to make the Mist release the tower floor by floor, crosses to the Lantern Isles behind its sea gate, and at the top meets the Hollow Sovereign. The last step is Ysolde's own: once someone stands ready to meet the First Breath, she can let go of her seal.</p>
+  <p>On the cliffs past Rim Elm stands Genesis Tower, a sea tower older than the Mist. The islanders say its foundation stone was cut from a root of the first Genesis Tree.</p>
+  <p>Its bell once called the fishing boats home through the fog, until the Mist's first breath came in off the sea and the last Warden, Ysolde, sealed it under that stone and bound herself there to hold it. The bell has been silent ever since, and Rim Elm half forgot the tower.</p>
+  <p>Now the Genesis Trees are pushing the Mist back, and what is left of it sinks toward the tower, carrying what it swallowed. Each floor has a keeper that will not let go.</p>
+  <p>The party climbs to make the Mist release the tower floor by floor, crosses to the Lantern Isles behind its sea gate, and at the top meets the Hollow Sovereign. The last step is Ysolde's own: once someone stands ready to meet the First Breath, she can let go of her seal.</p>
 </section>
 
 <section class="doc-section" id="contents" data-doc="-">
