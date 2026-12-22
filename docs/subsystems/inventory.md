@@ -1,6 +1,6 @@
 # Inventory - one array, an active window, and the "split bag"
 
-Legaia keeps one shared 256-slot inventory in a single flat array in main RAM. Every helper that adds, finds, consumes or tidies items is bounded by an **active window** over that array, and the window collapses to one 128-slot half whenever a character travels alone. A solo character therefore has an isolated pocket of the bag: they cannot see or spend the party's items, and what they pick up alone never reaches the party inventory.
+Legaia keeps one shared 256-slot inventory in a single flat array in main RAM. Every helper that adds, finds, consumes or tidies items is bounded by an **active window** over that array, and the window collapses to one 128-slot half whenever a character travels alone. A solo character therefore has an isolated pocket of the bag: they cannot see or spend the party's items, and what they pick up alone stays in their half until the full window opens.
 
 That window is the whole story behind the "divided" inventory players describe. Storage is never partitioned; only access is. The folklore "72-slot" bag is a menu page size, not an engine bound.
 
