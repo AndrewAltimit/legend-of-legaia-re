@@ -84,6 +84,7 @@ impl PlayWindowApp {
             field_pack_mesh_idx: Vec::new(),
             field_morph_live: std::collections::HashMap::new(),
             field_morph_obj: std::collections::HashMap::new(),
+            field_morph_restage: false,
             field_morph_sig: std::collections::HashMap::new(),
             pending_object_morphs: Vec::new(),
             color_meshes: Vec::new(),

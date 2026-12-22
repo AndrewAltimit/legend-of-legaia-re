@@ -146,6 +146,7 @@ impl PlayWindowApp {
             })
             .unwrap_or_default();
         self.field_morph_live.clear();
+        self.field_morph_restage = true;
         self.field_morph_obj.clear();
         self.field_morph_sig.clear();
         self.pending_object_morphs.clear();

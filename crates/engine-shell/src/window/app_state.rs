@@ -528,6 +528,10 @@ pub(super) struct PlayWindowApp {
     /// mesh substitutes this upload - the native side of the
     /// `FUN_8001C604` render substitution.
     pub(super) field_morph_live: std::collections::HashMap<usize, UploadedVramMesh>,
+    /// The scene's meshes were uploaded at rest since the last morph pass:
+    /// it stages every pack slot with a live lane, not the dirty ones alone,
+    /// since a held morph never marks its slot dirty again.
+    pub(super) field_morph_restage: bool,
     /// The per-object VDF morph a placed draw takes in place of
     /// `field_morph_live`, keyed `(placed-object record, uploaded-mesh
     /// index)`, valued by its lane-set key into `field_morph_sig`: a placed
