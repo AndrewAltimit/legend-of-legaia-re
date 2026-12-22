@@ -177,7 +177,7 @@ The course descriptor's round count is the length - 8 / 8 / 13 - except on the *
 | 11 | `0x382` | 11 |
 | 12 | `0x471` | 12 |
 
-Retail applies them in that order and lets a later one overwrite an earlier one, so a run missing all three stops at 12 rather than at 8; the port reproduces that. "Course exhausted" is `round >= cap` (`0x801CEDB8`).
+"Course exhausted" is `round >= cap` (`0x801CEDB8`), tested on every arena entry. Because a flag is consulted only from its own round on (`slti` at `0x801CED38`, `0x801CED60`, `0x801CED88`), the first missing flag ends the course: a run missing all three stops at 8. The tests do overwrite one another in order, but a course that has already ended never reaches the later ones.
 
 <a id="which-arm-decides-a-leg-was-survived"></a>
 

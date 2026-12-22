@@ -397,7 +397,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <p><code>FUN_801F747C</code> seats the lesson line as a text widget through <code>FUN_8003541C</code>, which stores the string at widget <code>+0x18</code> (<code>0x80035590</code>). The widget list <code>FUN_80031D00</code> draws that pointer with <code>FUN_80036888</code> (<code>0x800321E0</code>).</p>
     <p>Strings the game joins at run time go through the <code>FUN_8003CAC4</code> concatenation sites: 14 in PROT 0898, 8 across the steal, Fatal Decision, Nighto and Aluru modules and 2 in SCUS. They are concatenations of census strings and names, so their parts give an upper bound; they are not measured.</p>
   </div></details>
-  <p>The shipped game never needs more than <code>0xB3</code> of the run. The buffer overrun in the Spikefish Flute escape freeze (<a href="../writeups/glitches/field-oddities.html#spikefish-flute-freeze">field oddities</a>) comes from a source string with no terminator.</p>
+  <p>The shipped game never needs more than <code>0xB3</code> of the run. The buffer overrun in the Spikefish Flute escape freeze (<a href="../writeups/glitches/spikefish-freeze.html#spikefish-flute-freeze">field oddities</a>) comes from a source string with no terminator.</p>
   <p>The text-actor walker <code>FUN_80031D00</code> has no escape ops of its own: it walks the drawable list and reads no glyph stream (<a href="../reference/re-do-not-re-walk.html#menus-ui">falsified readings</a>).</p>
 </section>
 

@@ -79,6 +79,9 @@
      Timing strip    figure.timing-strip: lanes of .ts-bar over a row of equal
                      ticks (vsyncs, beats, passes); each bar says --at / --len
      Disclosure      details.disclosure > summary + .disclosure-body
+     Case            p.case-line (status, effect, evidence) and dl.case
+                     (dt = the question, dd = its answer, any blocks): one
+                     glitch of the write-ups, followed by one disclosure
      Setting entry   details.knob, with the .knob-find filter box
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
@@ -1344,6 +1347,30 @@ details.disclosure .disclosure-body {
 details.disclosure .disclosure-body > :first-child { margin-top: 0; }
 details.disclosure .disclosure-body > :last-child { margin-bottom: 0; }
 details.disclosure .disclosure-body pre { margin: 0.6rem 0; }
+
+/* ---------- Case: one glitch, told in a fixed order ----------
+   The same questions stand on every case, so they are dt, not headings: as
+   headings they would fill the page rail and the search index. */
+.case-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1.25rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.case-line b { color: var(--text-dim); font-weight: 600; margin-right: 0.3rem; }
+dl.case { margin: 1rem 0; }
+dl.case > dt {
+  margin: 1.5rem 0 0.4rem;
+  font-weight: 650;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+dl.case > dt:first-child { margin-top: 0.5rem; }
+dl.case > dd { margin: 0; }
+dl.case > dd > :first-child { margin-top: 0; }
+dl.case > dd > :last-child { margin-bottom: 0; }
 
 /* ---------- Setting entries: details.knob ----------
    One row per setting. The summary is what a player scans: the name, what it

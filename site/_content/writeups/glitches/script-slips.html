@@ -1,0 +1,154 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; script slips</div>
+  <h1>Slips in the English script</h1>
+  <p class="lede">Three places where the English text disagrees with itself: a lord with two titles, a king whose moustache becomes whiskers, and a bath scene in which Vahn seems to refuse a bath nobody offered him.</p>
+</header>
+<section class="doc-section" id="dialogue-inconsistencies">
+  <h2>Two names and one wrong pronoun</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Cosmetic</span> <span><b>Evidence</b> Read from the text on the disc; the bath scene is compared with the Japanese disc</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<ul class="bullets">
+  <li><strong>Van or Bon Saryu.</strong> The lord of Ratayu is &ldquo;Van&rdquo; Saryu in battle and &ldquo;Bon&rdquo; Saryu in the signature of a letter.</li>
+  <li><strong>Moustache or whiskers.</strong> King Drake speaks of a moustache, and Noa repeats it as &ldquo;Whiskers&rdquo;.</li>
+  <li><strong>&ldquo;I&rsquo;m too shy&rdquo;.</strong> A researcher will not share the bath with Noa. She turns to Vahn, and one of the answers offered to him is &ldquo;I&rsquo;m too shy&rdquo;, as if Vahn had been the one to refuse.</li>
+</ul>
+</dd>
+<dt>How to see them</dt>
+<dd>
+<ul class="bullets">
+  <li>The battle name appears in the fight with Saryu, and the letter is in Ratayu.</li>
+  <li>The moustache is in the audience with King Drake.</li>
+  <li>The bath scene is in Usha&rsquo;s Research Center. It plays once per save.</li>
+</ul>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>The two names are one thing translated twice, in two places that were never compared. Neither spelling of the title is established: each is used exactly once on the disc, and every other mention is the bare name.</p>
+<p>The bath scene is a pronoun error. In Japanese, Noa asks Vahn whether &ldquo;this person&rdquo; dislikes her, and Vahn can answer that the man is embarrassed. The Japanese answer has no subject, which is normal in that language. The English made the question &ldquo;You don&rsquo;t like me?&rdquo; and the answer &ldquo;I&rsquo;m too shy&rdquo;. It should be &ldquo;He&rsquo;s too shy&rdquo;.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four beats of the bath scene. Noa turns to Vahn; Noa asks Vahn a question; Vahn answers through the choice box; Noa turns to the researcher. In the Japanese script the question is about this person and the answer has no subject, meaning he is too shy. In the English script the question is You don't like me and the answer is I'm too shy, so the last beat no longer fits.">
+      <rect x="20" y="24" width="175" height="46" rx="4" class="dg-node"/>
+      <text x="107.5" y="43" class="dg-label">Noa turns to Vahn</text>
+      <text x="107.5" y="59" class="dg-sub">+0x4F4, then he to her</text>
+      <rect x="215" y="24" width="175" height="46" rx="4" class="dg-node"/>
+      <text x="302.5" y="43" class="dg-label">Noa asks Vahn</text>
+      <text x="302.5" y="59" class="dg-sub">+0x55B</text>
+      <rect x="410" y="24" width="175" height="46" rx="4" class="dg-node-accent"/>
+      <text x="497.5" y="43" class="dg-label">Vahn answers</text>
+      <text x="497.5" y="59" class="dg-sub">choice box, +0x57D</text>
+      <rect x="605" y="24" width="175" height="46" rx="4" class="dg-node"/>
+      <text x="692.5" y="43" class="dg-label">Noa turns to him</text>
+      <text x="692.5" y="59" class="dg-sub">the researcher, +0x5DB</text>
+      <path class="dg-edge" d="M195 47 L208 47 M390 47 L403 47 M585 47 L598 47"/>
+      <path d="M208 42 L215 47 L208 52 z M403 42 L410 47 L403 52 z M598 42 L605 47 L598 52 z" fill="var(--dg-accent)"/>
+
+      <text x="107.5" y="118" class="dg-label">Japanese script</text>
+      <rect x="215" y="94" width="175" height="46" rx="4" class="dg-node-ok"/>
+      <text x="302.5" y="113" class="dg-label">about "this person"</text>
+      <text x="302.5" y="129" class="dg-sub">third person</text>
+      <rect x="410" y="94" width="175" height="46" rx="4" class="dg-node-ok"/>
+      <text x="497.5" y="113" class="dg-label">"(he is) too shy"</text>
+      <text x="497.5" y="129" class="dg-sub">no subject in the line</text>
+      <text x="692.5" y="113" class="dg-label">fits</text>
+      <text x="692.5" y="129" class="dg-sub">she calls the researcher odd</text>
+
+      <text x="107.5" y="188" class="dg-label">English script</text>
+      <rect x="215" y="164" width="175" height="46" rx="4" class="dg-node-warn"/>
+      <text x="302.5" y="183" class="dg-label">"You don't like me?"</text>
+      <text x="302.5" y="199" class="dg-sub">second person: Vahn</text>
+      <rect x="410" y="164" width="175" height="46" rx="4" class="dg-node-warn"/>
+      <text x="497.5" y="183" class="dg-label">"I'm too shy"</text>
+      <text x="497.5" y="199" class="dg-sub">first person: Vahn</text>
+      <text x="692.5" y="183" class="dg-label">no longer fits</text>
+      <text x="692.5" y="199" class="dg-sub">Vahn never refused anything</text>
+    </svg>
+    <figcaption>The exchange around the choice box. The script structure is identical on the USA and Japanese discs; the offsets are relative to the start of the USA record. Only the pronouns of the question and of option 1 differ.</figcaption>
+  </figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Neither. No item, flag or branch depends on the words.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>The port shows the text on the disc, slips included. A <a href="../../guides/translating.html">translation pack</a> can change it.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
+  <dl class="kv">
+    <dt>Reported as</dt><dd>&ldquo;Van Saryu&rdquo; against &ldquo;Bon Saryu&rdquo;, &ldquo;Moustache&rdquo; against &ldquo;Whiskers&rdquo;, and the bath scene in Usha's Research Center, where Noa turns to Vahn and the answer on offer reads &ldquo;I'm too shy&rdquo; where it should be &ldquo;He's too shy&rdquo; (community report)</dd>
+    <dt>Cause</dt><dd>The English script renders one thing two ways; in the bath scene it turns a question and answer about the researcher into ones about Vahn</dd>
+    <dt>Where</dt><dd>Scene text in PROT entries 146, 70 and 401; one monster name in PROT entry 867</dd>
+    <dt>Affects</dt><dd>Text only - no flag, item or branch changes</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - the two word pairs are read from the disc text; the bath scene is a pronoun error, settled against the Japanese disc</dd>
+  </dl>
+  <h4>Van Saryu and Bon Saryu</h4>
+  <p>The lord of Ratayu has a title in front of his name exactly twice on the disc, spelled differently each time. Every other mention is the bare name. Neither spelling is the established one.</p>
+  <table>
+    <thead><tr><th>Spelling</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td><code>Van</code></td><td>the battle name of monster id 137, in the monster archive (PROT entry 867)</td></tr>
+      <tr><td><code>Bon</code></td><td>the signature on a letter in Ratayu: scene <code>retock</code>, PROT entry 146, MAN offset <code>0x380C</code></td></tr>
+    </tbody>
+  </table>
+
+  <h4>Moustache and Whiskers</h4>
+  <p>Both words occur in one exchange and nowhere else: the audience with King Drake in <code>dolk2</code> (the variant MAN in PROT entry 70). Drake names the thing, and Noa repeats it back as a different word.</p>
+  <table>
+    <thead><tr><th>MAN offset</th><th>Speaker</th><th>Word</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x6D86</code></td><td>King Drake</td><td><code>moustache</code></td></tr>
+      <tr><td><code>0x6DB6</code></td><td>Noa</td><td><code>Whiskers</code>, twice</td></tr>
+      <tr><td><code>0x6E39</code></td><td>King Drake</td><td><code>moustache</code></td></tr>
+    </tbody>
+  </table>
+
+  <h4>The bath scene in Usha's Research Center</h4>
+  <p>A researcher refuses to share the bath with Noa. Noa turns to Vahn and, in the Japanese script, asks him whether &ldquo;this person&rdquo; dislikes her; the player picks Vahn's answer, either that the man is embarrassed or that the bath is too small.</p>
+  <p>The English changed her question to &ldquo;You don't like me?&rdquo; and the first answer to &ldquo;I'm too shy&rdquo;, so it reads as if Vahn were the one refusing. The rest of the scene is translated straight, which is why Noa's next line - said while turning back to the researcher - and Gala's scolding no longer fit. <strong>The line should be &ldquo;He's too shy&rdquo;.</strong></p>
+  <p>The scene is <code>P2[4]</code> of <code>doman</code> (the variant MAN in PROT entry 401): MAN offset <code>0x923E</code> on the USA disc, <code>0x9BC7</code> in the same entry of the Japanese disc (<code>SCPS_100.59</code>). It plays once: its header blocks it when system flag <code>0x3FB</code> is set, and the record ends by setting that flag (<code>53 FB</code> at <code>0x9BCB</code>).</p>
+  <p>The structure is the same on both discs: the same nineteen face-turn ops in the same order, one choice box, the same rejoin, and no branch on who is in the party.</p>
+  <table>
+    <thead><tr><th>Beat</th><th>USA</th><th>Japanese</th><th>What the script does</th></tr></thead>
+    <tbody>
+      <tr><td>Noa turns to the player</td><td><code>+0x4F4</code></td><td><code>+0x562</code></td><td><code>CC 1F 85 0F 00 F8</code>: channel <code>0x1F</code> (Noa) faces channel <code>0xF8</code> (the player)</td></tr>
+      <tr><td>The player turns to Noa</td><td><code>+0x516</code></td><td><code>+0x584</code></td><td><code>CC F8 85 0F 00 1F</code></td></tr>
+      <tr><td>Noa's question</td><td><code>+0x55B</code></td><td><code>+0x5DB</code></td><td>spoken to Vahn. Japanese: about &ldquo;this person&rdquo; (<em>kono hito</em>), the researcher. English: &ldquo;You don't like me?&rdquo;</td></tr>
+      <tr><td>The choice box</td><td><code>+0x57D</code></td><td><code>+0x600</code></td><td>two options, Vahn's replies. Option 1 in Japanese has no subject: an explanation that someone is embarrassed. English: &ldquo;I'm too shy&rdquo;</td></tr>
+      <tr><td>After option 1</td><td><code>+0x5DB</code></td><td><code>+0x678</code></td><td>Noa turns to the researcher (<code>CC 1F 85 14 00 25</code>) and calls him odd</td></tr>
+      <tr><td>After option 2</td><td><code>+0x66E</code></td><td><code>+0x71B</code></td><td>the same turn to the researcher before her reply</td></tr>
+      <tr><td>The researcher's own excuse</td><td><code>+0x8C3</code></td><td>-</td><td>in English, the same words as option 1, now from the right speaker</td></tr>
+    </tbody>
+  </table>
+  <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box; the two face-turn ops just before the question are the evidence of who is addressed. From the English alone, the choice box appears to speak for the researcher.</p>
+  <p>It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but it is forced by the question it answers and by Noa's reply.</p>
+  <p>Three other things in the English scene look odd and are not errors, because the Japanese script has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where Gala and the researcher call it a bath; and Gala's &ldquo;floating&rdquo; place renders a Japanese phrase for a building up in the air.</p>
+<h4>The port</h4>
+  <p>The port shows the same text. A dialogue box carries the scene script's own inline bytes (op <code>0x3F</code> hands them to <code>open_dialog</code>), a monster's battle name comes from its record, and the engine carries no correction table, so &ldquo;Van&rdquo; and &ldquo;Bon&rdquo;, &ldquo;moustache&rdquo; and &ldquo;Whiskers&rdquo;, and &ldquo;I'm too shy&rdquo; read as they do on the disc.</p>
+  <h4>Addresses</h4>
+  <table>
+    <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>monster id 137</td><td>PROT entry 867</td><td>the <code>Van</code> spelling</td><td>disc data</td></tr>
+      <tr><td>MAN offset <code>0x380C</code></td><td>PROT entry 146</td><td>the <code>Bon</code> spelling</td><td>disc data</td></tr>
+      <tr><td>MAN offsets <code>0x6D86</code>, <code>0x6DB6</code>, <code>0x6E39</code></td><td>PROT entry 70</td><td><code>moustache</code>, <code>Whiskers</code>, <code>moustache</code></td><td>disc data</td></tr>
+      <tr><td>MAN offset <code>0x923E</code></td><td>PROT entry 401, USA</td><td>bath scene, <code>P2[4]</code>, 2451 bytes</td><td>disc data</td></tr>
+      <tr><td>MAN offset <code>0x9BC7</code></td><td>PROT entry 401, Japanese disc</td><td>the same record, 2708 bytes</td><td>disc data</td></tr>
+      <tr><td>MAN offsets <code>0x9732</code>, <code>0x9754</code></td><td>PROT entry 401, USA</td><td>the two face-turn ops before the question</td><td>disc data</td></tr>
+      <tr><td>MAN offset <code>0x97BB</code></td><td>PROT entry 401, USA</td><td>the two-option picker <code>27 32 00 D2 00</code>; Japanese <code>27 4C 00 FC 00</code> at record <code>+0x600</code></td><td>disc data</td></tr>
+      <tr><td>MAN offset <code>0x9819</code></td><td>PROT entry 401, USA</td><td>Noa turns to the researcher after option 1</td><td>disc data</td></tr>
+      <tr><td><code>0x800857D7</code> mask <code>0x10</code></td><td>RAM</td><td>system flag <code>0x3FB</code>, the scene's one-shot latch</td><td>disassembly</td></tr>
+      <tr><td>option 1 means &ldquo;he is too shy&rdquo;</td><td>-</td><td>the reading of the subjectless Japanese line</td><td>inference</td></tr>
+    </tbody>
+  </table>
+  <h4>Verifying it</h4>
+  <p>Export the disc text with <code>legaia-patcher translate export</code> and search for the words above; each exported key carries the PROT entry and MAN offset. The bath record decodes on either disc with <code>legaia-engine man-scripts --variant 401 --disasm-partition 2 --disasm-record 4</code>. To replay the scene on a save that has seen it, clear flag <code>0x3FB</code> and step onto the record's trigger tile.</p>
+</div>
+</details>
+</section>
+
+<script src="../../js/moved-ids.js"></script>

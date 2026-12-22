@@ -986,7 +986,8 @@ defeating Jette" comes from.
    fee, sets flag `0x509`, sets one of `0x536` / `0x537` / `0x538` and clears the other two, then warps into the arena.
    The Master arm is at record `+0x0B6F` and sets `0x538`.
 2. **Course length.** In `FUN_801CEA6C` of PROT entry 0977, for the Master course only (`bne v1,2` at `0x801CED28`),
-   three story flags are tested in order and each missing one overwrites the length:
+   three story flags are tested in order. Each is skipped until the round counter has reached its threshold (`slti` at
+   `0x801CED38`, `0x801CED60`, `0x801CED88`), and a missing one sets the length to that threshold:
 
    ```text
    801ced44  jal 0x8003ce64   ; a0 = 0x378, missing: length 8
@@ -1045,7 +1046,8 @@ the flag and pays nothing, and every later full run pays no Icon.
 
 ### Scope
 
-The tests overwrite in order, so the last missing flag decides: with all three missing the course runs 12 fights.
+The first missing flag decides: each test applies only once the run has reached its round, and the course ends there. With
+all three missing the course runs 8 fights.
 
 Of the eleven scripts that set `0x382` (op `53 82`, `asset field-op-census --only 53 --context`), ten sit behind an
 `Exit` or `End flag setting` prompt in a developer warp menu (`conc` P1[47], `concnow`, `doman`, `bubu1`, `uru`,

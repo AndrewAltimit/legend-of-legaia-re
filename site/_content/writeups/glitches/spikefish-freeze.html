@@ -1,0 +1,193 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; Spikefish Flute freeze</div>
+  <h1>Spikefish Flute escape can freeze the game</h1>
+  <p class="lede">Escaping a random battle with the Spikefish Flute can lock the game on the black screen that follows. Whether it does depends only on the place and the monsters in the fight. This page gives the fights to avoid and shows why they freeze.</p>
+</header>
+<section class="doc-section" id="spikefish-flute-freeze">
+  <h2>The freeze after a flute escape</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Harmful</span> <span><b>Evidence</b> Three Bio Castle fights were frozen in an emulator, from a save with a few values written by hand. The other fights in the list are predicted.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>You play the Spikefish Flute, the &ldquo;successfully escaped&rdquo; banner comes up, and the caption &ldquo;Blowfish&rdquo; is still on the screen beside it. The picture goes black and the game never comes back.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Go to Bio Castle (D) with a Spikefish Flute and meet three Gillium Lv3.</li>
+  <li>Use the flute and let it take the party out of the battle.</li>
+</ol>
+<p>This fight freezes every time. The room&rsquo;s other formation, three Puera Lv3, does not. A plain Run is always safe. <div class="table-wrap"> <table class="stack"> <thead><tr><th>Where</th><th>Fights that freeze after a flute escape</th><th>Known from</th></tr></thead> <tbody> <tr><td>Bio Castle (D)</td><td>three Gillium Lv3</td><td>seen</td></tr> <tr><td>Bio Castle (C)</td><td>three Barra Lv3</td><td>predicted; the same fight froze when forced in Bio Castle (D)</td></tr> <tr><td>Bio Castle (A)</td><td>three Zenoir Lv3; three Gola Gola Lv3</td><td>predicted</td></tr> <tr><td>Snowdrift Cave</td><td>one Mushroom; one Blue Piura</td><td>predicted</td></tr> <tr><td>Drake Kingdom, world map</td><td>one or two Gobu Gobu</td><td>predicted</td></tr> <tr><td>Dohati&rsquo;s Castle</td><td>Aluru and Orb Lv2; Nova Lv2 and Gola Gola</td><td>predicted; Aluru and Orb Lv2 froze when forced in Bio Castle (D)</td></tr> <tr><td>Fire Path</td><td>Nova and Gel Frog; Stone Lizard and two Warman</td><td>predicted</td></tr> <tr><td>Nivora Ravine</td><td>two Amethyst and Neo Grude; one Amethyst</td><td>predicted</td></tr> <tr><td>Drake Castle after the boss</td><td>Drake Ghost and Gimard</td><td>predicted</td></tr> </tbody> </table> </div></p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>A caption on the screen does not hold its own words. It points at the place in memory where the words are, and the game reads them again on every frame. When the flute carries the party off, it skips the end of its own attack, which is the part that takes the caption down.</p>
+<p>The battle then gives its memory back, and the field&rsquo;s data is loaded over it. The caption still points at the same place and now reads picture data as if it were text. Text ends with a zero. If there is none, the copying routine runs on through memory and never finishes. <figure class="diagram dg-lg dg-has-alt"> <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The caption and the memory it points at, before and after the escape. During the attack the caption points at the word Blowfish followed by an end mark. After the escape the caption is still there and points at the same place, which now holds picture data with no end mark, so the copy runs on without end."> <defs><marker id="sf-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs> <text class="dg-label dg-start" x="10" y="26">During the attack</text> <rect class="dg-node" x="10" y="44" width="190" height="56" rx="4"/> <text class="dg-label" x="105" y="68">Caption</text> <text class="dg-sub" x="105" y="88">reads its words here</text> <path class="dg-edge" d="M200 72 L262 72" marker-end="url(#sf-a)"/> <rect class="dg-node-ok" x="266" y="44" width="250" height="56"/> <text class="dg-label" x="391" y="68">Blowfish</text> <text class="dg-sub" x="391" y="88">the attack&rsquo;s name</text> <rect class="dg-node-ok" x="516" y="44" width="80" height="56"/> <text class="dg-label" x="556" y="68">0</text> <text class="dg-sub" x="556" y="88">the end</text> <text class="dg-sub dg-start" x="616" y="77">The copy stops at the zero.</text> <text class="dg-label dg-start" x="10" y="166">After the escape</text> <rect class="dg-node" x="10" y="184" width="190" height="56" rx="4"/> <text class="dg-label" x="105" y="208">Caption</text> <text class="dg-sub" x="105" y="228">still up, same place</text> <path class="dg-edge" d="M200 212 L262 212" marker-end="url(#sf-a)"/> <rect class="dg-node-warn" x="266" y="184" width="584" height="56"/> <text class="dg-label" x="558" y="208">Picture data of the field</text> <text class="dg-sub" x="558" y="228">no zero nearby: the copy never stops</text> <path class="dg-edge" d="M270 262 L846 262" marker-end="url(#sf-a)"/> <text class="dg-sub" x="558" y="286">the text routine keeps copying</text> </svg> <figcaption>The caption is never removed, and its memory is reused. The lengths are not to scale.</figcaption> </figure></p>
+<div class="dg-alt-narrow"><ul class="bullets"><li>During the attack the caption points at &ldquo;Blowfish&rdquo; and a zero, and the copy stops at the zero.</li><li>After the escape it points at the same place, which now holds picture data. There is no zero nearby, so the copy never stops.</li></ul></div>
+<p>The place where the words lie is always the same. How much field data is loaded over it depends on the monsters in the fight, and which bytes land there depends on the room. That is why the same pair of room and fight always gives the same result.</p>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Harmful. The game has to be restarted, and everything since the last save is lost. The coloured water of <a href="field-oddities.html#rogues-tower-water">Rogue&rsquo;s Tower</a>, under suspicion when the freeze was first noticed, plays no part.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>It cannot happen. The port&rsquo;s caption carries its own copy of the words, so loading the field cannot change them.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
+  <dl class="kv">
+    <dt>Reported as</dt><dd>Escaping a battle in Bio Castle with the Spikefish Flute freezes the game, first noticed while testing the Rogue's Tower water flags. Narrowed down further, escaping three Gillium Lv3 with the flute always freezes, right after the escape sequence (community report, first-hand, ZetaPhoenix). The captured fight is exactly that formation</dd>
+    <dt>Cause</dt><dd>The flute&#x27;s escape skips the end of its attack, so its &ldquo;Blowfish&rdquo; caption stays up after the battle frees the caption&#x27;s text; once field data is read back over it, drawing it can send the text routine into a copy that never ends</dd>
+    <dt>Where</dt><dd><a href="../../reference/glossary.html#t-arm">Arm</a> 8 of <code>FUN_801F6A00</code>, PROT entry 0925 (the flee); text widget draw at <code>0x800321E0</code>; runaway copy at <code>0x800367E4</code> in <code>FUN_80036514</code>, <code>SCUS_942.54</code></dd>
+    <dt>Affects</dt><dd>Spikefish Flute escapes from a fixed set of scene-and-fight pairs (14 of 406 random formation rows, predicted by simulation; three Bio Castle freezes captured). Three Gillium Lv3 in Bio Castle (D) always freezes. A plain Run is safe</dd>
+    <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - captured on a poked state; the water flags play no part</dd>
+  </dl>
+  <h4>Mechanism</h4>
+  <ol>
+    <li>The caption outlives the attack (capture). While the flute's attack runs, the retained widget list <code>FUN_80031D00</code> draws a text widget every frame: <code>jal 0x80036888</code> at <code>0x800321E0</code>, string pointer at widget <code>+0x18</code>. In the captured fight (three Gillium Lv3 in the Bio Castle scene <code>jouind</code>) the string is <code>"Blowfish"</code> at heap address <code>0x800B995C</code>. Arm 8 of <code>FUN_801F6A00</code> in PROT entry 0925 moves the <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> to the run wait <code>0x65</code> and never removes that widget. The caption is still drawn every frame through states <code>0x65</code>, <code>0x66</code> and <code>0x67</code>, beside the &ldquo;successfully escaped&rdquo; banner.</li>
+    <li>Its text is overwritten (capture, disassembly). At state <code>0x67</code> the teardown in <code>FUN_8004E568</code> frees the enemy record buffers and the side-band stream buffer, and the loader-B id <code>0x8007BC4C</code> (which module sits in <a href="../../reference/glossary.html#t-slot-a-slot-b">overlay slot B</a>) goes from <code>0x1E</code> (PROT 0925) to <code>0x53</code> (PROT 0978, the field-back-read module). PROT 0978 re-reads the scene's own data from disc into the largest free heap block, which now covers the caption. From then on the widget's string at <code>0x800B995C</code> reads <code>f8 f2 f2 ff fa ef da ...</code>, which is <code>jouind</code>'s PROT entry 681 at offset <code>0xE4BC</code>, with no zero byte nearby.</li>
+    <li>The text routine never comes back (capture, on PCSX-Redux's interpreter core). The renderer <code>FUN_80036888</code> hands that &ldquo;string&rdquo; to the substitution expander <code>FUN_80036514</code>. The expander's first pass rewrites each <code>0xFF</code> in the source to <code>0xCF</code> in place, so it also corrupts the freed memory it reads. The copy loop at <code>0x800367E4</code> then follows a substitution code whose source pointer <code>t0</code> lands in the expander's own output buffer (from <code>0x800740EC</code>). The read cursor trails the write cursor by <code>0x1FE</code> bytes and never meets a zero. The copy runs on through <code>0x80074723</code>, <code>0x80075E93</code> and <code>0x80079543</code> (logged every 2000 passes), overwriting everything after the buffer. Under the fast core (PCSX-Redux's recompiler) the emulator stops with &ldquo;Unrecoverable error while running recompiler&rdquo; at pc <code>0x80036868</code>, the loop's tail. On hardware the game hangs.</li>
+  </ol>
+  <p>A plain escape never installs the caption, so it cannot hit this. The water flags are read only after the battle has ended, by which time the copy has already locked up.</p>
+  <h4>The captured runs</h4>
+  <p>State: a cold boot of the retail disc plus a memory-card load of the Bio Castle save (<code>playthrough-endgame-7saves.mcr</code> block 6, scene <code>jouind</code>), checkpointed in the field by <code>autorun_boot_continue.lua</code>. <strong>Poked</strong> once the field runs: bits <code>0x0E</code> of byte <code>0x8008575B</code> set to the value below (bit <code>0x01</code> kept), bag slot 0 set to the Spikefish Flute (<code>0x99</code>) x9, and the step counter <code>0x8007B5FC</code> set to 1.</p>
+  <p>The walk, the battle (three Gillium Lv3, monster id 161 = <code>0xA1</code>), the commands and the return are the game's own code, driven by the pad. Probe <code>scripts/pcsx-redux/autorun_spikefish_flee_return.lua</code> on the fast core.</p>
+  <table>
+    <thead><tr><th>Scene</th><th>Byte</th><th>Escape</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>jouind</code></td><td><code>0x0A</code></td><td>Spikefish Flute</td><td>stops 165 vsyncs after the teardown, still in battle mode; two runs</td></tr>
+      <tr><td><code>jouind</code></td><td><code>0x02</code></td><td>Spikefish Flute</td><td>the same</td></tr>
+      <tr><td><code>jouind</code></td><td><code>0x08</code></td><td>Spikefish Flute</td><td>the same</td></tr>
+      <tr><td><code>jouind</code></td><td><code>0x0C</code></td><td>Spikefish Flute</td><td>the same</td></tr>
+      <tr><td><code>jouind</code></td><td><code>0x00</code></td><td>Spikefish Flute</td><td>the same</td></tr>
+      <tr><td><code>jouind</code></td><td><code>0x0A</code></td><td>Run</td><td>back in the field; the byte reads <code>0x08</code></td></tr>
+      <tr><td><code>rugi</code></td><td><code>0x0A</code></td><td>Spikefish Flute</td><td>back in the field; the byte reads <code>0x08</code></td></tr>
+    </tbody>
+  </table>
+  <p>Six more <code>jouind</code> runs had the formation rows rewritten in RAM before the forced battle (a seventh poke), to test the prediction below. The byte was <code>0x0A</code> in each:</p>
+  <table>
+    <thead><tr><th>Formation forced in <code>jouind</code></th><th>Field-back read</th><th>Predicted</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>three Gillium Lv3 (161), the scene's own row</td><td>127 sectors</td><td>freeze</td><td>freezes</td></tr>
+      <tr><td>three Puera Lv3 (158), the scene's other row</td><td>115</td><td>survive</td><td>back in the field</td></tr>
+      <tr><td>one Gimard Lv3 (12)</td><td>112</td><td>survive</td><td>back in the field</td></tr>
+      <tr><td>three Gimard Lv3 (12)</td><td>112</td><td>survive</td><td>back in the field</td></tr>
+      <tr><td>three Gizam Lv3 (57)</td><td>115</td><td>survive</td><td>back in the field</td></tr>
+      <tr><td>three Barra Lv3 (143)</td><td>116</td><td>freeze</td><td>freezes</td></tr>
+      <tr><td>Aluru (80) + Orb Lv2 (84)</td><td>134</td><td>freeze</td><td>freezes</td></tr>
+    </tbody>
+  </table>
+  <p>The <code>rugi</code> row uses the catalogued <code>rugi_field_card_boot</code> state with the same pokes. It confirms that a flute escape which survives reaches the same clean-up as a plain one. Every Bio Castle flute run takes the same frames, so the flute's flee always lands at action state <code>0x65</code> on frame 2732 or 2733.</p>
+  <p>The runs disagree with one row of the community table: the blue bit alone also freezes here. The table's runs were each a different fight, so a fight that lays out memory differently can survive.</p>
+
+  <h4 id="why-one-fight-and-not-another">Which fights are affected</h4>
+  <p>The outcome is a fixed function of the scene and the formation's distinct monster species. Three links make it so.</p>
+  <p>Where the caption text sits (capture). The caption string is the attack name inside the Spikefish's actor record. That record is streamed into the side-band slot at the bottom of the enemy stager buffer, so the text sits at <code>0x800B990C + 0x50</code> = <code>0x800B995C</code>. The stager buffer (<code>0x2E390</code> bytes) sits at <code>0x800B9900</code> in every captured fight, in both scenes.</p>
+  <p>How much the field-back read loads (disassembly, capture). PROT 0978's routine <code>0x801F6B24</code> works in three steps:</p>
+  <ol>
+    <li>It takes the largest free heap block (<code>FUN_8002B790</code>, at <code>0x801F6F08</code>), counts whole sectors in it, and caps the count at <code>0xC5</code>.</li>
+    <li>It allocates that many sectors less 4 bytes (<code>FUN_80017888</code>, at <code>0x801F6F74</code>). The best-fit allocator <code>FUN_8002B468</code> cuts the allocation from the top of the block, so the buffer ends at <code>0x800E7C9C</code>, where the freed stager buffer ended.</li>
+    <li>It reads that many sectors from 32 sectors into the scene's first PROT entry (<code>0x801F726C..0x801F7298</code>), the scene's own field data.</li>
+  </ol>
+  <p>After the teardown the largest free block is the stager plus the monster blocks allocated directly below it. There is one monster block per distinct species, each the species' battle-heap cost (<code>block[+0x08]</code> of its PROT 867 record) plus a 12-byte header:</p>
+  <pre><code>sectors = min((0x2E390 + 0xA8 + sum(cost + 12 over distinct species)) / 0x800, 0xC5)
+caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sectors up)</code></pre>
+  <p>The <code>0xA8</code> is fitted: it is one more freed <code>0x9C</code> node, and without it Gizam Lv3 predicts 114 sectors where the capture reads 115. The formula gives the measured count for all eight captured fights, in both scenes.</p>
+  <p>What the text routine does with those bytes (simulation). The script <code>scripts/asset-investigation/spikefish_caption_predict.py</code> places the scene's disc bytes at the caption and runs the renderer and expander logic from the disassembly over them:</p>
+  <ul>
+    <li>a first byte below <code>0x20</code> draws nothing;</li>
+    <li>otherwise it follows the normalisation pass, the token count, the <code>C1..C7</code> substitution table at <code>0x80010EC0</code> and the nested name copy.</li>
+  </ul>
+  <p>A copy that runs past 64 KiB, or touches an address outside RAM and its mirrors (a bus error on hardware), is called a freeze. It needs a battle RAM image as a backdrop for the tables it dereferences; two different backdrops give identical results. The script agrees with all eight captured outcomes, among them the three Barra Lv3 and Aluru + Orb Lv2 freezes, which were predicted before those runs.</p>
+
+  <h4 id="predicted-freezes">Predicted freezes</h4>
+  <p>The script was run over every random formation row (encounter regions with a non-zero rate) of the bundle MAN of every scene in the scene table: 406 rows in 51 scenes. It predicts a freeze for 14 rows; every other row survives:</p>
+  <table>
+    <thead><tr><th>Scene</th><th>Formation</th><th>Sectors</th><th>Failure</th></tr></thead>
+    <tbody>
+      <tr><td><code>jouind</code>, Bio Castle (D)</td><td>three Gillium Lv3</td><td>127</td><td>runaway copy (captured)</td></tr>
+      <tr><td><code>jouinc</code>, Bio Castle (C)</td><td>three Barra Lv3</td><td>116</td><td>bus error (the same fight froze when forced in <code>jouind</code>)</td></tr>
+      <tr><td><code>jouina</code>, Bio Castle (A)</td><td>three Zenoir Lv3</td><td>114</td><td>runaway copy</td></tr>
+      <tr><td><code>jouina</code>, Bio Castle (A)</td><td>three Gola Gola Lv3</td><td>110</td><td>bus error</td></tr>
+      <tr><td><code>cave01</code>, Snowdrift Cave</td><td>one Mushroom; one Blue Piura</td><td>110</td><td>runaway copy</td></tr>
+      <tr><td><code>map01</code>, world map (Drake Kingdom)</td><td>one or two Gobu Gobu</td><td>117</td><td>runaway copy</td></tr>
+      <tr><td><code>dohaty</code>, Dohati's Castle</td><td>Aluru + Orb Lv2; Nova Lv2 + Gola Gola</td><td>134</td><td>runaway copy</td></tr>
+      <tr><td><code>tunnelb</code>, Fire Path</td><td>Nova + Gel Frog</td><td>139</td><td>bus error</td></tr>
+      <tr><td><code>tunnelb</code>, Fire Path</td><td>Stone Lizard + two Warman</td><td>134</td><td>runaway copy</td></tr>
+      <tr><td><code>nilboa</code>, Nivora Ravine</td><td>two Amethyst + Neo Grude</td><td>131</td><td>bus error</td></tr>
+      <tr><td><code>nilboa</code>, Nivora Ravine</td><td>one Amethyst</td><td>102</td><td>runaway copy</td></tr>
+      <tr><td><code>dolk2</code>, Drake Castle after the boss (streamed MAN)</td><td>Drake Ghost + Gimard</td><td>135</td><td>bus error</td></tr>
+    </tbody>
+  </table>
+  <p>The streamed map variants were run the same way (68 distinct formations in 11 of them): one more freeze, Drake Ghost + Gimard in the post-boss Drake Castle, and no near-boundary row that flips.</p>
+  <p>Three rows sit within the fit's error of a sector boundary, where the neighbouring count gives the other answer:</p>
+  <ul>
+    <li>Fire Path two Nova (117; 116 would freeze);</li>
+    <li>Sol Tower <code>koin2</code> Spoon + Shade (141; 142 would freeze);</li>
+    <li>Fire Path Stone Lizard + two Warman (134; 135 survives).</li>
+  </ul>
+  <p>The same formation can differ between rooms, because the bytes come from each room's own data: three Gillium Lv3 freezes in Bio Castle (D) but is predicted to survive in Bio Castle (E) (<code>jouine</code>).</p>
+  <p>That fits both community reports. The three-Gillium-Lv3 freeze is first-hand. A Bio Castle flute escape that did not freeze is consistent with three Puera Lv3, the room's other formation, which survives here.</p>
+  <p>The first two rows of the community table are first-hand play. The freeze rows of the captured runs are <strong>captured on a poked state</strong> (the byte, the bag slot and the step counter, plus the formation row for the forced formations). Probe <code>scripts/pcsx-redux/autorun_spikefish_text_hang.lua</code> replays the end of a run on the interpreter from the escape-wait checkpoint, logging the renderer calls and the runaway loop.</p>
+<h4>The port</h4>
+  <p>The port avoids the freeze by construction. It ports the flute's flee (<code>spikefish_outcome</code> hands the action state machine the run band's wait, <code>ActionState::RunWait</code>), but the caption is not a pointer into battle memory. <code>battle_move_name</code> builds the line every frame as an owned string from the decoded attack-name table (<code>ModuleCaption::AttackName</code>, <code>summon_attack_names</code>), so nothing the field reload writes can turn it into picture data, and there is no substitution copy to run away.</p>
+  <h4>Addresses</h4>
+  <table>
+    <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F7400</code>, <code>0x801F78C4..0x801F78F8</code></td><td>PROT 0925</td><td>Spikefish Flute flee: outcome, survived latch, escape counter, <code>ctx[7] = 0x65</code></td><td>disassembly</td></tr>
+      <tr><td><code>0x801E7B5C..0x801E7B84</code>, <code>0x801E8028..0x801E802C</code></td><td>PROT 0898</td><td>the run command's matching success stores in <code>FUN_801E791C</code></td><td>disassembly</td></tr>
+      <tr><td><code>0x80046DD8..0x80046E60</code></td><td><code>SCUS_942.54</code></td><td>battle-exit mode choice in <code>FUN_80046A20</code>; reads no escape kind</td><td>disassembly</td></tr>
+      <tr><td><code>0x800321E0</code></td><td><code>SCUS_942.54</code></td><td><code>FUN_80031D00</code>: the retained text widget's draw, string at widget <code>+0x18</code></td><td>disassembly, capture</td></tr>
+      <tr><td><code>0x80036514</code>, loop <code>0x800367E4..0x80036868</code></td><td><code>SCUS_942.54</code></td><td>substitution expander; the runaway copy into and past <code>0x800740EC</code></td><td>disassembly, capture</td></tr>
+    </tbody>
+  </table>
+  <h4>Verifying it</h4>
+  <p>In a battle in Bio Castle, escape with the Spikefish Flute. Before the freeze, the &ldquo;Blowfish&rdquo; caption is still on screen next to the &ldquo;successfully escaped&rdquo; banner. In a debugger, break at <code>0x800367E4</code> once the action state reaches <code>0x67</code>: the loop keeps running, its write cursor climbing past <code>0x800740EC</code>. Escaping the same fight with Run returns to the field.</p>
+
+  <h4>Still open</h4>
+  <ul>
+    <li>Whether the party (members, equipment) moves the stager or the free block. Every capture used one party.</li>
+    <li>The <code>0xA8</code> slack is fitted, not traced to the node it stands for.</li>
+    <li>The world-map rows (Drake Kingdom, Gobu Gobu): the read is the same code on the world map, with no scene-kind test; what is untested is whether the world map's battle leaves the heap laid out the same way. One world-map flute escape with the sector count logged settles it.</li>
+    <li>Whether other summon-flute or item captions survive an escape the same way.</li>
+  </ul>
+</div>
+</details>
+</section>
+
+<section class="doc-section" id="summon-flutes">
+  <h2>The two summon flutes in the data</h2>
+  <details class="disclosure">
+    <summary>Item, action and module of each flute</summary>
+    <div class="disclosure-body">
+  <p>Support data for the flute pages: which item is which action, and which <a href="../../reference/glossary.html#t-cast-module">cast module</a> (the small overlay that runs one summon or special attack) it loads. Read from the <a href="../../formats/item-effect-table.html">item-effect table</a> in <code>SCUS_942.54</code> and the dispatch tables in PROT entry 0898.</p>
+  <table>
+    <thead><tr><th></th><th>Lippian Flute</th><th>Spikefish Flute</th></tr></thead>
+    <tbody>
+      <tr><td>Item id</td><td><code>0x98</code></td><td><code>0x99</code></td></tr>
+      <tr><td>Item record</td><td><code>0x80074A88</code>, subtype <code>0x27</code></td><td><code>0x80074A94</code>, subtype <code>0x28</code></td></tr>
+      <tr><td>Effect descriptor</td><td><code>0x8007535C</code>: <code>7E 00 C4 41</code></td><td><code>0x80075360</code>: <code>7F 00 E4 41</code></td></tr>
+      <tr><td>Class, target</td><td>126, one enemy, battle only</td><td>127, all enemies, battle only</td></tr>
+      <tr><td>Action id</td><td><code>0x96</code></td><td><code>0x97</code></td></tr>
+      <tr><td>Tick table <code>0x801CF4EC</code></td><td>row 21: <code>jal 0x801F6A18</code></td><td>row 22: <code>jal 0x801F6A00</code></td></tr>
+      <tr><td>Stager table <code>0x801F6734</code></td><td>row 21: <code>0x801F7820</code></td><td>row 22: <code>0x801F7AE8</code></td></tr>
+      <tr><td>Cast module</td><td>PROT entry 0924</td><td>PROT entry 0925</td></tr>
+    </tbody>
+  </table>
+  <p class="dg-note">Item id <code>0x98</code> and action id <code>0x98</code> are different things: the Lippian Flute casts action <code>0x96</code>, and action <code>0x98</code> is a null row whose module, PROT entry 0926, is a stub. The step from effect class to action id is taken from the project's cast-module reference, not re-read from the enqueue code.</p>
+    </div>
+  </details>
+</section>
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <a href="index.html">All the glitches</a>
+    <a href="turn-order-and-arts.html#spikefish-flute-koru">The flute that cancels enemy turns</a>
+    <a href="items-and-equipment.html#enemy-items-aimed-at-an-ally">The Lippian Flute aimed at an ally</a>
+  </div>
+</section>
+<script src="../../js/moved-ids.js"></script>
