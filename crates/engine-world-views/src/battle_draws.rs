@@ -928,6 +928,42 @@ pub fn battle_body_gte_inputs(
     ))
 }
 
+/// The eye point of each corner of body `actor_idx`'s shards under camera
+/// `cam`, for a host that skins them in `f32`: what
+/// `legaia_render_kernels::shatter::collapse_unlinked_shards` tests their
+/// depth window on. `mesh` is the local mesh's positions, indices and
+/// per-vertex objects. `None` where the placement has no pose for an object
+/// ([`battle_body_gte_inputs`]) or outside a battle.
+pub fn battle_shard_eyes(
+    world: &World,
+    actor_idx: usize,
+    cam: &legaia_engine_camera::projection::BattleCamPose,
+    bones: &[legaia_render_kernels::shatter::BonePose],
+    mesh: (&[[f32; 3]], &[u32], &[u32]),
+    input: &legaia_render_kernels::shatter::ShatterInput,
+    sweep_of: impl Fn(u32) -> legaia_render_kernels::shatter::SweepFrame,
+) -> Option<Vec<[i32; 3]>> {
+    use legaia_render_kernels::shatter::{shard_eye_point, shatter_eye_corners};
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle {
+        return None;
+    }
+    let (positions, indices, object_ids) = mesh;
+    let (pos, angles, scale) = battle_body_gte_inputs(world, actor_idx)?;
+    let gte =
+        legaia_render_kernels::gte::ActorGtePlace::battle(cam).bones_at(pos, angles, scale, bones);
+    if object_ids.iter().any(|&o| o as usize >= gte.len()) {
+        return None;
+    }
+    Some(shatter_eye_corners(
+        positions,
+        indices,
+        object_ids,
+        input,
+        sweep_of,
+        |o, v, off| shard_eye_point(&gte[o as usize], v, off),
+    ))
+}
+
 /// Plan this frame's arts after-image ghosts - the engine seat of the
 /// retail per-actor walk `FUN_80049348` (see
 /// [`legaia_engine_battle::battle_afterimage`]). For every battle actor with a pose

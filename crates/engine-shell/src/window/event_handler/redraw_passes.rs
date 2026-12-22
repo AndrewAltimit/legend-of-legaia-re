@@ -390,25 +390,47 @@ impl PlayWindowApp {
                         )
                     },
                     |o, v, off| {
-                        place.world_of_eye(legaia_render_kernels::shatter::shard_eye_point(
+                        legaia_render_kernels::shatter::shard_eye_point(
                             &gte_bones[o as usize],
                             v,
                             off,
-                        ))
+                        )
                     },
+                    |e| place.world_of_eye(e),
                 )
             }
-            None => legaia_render_kernels::shatter::shatter_vram_mesh(
-                &local,
-                &object_ids,
-                input,
-                bones,
-                rotate,
+            None => {
                 // A sweep row measures each object in its pose: Freed's
                 // re-forming body (PROT 0912 arm 7's row 1) comes together
                 // from the floor up.
-                |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view),
-            ),
+                let sweep =
+                    |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view);
+                let mut mesh = legaia_render_kernels::shatter::shatter_vram_mesh(
+                    &local,
+                    &object_ids,
+                    input,
+                    bones,
+                    rotate,
+                    sweep,
+                );
+                // The depth window holds on a clean frame too: a shard about
+                // to pass the lens is not drawn.
+                if let Some(eye) = legaia_engine_world_views::battle_draws::battle_shard_eyes(
+                    w,
+                    ai,
+                    &w.battle_draw_pose(),
+                    bones,
+                    (&local.positions, &local.indices, &object_ids),
+                    input,
+                    sweep,
+                ) {
+                    legaia_render_kernels::shatter::collapse_unlinked_shards(
+                        &mut mesh.positions,
+                        &eye,
+                    );
+                }
+                mesh
+            }
         };
         if let Some(slot) = actor.battle_tex_slot {
             for ct in &mut vmesh.cba_tsb {

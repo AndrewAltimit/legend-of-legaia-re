@@ -440,14 +440,31 @@ impl LegaiaRuntime {
         // ([`Self::play_battle_actor_pose`]) through the body's view map, as
         // the native override does.
         let view = self.battle_shatter_view(a.actor_idx);
-        shatter_corners(
-            &a.mesh.mesh.positions,
-            &a.mesh.mesh.indices,
+        let bones = shatter_bones(&self.play_battle_actor_pose(i));
+        let m = &a.mesh.mesh;
+        let mut corners = shatter_corners(
+            &m.positions,
+            &m.indices,
             &a.object_ids,
             &input,
-            &self.play_battle_actor_pose(i),
+            &bones,
             &view,
-        )
+        );
+        // The native window's depth window on a clean frame's shards.
+        if let Some(eye) = self.scene_host.host().and_then(|h| {
+            legaia_engine_world_views::battle_draws::battle_shard_eyes(
+                &h.world,
+                a.actor_idx,
+                &self.battle_cam_pose(),
+                &bones,
+                (&m.positions, &m.indices, &a.object_ids),
+                &input,
+                |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, &view),
+            )
+        }) {
+            legaia_render_kernels::shatter::collapse_unlinked_shards(&mut corners, &eye);
+        }
+        corners.into_flattened()
     }
 
     /// [`Self::play_battle_actor_shatter`]'s corners placed where the GTE puts
@@ -485,7 +502,8 @@ impl LegaiaRuntime {
             &a.object_ids,
             &input,
             |o| gte_sweep_frame(&gte[o as usize], node_t),
-            |o, v, off| place.world_of_eye(shard_eye_point(&gte[o as usize], v, off)),
+            |o, v, off| shard_eye_point(&gte[o as usize], v, off),
+            |e| place.world_of_eye(e),
         )
         .into_flattened()
     }
@@ -530,9 +548,10 @@ impl LegaiaRuntime {
             &a.mesh.mesh.indices,
             &a.object_ids,
             &input,
-            &self.play_battle_actor_ghost_pose(i, g),
+            &shatter_bones(&self.play_battle_actor_ghost_pose(i, g)),
             &view,
         )
+        .into_flattened()
     }
 
     /// Battle actor `i`'s **arts after-image ghosts** this frame - the
@@ -753,20 +772,9 @@ impl LegaiaRuntime {
     }
 }
 
-/// The shatter renderer's object-local corners of a bound mesh, one per
-/// index: each object swept by the deformation row through the body's view
-/// map at `pose` (the page's six-`i32`-a-part pose shape), as the native
-/// window's shattered override builds them (`legaia_render_kernels::shatter`).
-fn shatter_corners(
-    positions: &[[f32; 3]],
-    indices: &[u32],
-    object_ids: &[u32],
-    input: &legaia_render_kernels::shatter::ShatterInput,
-    pose: &[i32],
-    view: &[[f32; 3]; 3],
-) -> Vec<f32> {
-    let bones: Vec<legaia_render_kernels::shatter::BonePose> = pose
-        .as_chunks::<6>()
+/// The page's six-`i32`-a-part pose shape as the shatter kernel's bones.
+fn shatter_bones(pose: &[i32]) -> Vec<legaia_render_kernels::shatter::BonePose> {
+    pose.as_chunks::<6>()
         .0
         .iter()
         .map(|p| {
@@ -775,17 +783,28 @@ fn shatter_corners(
                 [p[3] as i16, p[4] as i16, p[5] as i16],
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The shatter renderer's object-local corners of a bound mesh, one per
+/// index: each object swept by the deformation row through the body's view
+/// map at the pose `bones`, as the native window's shattered override builds
+/// them (`legaia_render_kernels::shatter`).
+fn shatter_corners(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    object_ids: &[u32],
+    input: &legaia_render_kernels::shatter::ShatterInput,
+    bones: &[legaia_render_kernels::shatter::BonePose],
+    view: &[[f32; 3]; 3],
+) -> Vec<[f32; 3]> {
     legaia_render_kernels::shatter::shatter_local_triangles(
         positions,
         indices,
         object_ids,
         input,
-        |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, view),
+        |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, true, view),
     )
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 /// A battle body's placement inputs: `(camera, pos, angles, scale, bones)`.
