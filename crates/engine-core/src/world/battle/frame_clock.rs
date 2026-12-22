@@ -3250,6 +3250,16 @@ impl World {
         // and the tag-`0x67` arm's ribbon call deals its words with them.
         self.tick_battle_clip_arms();
         self.deal_clip_ribbon();
+        // The sweep's seat arms behind them (`0x8004D330..0x8004D674`), on
+        // the node ticks' own results: a hit that raises Dohati's gauge
+        // grows him on the pass it lands, and the draw poses him at the new
+        // scale (`dohaty_party_noa_1243_vs_138_m138`: gauge `32` to `33` on
+        // the flinch's first pass, body pair `(-56, 4)` off the live pair
+        // where the old scale reads `(-55, 4)`).
+        // PORT: FUN_8004CE2C (the seat arms' place in the pass)
+        self.tick_jette_shatter_hook();
+        self.tick_dohati_growth();
+        self.tick_mystic_shield();
         self.battle.clip_ribbon_view = Some(
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose()),
         );

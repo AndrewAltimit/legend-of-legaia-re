@@ -54,11 +54,19 @@ impl World {
     /// capture of a downed member holds `+0x1D9 = +0x1DA = 8`. Returns
     /// whether the member kneels. A no-op for a monster or a living member.
     pub fn seat_downed_kneel(&mut self, slot: usize) -> bool {
+        self.actors.get(slot).is_some_and(|a| a.battle.hp == 0) && self.seat_kneel_clip(slot)
+    }
+
+    /// [`Self::seat_downed_kneel`] whatever the member's HP. A capture can
+    /// hold a member on entry `8` with HP: nothing stages the idle when HP
+    /// lands without the revive arm's fade (`battle_noaru_approach_m179_06040405`:
+    /// Gala at `1956` of `1956`, `+0x1D9 = +0x1DA = 8`).
+    fn seat_kneel_clip(&mut self, slot: usize) -> bool {
         use legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY;
         let Some(a) = self.actors.get(slot) else {
             return false;
         };
-        if a.battle_monster_id.is_some() || a.battle.hp != 0 {
+        if a.battle_monster_id.is_some() {
             return false;
         }
         if a.battle_reaction == Some(PARTY_DOWNED_LOOP_ENTRY) {
@@ -219,18 +227,51 @@ impl World {
         self.refresh_battle_body_pairs();
     }
 
+    /// Take a monster the replay's lead-in killed back out of its death: off
+    /// the knockdown it holds, out of the defeat fade (`+0x21C == 2`) and back
+    /// up through the floor the fade's sink took it under
+    /// (`World::tick_battle_defeat_sink`), on its idle at the neutral colour,
+    /// with the death arm's `+0x1DC` bits down so a later kill runs it again.
+    /// The caller lands the HP. A harness seat.
+    pub fn stand_felled_monster(&mut self, slot: usize) {
+        let party = usize::from(self.party.party_count);
+        let Some(a) = self.actors.get_mut(slot) else {
+            return;
+        };
+        a.battle_reaction = None;
+        a.battle_reaction_entry = None;
+        a.battle_reaction_next = None;
+        a.battle.flag_bits = Default::default();
+        // The fade raised the body's additive draw.
+        a.battle.flag_word &= !0x8300_0000;
+        a.battle.floor_clip = false;
+        a.battle_node_colour_zero = Some(false);
+        a.move_state.world_y = 0;
+        a.battle.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DECAY;
+        a.battle.render_blend = 0;
+        a.battle.render_color = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
+        if let Some(r) = slot
+            .checked_sub(party)
+            .and_then(|m| self.battle.steal.resolved.get_mut(m))
+        {
+            *r = false;
+        }
+        self.seat_battle_setup_idle(slot);
+        self.refresh_battle_body_pairs();
+    }
+
     fn seat_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32, one_shots: bool) -> bool {
         // A party member the capture holds downed plays entry `8`, the kneel
         // that re-commits itself at every natural end
         // ([`legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY`]).
-        // A seat lands its HP at zero without the fall that led there, so
-        // the body would stand on its idle: put it on the kneel first.
+        // A seat lands its HP without the fall that led there, so the body
+        // would stand on its idle: put it on the kneel first.
         let downed = clip == legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY
             && self
                 .actors
                 .get(slot)
-                .is_some_and(|a| a.battle_monster_id.is_none() && a.battle.hp == 0);
-        if downed && !self.seat_downed_kneel(slot) {
+                .is_some_and(|a| a.battle_monster_id.is_none());
+        if downed && !self.seat_kneel_clip(slot) {
             return false;
         }
         if clip == 0 {
@@ -288,6 +329,13 @@ impl World {
             player.variant_track(),
             player.current_frame(),
         );
+        // The capture's cursor is one the node holds past its commit, so the
+        // next pass advances it: a kneel or an idle the seat itself installed
+        // is no fresh commit.
+        let commits = a.battle_clip_commits;
+        if let Some(c) = self.battle.anim_slice_commits.get_mut(slot) {
+            *c = commits;
+        }
         true
     }
 
@@ -411,7 +459,10 @@ impl World {
         // The same pass's Mystic Shield pose and break
         // (`0x8004D534..0x8004D674`): once a pass - it counts nothing, it
         // seats the sphere and tests the break.
-        if self.mode == SceneMode::Battle && only.is_none() {
+        // On retail's cadence the sweep's arms follow every node's tick
+        // (`World::tick_battle_anim_pass`).
+        if self.mode == SceneMode::Battle && only.is_none() && !self.toggles.battle_sm_frame_cadence
+        {
             self.tick_dohati_growth();
             self.tick_mystic_shield();
         }

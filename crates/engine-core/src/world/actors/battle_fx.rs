@@ -1444,7 +1444,7 @@ impl World {
     /// shrinking triangles and re-forms - and is cleared once that clip is
     /// over. The pass reads the acting actor `actor_table[ctx[+0x13]]` and its
     /// `+0x1DD` target whatever the branch above it took.
-    pub(super) fn tick_jette_shatter_hook(&mut self) {
+    pub(in crate::world) fn tick_jette_shatter_hook(&mut self) {
         use legaia_engine_battle_vm::battle_impact_fx as ifx;
         let acting = self.battle_ctx.active_actor as usize;
         let Some(target) = self
@@ -1470,7 +1470,9 @@ impl World {
             formation_first,
             t.battle_monster_id.is_some(),
             self.battle_ctx.action_state,
-            t.battle.current_anim,
+            // `+0x1D9`: his clip `2` is the block, which plays on the
+            // reaction channel.
+            t.battle_reaction_entry.unwrap_or(t.battle.current_anim),
             cursor,
         );
         match verdict {
@@ -1513,10 +1515,10 @@ impl World {
         if !self.toggles.battle_sm_frame_cadence {
             self.emit_battle_burn_sprites(8);
         }
-        self.tick_jette_shatter_hook();
-        // On retail's cadence the clip pass reads the cursor the pass's
-        // advance left (`World::tick_battle_anim_pass`).
+        // On retail's cadence the sweep `FUN_8004CE2C` reads the cursors the
+        // pass's advance left (`World::tick_battle_anim_pass`).
         if !self.toggles.battle_sm_frame_cadence {
+            self.tick_jette_shatter_hook();
             self.tick_battle_clip_arms();
         }
     }
@@ -1915,7 +1917,18 @@ impl World {
             } else if a.battle.flag_bits.has(ActorFlags::EXIT) {
                 0
             } else {
-                a.battle_reaction_next.unwrap_or(0)
+                // The downed kneel re-commits itself: its `+0x1DA` still reads
+                // `8` (`0x8004BF18..0x8004BF24`). A dead body's gate below
+                // hides it; one with HP on the kneel, as a revived member's is
+                // until its fade ends, leans back into the kneel's own first
+                // frame.
+                let kneel = legaia_engine_battle_loop::clip_ladder::PARTY_DOWNED_LOOP_ENTRY;
+                let restaged = if a.battle_reaction == Some(kneel) {
+                    kneel
+                } else {
+                    0
+                };
+                a.battle_reaction_next.unwrap_or(restaged)
             }
         } else if let Some(id) = a.battle_staged_anim {
             if player.is_looping() || a.battle.queued_anim != id {
