@@ -12,6 +12,19 @@ MES is the container and text encoding for Legaia's dialog. A message is a strea
 | Parser | `crates/mes` (`legaia_mes`: `interp`, `dialog_box`, `picker`) |
 | Engine port | `crates/engine-dialog` (`dialog_window`, `dialog_pacing`, `dialog_picker_slide`, `dialog`), `crates/engine-field` (`inline_dialogue`) |
 
+## One line
+
+An invented line, decoded with `crates/mes`:
+
+```
+1F 47 6F 6F 64 20 64 61 79 2C 20 C1 00 2E 00 24
+|  G  o  o  d     d  a  y  ,     |     .  |  |
+lead                          party name  |  control byte: next page
+                              of member 0 end of line
+```
+
+The plain letters sit at their ASCII codes in the [dialog font](dialog-font.md). `C1 00` is replaced with the name when the line is drawn. If another line followed instead of `24`, it would go on the next row of the same page.
+
 ## Variants
 
 | Variant | Discriminator | Notes |

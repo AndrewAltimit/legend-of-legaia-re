@@ -336,6 +336,7 @@ const NAV = [
       { href: 'formats/sound-driver.html', text: 'Sound-driver files', key: 'formats/sound-driver' },
       { heading: 'Text' },
       { href: 'formats/mes.html', text: 'MES dialog', key: 'formats/mes' },
+      { href: 'formats/mes-pager.html', text: 'MES: dialogue window', key: 'formats/mes-pager', indent: true, kind: 'ref' },
       { href: 'formats/dialog-font.html', text: 'Dialog font', key: 'formats/dialog-font' },
       { href: 'formats/place-names.html', text: 'Place names', key: 'formats/place-names' },
       { heading: 'Static tables' },
