@@ -119,8 +119,8 @@ pub fn shader_params_linked(
 /// The depth (`SZ`) the farthest corner of a primitive must reach for a wide
 /// clean frame to keep it past the polygon-size limit ([`keep_long`]).
 ///
-/// A long panel beside the camera - the walls of `juui1`'s tunnel, the sky
-/// sheet over `korout`'s bridge - runs from behind the eye far into the
+/// A long panel beside the camera - the walls of `juui1`'s tunnel, for
+/// one - runs from behind the eye far into the
 /// scene, so its near corners are garbled and its span is past the limit.
 /// Retail skips it, and the hole mostly falls outside the 4:3 picture; a
 /// wider or pulled-back view shows it as a black wedge that comes and goes
