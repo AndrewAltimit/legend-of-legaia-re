@@ -4,9 +4,34 @@
   <p class="lede">Byte-level specifications for the file formats on the Legend of Legaia disc, from the CD sector layout and the main archive to textures, meshes, sound banks, dialogue and stat tables. Each specification is traced to the function in the game's code that reads the format, and each format has a Rust parser in the workspace.</p>
 </header>
 
+<section class="doc-section" id="start-here">
+  <h2>Reading order</h2>
+  <p>A newcomer needs these six pages. They follow one asset from the disc to the screen, and the other pages assume them.</p>
+  <ol class="bullets">
+    <li><a href="disc.html">PSX disc geometry</a>: what a sector holds.</li>
+    <li><a href="prot.html">PROT.DAT archive</a>: the 1233 numbered entries that hold almost everything.</li>
+    <li><a href="lzs.html">LZS compression</a>: how most entries are packed.</li>
+    <li><a href="scene-bundles.html">Scene bundles</a>: what a room loads at once.</li>
+    <li><a href="tim.html">PSX TIM</a> and <a href="tmd.html">Legaia TMD</a>: a texture and a model.</li>
+  </ol>
+  <h3 id="look-up">Where to look something up</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>You have</th><th>Go to</th></tr></thead>
+    <tbody>
+      <tr><td>A PROT entry number</td><td><a href="cdname.html">CDNAME.TXT name map</a> for its name, <a href="../disc-map.html">the disc map</a> for its contents</td></tr>
+      <tr><td>A type byte in a chunk header</td><td><a href="asset-type.html">Asset type dispatcher</a></td></tr>
+      <tr><td>An item, spell, equipment or steal value</td><td><a href="#battle-stat-tables">Static tables</a></td></tr>
+      <tr><td>A saved character's bytes</td><td><a href="save-record.html">Character save record</a></td></tr>
+      <tr><td>A key in a mod's TOML file</td><td><a href="expansion-pack.html">Expansion pack format</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
 <section class="doc-section" id="confidence">
   <h2>Organisation</h2>
-  <p>Pages are grouped by layer, outermost first: the disc and its main archive, then how the game unpacks and routes what it loads, then the bundles a scene or a battle loads as a unit, then single assets by kind, the stat tables in the executable and overlays, and the archive entries that hold code. The sidebar uses the same groups. Start with <a href="disc.html">disc geometry</a> and <a href="prot.html">PROT.DAT</a>, which the other pages assume.</p>
+  <p>Pages are grouped by layer, outermost first: the disc and its main archive, then how the game unpacks and routes what it loads, then the bundles a scene or a battle loads as a unit, then single assets by kind, the stat tables in the executable and overlays, and the archive entries that hold code. The sidebar uses the same groups.</p>
   <ol class="steps">
     <li><b><a href="#disc-layer">Disc and archive</a></b><span>sectors, PROT.DAT, CDNAME.TXT</span></li>
     <li><b><a href="#compression-dispatch">Compression and dispatch</a></b><span>LZS, chunk streams, packs</span></li>
@@ -17,6 +42,8 @@
     <li><b><a href="#text">Text</a></b><span>dialog, font, place names</span></li>
     <li><b><a href="#battle-stat-tables">Static tables</a></b><span>items, spells, equipment, move power</span></li>
     <li><b><a href="#overlay-carriers">Code overlays</a></b><span>MIPS code in archive entries</span></li>
+    <li><b><a href="#ports-own-formats">The port's own formats</a></b><span>expansion packs</span></li>
+    <li><b><a href="#not-formats">Names that are not formats</a></b><span>field-pack, navmesh</span></li>
   </ol>
   <figure class="diagram">
     <svg viewBox="0 0 720 316" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fi-title">
@@ -114,10 +141,6 @@
       <div class="card-title"><span>Standalone TIM-pack</span> <span class="tag tag-done">Confirmed</span></div>
       <div class="card-body">A near-identical multi-texture bundle in some standalone PROT entries with different header math (<code>byte_offset = word_index*4 + 4</code>). Includes the boot-UI bundle at the head of the archive.</div>
     </a>
-    <a class="card" href="field-pack.html">
-      <div class="card-title"><span>&ldquo;Field-pack&rdquo;</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</div>
-    </a>
   </div>
 </section>
 
@@ -160,10 +183,6 @@
     <a class="card" href="summon-readef.html">
       <div class="card-title"><span>summon.dat / readef.DAT</span> <span class="tag tag-done">Confirmed</span></div>
       <div class="card-body">Battle side-band streaming slots (extraction 893 / 894), <code>0x10800</code> bytes each: per-special-attack palettes, texture pages, summon-creature actor records and the player art-animation "ME" archives.</div>
-    </a>
-    <a class="card" href="navmesh.html">
-      <div class="card-title"><span>Per-scene primitive scratch buffer</span> <span class="tag tag-partial">Inferred</span></div>
-      <div class="card-body">A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</div>
     </a>
   </div>
 </section>
@@ -394,6 +413,21 @@
     <a class="card" href="expansion-pack-arts.html">
       <div class="card-title"><span>Arts and Seru</span></div>
       <div class="card-body">New Tactical Arts on the heroes' retail clips, chains into pack finishers, and Seru magic cast as a retail Seru, learned by capture.</div>
+    </a>
+  </div>
+</section>
+
+<section class="doc-section" id="not-formats">
+  <h2>Names that are not formats</h2>
+  <p>Two names that older notes and tools use for something else. The pages say what the bytes are.</p>
+  <div class="card-grid">
+    <a class="card" href="field-pack.html">
+      <div class="card-title"><span>&ldquo;Field-pack&rdquo;</span> <span class="tag tag-done">Confirmed</span></div>
+      <div class="card-body">The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</div>
+    </a>
+    <a class="card" href="navmesh.html">
+      <div class="card-title"><span>Per-scene primitive scratch buffer</span> <span class="tag tag-partial">Inferred</span></div>
+      <div class="card-body">A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</div>
     </a>
   </div>
 </section>

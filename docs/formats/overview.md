@@ -85,7 +85,6 @@ A page may mix levels, and the better ones rate per field rather than per page: 
 | [Asset descriptor format](asset-descriptor.md) | Confirmed | `(type_size, data_offset)` pair walker `FUN_80020224`, reached from town init `FUN_801D6704`. |
 | [Pack format](pack.md) | Confirmed | `u32 count` + `u32 word_offsets[]`, the payload of a `TIM_LIST` or `TMD` chunk. |
 | [Standalone TIM-pack](tim-pack.md) | Confirmed | A second reader for the same pack, entered four bytes early at the `TIM_LIST` chunk header. |
-| [Field-pack](field-pack.md) | Confirmed | **Not a format.** `0x01059B84` is a `TIM_LIST` chunk header wrapping a pack of one scene's TIMs. |
 
 <a id="one-pack-two-readers"></a>
 
@@ -106,7 +105,6 @@ There is one pack format. [`pack.md`](pack.md) reads it at offset 0 (the bare fo
 | [STR FMV table](str-fmv-table.md) | Confirmed | Movie dispatch table at `0x801D0A6C`: 23 slots of 32 bytes, nine retail `fmv_id`s. |
 | [Effect bundles](effect.md) | Confirmed | The `efect.dat` runtime 2-pack; the `0x02018B0C` "bundle" is a TMD-pack chunk header. |
 | [summon.dat / readef.DAT](summon-readef.md) | Confirmed | Battle side-band streaming slots (extraction 893 / 894): CLUT rows, texture pages, summon actor records. |
-| [Per-scene primitive scratch](navmesh.md) | Inferred | **Negative finding.** `0x80108EA4..0x80109550` is rendering scratch, not a navmesh. |
 
 Notes on two of these pages:
 
@@ -199,6 +197,15 @@ Formats defined by the port. They contain no disc data and have no confidence le
 | [Expansion packs: arts and spells](expansion-pack-arts.md) | `arts.toml` and `spells.toml`: pack arts on the heroes' retail clips, chains into finishers, pack Seru, capture learning. |
 | [Expansion packs: items](expansion-pack-items.md) | `items.toml`: consumables on the retail item handlers, equipment and sets, shops, the per-fight id aliases. |
 | [Expansion packs: audio](expansion-pack-audio.md) | `audio.toml` and map `[audio]`: WAV / Ogg tracks and sounds, loop points, cross-fading zones, positional ambient sources. |
+
+## Names that are not formats
+
+Two names that older notes and tools use for something else. The pages say what the bytes are.
+
+| Page | Confidence | What it covers |
+|---|---|---|
+| [Field-pack](field-pack.md) | Confirmed | **Not a format.** `0x01059B84` is a `TIM_LIST` chunk header wrapping a pack of one scene's TIMs. |
+| [Per-scene primitive scratch](navmesh.md) | Inferred | **Negative finding.** `0x80108EA4..0x80109550` is rendering scratch, not a navmesh. |
 
 ## Video and streamed audio
 

@@ -64,8 +64,9 @@ Three fields shape what a reader sees:
   newcomer wants. The guides' sections are short and open.
 
 Every long section is grouped, and the groups are not the sidebar's alone: a
-section's index page (`site/_content/<section>/index.html`) presents its cards
-under the same headings in the same order, and for the formats section so do
+section's index page (`site/_content/<section>/index.html`) presents its pages
+under the same subjects in the same order, after a reading order for a newcomer
+and a table of where to look something up, and for the formats section so do
 `docs/formats/overview.md`. Moving a page between groups means moving it in
 each. Items inside a group run from overview to detail.
 
@@ -139,6 +140,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Callout | `.callout` + `.callout-tip` / `-warn` / `-trap` / `-provenance` / `-limit`, optional `.callout-title` | A statement of a different kind from the prose around it: a trap, a caveat, how a claim is known, what an instrument cannot see. |
 | Status badge | `.status-badge` + `.sb-confirmed` / `-inferred` / `-unknown` / `-works` / `-mostly` / `-partial` / `-rough` / `-planned` | A confidence level or a port status, inline. |
 | Status list | `ul.status-list` (+ `.cols-2`) | Badge, name and one line per feature. |
+| Subject index | `ul.subject-list`, companions tagged with `.subject-kind` | A section index whose subjects have companion pages: the main page stands out and its companions sit under it. |
 | Card index | `.card-grid` (+ `.cols-2..4`, `.compact`) of `a.card` | A section index; a card is the link. |
 | Spec list | `dl.kv` | A fact sheet at the top of a page (key, value). |
 | Terms box | `dl.kv.terms` | The words a page uses, defined once before the page uses them. |

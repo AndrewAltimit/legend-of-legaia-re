@@ -17,6 +17,8 @@
      Status list     ul.status-list (+ .cols-2): badge + name + one line
      Card index      .card-grid (+ .cols-2/.cols-3/.cols-4, .compact) of
                      a.card > .card-kicker? .card-title .card-body .card-meta?
+     Subject index   ul.subject-list: li > a + p, with a nested ul of
+                     companions tagged by .subject-kind
      Spec list       dl.kv  (dt = key, dd = value; stacks on phones; the key
                      column stops at 12.5rem; a dd may hold <p>s and a list)
                      a <code> in a dt keeps its case (an identifier)
@@ -877,19 +879,19 @@ section.doc-summary > h2 {
 }
 
 /* Plain ul/ol inside .doc-section also gets nice styling */
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list),
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list),
 .doc-section > ol:not(.bullets) {
   margin: 0.7rem 0 0.7rem 0;
   padding-left: 0;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list) > li {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li {
   position: relative;
   padding-left: 1.1rem;
   margin: 0.3rem 0;
   color: var(--text);
   line-height: 1.6;
 }
-.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list) > li::before {
+.doc-section > ul:not(.bullets):not(.next-list):not(.fnref-list):not(.status-list):not(.subject-list) > li::before {
   content: "·";
   position: absolute;
   left: 0.25rem;
@@ -4769,6 +4771,31 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
   .timing-strip .ts-lane .ts-name { position: absolute; grid-area: auto; top: 0.25rem; left: 0; padding: 0; white-space: nowrap; }
   .timing-strip .ts-axis .ts-name { display: none; }
   .timing-strip .ts-axis { margin-left: 0.4rem; }
+}
+
+/* ---------- ul.subject-list: a section index with companion pages ----------
+   One <li> per subject: <a> title, <p> what it covers, then a nested <ul> of
+   its companions, each <a> + <span class="subject-kind">Reference</span> +
+   one line. The main page of a subject stands out and its companions stay
+   beside it, which a grid of equal cards cannot show. */
+section.doc-section > ul.subject-list { list-style: none; margin: 1rem 0; padding: 0; max-width: none; }
+.subject-list > li { padding: 0.8rem 0; border-top: 1px solid var(--border); }
+.subject-list > li:last-child { border-bottom: 1px solid var(--border); }
+.subject-list > li > a { font-size: 1.05rem; font-weight: 600; }
+.subject-list > li > p { margin: 0.15rem 0 0; color: var(--text); }
+.subject-list ul { list-style: none; margin: 0.5rem 0 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border); }
+.subject-list ul > li { margin: 0.25rem 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-muted); }
+.subject-list ul > li > a { font-weight: 500; }
+.doc-section .subject-list li > ul > li::before { content: none; }
+.doc-section .subject-list li > ul > li { padding-left: 0; }
+.subject-kind {
+  margin: 0 0.3rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* Tags never break mid-word inside narrow table cells. */

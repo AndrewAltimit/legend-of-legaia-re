@@ -15,8 +15,8 @@
       <tr><td>Randomize, change or translate the game</td><td><a href="#patch">Patch a disc</a></td></tr>
       <tr><td>Read the original code</td><td><a href="#ghidra">Ghidra</a></td></tr>
       <tr><td>Record the original game while it runs</td><td><a href="#capture">Emulator capture</a></td></tr>
-      <tr><td>Check how closely the port matches the original</td><td><a href="#measure">Measure the port</a></td></tr>
-      <tr><td>Build the downloads</td><td><a href="#ship">Releases</a></td></tr>
+      <tr><td>Check how closely the port matches the original</td><td><a href="#measure">Measure the port</a>; for a first reading, <a href="measuring-parity.html">measuring against retail</a></td></tr>
+      <tr><td>Look after the checks, or build the downloads</td><td><a href="#ship">Upkeep and releases</a></td></tr>
       <tr><td>Port another PS1 game this way</td><td><a href="#beyond">Other projects</a></td></tr>
       <tr><td>CI checks and audit lists</td><td><a href="#more">More pages on GitHub</a></td></tr>
     </tbody>
@@ -88,16 +88,6 @@
       <div class="card-title">Randomizer and disc patcher</div>
       <div class="card-body">The command-line patcher, <code>legaia-patcher</code>: every randomizer, tuning slider and mod, with its flags.</div>
     </a>
-    <a class="card" href="randomizer-internals.html">
-      <span class="card-kicker">Companion to Randomizer</span>
-      <div class="card-title">Randomizer: internals</div>
-      <div class="card-body">How an edit becomes a rewritten disc sector, the techniques the features use, and where added MIPS code is placed.</div>
-    </a>
-    <a class="card" href="randomizer-delilas.html">
-      <span class="card-kicker">Companion to Randomizer</span>
-      <div class="card-title">Delilas Challenge and party swap</div>
-      <div class="card-body">How the two Delilas mods work: the Muscle Dome course and its reward, and the swap that puts the Delilas siblings in the party.</div>
-    </a>
     <a class="card" href="translation.html">
       <div class="card-title">Translation packs</div>
       <div class="card-body"><code>legaia-patcher translate</code> exports a disc's text as a YAML pack and applies an edited pack as a patch.</div>
@@ -110,257 +100,171 @@
       <div class="card-title">Expansion workbench</div>
       <div class="card-body">Make, check and export an expansion pack for the port in the browser: maps, battles, quests, dialogue, cards and game modes.</div>
     </a>
-    <a class="card" href="pal-localizations.html">
-      <span class="card-kicker">Companion to Translation packs</span>
-      <div class="card-title">Official PAL localizations</div>
-      <div class="card-body">How the official French, German and Italian discs line up with the USA disc, and how their text is copied onto it.</div>
-    </a>
   </div>
+  <h3 id="patch-how">How a patch is made</h3>
+  <ul class="subject-list">
+    <li><a href="../writeups/disc-patching/index.html">Patching a sealed disc</a><p>Seven ways to change a disc that has no source code, from single-byte edits to added code, in order of difficulty.</p>
+      <ul>
+        <li><a href="../writeups/disc-patching/a-static-tables.html">Tier A: static tables</a> <span class="subject-kind">In depth</span> Changing one byte in a fixed-width table.</li>
+        <li><a href="../writeups/disc-patching/b-lzs-slots.html">Tier B: editing inside LZS</a> <span class="subject-kind">In depth</span> Decompressing a record, editing it and packing it back into the same slot.</li>
+        <li><a href="../writeups/disc-patching/c-field-vm-operands.html">Tier C: field-VM bytecode</a> <span class="subject-kind">In depth</span> Changing the operands of a scene's script: chests, shops, encounters and doors.</li>
+        <li><a href="../writeups/disc-patching/d-man-relocation.html">Tier D: MAN relocation</a> <span class="subject-kind">In depth</span> Making a script record longer and correcting every position after it.</li>
+        <li><a href="../writeups/disc-patching/e-rodata-gap-code.html">Tier E: rodata-gap code</a> <span class="subject-kind">In depth</span> Adding MIPS code in unused space in the executable.</li>
+        <li><a href="../writeups/disc-patching/f-overlay-dead-region.html">Tier F: overlay dead region</a> <span class="subject-kind">In depth</span> Adding a whole feature in a part of an overlay that nothing reads.</li>
+        <li><a href="../writeups/disc-patching/g-ram-payload-carrier.html">Tier G: RAM-patch carrier</a> <span class="subject-kind">In depth</span> Loading code too large for the executable from a spare file on the disc.</li>
+      </ul>
+    </li>
+    <li><a href="randomizer-internals.html">Randomizer: internals</a><p>How an edit becomes a rewritten disc sector, the techniques the features use, and where added MIPS code is placed.</p>
+    </li>
+    <li><a href="randomizer-delilas.html">Delilas Challenge and party swap</a><p>How the two Delilas mods work: the Muscle Dome course and its reward, and the swap that puts the Delilas siblings in the party.</p>
+    </li>
+    <li><a href="pal-localizations.html">Official PAL localizations</a><p>How the official French, German and Italian discs line up with the USA disc, and how their text is copied onto it.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="ghidra">
   <h2>Read the code in Ghidra</h2>
   <p>Ghidra is a disassembler and decompiler. The project runs it in Docker from scripts. Every <code>FUN_80xxxxxx</code> name on this site is a function that Ghidra labelled.</p>
   <p>Most of Legaia's game logic is in overlays, which the game loads into RAM when it needs them. A function with no caller in the executable may therefore still be called from an overlay.</p>
-  <div class="card-grid">
-    <a class="card" href="ghidra.html">
-      <div class="card-title">Ghidra in Docker</div>
-      <div class="card-body">Setup, how to run a query, the script catalogue, the workaround for LUI+ADDIU address pairs, and known errors in the decompiler output.</div>
-    </a>
-    <a class="card" href="static-overlay-pipeline.html">
-      <div class="card-title">Static overlay pipeline</div>
-      <div class="card-body">Extracts each overlay from <code>PROT.DAT</code> at the load address found for it (<code>asset overlay</code>). The result can be reproduced from any copy of the disc.</div>
-    </a>
-    <a class="card" href="address-reference-scan.html">
-      <div class="card-title">Address-reference scan</div>
-      <div class="card-body">Finds what refers to an address in all five forms (pointer, address pair, call, jump and branch) across the executable, the overlays and the raw archive.</div>
-    </a>
-    <a class="card" href="../reference/functions.html">
-      <div class="card-title">Function directory</div>
-      <div class="card-body">An index of the functions traced in Ghidra, grouped by subsystem, with links to their write-ups.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="ghidra.html">Ghidra in Docker</a><p>Setup, how to run a query, the script catalogue, the workaround for LUI+ADDIU address pairs, and known errors in the decompiler output.</p>
+    </li>
+    <li><a href="static-overlay-pipeline.html">Static overlay pipeline</a><p>Extracts each overlay from <code>PROT.DAT</code> at the load address found for it (<code>asset overlay</code>). The result can be reproduced from any copy of the disc.</p>
+    </li>
+    <li><a href="address-reference-scan.html">Address-reference scan</a><p>Finds what refers to an address in all five forms (pointer, address pair, call, jump and branch) across the executable, the overlays and the raw archive.</p>
+    </li>
+    <li><a href="../reference/functions.html">Function directory</a><p>An index of the functions traced in Ghidra, grouped by subsystem, with links to their write-ups.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="capture">
   <h2>Record the game in an emulator</h2>
   <p>These tools record the original game in an emulator. Each one loads a save state, sets a breakpoint or a watch on memory, runs some frames and reads back what happened. The project uses two emulators: PCSX-Redux, for its scriptable debugger, and Mednafen, whose save states are easy to compare.</p>
-  <p>Two emulators share the work. PCSX-Redux brings a scriptable breakpoint debugger; mednafen brings cheap save states whose RAM can be diffed.</p>
-  <div class="card-grid">
-    <a class="card" href="overlay-capture.html">
-      <div class="card-title">Overlay capture</div>
-      <div class="card-body">Cuts the overlays out of the RAM in a save state and imports them into Ghidra at the right address.</div>
-    </a>
-    <a class="card" href="mednafen-automation.html">
-      <div class="card-title">Mednafen automation</div>
-      <div class="card-body">Compares save states in pairs, narrows down when a value was written, and runs captures from a scenario file.</div>
-    </a>
-    <a class="card" href="pcsx-redux-automation.html">
-      <div class="card-title">PCSX-Redux automation</div>
-      <div class="card-body">Lua probes for the PCSX-Redux debugger: load a save state, set breakpoints, run for a number of frames and write a CSV file or snapshot.</div>
-    </a>
-    <a class="card" href="spine-flag-writers-capture.html">
-      <div class="card-title">Spine flag-writers capture</div>
-      <div class="card-body">A capture procedure, as a worked example: one session watches the chapter-1 story flags and logs the code that writes each one.</div>
-    </a>
-    <a class="card" href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/super-art-queue-capture.md" target="_blank" rel="noopener">
-      <div class="card-title">Super Art queue capture</div>
-      <div class="card-body">A capture procedure for the action queue that each Super and Miracle Art expands to.</div>
-    </a>
-    <a class="card" href="playthrough-coverage.html">
-      <div class="card-title">Playthrough coverage</div>
-      <div class="card-body">Plays a scripted opening segment with a breakpoint on every function that is not yet understood. The hits show what to document next.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="overlay-capture.html">Overlay capture</a><p>Cuts the overlays out of the RAM in a save state and imports them into Ghidra at the right address.</p>
+    </li>
+    <li><a href="mednafen-automation.html">Mednafen automation</a><p>Compares save states in pairs, narrows down when a value was written, and runs captures from a scenario file.</p>
+    </li>
+    <li><a href="pcsx-redux-automation.html">PCSX-Redux automation</a><p>Lua probes for the PCSX-Redux debugger: load a save state, set breakpoints, run for a number of frames and write a CSV file or snapshot.</p>
+      <ul>
+        <li><a href="spine-flag-writers-capture.html">Story-flag writers</a> <span class="subject-kind">Case notes</span> A capture procedure, as a worked example: one session watches the chapter-1 story flags and logs the code that writes each one.</li>
+      </ul>
+    </li>
+    <li><a href="playthrough-coverage.html">Playthrough coverage</a><p>Plays a scripted opening segment with a breakpoint on every function that is not yet understood. The hits show what to document next.</p>
+    </li>
+    <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/super-art-queue-capture.md" target="_blank" rel="noopener">Super Art queue capture</a><p>A capture procedure for the action queue that each Super and Miracle Art expands to.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="measure">
   <h2>Measure the port</h2>
   <p>The port contains none of the original's code, so its behaviour has to be measured against the original game. The tools below do that at several scales, and also count how much of the game is understood and ported.</p>
-  <h3 id="measure-map">Overview pages</h3>
-  <p>Read one of these before the individual tools.</p>
-  <div class="card-grid">
-    <a class="card" href="measuring-parity.html">
-      <div class="card-title">Measuring against retail</div>
-      <div class="card-body">Introduction: the four kinds of comparison (one routine, one moment, a stretch of time, sound), what each reads from the original game, and what each cannot see.</div>
-    </a>
-    <a class="card" href="verification-ladder.html">
-      <div class="card-title">The verification ladder</div>
-      <div class="card-body">Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it.</div>
-    </a>
-    <a class="card" href="score-distribution.html">
-      <div class="card-title">Score distribution</div>
-      <div class="card-body">The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines on every build.</div>
-    </a>
-  </div>
-  <h3 id="measure-count">Coverage counts</h3>
+  <h3 id="measure-map">Start here</h3>
+  <p>Read the first page before any of the tools below. The second lists every check in order.</p>
+  <ul class="subject-list">
+    <li><a href="measuring-parity.html">Measuring against retail</a><p>Introduction: the four kinds of comparison (one routine, one moment, a stretch of time, sound), what each reads from the original game, and what each cannot see.</p>
+    </li>
+    <li><a href="verification-ladder.html">The verification ladder</a><p>Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it.</p>
+    </li>
+    <li><a href="score-distribution.html">Score distribution</a><p>The spread of the stills' and films' picture scores, worst scenes first, generated from the committed baselines on every build.</p>
+    </li>
+    <li><a href="pixel-reasons.html">Pixel reasons</a><p>A register of why pixels differ from the original picture, with the number of pixels measured for each cause.</p>
+    </li>
+  </ul>
+  <h3 id="measure-count">What is covered</h3>
   <p>These count against a total taken from the disc or from the code.</p>
-  <div class="card-grid">
-    <a class="card" href="port-catalog.html">
-      <div class="card-title">Port catalog</div>
-      <div class="card-body">The status of every function (dumped, documented, ported or ignored), from <code>// PORT:</code> tags in the Rust code.</div>
-    </a>
-    <a class="card" href="port-provenance.html">
-      <div class="card-title">Port provenance</div>
-      <div class="card-body">Checks that the address in a <code>// PORT:</code> tag is the routine the Rust code implements.</div>
-    </a>
-    <a class="card" href="execution-census.html">
-      <div class="card-title">Execution census</div>
-      <div class="card-body">Which routines the original game runs, how often and from how many save states, compared with what is documented, ported and tested.</div>
-    </a>
-    <a class="card" href="disc-coverage.html">
-      <div class="card-title">Disc coverage</div>
-      <div class="card-body">How much of each code image's bytes the dumped functions cover, and how much of the archive is in a recognised format.</div>
-    </a>
-    <a class="card" href="byte-accounting.html">
-      <div class="card-title">Byte accounting</div>
-      <div class="card-body">For each archive entry, which bytes a parser reads and what the rest looks like (<code>asset account</code>).</div>
-    </a>
-    <a class="card" href="field-op-census.html">
-      <div class="card-title">Field-op census</div>
-      <div class="card-body">Which opcodes of the field script language the disc uses, and in which scenes. It also shows which opcodes no scene uses.</div>
-    </a>
-    <a class="card" href="capture-coverage.html">
-      <div class="card-title">Capture coverage</div>
-      <div class="card-body">Which scenes, monsters, attacks, spells and screens appear in some retail save state, and a ranked list of what to capture next.</div>
-    </a>
-  </div>
-  <h3 id="measure-retail">Comparison with the original game</h3>
-  <p>Each of these compares the port and the original at a different scale: one routine, one moment, a stretch of time or a whole run.</p>
-  <div class="card-grid">
-    <a class="card" href="retail-kernel-differential.html">
-      <div class="card-title">Retail kernel differential</div>
-      <div class="card-body">Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote.</div>
-    </a>
-    <a class="card" href="retail-kernel-differential-findings.html">
-      <span class="card-kicker">Companion to Retail kernel differential</span>
-      <div class="card-title">Differential: battle and minigames</div>
-      <div class="card-body">Results for each battle, cast, camera and minigame routine.</div>
-    </a>
-    <a class="card" href="retail-kernel-differential-findings-field.html">
-      <span class="card-kicker">Companion to Retail kernel differential</span>
-      <div class="card-title">Differential: field, menus and system</div>
-      <div class="card-body">Results for each field, menu, text, loading and sound routine.</div>
-    </a>
-    <a class="card" href="retail-kernel-differential-cast-walks.html">
-      <span class="card-kicker">Companion to Retail kernel differential</span>
-      <div class="card-title">Differential: the cast walks</div>
-      <div class="card-body">Whole spells and attacks compared step by step from their code modules.</div>
-    </a>
-    <a class="card" href="retail-kernel-differential-frame-steps.html">
-      <span class="card-kicker">Companion to Retail kernel differential</span>
-      <div class="card-title">Differential: tick bodies and frame steps</div>
-      <div class="card-body">The same comparison for the modules' per-frame routines, and at frame steps above 1.</div>
-    </a>
-    <a class="card" href="retail-compare.html">
-      <div class="card-title">Retail comparison corpus</div>
-      <div class="card-body">Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state.</div>
-    </a>
-    <a class="card" href="retail-compare-seeding.html">
-      <span class="card-kicker">Companion to Retail comparison corpus</span>
-      <div class="card-title">Retail compare: seeding and state kinds</div>
-      <div class="card-body">How a save state becomes an engine session, and what cannot be carried over.</div>
-    </a>
-    <a class="card" href="retail-compare-battle-seed.html">
-      <span class="card-kicker">Companion to Retail comparison corpus</span>
-      <div class="card-title">Retail compare: what a battle capture holds</div>
-      <div class="card-body">What a save state taken during a battle contains, and how the engine is given the same history.</div>
-    </a>
-    <a class="card" href="retail-compare-battle-drive.html">
-      <span class="card-kicker">Companion to Retail comparison corpus</span>
-      <div class="card-title">Retail compare: driving a battle to its phase</div>
-      <div class="card-body">How the replayed battle reaches the moment of the save state, and which values are scored.</div>
-    </a>
-    <a class="card" href="retail-compare-image.html">
-      <span class="card-kicker">Companion to Retail comparison corpus</span>
-      <div class="card-title">Retail compare: image channel instruments</div>
-      <div class="card-body">Tools for reading one frame closely, and how the frame to compare is chosen.</div>
-    </a>
-    <a class="card" href="retail-compare-divergence.html">
-      <span class="card-kicker">Companion to Retail comparison corpus</span>
-      <div class="card-title">Retail compare: divergence shapes</div>
-      <div class="card-body">The recurring kinds of low score, with the states that show them and their causes.</div>
-    </a>
-    <a class="card" href="pixel-reasons.html">
-      <div class="card-title">Pixel reasons</div>
-      <div class="card-body">A register of why pixels differ from the original picture, with the number of pixels measured for each cause.</div>
-    </a>
-    <a class="card" href="cast-sequence-oracle.html">
-      <div class="card-title">Cast-sequence oracle</div>
-      <div class="card-body">Records one spell, summon or monster attack on both sides and scores it frame by frame.</div>
-    </a>
-    <a class="card" href="walk-film.html">
-      <div class="card-title">Field walk film</div>
-      <div class="card-body">Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music.</div>
-    </a>
-    <a class="card" href="minigame-film.html">
-      <div class="card-title">Minigame film</div>
-      <div class="card-body">Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter.</div>
-    </a>
-    <a class="card" href="gate-replay.html">
-      <div class="card-title">Gate replay</div>
-      <div class="card-body">Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers.</div>
-    </a>
-    <a class="card" href="free-run.html">
-      <div class="card-title">Free-running comparison</div>
-      <div class="card-body">Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart.</div>
-    </a>
-    <a class="card" href="recomp-differential.html">
-      <div class="card-title">Recomp differential oracle</div>
-      <div class="card-body">Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs.</div>
-    </a>
-  </div>
-  <h3 id="measure-self">Checks of the port alone</h3>
+  <ul class="subject-list">
+    <li><a href="port-catalog.html">Port catalog</a><p>The status of every function (dumped, documented, ported or ignored), from <code>// PORT:</code> tags in the Rust code.</p>
+    </li>
+    <li><a href="port-provenance.html">Port provenance</a><p>Checks that the address in a <code>// PORT:</code> tag is the routine the Rust code implements.</p>
+    </li>
+    <li><a href="execution-census.html">Execution census</a><p>Which routines the original game runs, how often and from how many save states, compared with what is documented, ported and tested.</p>
+    </li>
+    <li><a href="disc-coverage.html">Disc coverage</a><p>How much of each code image's bytes the dumped functions cover, and how much of the archive is in a recognised format.</p>
+    </li>
+    <li><a href="byte-accounting.html">Byte accounting</a><p>For each archive entry, which bytes a parser reads and what the rest looks like (<code>asset account</code>).</p>
+    </li>
+    <li><a href="field-op-census.html">Field-op census</a><p>Which opcodes of the field script language the disc uses, and in which scenes. It also shows which opcodes no scene uses.</p>
+    </li>
+    <li><a href="capture-coverage.html">Capture coverage</a><p>Which scenes, monsters, attacks, spells and screens appear in some retail save state, and a ranked list of what to capture next.</p>
+    </li>
+  </ul>
+  <h3 id="measure-retail">One routine</h3>
+  <p>Runs a routine from the disc and its Rust port on the same input.</p>
+  <ul class="subject-list">
+    <li><a href="retail-kernel-differential.html">Retail kernel differential</a><p>Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote.</p>
+      <ul>
+        <li><a href="retail-kernel-differential-findings.html">Battle and minigames</a> <span class="subject-kind">Case notes</span> Results for each battle, cast, camera and minigame routine.</li>
+        <li><a href="retail-kernel-differential-findings-field.html">Field and system</a> <span class="subject-kind">Case notes</span> Results for each field, menu, text, loading and sound routine.</li>
+        <li><a href="retail-kernel-differential-cast-walks.html">Whole casts</a> <span class="subject-kind">Case notes</span> Whole spells and attacks compared step by step from their code modules.</li>
+        <li><a href="retail-kernel-differential-frame-steps.html">Frame steps</a> <span class="subject-kind">Case notes</span> The same comparison for the modules' per-frame routines, and at frame steps above 1.</li>
+      </ul>
+    </li>
+  </ul>
+  <h3 id="measure-moment">One moment</h3>
+  <p>Compares the port with a save state of the original game.</p>
+  <ul class="subject-list">
+    <li><a href="retail-compare.html">Retail comparison corpus</a><p>Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state.</p>
+      <ul>
+        <li><a href="retail-compare-seeding.html">From save state to session</a> <span class="subject-kind">In depth</span> How a save state becomes an engine session, and what cannot be carried over.</li>
+        <li><a href="retail-compare-battle-seed.html">Battle captures</a> <span class="subject-kind">In depth</span> What a save state taken during a battle contains, and how the engine is given the same history.</li>
+        <li><a href="retail-compare-battle-drive.html">Replaying to the moment</a> <span class="subject-kind">In depth</span> How the replayed battle reaches the moment of the save state, and which values are scored.</li>
+        <li><a href="retail-compare-image.html">Comparing the picture</a> <span class="subject-kind">In depth</span> Tools for reading one frame closely, and how the frame to compare is chosen.</li>
+        <li><a href="retail-compare-reference.html">Commands and channels</a> <span class="subject-kind">Reference</span> The commands, the report columns, the ratchet file, and the rules of each channel.</li>
+        <li><a href="retail-compare-divergence.html">Causes of low scores</a> <span class="subject-kind">Case notes</span> The recurring kinds of low score, with the states that show them and their causes.</li>
+        <li><a href="retail-compare-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Findings about single save states: doors, records run earlier in a visit, and random-number draws.</li>
+      </ul>
+    </li>
+  </ul>
+  <h3 id="measure-stretch">A stretch of play</h3>
+  <p>Runs both sides over time and compares them frame by frame, or finds where they part.</p>
+  <ul class="subject-list">
+    <li><a href="cast-sequence-oracle.html">Cast-sequence oracle</a><p>Records one spell, summon or monster attack on both sides and scores it frame by frame.</p>
+    </li>
+    <li><a href="walk-film.html">Field walk film</a><p>Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music.</p>
+    </li>
+    <li><a href="minigame-film.html">Minigame film</a><p>Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter.</p>
+    </li>
+    <li><a href="gate-replay.html">Gate replay</a><p>Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers.</p>
+    </li>
+    <li><a href="free-run.html">Free-running comparison</a><p>Plays one pad stream on the original game and the port for minutes from a cold start, never realigned, and reports where they first differ and how their clocks drift apart.</p>
+    </li>
+    <li><a href="recomp-differential.html">Recomp differential</a><p>Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs.</p>
+    </li>
+  </ul>
+  <h3 id="measure-self">The port alone</h3>
   <p>These do not use the original game. They check that the port gives the same result twice, behaves the same on every host, plays from New Game to the credits, and survives random input.</p>
-  <div class="card-grid">
-    <a class="card" href="determinism-replay.html">
-      <div class="card-title">Determinism + replay</div>
-      <div class="card-body"><code>legaia-engine record</code> and <code>replay</code> save your inputs to a text file and play them back. The same inputs give a bit-identical state trace.</div>
-    </a>
-    <a class="card" href="frame-hash.html">
-      <div class="card-title">Browser frame hash</div>
-      <div class="card-body">Hashes every frame of the play page on a scripted pad and compares two builds line by line.</div>
-    </a>
-    <a class="card" href="host-drift.html">
-      <div class="card-title">Host drift</div>
-      <div class="card-body">Finds features that work in only one of the three hosts (native window, browser play page, browser minigames page).</div>
-    </a>
-    <a class="card" href="full-game-ladder.html">
-      <div class="card-title">Full-game ladder</div>
-      <div class="card-body">Plays from New Game to the credits in segments, using pad input only. When a segment stalls, the report names the script op, the door conditions and the flags that are not set.</div>
-    </a>
-    <a class="card" href="soak-harness.html">
-      <div class="card-title">Soak harness</div>
-      <div class="card-body">Random pad input over every playable scene and minigame, with detectors for panics, softlocks and stalled scripts.</div>
-    </a>
-  </div>
-  <h3 id="measure-upkeep">Baselines, speed and cost</h3>
-  <p>These cover the baselines that the checks compare with, the cost of a frame, and how long the checks take to run.</p>
-  <div class="card-grid">
-    <a class="card" href="ratchet-integrity.html">
-      <div class="card-title">Ratchet integrity</div>
-      <div class="card-body">Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped.</div>
-    </a>
-    <a class="card" href="frame-bench.html">
-      <div class="card-title">Frame benchmark</div>
-      <div class="card-body">Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail.</div>
-    </a>
-    <a class="card" href="build-and-test-speed.html">
-      <div class="card-title">Build and test speed</div>
-      <div class="card-body">Which build profile to use for which job, what a test run costs, and <code>full-gate.py</code>, which runs every check with one command.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="determinism-replay.html">Determinism replay</a><p><code>legaia-engine record</code> and <code>replay</code> save your inputs to a text file and play them back. The same inputs give a bit-identical state trace.</p>
+    </li>
+    <li><a href="frame-hash.html">Browser frame hash</a><p>Hashes every frame of the play page on a scripted pad and compares two builds line by line.</p>
+    </li>
+    <li><a href="host-drift.html">Host drift</a><p>Finds features that work in only one of the three hosts (native window, browser play page, browser minigames page).</p>
+    </li>
+    <li><a href="full-game-ladder.html">Full-game ladder</a><p>Plays from New Game to the credits in segments, using pad input only. When a segment stalls, the report names the script op, the door conditions and the flags that are not set.</p>
+    </li>
+    <li><a href="soak-harness.html">Soak harness</a><p>Random pad input over every playable scene and minigame, with detectors for panics, softlocks and stalled scripts.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="ship">
-  <h2>Releases</h2>
-  <p>The downloads are built from a pushed tag, one archive per platform. They contain the programs and licenses, and no game data.</p>
-  <div class="card-grid">
-    <a class="card" href="releases.html">
-      <div class="card-title">Tagged-release pipeline</div>
-      <div class="card-body">A <code>v*</code> tag builds the archive for each platform and attaches it, with <code>SHA256SUMS</code>, to the GitHub release.</div>
-    </a>
-  </div>
+  <h2>Upkeep and releases</h2>
+  <span id="measure-upkeep"></span>
+  <p>The baselines that the checks compare with, the cost of a frame, how long the checks take, and the downloads. A download is built from a pushed tag, one archive per platform, and contains the programs and licenses and no game data.</p>
+  <ul class="subject-list">
+    <li><a href="ratchet-integrity.html">Ratchet integrity</a><p>Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped.</p>
+    </li>
+    <li><a href="frame-bench.html">Frame benchmark</a><p>Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail.</p>
+    </li>
+    <li><a href="build-and-test-speed.html">Build and test speed</a><p>Which build profile to use for which job, what a test run costs, and <code>full-gate.py</code>, which runs every check with one command.</p>
+    </li>
+    <li><a href="releases.html">Tagged releases</a><p>A <code>v*</code> tag builds the archive for each platform and attaches it, with <code>SHA256SUMS</code>, to the GitHub release.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="beyond">

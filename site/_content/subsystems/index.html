@@ -22,13 +22,33 @@
 </style>
 
 <section class="doc-section" id="start-here">
-  <h2>Where to start</h2>
-  <p>Each page can be read on its own. Suggested starting points:</p>
-  <ul class="bullets">
-    <li>To learn how the original game works, start with <a href="boot.html">Boot path</a>, which follows the game from power-on to the title screen, and then read the groups below in order.</li>
-    <li>For the Rust port, start with <a href="engine.html">Engine reimplementation</a>. The other pages in <a href="#port">the port group</a> link back to the retail page they reimplement.</li>
-    <li>The <a href="../reference/glossary.html">glossary</a> defines the terms used across the section and links each one to its main page.</li>
-  </ul>
+  <h2>Reading order</h2>
+  <p>For a first reading, take these pages in order. Each is the main page of its subject and does not need its companions.</p>
+  <ol class="bullets">
+    <li><a href="../architecture.html">How it stacks</a>: the disc, the archive, the scripts and the engine in one page.</li>
+    <li><a href="boot.html">Boot path</a>: power-on to New Game, and the modes the game switches between.</li>
+    <li><a href="field-locomotion.html">Field locomotion</a>: how the player walks a town.</li>
+    <li><a href="script-vm.html">Field / event VM</a>: the scripts behind every door, chest and conversation.</li>
+    <li><a href="battle.html">Battle overview</a>, then <a href="battle-round-loop.html">Battle round loop</a>: one fight from start to end.</li>
+    <li><a href="renderer.html">Renderer</a>: how a model becomes pixels.</li>
+    <li><a href="engine.html">The engine</a>: this project's Rust port of all of it.</li>
+  </ol>
+  <h3 id="look-up">Where to look something up</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>You have</th><th>Go to</th></tr></thead>
+    <tbody>
+      <tr><td>A word you do not know</td><td><a href="../reference/glossary.html">Glossary</a></td></tr>
+      <tr><td>An address or a <code>FUN_</code> name</td><td><a href="../reference/functions.html">Key functions</a>, <a href="../reference/memory-map.html">PSX RAM map</a></td></tr>
+      <tr><td>A field script opcode</td><td>Opcodes <a href="script-vm-opcodes.html"><code>0x21</code>-<code>0x42</code></a>, <a href="script-vm-opcodes-2.html"><code>0x43</code>-<code>0x4F</code></a>, <a href="script-vm-menuctrl.html"><code>0x4C</code></a></td></tr>
+      <tr><td>A story flag</td><td><a href="script-vm-flag-bank.html">Field VM: story flags</a></td></tr>
+      <tr><td>A damage, accuracy or escape formula</td><td><a href="battle-formulas.html">Battle formulas</a></td></tr>
+      <tr><td>A spell or summon by name</td><td>The <a href="cast-module-summons.html#jump">summon index</a> and the <a href="cast-module-enemy-casts.html#jump">enemy cast index</a></td></tr>
+      <tr><td>A setting of the port</td><td><a href="engine-knobs.html">Engine: settings reference</a></td></tr>
+      <tr><td>A file on the disc</td><td><a href="../formats/index.html">File formats</a></td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="overview">
@@ -162,6 +182,7 @@
     <li><b><a href="#field">Field</a></b><span>walking, ambient motion, grid mode</span></li>
     <li><b><a href="#script-engines">Script engines</a></b><span>the bytecode interpreters</span></li>
     <li><b><a href="#battle">Battle: rules</a></b><span>encounter to level-up</span></li>
+    <li><b><a href="#battle-casts">Battle: spells and summons</a></b><span>a cast, and the 64 cast modules</span></li>
     <li><b><a href="#battle-screen">Battle: on screen</a></b><span>stage, actors, HUD</span></li>
     <li><b><a href="#world-map">World map and cutscenes</a></b><span>the overworld, movies, the opening</span></li>
     <li><b><a href="#menus">Menus and town services</a></b><span>pause menu, bag, save, shop, inn</span></li>
@@ -169,56 +190,40 @@
     <li><b><a href="#picture-and-sound">Sound and picture</a></b><span>renderer, shading, audio</span></li>
     <li><b><a href="#port">The port</a></b><span>the Rust engine and the site's hosts</span></li>
   </ol>
-  <p>A large subsystem has an overview page and one or more <strong>companion pages</strong>. <em>Internals</em> pages hold reference tables and details of individual scenes, and <em>capture notes</em> pages hold the measurements behind the overview. Companions are indented under their overview in the sidebar and marked "Companion to" on the cards below.</p>
+  <p>A large subject has a main page and <strong>companion pages</strong>, marked by use. <em>In depth</em> pages explain one part of it. <em>Reference</em> pages hold tables to look something up in. <em>Case notes</em> hold measurements of single scenes, spells or fights, and are of use mainly to someone working on that case. The sidebar folds companions under their main page.</p>
 </section>
 
 <section class="doc-section" id="startup">
   <h2>Startup and loading</h2>
   <p>The path from power-on to the title screen, and how every mode loads its assets.</p>
-  <div class="card-grid">
-    <a class="card" href="boot.html">
-      <div class="card-title">Boot path</div>
-      <div class="card-body">From power-on to New Game: hardware and archive setup, the 14-mode state machine, the title screen, and the scripted opening.</div>
-    </a>
-    <a class="card" href="boot-internals.html">
-      <span class="card-kicker">Companion to Boot path</span>
-      <div class="card-title">Boot path: internals</div>
-      <div class="card-body">The init sequence stage by stage, the full mode table, the CD-read stack, the title overlay's state and pad masks, the name-entry grid and the boot-screen textures.</div>
-    </a>
-    <a class="card" href="asset-loader.html">
-      <div class="card-title">Asset loader</div>
-      <div class="card-body">What is loaded when the player walks through a door: scene name &rarr; PROT entries &rarr; LZS &rarr; typed handlers, and why palettes come from other entries than their meshes.</div>
-    </a>
-    <a class="card" href="asset-loader-internals.html">
-      <span class="card-kicker">Companion to Asset loader</span>
-      <div class="card-title">Asset loader: internals</div>
-      <div class="card-body">The scene-change actor, the drive word, the battle chunk walker, VRAM pre-loading and diagnostics, and the evidence table.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="boot.html">Boot path</a><p>From power-on to New Game: hardware and archive setup, the 14-mode state machine, the title screen, and the scripted opening.</p>
+      <ul>
+        <li><a href="boot-internals.html">Internals</a> <span class="subject-kind">Reference</span> The init sequence stage by stage, the full mode table, the CD-read stack, the title overlay's state and pad masks, the name-entry grid and the boot-screen textures.</li>
+      </ul>
+    </li>
+    <li><a href="asset-loader.html">Asset loader</a><p>What is loaded when the player walks through a door: scene name &rarr; PROT entries &rarr; LZS &rarr; typed handlers, and why palettes come from other entries than their meshes.</p>
+      <ul>
+        <li><a href="asset-loader-internals.html">Internals</a> <span class="subject-kind">Reference</span> The scene-change actor, the drive word, the battle chunk walker, VRAM pre-loading and diagnostics, and the evidence table.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="field">
   <h2>Field: towns and dungeons</h2>
   <p>Walking, collision and the ambient animation of field maps. The scripts that drive NPCs, doors and story events are in the next group.</p>
-  <div class="card-grid">
-    <a class="card" href="field-locomotion.html">
-      <div class="card-title">Field locomotion</div>
-      <div class="card-body">How controller input moves the player: camera-relative direction, per-frame speed, 2-unit steps and per-axis collision against the scene's walkability grid.</div>
-    </a>
-    <a class="card" href="field-locomotion-internals.html">
-      <span class="card-kicker">Companion to Field locomotion</span>
-      <div class="card-title">Field locomotion: internals</div>
-      <div class="card-body">The order of the player's tick, door and room mechanics case by case, the holds that keep the pad off, the provenance table and the actor and object-record fields.</div>
-    </a>
-    <a class="card" href="field-ambient-fx.html">
-      <div class="card-title">Field ambient effects</div>
-      <div class="card-body">Animation within a scene's map: palette animation, the effects started at scene entry, texture scrolling, vertex morphs and the fog pool.</div>
-    </a>
-    <a class="card" href="tile-board.html">
-      <div class="card-title">Tile-board grid mode</div>
-      <div class="card-body">A grid mode in the field overlay that moves one tile per button press on boards built from actors. No shipped scene uses it.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="field-locomotion.html">Field locomotion</a><p>How controller input moves the player: camera-relative direction, per-frame speed, 2-unit steps and per-axis collision against the scene's walkability grid.</p>
+      <ul>
+        <li><a href="field-locomotion-internals.html">Internals</a> <span class="subject-kind">Reference</span> The order of the player's tick, door and room mechanics case by case, the holds that keep the pad off, the provenance table and the actor and object-record fields.</li>
+      </ul>
+    </li>
+    <li><a href="field-ambient-fx.html">Field ambient effects</a><p>Animation within a scene's map: palette animation, the effects started at scene entry, texture scrolling, vertex morphs and the fog pool.</p>
+    </li>
+    <li><a href="tile-board.html">Tile-board grid mode</a><p>A grid mode in the field overlay that moves one tile per button press on boards built from actors. No shipped scene uses it.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="script-engines">
@@ -237,452 +242,225 @@
     </tbody>
   </table>
   </div>
-  <div class="card-grid">
-    <a class="card" href="vm-inventory.html">
-      <div class="card-title">VM inventory</div>
-      <div class="card-body">Every script interpreter and table-driven state machine in the game, with its dispatcher, its opcodes and whether the port runs it.</div>
-    </a>
-    <a class="card" href="script-vm.html">
-      <div class="card-title">Field / event VM</div>
-      <div class="card-body">The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</div>
-    </a>
-    <a class="card" href="script-vm-internals.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: internals</div>
-      <div class="card-body">The context record, every opcode with its byte width, the sub-op tables, scene examples and notes on reading the dump.</div>
-    </a>
-    <a class="card" href="script-vm-dialogue.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: dialogue</div>
-      <div class="card-body">How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</div>
-    </a>
-    <a class="card" href="script-vm-menuctrl.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: op 0x4C</div>
-      <div class="card-body">An opcode with sixteen sub-dispatchers for unrelated jobs, including walls, the camera, party healing, floor motion and escape timers.</div>
-    </a>
-    <a class="card" href="script-vm-opcodes.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: opcode reference</div>
-      <div class="card-body">Every opcode group in order, with operand bytes, sub-ops, branch encodings and notes on each handler.</div>
-    </a>
-    <a class="card" href="script-vm-opcodes-2.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: opcodes 0x43 to 0x4F</div>
-      <div class="card-body">The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</div>
-    </a>
-    <a class="card" href="script-vm-flag-bank.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: the fourth flag bank</div>
-      <div class="card-body">The default-case extension opcodes and the system flags they reach: position tests, door choreography, battle-entry flags and per-scene beat bands.</div>
-    </a>
-    <a class="card" href="script-vm-overlay-0897.html">
-      <span class="card-kicker">Companion to Field / event VM</span>
-      <div class="card-title">Field VM: overlay 0897 support functions</div>
-      <div class="card-body">The field overlay routines catalogued with the VM: the op 0x49 subsystem actor, the actor-band command loops, roster panels and the passive-ability indicator.</div>
-    </a>
-    <a class="card" href="motion-vm.html">
-      <div class="card-title">Motion VMs</div>
-      <div class="card-body">How NPCs wander, follow and turn to face you, and how scripted walks write story flags.</div>
-    </a>
-    <a class="card" href="move-vm.html">
-      <div class="card-title">Move-table VM</div>
-      <div class="card-body">A per-actor animation interpreter. Party members performing an art, summon parts, doors and torch flames each run a move buffer a few opcodes per frame.</div>
-    </a>
-    <a class="card" href="move-vm-overlay-ext.html">
-      <span class="card-kicker">Companion to Move-table VM</span>
-      <div class="card-title">Move VM: op 0x2F extension</div>
-      <div class="card-body">The 61 field-only sub-opcodes behind every ambient effect tree: player tests, flag branches, self-modifying bytecode.</div>
-    </a>
-    <a class="card" href="actor-vm.html">
-      <div class="card-title">Window-widget VM</div>
-      <div class="card-body">The interpreter that slides the menu windows in and out, including the shop's.</div>
-    </a>
-    <a class="card" href="effect-vm.html">
-      <div class="card-title">Effect VM</div>
-      <div class="card-body">Spell flashes, hit sparks and item-use animations: a slot pool fed by the effect-script bundle.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="vm-inventory.html">Inventory of interpreters</a><p>Every script interpreter and table-driven state machine in the game, with its dispatcher, its opcodes and whether the port runs it.</p>
+    </li>
+    <li><a href="script-vm.html">Field / event VM</a><p>The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</p>
+      <ul>
+        <li><a href="script-vm-dialogue.html">Dialogue</a> <span class="subject-kind">In depth</span> How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</li>
+        <li><a href="script-vm-internals.html">Scheduling and contexts</a> <span class="subject-kind">In depth</span> The context record, every opcode with its byte width, the sub-op tables, scene examples and notes on reading the dump.</li>
+        <li><a href="script-vm-flag-bank.html">Story flags</a> <span class="subject-kind">In depth</span> The persistent story-flag bank: its set, clear and test opcodes, the routines that write flags, and scenes that change on them.</li>
+        <li><a href="script-vm-opcodes.html">Opcodes 0x21-0x42</a> <span class="subject-kind">Reference</span> Every opcode group in order, with operand bytes, sub-ops, branch encodings and notes on each handler.</li>
+        <li><a href="script-vm-opcodes-2.html">Opcodes 0x43-0x4F</a> <span class="subject-kind">Reference</span> The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</li>
+        <li><a href="script-vm-menuctrl.html">Opcode 0x4C in full</a> <span class="subject-kind">Reference</span> An opcode with sixteen sub-dispatchers for unrelated jobs, including walls, the camera, party healing, floor motion and escape timers.</li>
+        <li><a href="script-vm-overlay-0897.html">Support functions</a> <span class="subject-kind">Reference</span> The field overlay routines catalogued with the VM: the op 0x49 subsystem actor, the actor-band command loops, roster panels and the passive-ability indicator.</li>
+      </ul>
+    </li>
+    <li><a href="motion-vm.html">Motion VMs</a><p>How NPCs wander, follow and turn to face you, and how scripted walks write story flags.</p>
+    </li>
+    <li><a href="move-vm.html">Move-table VM</a><p>A per-actor animation interpreter. Party members performing an art, summon parts, doors and torch flames each run a move buffer a few opcodes per frame.</p>
+      <ul>
+        <li><a href="move-vm-overlay-ext.html">Opcode 0x2F</a> <span class="subject-kind">Reference</span> The 61 field-only sub-opcodes behind every ambient effect tree: player tests, flag branches, self-modifying bytecode.</li>
+      </ul>
+    </li>
+    <li><a href="actor-vm.html">Window-widget VM</a><p>The interpreter that slides the menu windows in and out, including the shop's.</p>
+    </li>
+    <li><a href="effect-vm.html">Effect VM</a><p>Spell flashes, hit sparks and item-use animations: a slot pool fed by the effect-script bundle.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="battle">
   <h2>Battle: rules</h2>
-  <p>The rules of a fight, from the encounter to the level-up window: the round loop, the command menu, the action state machine and its queue, the summon modules, the formulas and the rewards.</p>
-  <h3>Overview</h3>
-  <div class="card-grid">
-    <a class="card" href="battle.html">
-      <div class="card-title">Battle overview</div>
-      <div class="card-body">Loading a fight, the roster, the round loop, the command ring, and how a battle ends.</div>
-    </a>
-    <a class="card" href="battle-internals.html">
-      <span class="card-kicker">Companion to Battle overview</span>
-      <div class="card-title">Battle: internals</div>
-      <div class="card-body">The roster table and actor struct, the battle context, the records the loader reads, the heap budget that limits a formation, and the status bits.</div>
-    </a>
-    <a class="card" href="history-battle.html">
-      <span class="card-kicker">Companion to Battle overview</span>
-      <div class="card-title">Battle: capture notes</div>
-      <div class="card-body">The save-state comparisons and watchpoint captures that the battle pages are based on.</div>
-    </a>
-  </div>
-  <h3>One round: choosing commands</h3>
-  <div class="card-grid">
-    <a class="card" href="battle-round-loop.html">
-      <div class="card-title">Battle round loop</div>
-      <div class="card-body">One fight from start to finish: encounter roll or scripted entry, the two phases of a round, initiative, monster AI, the results sequence and a party wipe.</div>
-    </a>
-    <a class="card" href="battle-command-flow.html">
-      <div class="card-title">Battle command flow</div>
-      <div class="card-body">The menus of a battle: Begin / Run, the D-pad command ring, the commit log and confirm, plus the tutorial and Cort stage overlays that extend them.</div>
-    </a>
-    <a class="card" href="arts-command-gauge.html">
-      <span class="card-kicker">Companion to Battle command flow</span>
-      <div class="card-title">Arts command gauge</div>
-      <div class="card-body">The Arts AP bar, and why one command button is wider than the others: a command's AP cost also sets its width.</div>
-    </a>
-  </div>
-  <h3>One action</h3>
-  <div class="card-grid">
-    <a class="card" href="battle-action.html">
-      <div class="card-title">Battle action state machine</div>
-      <div class="card-body">The state machine that carries out a chosen command and applies its damage: swing timing, Arts chains, Magic, Summons, Spirit, Run and capture.</div>
-    </a>
-        <a class="card" href="battle-action-internals.html">
-      <span class="card-kicker">Companion to Battle action state machine</span>
-      <div class="card-title">Battle action: internals</div>
-      <div class="card-body">How combatants are positioned and moved during an action, hit reactions, summon loading, and case notes.</div>
-    </a>
-    <a class="card" href="battle-action-helpers.html">
-      <span class="card-kicker">Companion to Battle action state machine</span>
-      <div class="card-title">Battle action: helpers</div>
-      <div class="card-body">The routines an action calls: the range metric, damage wrappers, escape roll, AI picks, effect spawns, pose driver and voice cues.</div>
-    </a>
-    <a class="card" href="battle-action-exit-gates.html">
-      <span class="card-kicker">Companion to Battle action state machine</span>
-      <div class="card-title">Battle action: exit gates</div>
-      <div class="card-body">The two states that wait with no timeout, the HP bar settle and the attack approach, and the conditions under which each one hangs.</div>
-    </a>
-    <a class="card" href="battle-action-queue.html">
-      <div class="card-title">Battle action queue</div>
-      <div class="card-body">The byte string that encodes an action: swing bytes, art starters and art constants, how the builder rewrites combos, and how hit events produce damage.</div>
-    </a>
-    <a class="card" href="cast-pipeline.html">
-      <div class="card-title">A cast, end to end</div>
-      <div class="card-body">One Seru spell from the command ring to the HP bar: the command flow, the action bytes, the action state machine's three cast bands, the paged cast module and the Done band.</div>
-    </a>
-    <a class="card" href="cast-module.html">
-      <div class="card-title">Cast modules</div>
-      <div class="card-body">The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</div>
-    </a>
-    <a class="card" href="cast-module-internals.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: image, tick ABI, voice</div>
-      <div class="card-body">The module image's layout, what the tick routine is handed, the CD-XA cast voice, and the port's model in brief.</div>
-    </a>
-    <a class="card" href="cast-module-damage.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: damage</div>
-      <div class="card-body">How a module deals damage: the wrapper, the shapes, the per-cast formulas and the result lines.</div>
-    </a>
-    <a class="card" href="cast-module-routines.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: routine catalogue</div>
-      <div class="card-body">The routines the module images share, by role, with addresses and callers.</div>
-    </a>
-        <a class="card" href="cast-module-case-notes.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: case notes</div>
-      <div class="card-body">Findings from individual casts: unusual damage, camera timing, and colour wash and ribbon effects.</div>
-    </a>
-    <a class="card" href="cast-module-notes.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: module notes</div>
-      <div class="card-body">Module by module: the party-side summons from Theeder to Swordie, body-paced directors, the shatter effect, instant kills and the summon countdown holds.</div>
-    </a>
-    <a class="card" href="cast-module-notes-later.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: later summons and the flute</div>
-      <div class="card-body">Aluru, the summon countdown holds, the PROT 0918, 0922 and 0927 directors, Slippery and the Spikefish flute.</div>
-    </a>
-    <a class="card" href="cast-module-summons.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: summon directors</div>
-      <div class="card-body">The directors that stage a summoned creature, arm by arm.</div>
-    </a>
-    <a class="card" href="cast-module-enemy-casts.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: enemy casts</div>
-      <div class="card-body">The enemy-side modules from Power Up to Evil Seru Magic and the stagers of the enemy cells.</div>
-    </a>
-    <a class="card" href="cast-module-camera.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: the camera</div>
-      <div class="card-body">How a module takes the battle camera for the length of its cast, and what each one does with it.</div>
-    </a>
-    <a class="card" href="cast-module-port.html">
-      <span class="card-kicker">Companion to Cast modules</span>
-      <div class="card-title">Cast modules: what the port runs</div>
-      <div class="card-body">What the engine executes for a cast in place of a loaded code image, and the measured arm timing it is held to.</div>
-    </a>
-  </div>
-  <h3>Formulas and rewards</h3>
-  <div class="card-grid">
-    <a class="card" href="battle-formulas.html">
-      <div class="card-title">Battle formulas</div>
-      <div class="card-body">The arithmetic for damage, MP cost, accuracy and escape, and the random number generator.</div>
-    </a>
-    <a class="card" href="level-up.html">
-      <div class="card-title">Level-up</div>
-      <div class="card-body">EXP shared among the surviving members, the XP curve, and the growth curves that bring every stat to its level-99 maximum.</div>
-    </a>
-  </div>
+  <p>The rules of a fight, from the encounter to the level-up window: the round loop, the command menu, the action state machine and its queue, the formulas and the rewards.</p>
+  <ul class="subject-list">
+    <li><a href="battle.html">Battle overview</a><p>Loading a fight, the roster, the round loop, the command ring, and how a battle ends.</p>
+      <ul>
+        <li><a href="battle-internals.html">Records and memory</a> <span class="subject-kind">Reference</span> The roster table and actor struct, the battle context, the records the loader reads, the heap budget that limits a formation, and the status bits.</li>
+        <li><a href="history-battle.html">Capture notes</a> <span class="subject-kind">Case notes</span> The save-state comparisons and watchpoint captures that the battle pages are based on.</li>
+      </ul>
+    </li>
+    <li><a href="battle-round-loop.html">Battle round loop</a><p>One fight from start to finish: encounter roll or scripted entry, the two phases of a round, initiative, monster AI, the results sequence and a party wipe.</p>
+    </li>
+    <li><a href="battle-command-flow.html">Battle command flow</a><p>The menus of a battle: Begin / Run, the D-pad command ring, the commit log and confirm, plus the tutorial and Cort stage overlays that extend them.</p>
+    </li>
+    <li><a href="arts-command-gauge.html">Arts command gauge</a><p>The Arts AP bar, and why one command button is wider than the others: a command's AP cost also sets its width.</p>
+    </li>
+    <li><a href="battle-action.html">Battle action state machine</a><p>The state machine that carries out a chosen command and applies its damage: swing timing, Arts chains, Magic, Summons, Spirit, Run and capture.</p>
+      <ul>
+        <li><a href="battle-action-exit-gates.html">Exit gates</a> <span class="subject-kind">In depth</span> The two states that wait with no timeout, the HP bar settle and the attack approach, and the conditions under which each one hangs.</li>
+        <li><a href="battle-action-helpers.html">Helper routines</a> <span class="subject-kind">Reference</span> The routines an action calls: the range metric, damage wrappers, escape roll, AI picks, effect spawns, pose driver and voice cues.</li>
+        <li><a href="battle-action-internals.html">Movement and hits</a> <span class="subject-kind">Reference</span> How combatants are positioned and moved during an action, hit reactions, summon loading, and case notes.</li>
+      </ul>
+    </li>
+    <li><a href="battle-action-queue.html">Battle action queue</a><p>The byte string that encodes an action: swing bytes, art starters and art constants, how the builder rewrites combos, and how hit events produce damage.</p>
+    </li>
+    <li><a href="battle-formulas.html">Battle formulas</a><p>The arithmetic for damage, MP cost, accuracy and escape, and the random number generator.</p>
+    </li>
+    <li><a href="level-up.html">Level-up</a><p>EXP shared among the surviving members, the XP curve, and the growth curves that bring every stat to its level-99 maximum.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="doc-section" id="battle-casts">
+  <h2>Battle: spells and summons</h2>
+  <p>What happens between choosing a spell and the HP bar moving. Read the first page, then the second. The case notes describe single modules, by PROT entry.</p>
+  <ul class="subject-list">
+    <li><a href="cast-pipeline.html">A cast, end to end</a><p>One Seru spell from the command ring to the HP bar: the command flow, the action bytes, the action state machine's three cast bands, the paged cast module and the Done band.</p>
+    </li>
+    <li><a href="cast-module.html">Cast modules</a><p>The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</p>
+      <ul>
+        <li><a href="cast-module-damage.html">Damage</a> <span class="subject-kind">In depth</span> How a module deals damage: the wrapper, the shapes, the per-cast formulas and the result lines.</li>
+        <li><a href="cast-module-camera.html">Camera</a> <span class="subject-kind">In depth</span> How a module takes the battle camera for the length of its cast, and what each one does with it.</li>
+        <li><a href="cast-module-port.html">In the port</a> <span class="subject-kind">In depth</span> What the engine executes for a cast in place of a loaded code image, and the measured arm timing it is held to.</li>
+        <li><a href="cast-module-internals.html">Image layout and tick</a> <span class="subject-kind">Reference</span> The module image's layout, what the tick routine is handed, the CD-XA cast voice, and the port's model in brief.</li>
+        <li><a href="cast-module-routines.html">Routine catalogue</a> <span class="subject-kind">Reference</span> The routines the module images share, by role, with addresses and callers.</li>
+        <li><a href="cast-module-case-notes.html">Notes by topic</a> <span class="subject-kind">Case notes</span> Findings from individual casts: unusual damage, camera timing, and colour wash and ribbon effects.</li>
+        <li><a href="cast-module-notes.html">Theeder to Swordie</a> <span class="subject-kind">Case notes</span> Module by module: the party-side summons from Theeder to Swordie, body-paced directors, the shatter effect, instant kills and the summon countdown holds.</li>
+        <li><a href="cast-module-notes-later.html">Aluru, Slippery, flute</a> <span class="subject-kind">Case notes</span> Aluru, the summon countdown holds, the PROT 0918, 0922 and 0927 directors, Slippery and the Spikefish flute.</li>
+        <li><a href="cast-module-summons.html">Summon directors</a> <span class="subject-kind">Case notes</span> The directors that stage a summoned creature, arm by arm.</li>
+        <li><a href="cast-module-enemy-casts.html">Enemy casts</a> <span class="subject-kind">Case notes</span> The enemy-side modules from Power Up to Evil Seru Magic and the stagers of the enemy cells.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="battle-screen">
   <h2>Battle: on screen</h2>
   <p>How a fight is drawn: the arena and its camera, the combatants, and the HUD.</p>
-  <div class="card-grid">
-    <a class="card" href="battle-frame.html">
-      <div class="card-title">Battle frame overview</div>
-      <div class="card-body">One frame from the action state machine to the framebuffer: the update order, the cast tick, the draw, the ordering table, and the GPU colour and dither rules.</div>
-    </a>
-    <a class="card" href="battle-stage-camera.html">
-      <div class="card-title">Battle stage and camera</div>
-      <div class="card-body">A procedural ground grid, a half-bowl backdrop drawn twice, ten camera framings and the field-to-battle transition.</div>
-    </a>
-    <a class="card" href="battle-stage-camera-case-notes.html">
-      <span class="card-kicker">Companion to Battle stage and camera</span>
-      <div class="card-title">Battle stage and camera: case notes</div>
-      <div class="card-body">Measurements from individual films and save states: the entry sweep, easing, and the camera between two actions.</div>
-    </a>
-    <a class="card" href="battle-frame-cost.html">
-      <span class="card-kicker">Companion to Battle stage and camera</span>
-      <div class="card-title">Battle frame cost</div>
-      <div class="card-body">The port's model of how long a battle frame takes: how the work is counted, the price of each unit, and the machines it can model.</div>
-    </a>
-    <a class="card" href="battle-frame-cost-case-notes.html">
-      <span class="card-kicker">Companion to Battle frame cost</span>
-      <div class="card-title">Battle frame cost: case notes</div>
-      <div class="card-body">The recordings, trials and scores behind each price in the frame-cost model.</div>
-    </a>
-    <a class="card" href="battle-actor-rendering.html">
-      <div class="card-title">Battle actor rendering</div>
-      <div class="card-body">Assembled party meshes, one staged clip byte, the clip-tag ladder, slow motion, tint through the depth cue, and the trails behind a swing.</div>
-    </a>
-    <a class="card" href="battle-hud.html">
-      <div class="card-title">Battle HUD</div>
-      <div class="card-body">Nameplates, status panels, command chips and banners, and the two static tables and per-phase script that place them.</div>
-    </a>
-    <a class="card" href="battle-hud-chrome.html">
-      <span class="card-kicker">Companion to Battle HUD</span>
-      <div class="card-title">Battle HUD: screen chrome</div>
-      <div class="card-body">The plates, plaques, readouts and command chips in full, and the per-phase rule that glides each one in and out.</div>
-    </a>
-    <a class="card" href="battle-hud-tables.html">
-      <span class="card-kicker">Companion to Battle HUD</span>
-      <div class="card-title">Battle HUD: tables, banners and windows</div>
-      <div class="card-body">The placement and widget-class tables, the message and intro banners, the item and magic windows and the Arts banner.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="battle-frame.html">Battle frame, step by step</a><p>One frame from the action state machine to the framebuffer: the update order, the cast tick, the draw, the ordering table, and the GPU colour and dither rules.</p>
+    </li>
+    <li><a href="battle-stage-camera.html">Battle stage and camera</a><p>A procedural ground grid, a half-bowl backdrop drawn twice, ten camera framings and the field-to-battle transition.</p>
+      <ul>
+        <li><a href="battle-stage-camera-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Measurements from individual films and save states: the entry sweep, easing, and the camera between two actions.</li>
+      </ul>
+    </li>
+    <li><a href="battle-actor-rendering.html">Battle actor rendering</a><p>Assembled party meshes, one staged clip byte, the clip-tag ladder, slow motion, tint through the depth cue, and the trails behind a swing.</p>
+    </li>
+    <li><a href="battle-hud.html">Battle HUD</a><p>Nameplates, status panels, command chips and banners, and the two static tables and per-phase script that place them.</p>
+      <ul>
+        <li><a href="battle-hud-chrome.html">Plates and chips</a> <span class="subject-kind">Reference</span> The plates, plaques, readouts and command chips in full, and the per-phase rule that glides each one in and out.</li>
+        <li><a href="battle-hud-tables.html">Tables and windows</a> <span class="subject-kind">Reference</span> The placement and widget-class tables, the message and intro banners, the item and magic windows and the Arts banner.</li>
+      </ul>
+    </li>
+    <li><a href="battle-frame-cost.html">Battle frame cost</a><p>The port's model of how long a battle frame takes: how the work is counted, the price of each unit, and the machines it can model.</p>
+      <ul>
+        <li><a href="battle-frame-cost-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> The recordings, trials and scores behind each price in the frame-cost model.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="world-map">
   <h2>World map and cutscenes</h2>
   <p>The overworld between towns, and the movies and scripted scenes.</p>
-  <div class="card-grid">
-    <a class="card" href="world-map.html">
-      <div class="card-title">World map</div>
-      <div class="card-body">The overworld: the walk controller, encounters and location entry, the terrain renderer, the fog, and the palette animation of the ocean.</div>
-    </a>
-    <a class="card" href="world-map-internals.html">
-      <span class="card-kicker">Companion to World map</span>
-      <div class="card-title">World map: internals</div>
-      <div class="card-body">How the carrier installs a formation, the camera's globals, how portals and gates are seeded from the disc, the overlay terrain renderers and the debug tooling.</div>
-    </a>
-    <a class="card" href="world-map-case-notes.html">
-      <span class="card-kicker">Companion to World map</span>
-      <div class="card-title">World map: case notes</div>
-      <div class="card-body">Drake's entrances and their gates, the Bio Castle door, doors in the sidecar table, and landmarks posed by a clip.</div>
-    </a>
-    <a class="card" href="history-world-map.html">
-      <span class="card-kicker">Companion to World map</span>
-      <div class="card-title">World map: chapter-1 sweep</div>
-      <div class="card-body">Every overworld leg reachable from Drake Kingdom in chapter 1: which tile enters which scene, which record carries the entrance, and which flags gate it.</div>
-    </a>
-    <a class="card" href="cutscene.html">
-      <div class="card-title">Cutscenes and movies</div>
-      <div class="card-body">The STR movies (MDEC video + XA audio) and the scripted in-engine scenes like the opening narration crawl.</div>
-    </a>
-    <a class="card" href="cutscene-internals.html">
-      <span class="card-kicker">Companion to Cutscenes and movies</span>
-      <div class="card-title">Cutscenes: internals</div>
-      <div class="card-body">The movie overlay's sector ring and MDEC feed, one frame's decode step by step, and the opening's timeline, narration roller, camera mover and actor channels.</div>
-    </a>
-    <a class="card" href="cutscene-case-notes.html">
-      <span class="card-kicker">Companion to Cutscenes and movies</span>
-      <div class="card-title">Cutscenes: case notes</div>
-      <div class="card-body">Measurements of individual scenes: the walk-out animation, camera and wait timing, the Seru caption, the intro skip, door timing and the order of events in Rim Elm.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="world-map.html">World map</a><p>The overworld: the walk controller, encounters and location entry, the terrain renderer, the fog, and the palette animation of the ocean.</p>
+      <ul>
+        <li><a href="world-map-internals.html">Internals</a> <span class="subject-kind">Reference</span> How the carrier installs a formation, the camera's globals, how portals and gates are seeded from the disc, the overlay terrain renderers and the debug tooling.</li>
+        <li><a href="world-map-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Drake's entrances and their gates, the Bio Castle door, doors in the sidecar table, and landmarks posed by a clip.</li>
+        <li><a href="history-world-map.html">Chapter-1 entrances</a> <span class="subject-kind">Case notes</span> Every overworld leg reachable from Drake Kingdom in chapter 1: which tile enters which scene, which record carries the entrance, and which flags gate it.</li>
+      </ul>
+    </li>
+    <li><a href="cutscene.html">Cutscenes and movies</a><p>The STR movies (MDEC video + XA audio) and the scripted in-engine scenes like the opening narration crawl.</p>
+      <ul>
+        <li><a href="cutscene-internals.html">Internals</a> <span class="subject-kind">Reference</span> The movie overlay's sector ring and MDEC feed, one frame's decode step by step, and the opening's timeline, narration roller, camera mover and actor channels.</li>
+        <li><a href="cutscene-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Measurements of individual scenes: the walk-out animation, camera and wait timing, the Seru caption, the intro skip, door timing and the order of events in Rim Elm.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="menus">
   <h2>Menus and town services</h2>
   <p>The menu screens, shops and inns. All of them are in the menu overlay except the inn, which is a field script.</p>
-  <div class="card-grid">
-    <a class="card" href="field-menu.html">
-      <div class="card-title">Pause menu</div>
-      <div class="card-body">Items, Magic, Equip, Status, Options: the 52-record window table every screen is built from, and what each screen draws.</div>
-    </a>
-    <a class="card" href="field-menu-internals.html">
-      <span class="card-kicker">Companion to Pause menu</span>
-      <div class="card-title">Pause menu: internals</div>
-      <div class="card-body">Pixel layouts, the input lock while windows slide, cue timing, record fields, drawing primitives, and the evidence table.</div>
-    </a>
-    <a class="card" href="inventory.html">
-      <div class="card-title">Inventory</div>
-      <div class="card-body">The 256-slot item bag, the five helpers that access it, and the active window that reduces it to 128 slots while one character is alone.</div>
-    </a>
-    <a class="card" href="save-screen.html">
-      <div class="card-title">Save screen</div>
-      <div class="card-body">Choosing a port, checking the card, picking a block and writing it. The save block is a copy of live RAM with an additive checksum.</div>
-    </a>
-    <a class="card" href="save-screen-internals.html">
-      <span class="card-kicker">Companion to Save screen</span>
-      <div class="card-title">Save screen: internals</div>
-      <div class="card-body">The sub-screen table, the memory-card state machines and BIOS calls, what a load restores, and the screen's drawing data.</div>
-    </a>
-    <a class="card" href="shop.html">
-      <div class="card-title">Shop</div>
-      <div class="card-body">Stock stored in the town's script, prices from one item table, selling at half price, and the extra stock shown to Platinum Card holders.</div>
-    </a>
-    <a class="card" href="inn.html">
-      <div class="card-title">Inn</div>
-      <div class="card-body">Each inn is a scripted conversation with its price written into the script. There is no separate inn system.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="field-menu.html">Pause menu</a><p>Items, Magic, Equip, Status, Options: the 52-record window table every screen is built from, and what each screen draws.</p>
+      <ul>
+        <li><a href="field-menu-internals.html">Internals</a> <span class="subject-kind">Reference</span> Pixel layouts, the input lock while windows slide, cue timing, record fields, drawing primitives, and the evidence table.</li>
+      </ul>
+    </li>
+    <li><a href="inventory.html">Inventory</a><p>The 256-slot item bag, the five helpers that access it, and the active window that reduces it to 128 slots while one character is alone.</p>
+    </li>
+    <li><a href="save-screen.html">Save screen</a><p>Choosing a port, checking the card, picking a block and writing it. The save block is a copy of live RAM with an additive checksum.</p>
+      <ul>
+        <li><a href="save-screen-internals.html">Internals</a> <span class="subject-kind">Reference</span> The sub-screen table, the memory-card state machines and BIOS calls, what a load restores, and the screen's drawing data.</li>
+      </ul>
+    </li>
+    <li><a href="shop.html">Shop</a><p>Stock stored in the town's script, prices from one item table, selling at half price, and the extra stock shown to Platinum Card holders.</p>
+    </li>
+    <li><a href="inn.html">Inn</a><p>Each inn is a scripted conversation with its price written into the script. There is no separate inn system.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="minigames">
   <h2>Minigames</h2>
   <p>All five are playable on the <a href="../minigames.html">minigames page</a> and inside the port.</p>
-  <div class="card-grid">
-    <a class="card" href="minigame-fishing.html">
-      <div class="card-title">Fishing</div>
-      <div class="card-body">Casting, getting a bite by reeling in rhythm, and the tension gauge; how the species is picked, and the prize counter.</div>
-    </a>
-    <a class="card" href="minigame-slot-machine.html">
-      <div class="card-title">Slot machine</div>
-      <div class="card-body">Three cylinder reels in a 3D scene, five paylines, two random generators and a payout rate that depends on what the machine has taken.</div>
-    </a>
-    <a class="card" href="minigame-baka-fighter.html">
-      <div class="card-title">Baka Fighter</div>
-      <div class="card-body">A rock-paper-scissors duel with stat-scaled damage, a hidden ladder unlocked by score, and winnings that can be lost.</div>
-    </a>
-    <a class="card" href="minigame-dance.html">
-      <div class="card-title">Dance</div>
-      <div class="card-body">The beat clock, the timing window, chains that score when completed, and the Triangle wildcard with its three uses.</div>
-    </a>
-    <a class="card" href="minigame-muscle-dome.html">
-      <div class="card-title">Muscle Dome</div>
-      <div class="card-body">A ladder of ordinary battles run from a contest hub: the score tally and its healing, the prize envelopes and the final settlement.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="minigame-fishing.html">Fishing</a><p>Casting, getting a bite by reeling in rhythm, and the tension gauge; how the species is picked, and the prize counter.</p>
+    </li>
+    <li><a href="minigame-slot-machine.html">Slot machine</a><p>Three cylinder reels in a 3D scene, five paylines, two random generators and a payout rate that depends on what the machine has taken.</p>
+    </li>
+    <li><a href="minigame-baka-fighter.html">Baka Fighter</a><p>A rock-paper-scissors duel with stat-scaled damage, a hidden ladder unlocked by score, and winnings that can be lost.</p>
+    </li>
+    <li><a href="minigame-dance.html">Dance</a><p>The beat clock, the timing window, chains that score when completed, and the Triangle wildcard with its three uses.</p>
+    </li>
+    <li><a href="minigame-muscle-dome.html">Muscle Dome</a><p>A ladder of ordinary battles run from a contest hub: the score tally and its healing, the prize envelopes and the final settlement.</p>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="picture-and-sound">
   <h2>Sound and picture</h2>
   <p>The renderer and the sound stack of the retail game, used by every mode.</p>
-  <div class="card-grid">
-    <a class="card" href="renderer.html">
-      <div class="card-title">Renderer</div>
-      <div class="card-body">How a TMD mesh becomes pixels: the GTE geometry pass, the ordering table, VRAM texture pages and palettes.</div>
-    </a>
-    <a class="card" href="renderer-internals.html">
-      <span class="card-kicker">Companion to Renderer</span>
-      <div class="card-title">Renderer: internals</div>
-      <div class="card-body">Which mesh leaf a retail frame really enters, the light-source formula, the per-primitive dispatch table and the routine-by-routine provenance.</div>
-    </a>
-    <a class="card" href="shading.html">
-      <div class="card-title">Shading and palettes</div>
-      <div class="card-body">How a texel becomes a screen colour: palettes in video memory, baked mesh colour, depth cue, blending and dither.</div>
-    </a>
-    <a class="card" href="audio.html">
-      <div class="card-title">Audio</div>
-      <div class="card-body">The three sources of sound: sequenced music through Sony's sequencer, one-shot effects from a descriptor table, and voices streamed from the CD.</div>
-    </a>
-    <a class="card" href="audio-internals.html">
-      <span class="card-kicker">Companion to Audio</span>
-      <div class="card-title">Audio: internals</div>
-      <div class="card-body">How the sound files are found, the track-swap handshake bit by bit, Sony's sequencer and SPU libraries function by function, and how the port's sound is measured.</div>
-    </a>
-    <a class="card" href="audio-case-notes.html">
-      <span class="card-kicker">Companion to Audio</span>
-      <div class="card-title">Audio: case notes</div>
-      <div class="card-body">Measurements of individual scenes and fights: track changes, battle music, the title theme, bank requests and voice timing.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="renderer.html">Renderer</a><p>How a TMD mesh becomes pixels: the GTE geometry pass, the ordering table, VRAM texture pages and palettes.</p>
+      <ul>
+        <li><a href="renderer-internals.html">Internals</a> <span class="subject-kind">Reference</span> Which mesh leaf a retail frame really enters, the light-source formula, the per-primitive dispatch table and the routine-by-routine provenance.</li>
+      </ul>
+    </li>
+    <li><a href="shading.html">Shading and palettes</a><p>How a texel becomes a screen colour: palettes in video memory, baked mesh colour, depth cue, blending and dither.</p>
+    </li>
+    <li><a href="audio.html">Audio</a><p>The three sources of sound: sequenced music through Sony's sequencer, one-shot effects from a descriptor table, and voices streamed from the CD.</p>
+      <ul>
+        <li><a href="audio-internals.html">Internals</a> <span class="subject-kind">Reference</span> How the sound files are found, the track-swap handshake bit by bit, Sony's sequencer and SPU libraries function by function, and how the port's sound is measured.</li>
+        <li><a href="audio-case-notes.html">Case notes</a> <span class="subject-kind">Case notes</span> Measurements of individual scenes and fights: track changes, battle music, the title theme, bank requests and voice timing.</li>
+      </ul>
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="port">
   <h2>The port</h2>
   <p>The from-scratch Rust engine and the site's own viewers. These pages describe this project's code, not the retail game; each links back to the retail page it reimplements.</p>
-  <div class="card-grid">
-    <a class="card card-primary" href="engine.html">
-      <div class="card-title">Engine reimplementation</div>
-      <div class="card-body">The Rust engine, which runs from the user's own disc image. Its behaviour is measured against the retail game, and each enhancement can be switched off.</div>
-    </a>
-    <a class="card" href="engine-knobs.html">
-      <span class="card-kicker">Companion to Engine reimplementation</span>
-      <div class="card-title">Engine: settings reference</div>
-      <div class="card-body">The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</div>
-    </a>
-    <a class="card" href="engine-internals.html">
-      <span class="card-kicker">Companion to Engine reimplementation</span>
-      <div class="card-title">Engine: crates and layering</div>
-      <div class="card-body">How the crates layer: the nine layers, the dependency table, the layering gate and the crate boundaries.</div>
-    </a>
-    <a class="card" href="engine-runtime.html">
-      <span class="card-kicker">Companion to Engine reimplementation</span>
-      <div class="card-title">Engine: runtime architecture</div>
-      <div class="card-body">What a tick does, the frame model, and the field frame-cost model that decides how many refreshes a game frame spans.</div>
-    </a>
-    <a class="card" href="gameplay-tweaks.html">
-      <div class="card-title">Gameplay tweaks</div>
-      <div class="card-body">Which disc-patcher features the engine runs itself as switches, which the port avoids by construction, and which stay disc content.</div>
-    </a>
-    <a class="card" href="expansion-modes.html">
-      <div class="card-title">Expansion game modes</div>
-      <div class="card-body">Hold'em, Grid Duel, golf, racing and prop hunt: deterministic rules engines, the trading-card economy, and the seat both hosts run them in.</div>
-    </a>
-    <a class="card" href="run-rules.html">
-      <div class="card-title">Run rules</div>
-      <div class="card-body">Difficulty presets, New Game+, ironman, an in-engine randomizer and Boss Rush, picked on the New Game rules screen.</div>
-    </a>
-    <a class="card" href="netplay.html">
-      <div class="card-title">Netplay</div>
-      <div class="card-body">Host a world: rooms and the relay, lockstep and host-authoritative sessions, roaming avatars, the security posture.</div>
-    </a>
-    <a class="card" href="renderer-port.html">
-      <div class="card-title">Port renderer (wgpu)</div>
-      <div class="card-body">How the port draws a frame: the PlayStation traits that are always on, two-pass semi-transparency, enhancement passes, the screen overlay.</div>
-    </a>
-    <a class="card" href="renderer-port-case-notes.html">
-      <span class="card-kicker">Companion to Port renderer (wgpu)</span>
-      <div class="card-title">Port renderer: details and case notes</div>
-      <div class="card-body">Pixel and texel rules, emulator differences, integer placement of bodies, draw-order cases, and the UI layout rules.</div>
-    </a>
-    <a class="card" href="browser-host.html">
-      <div class="card-title">Browser host</div>
-      <div class="card-body">What the WebAssembly bundle exports: the play runtime over the native session, the viewer pages, and how two hosts are kept in step.</div>
-    </a>
-    <a class="card" href="vr-mode.html">
-      <div class="card-title">VR mode (WebXR)</div>
-      <div class="card-body">Stand in Rim Elm with a headset: stereo rendering and head tracking over the world overview, the field viewer and the play page.</div>
-    </a>
-    <a class="card" href="world-overview-viewer.html">
-      <div class="card-title">World-overview viewer</div>
-      <div class="card-body">How the site's 3D world overview assembles each kingdom into one browsable scene: terrain layout, distance fog, animated ocean, camera anchors.</div>
-    </a>
-  </div>
+  <ul class="subject-list">
+    <li><a href="engine.html">The engine</a><p>The Rust engine, which runs from the user's own disc image. Its behaviour is measured against the retail game, and each enhancement can be switched off.</p>
+      <ul>
+        <li><a href="engine-runtime.html">How a tick runs</a> <span class="subject-kind">In depth</span> What a tick does, the frame model, and the field frame-cost model that decides how many refreshes a game frame spans.</li>
+        <li><a href="engine-internals.html">Crates and layering</a> <span class="subject-kind">In depth</span> How the crates layer: the nine layers, the dependency table, the layering gate and the crate boundaries.</li>
+        <li><a href="engine-knobs.html">Settings reference</a> <span class="subject-kind">Reference</span> The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</li>
+      </ul>
+    </li>
+    <li><a href="renderer-port.html">Port renderer (wgpu)</a><p>How the port draws a frame: the PlayStation traits that are always on, two-pass semi-transparency, enhancement passes, the screen overlay.</p>
+      <ul>
+        <li><a href="renderer-port-case-notes.html">Pixel rules and cases</a> <span class="subject-kind">Case notes</span> Pixel and texel rules, emulator differences, integer placement of bodies, draw-order cases, and the UI layout rules.</li>
+      </ul>
+    </li>
+    <li><a href="browser-host.html">Browser host</a><p>What the WebAssembly bundle exports: the play runtime over the native session, the viewer pages, and how two hosts are kept in step.</p>
+    </li>
+    <li><a href="gameplay-tweaks.html">Gameplay tweaks</a><p>Which disc-patcher features the engine runs itself as switches, which the port avoids by construction, and which stay disc content.</p>
+    </li>
+    <li><a href="run-rules.html">Run rules</a><p>Difficulty presets, New Game+, ironman, an in-engine randomizer and Boss Rush, picked on the New Game rules screen.</p>
+    </li>
+    <li><a href="expansion-modes.html">Expansion game modes</a><p>Hold'em, Grid Duel, golf, racing and prop hunt: deterministic rules engines, the trading-card economy, and the seat both hosts run them in.</p>
+    </li>
+    <li><a href="netplay.html">Netplay</a><p>Host a world: rooms and the relay, lockstep and host-authoritative sessions, roaming avatars, the security posture.</p>
+    </li>
+    <li><a href="vr-mode.html">VR mode (WebXR)</a><p>Stand in Rim Elm with a headset: stereo rendering and head tracking over the world overview, the field viewer and the play page.</p>
+    </li>
+    <li><a href="world-overview-viewer.html">World-overview viewer</a><p>How the site's 3D world overview assembles each kingdom into one browsable scene: terrain layout, distance fog, animated ocean, camera anchors.</p>
+    </li>
+  </ul>
 </section>
