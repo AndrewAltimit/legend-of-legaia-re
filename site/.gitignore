@@ -236,6 +236,8 @@
 /subsystems/script-vm-dialogue.html
 /subsystems/script-vm-engagement.html
 /subsystems/script-vm-flag-bank.html
+/subsystems/script-vm-flag-cases.html
+/subsystems/script-vm-flag-census.html
 /subsystems/script-vm-internals.html
 /subsystems/script-vm-menuctrl.html
 /subsystems/script-vm-opcodes-2.html
