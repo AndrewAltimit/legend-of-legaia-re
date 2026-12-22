@@ -428,7 +428,8 @@ pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
 }
 
 /// Whether a camera differs from retail's framing by its distance preset
-/// alone, and by how much: `Some(scale)` under `Far` / `Farther` with the
+/// alone, and by how much as the camera stands now
+/// (`Camera::blended_distance_scale`): `Some(scale)` under `Far` / `Farther` with the
 /// drag / tilt / zoom knobs at identity. Those views keep retail's angles,
 /// so the visible-tile crop still applies, widened ([`widened_window`]).
 pub fn preset_only_scale(camera: &Camera) -> Option<f32> {
@@ -436,7 +437,7 @@ pub fn preset_only_scale(camera: &Camera) -> Option<f32> {
         && camera.manual_orbit == 0.0
         && camera.manual_tilt == 0.0
         && camera.manual_zoom == 1.0)
-        .then(|| camera.distance.scale())
+        .then(|| camera.blended_distance_scale())
 }
 
 impl ViewCells {

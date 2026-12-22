@@ -92,6 +92,12 @@ The distance preset comes back gradually, or a `Far` preset would jump the frame
 
 It goes out gradually as well (`Camera::lead_preset_out`) where a shot takes over at about the follow camera's own pose: a glide, or a snap that retail's closer camera shows as no cut at all, such as `rayman2`'s guard at the gate. A real cut puts it out at once.
 
+The preset also gives way to scenery. It moves the eye back along its own sight line, through whatever stands behind the point retail placed the lens at, and retail never sees that scenery because it is behind its camera. Down `koin6`'s stairwell it is the next flight of stairs, whose underside would fill half the frame; in `koin3` it is a street lamp and a passer-by.
+
+`engine-world-views::preset_room::settle` measures the stretch once a displayed frame, on both hosts: it casts a grid of rays from the pulled-back eye through retail's part of the picture to retail's lens, against the static scenery the frame draws. The preset takes the largest share of its pull-back that leaves the rays clear, less a small allowance for a post or a roof corner. The eye comes in within a few frames, goes back out once the way has stayed clear (`Camera::settle_preset_room`), and lands at once on a cut or a scene entry.
+
+An open scene keeps the whole preset, and the `Retail` preset measures nothing. Pinned by `engine-shell/tests/preset_room_disc.rs`.
+
 The follow camera also keeps up through a touch or a walk-on record the walk itself sets off. Retail's field tick reads the player's lock once, before the walk, for the follow ease, so the frame the player brushes a door or steps onto a stand-and-press tile is eased like any other; the port latches the lock at its walk gate for the same reason ([encounter.md](../../formats/encounter.md#from-the-block-to-the-live-camera-compose-ease-snap)).
 
 The pause menu freezes the field camera too. Retail swaps the field overlay out for the menu's, so the follow ease, the edge clamp `FUN_801DAA50` and the anchor store `FUN_801DBE9C` do not run until it closes, and `Camera::tick_globals` writes nothing in `SceneMode::Menu`; the non-zone writeback there would pin the focus on the raw player without the edge clamp (`web-play/tests/water_gate_menu_wipe.rs`, at `suimon`'s seat).

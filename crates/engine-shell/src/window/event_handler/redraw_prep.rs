@@ -1611,6 +1611,15 @@ impl PlayWindowApp {
             cam.manual_tilt = tilt;
             cam.manual_zoom = zoom;
         }
+        // The distance preset comes in where scenery stands behind retail's
+        // lens (the shared kernel the browser play page runs too).
+        if !self.field_debug_camera {
+            legaia_engine_world_views::preset_room::settle(
+                &self.session.host.world,
+                &mut self.session.camera,
+                &self.field_occluders,
+            );
+        }
         // Retail's visible-tile crop: the cell rectangle the field render
         // library walks this frame (`field_view_window`, the shared kernel the
         // browser play page asks too). The terrain draws are gated per draw

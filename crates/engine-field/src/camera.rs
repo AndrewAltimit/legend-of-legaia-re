@@ -28,6 +28,7 @@ use legaia_engine_camera::retail_cam::RetailCamGlobals;
 mod event_routing;
 mod manual_knobs;
 mod present;
+mod preset_room;
 mod resets;
 mod state;
 mod tick;

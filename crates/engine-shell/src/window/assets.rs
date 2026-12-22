@@ -123,6 +123,9 @@ impl PlayWindowApp {
                 self.scene_aabb = b;
             }
             self.scene_res = Some(res);
+            // Another scene's walls: `headless::occlusion_view` builds this
+            // one's when it is asked.
+            self.field_occluders = Default::default();
             // The CLUT-walk animator steps against that image too, and its
             // install parks the walker's source strips in it: without one
             // the headless window held an image no windowed run holds, and

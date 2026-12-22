@@ -34,6 +34,11 @@ pub struct OcclusionView<'a> {
 }
 
 impl OcclusionView<'_> {
+    /// The world the frame draws.
+    pub fn world(&self) -> &legaia_engine_core::world::World {
+        self.world
+    }
+
     /// Which draws the frame draws, as the fade's gate asks.
     pub fn gate(&self) -> legaia_engine_world_views::field_view_window::OccluderGate<'_> {
         legaia_engine_world_views::field_view_window::OccluderGate::new(

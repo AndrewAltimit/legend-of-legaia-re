@@ -188,7 +188,7 @@ pub fn retail_framing(world: &World, camera: &Camera) -> bool {
 /// Whether a script stages this frame's shot: the modal timeline's
 /// ([`crate::camera_view::cutscene_owns_camera`]) or a player-holding helper
 /// record's (`World::scripted_shot_holds_camera`).
-fn scripted_shot(world: &World) -> bool {
+pub(crate) fn scripted_shot(world: &World) -> bool {
     crate::camera_view::cutscene_owns_camera(world) || world.scripted_shot_holds_camera()
 }
 

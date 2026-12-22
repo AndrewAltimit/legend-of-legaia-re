@@ -79,6 +79,13 @@ impl LegaiaRuntime {
         if self.scene_host.host().is_none() {
             return FieldCameraFrame::HostDebugOrbit;
         }
+        // The distance preset comes in where scenery stands behind retail's
+        // lens (the kernel the native window's `sync_field_view` runs).
+        if let Some(f) = self.field.as_ref()
+            && let Some((host, camera)) = self.scene_host.host_cam_mut()
+        {
+            legaia_engine_world_views::preset_room::settle(&host.world, camera, &f.occluders);
+        }
         // The host's fallback focus: the loaded scene's own centre, the same
         // quantity the native window passes (`scene_aabb` mid X/Z). It backs
         // a cutscene beat that stages no focus slot with no lead actor live,

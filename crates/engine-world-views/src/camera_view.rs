@@ -174,7 +174,7 @@ pub fn field_follow_view_led(
 /// neither see nor undo it. It used to - a town tilt tipped the walk camera
 /// toward top-down or under the terrain, and the curvature bend then
 /// indexed off that eye.
-fn follow_view_with_knobs(
+pub(crate) fn follow_view_with_knobs(
     cam: &Camera,
     world: &World,
     lead: DrawLead,

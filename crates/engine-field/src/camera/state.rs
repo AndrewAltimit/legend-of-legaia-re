@@ -177,6 +177,9 @@ pub struct Camera {
     /// snap onto nearly the pose already up - eases the preset out the same
     /// way ([`Self::lead_preset_out`]); a cut puts it out at once.
     pub knob_blend: i32,
+    /// How much of the preset's pull-back the scene has room for
+    /// ([`Self::settle_preset_room`]).
+    pub(super) room: super::preset_room::PresetRoom,
     /// The globals the last [`Self::tick`] left, to tell a shot's cut from
     /// one that goes on from the follow pose.
     pub(super) last_globals: RetailCamGlobals,
@@ -577,6 +580,7 @@ impl Default for Camera {
             last_display_frame: 0,
             script_owns_focus: false,
             knob_blend: KNOB_BLEND_FULL,
+            room: Default::default(),
             last_globals: RetailCamGlobals::default(),
             zone: ZoneFollow::default(),
             present: super::present::PresentLag::default(),
@@ -670,9 +674,9 @@ impl Camera {
         };
     }
 
-    /// The distance preset's depth scale as [`Self::knob_blend`] lets it
-    /// reach the follow frame, lerped from identity. At full reach it is the
-    /// preset's; at the retail preset it is `1.0` whatever the blend.
+    /// The distance preset's depth scale as [`Self::knob_blend`] and the
+    /// scene's room behind the lens ([`Self::preset_room`]) let it reach the
+    /// follow frame, lerped from identity. At full reach it is the preset's; at the retail preset it is `1.0` whatever the blend.
     ///
     /// Only the preset blends. The orbit, the tilt and the wheel zoom are
     /// direct manipulation, and the d-pad compass turns with the orbit
@@ -681,9 +685,9 @@ impl Camera {
     pub fn blended_distance_scale(&self) -> f32 {
         let b = self.knob_blend.clamp(0, KNOB_BLEND_FULL);
         let scale = self.distance.scale();
-        if b == KNOB_BLEND_FULL {
+        if b == KNOB_BLEND_FULL && self.room.share >= 1.0 {
             return scale;
         }
-        1.0 + (scale - 1.0) * (b as f32 / KNOB_BLEND_FULL as f32)
+        1.0 + (scale - 1.0) * self.room.share * (b as f32 / KNOB_BLEND_FULL as f32)
     }
 }
