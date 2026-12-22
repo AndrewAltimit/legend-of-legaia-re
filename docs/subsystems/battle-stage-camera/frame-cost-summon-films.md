@@ -127,8 +127,19 @@ crosses it: Theeder's film scores `.748` on it and `.660` on the fitted price, w
 
 ## Frames that outlast their step
 
-A pass can last longer than the step it drains by. Retail's `VSync` waits on the step the frame before stored (`0x8001719C..0x800171D8`), so a pass whose own cost lifts the step takes one more vsync than it counts.
+A frame lasts longer than its step when its work is not done by the step's last vertical blank. `VSync` waits on the step the frame before stored (`0x8001719C..0x800171D8`), so this happens on the first frame of a costlier run: its own cost lifts the step, and that step applies to the next frame. The length is the [span law](frame-step.md#frame-span)'s, `max(step, (cost + 6) / 263 + 1)`. Grade `disassembly`.
 
-Nighto's Eye Beam is the film that shows it. It matches retail on retail's steps and words (a homing hit's turn draws from the pass after it lands). Its state `0x2B` runs `113` vsyncs on retail and `111` on the port, with no side-band read up. Two passes make the difference, the ones whose cost lifts the step: `537` hblanks at step `2` and `814` at step `3`. Grade `disassembly` + `capture`.
+Two films show it on an ordinary frame. Costs are in hblanks. Grade `capture`.
 
-A step track can mark such a pass with `over=n`. Written for every pass under step `4` that outlasts its step, the marks lower Genocidal Cannon to `.988`, so its two marked frames have to be told apart from Eye Beam's by their own time.
+| Film | State | Step | Cost | Vsyncs |
+|---|---|---|---|---|
+| Nighto's Eye Beam | `0x2B` | `2` | `537` | `3` |
+| | `0x2B` | `3` | `814` | `4` |
+| Songi's Genocidal Cannon | the pass that leaves `0x70` | `1` | `532` | `3` |
+| | the pass that leaves `0x71` | `2` | `545` | `3` |
+
+A step track names each such frame with `over=n`. The tracks `cast-sequence.py` writes leave the word out, so the films of both casts run two or three vsyncs short of the recording. Their pictures still pair, because the score pairs frames on the game clock. With the law's `over=n` on these frames, every state from `0x2B` to `0x51` of Eye Beam and from `0x71` to `0x51` of Genocidal Cannon lasts retail's vsyncs, every pass of Genocidal Cannon from `0x71` on starts on retail's vsync, and both films read `1.0000`.
+
+The camera counter `ctx[+0x6DA]` steps once in a frame however long the frame lasts: over the three vsyncs of Genocidal Cannon's `532` it holds `1920`, and the next pass stores `1924`. The port holds it on a step-`1` frame's later vsyncs too (`BattleCamera::sync_step_phase`).
+
+When the pass is priced by the port, the length depends on the price. A frame that the [per-fight offset](frame-cost-fight-offset.md) puts on the other side of `520` or `783` hblanks gets the wrong number of vsyncs.

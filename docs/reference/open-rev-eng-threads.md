@@ -108,7 +108,6 @@ Most open questions in this area are about timing. The port's battle frames show
 | How should the port mark a primitive drawn under the double-sided `NCLIP` mask? | open (law read and design written, not ported) | `FUN_80044DC8` drops a masked `FT4` whose first half has no area (`0x80044E78..0x80044EAC`); the port draws it. Seen as one row of the mirrored backdrop in Cross Beam's film. Grade `disassembly` + `capture`. | The corner-count word both hosts' vertex stages already read, given a value for a masked quad ([design](../subsystems/renderer/dispatch.md)). |
 | Where do the last scattered pixels of the Seru films come from? | open (narrowed) | The colour steps are closed: `s9C`'s floor row, `s83`'s victim, `s86`'s shards and `s99`'s cut edges. What is left is under about `120` pixels a frame, scattered over texels and edges with no element missing, most of it in `s9C`, `s95`, `s9F` and `s9B`. Grade `capture`. | A frame of `s95` or `s9F` whose ordering table pairs with the port's packets corner for corner, so the pixels can be put on the pose or on the rasteriser ([the films](../subsystems/cast-module/notes-seru-films.md#next-step)). |
 | Why does the flash of Theeder's summon run a pass short on Mednafen's timing? | mostly resolved (retail's frames accounted for) | The sectors of the `summon.dat` read are priced, `5.5` hblanks for each that lands inside a pass's work. The last close-up passes then read `504` to `507` on the fitted price, a hblank or two under the second vertical blank, which retail's crosses. The console table crosses it. Grade `capture`. | A default price on the console clock whose level holds on a close-up ([measurements](../subsystems/battle-stage-camera/frame-cost-summon-films.md#sectors-in-the-price)). |
-| Which frames outlast their step with no voice or data read running? | open (measured on Eye Beam) | `VSync` waits on the step the frame before stored, so a pass whose own cost lifts the step takes a vsync more. Eye Beam's state `0x2B` runs `113` vsyncs on retail and `111` on the port, from two such passes. Grade `disassembly` + `capture`. | A rule that marks Eye Beam's two passes and leaves Genocidal Cannon's two alone ([measurements](../subsystems/battle-stage-camera/frame-cost-summon-films.md#frames-that-outlast-their-step)). |
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
@@ -128,14 +127,7 @@ No open threads. Answered questions: [settled measurement + corpus](re-settled-t
 
 ## Measurement + tooling
 
-One question is open. It concerns the save states used for measurement: a claim graded
-`capture` depends on the save state it was measured on.
-
-| Thread | Status | What is known | What would close it |
-|---|---|---|---|
-| Which save-state library entries still hold a patched executable? | open (narrowed) - audited and tagged; the rest need human play | A state made on a patched disc keeps that build's `SCUS_942.54` in RAM forever. `patch_taint_audit.py` tags each state's `resident_patch`; a run over the library finds every labelled tainted state tagged and no tagged state clean ([taint](../tooling/pcsx-redux-automation.md#patched-disc-taint)). Grade `capture`. | Re-shooting the [family table](../tooling/pcsx-redux-automation/patched-disc.md#resident-patch-families-in-the-save-state-library)'s states on an unpatched image closes it: `rikuroa_*`, `dolk2_market_noa`, `minigame_*_pcsx`, `cort_evolved_*`, `battle_gaza2_*` with `gaza2_pre_neo_star_slash`, and mednafen's `overworld_battle_bg_angle_*`. |
-
-Answered questions: [settled measurement + corpus](re-settled-threads/measurement-corpus.md); falsified readings: [measurement readings](re-do-not-re-walk.md#measurement-readings).
+No open threads. Answered questions: [settled measurement + corpus](re-settled-threads/measurement-corpus.md); falsified readings: [measurement readings](re-do-not-re-walk.md#measurement-readings).
 
 ## Recently corrected
 
