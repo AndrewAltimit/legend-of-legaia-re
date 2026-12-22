@@ -35,7 +35,7 @@
     <tbody>
       <tr><td><code>label</code></td><td>What the mesh is, in a few words.</td></tr>
       <tr><td><code>kind</code></td><td><code>building</code>, <code>plant</code>, <code>rock</code>, <code>furniture</code>, <code>structure</code>, <code>light</code>, <code>vehicle</code>, <code>terrain</code> or <code>other</code>.</td></tr>
-      <tr><td><code>size</code></td><td>The base footprint's width (<code>X</code>) and depth (<code>Z</code>) and the mesh's height, world units at scale 1, unrotated (<a href="expansion-pack-maps.html#solid-props">solid props</a> measures the same hull). A flat card - a sprite tree, a fern - has no floor-plane hull, so its size is its bounding box.</td></tr>
+      <tr><td><code>size</code></td><td>The base footprint's width (<code>X</code>) and depth (<code>Z</code>) and the mesh's height, world units at scale 1, unrotated (<a href="expansion-pack-map-objects.html#solid-props">solid props</a> measures the same hull). A flat card - a sprite tree, a fern - has no floor-plane hull, so its size is its bounding box.</td></tr>
       <tr><td><code>solid</code></td><td>At scale 1 it stands in the player's way (<code>Footprint::is_large_obstacle</code>): a placement wants <code>solid = true</code>.</td></tr>
       <tr><td><code>tris</code></td><td>Triangles it draws.</td></tr>
       <tr><td><code>note</code></td><td>How it reads and what it suits: an interior wall open behind, a black occluder block that is no prop, a card that draws from one side.</td></tr>
@@ -49,7 +49,7 @@
     <li>It draws a numbered sheet of the meshes (a red corner marks a <code>solid</code> one) to read new labels from.</li>
   </ul>
   <p>The sheet draws disc meshes and stays local; the file holds labels and numbers only. A disc-gated test checks the committed sizes against the disc.</p>
-  <p>The catalog sits beside the <a href="expansion-pack-maps.html#npc-clip-postures">posture table</a>: that one says what a borrowed NPC's clips are, this one what a borrowed mesh is.</p>
+  <p>The catalog sits beside the <a href="expansion-pack-map-objects.html#npc-clip-postures">posture table</a>: that one says what a borrowed NPC's clips are, this one what a borrowed mesh is.</p>
 </section>
 
 <section class="doc-section" id="model-assets">
@@ -82,7 +82,7 @@
 
 <section class="doc-section" id="decorations">
   <h2>Decorations</h2>
-  <p>A tile holds one prop, but any number of decorations. They draw only, unless marked <code>solid</code> (on a <code>[[decor]]</code>, a <code>[[scatter]]</code> brush or an <code>[[edges]]</code> run): a solid decoration closes its mesh's footprint as a <a href="expansion-pack-maps.html#solid-props">solid prop</a> does - an orchard, a fence line, a market stall the player walks round.</p>
+  <p>A tile holds one prop, but any number of decorations. They draw only, unless marked <code>solid</code> (on a <code>[[decor]]</code>, a <code>[[scatter]]</code> brush or an <code>[[edges]]</code> run): a solid decoration closes its mesh's footprint as a <a href="expansion-pack-map-objects.html#solid-props">solid prop</a> does - an orchard, a fence line, a market stall the player walks round.</p>
   <p>Three sections paint decorations, and all expand into one list (<code>MapDef::decorations</code>), deterministically: the same file yields the same decorations on every host, with or without a disc.</p>
 <pre><code>[[decor]]                                   # one at a time
 mesh = { scene = "town01", object = 34 }
@@ -122,13 +122,13 @@ hangs = true                                # mounted on the wall: not on anythi
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional id; what another item's <code>on</code> and a chain's <code>items</code> name.</td></tr>
-      <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The mesh, in any of a <a href="expansion-pack-maps.html#props">prop's four forms</a>.</td></tr>
+      <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The mesh, in any of a <a href="expansion-pack-map-objects.html#props">prop's four forms</a>.</td></tr>
       <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile.</td></tr>
       <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, <code>y</code> up.</td></tr>
       <tr><td><code>rotation</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>Degrees; <code>y</code> is the yaw.</td></tr>
       <tr><td><code>scale</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>Uniform scale; must be positive.</td></tr>
       <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Close the ground under the mesh.</td></tr>
-      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Rest it on another item's top (<a href="expansion-pack-maps.html#resting-placement">resting placement</a>).</td></tr>
+      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Rest it on another item's top (<a href="expansion-pack-map-objects.html#resting-placement">resting placement</a>).</td></tr>
       <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Hung or wall-mounted: the resting check passes it over.</td></tr>
     </tbody>
   </table>

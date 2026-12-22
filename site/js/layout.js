@@ -373,6 +373,8 @@ const NAV = [
       { href: 'formats/expansion-pack-quests.html', text: 'Packs: quests and dialogue', key: 'formats/expansion-pack-quests', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-cutscenes.html', text: 'Packs: cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-maps.html', text: 'Packs: maps', key: 'formats/expansion-pack-maps', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-map-objects.html', text: 'Packs: NPCs and props', key: 'formats/expansion-pack-map-objects', indent: true, kind: 'more' },
+      { href: 'formats/expansion-pack-map-running.html', text: 'Packs: checking and running a map', key: 'formats/expansion-pack-map-running', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-map-dressing.html', text: 'Packs: map dressing', key: 'formats/expansion-pack-map-dressing', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-map-terrain.html', text: 'Packs: map terrain', key: 'formats/expansion-pack-map-terrain', indent: true, kind: 'more' },
       { href: 'formats/expansion-pack-items.html', text: 'Packs: items and shops', key: 'formats/expansion-pack-items', indent: true, kind: 'more' },
