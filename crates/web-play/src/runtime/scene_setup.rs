@@ -586,10 +586,8 @@ impl LegaiaRuntime {
         if let Some(b) = bones {
             tmd.objects.truncate(b);
         }
-        let (mut base, object_ids, shading) =
+        let (base, object_ids, shading) =
             legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &g.raw);
-        // The window's colour half carries its packet kind; so does this.
-        legaia_tmd::mesh::tag_hybrid_fill_packets(&mut base, &shading);
         if base.indices.is_empty() {
             crate::console_log("play: the lead's field mesh has no renderable prims");
             return;

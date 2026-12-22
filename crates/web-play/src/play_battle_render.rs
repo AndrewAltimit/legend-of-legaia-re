@@ -133,8 +133,7 @@ fn stage_shell_mesh(
     objects: &[usize],
 ) -> Option<BattleMesh> {
     let tmd0 = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, objects);
-    let (mut first, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
-    legaia_tmd::mesh::tag_hybrid_fill_packets(&mut first, &shading);
+    let (first, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
     let one = crate::packet_color::hybrid(&first, &shading);
     // Copy A, copy B, and a both-sided copy B's reversed twin
     // (`backdrop_shell_mesh`): one packet-colour run per appended copy.
@@ -153,8 +152,7 @@ fn stage_slot_mesh(tmd: &legaia_tmd::Tmd, raw: &[u8], objects: &[usize]) -> Opti
         return None;
     }
     let tmd0 = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, objects);
-    let (mut vmesh, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
-    legaia_tmd::mesh::tag_hybrid_fill_packets(&mut vmesh, &shading);
+    let (vmesh, _oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd0, raw);
     let flat = crate::packet_color::hybrid(&vmesh, &shading);
     (!vmesh.indices.is_empty()).then_some(BattleMesh { mesh: vmesh, flat })
 }
