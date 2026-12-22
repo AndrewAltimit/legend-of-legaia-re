@@ -118,6 +118,8 @@ struct VsOut {
 };
 
 const QUAD_C_STAGED: u32 = 0x100u;
+// Bit of the same word: the primitive's halves are drawn apart (`pcsx_halves_apart`).
+const QUAD_HALVES_APART: u32 = 0x200u;
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
 // `legaia_engine_field::overworld_draw_order::depth_affine` reads it: the
@@ -397,7 +399,28 @@ fn vs_main(
             }
         }
     }
-    if !ground {
+    let apart = !ground && clip.w > 0.0
+        && pcsx_halves_apart(prim_c0, prim_c1, prim_c2, prim_c3, cba_tsb_in.y, normal_in.x >= 0.0);
+    if apart {
+        let a = quad_corner_stage(prim_c0.xyz, false);
+        let b = quad_corner_stage(prim_c1, false);
+        let c = quad_corner_stage(prim_c2, false);
+        let last = select(prim_c2, prim_c3, prim_c0.w > 3.5);
+        let d = quad_corner_stage(last, false);
+        let o = psx_stage_origin();
+        let p = pcsx_half_corner(
+            vec4<f32>(a.x, b.x, c.x, d.x) + o.x, vec4<f32>(a.y, b.y, c.y, d.y) + o.y,
+            max(quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, last), 0),
+        ) - o;
+        // Its varyings are read back at these corners, so it stands where a
+        // corner of the packet would.
+        clip = psx_native_centre_stage(
+            vec4<f32>(
+                p.x / psx_stage_w() * 2.0 - 1.0, 1.0 - p.y / PSX_STAGE_H * 2.0, clip.z / clip.w, 1.0,
+            ),
+            u.psx_params.z,
+        );
+    } else if !ground {
         clip = pcsx_widened(clip, position, prim_c0, prim_c1, prim_c2, prim_c3);
     }
     // The same emulator's opaque flat triangle, whose spans no sample point
@@ -461,7 +484,11 @@ fn vs_main(
         clip = PRIM_REJECTED_CLIP;
     }
     out.wound = vec4<u32>(overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground), 0u, 0u, 0u);
-    if out.wound.x == WOUND_DROPPED || (ground && overworld_ground_dropped(flat_a, flat_b)) {
+    let dropped = out.wound.x == WOUND_DROPPED;
+    if apart {
+        out.wound.x = out.wound.x | QUAD_HALVES_APART;
+    }
+    if dropped || (ground && overworld_ground_dropped(flat_a, flat_b)) {
         clip = PRIM_REJECTED_CLIP;
     }
     out.clip_pos = clip;
@@ -574,21 +601,50 @@ fn vs_main(
     return out;
 }
 
-// Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
-// pixels (`winding_dropped`): that instrument, on a battle or field frame whose
-// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
-// the field's `6`). The overworld's map display shares the battle's `SZ` scale
-// and does not.
-fn pcsx_exact_spans() -> bool {
-    let p = gte_sat_params();
-    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
-}
-
 // Whether a quad's vertices cover its packet's box under the PCSX-Redux walk
 // (`vs_main`): a `POLY_FT4` (`TSB_FLAT_QUAD_BIT`) of a battle frame. A field
 // frame's culled passes keep the triangles.
 fn pcsx_quad_boxed(tsb: u32) -> bool {
     return pcsx_exact_spans() && gte_sat_params().x < 1.5 && (tsb & 0x0400u) != 0u;
+}
+
+// Whether a textured primitive is drawn with each half's host triangle over the
+// whole packet: not the flat quad or the opaque flat triangle whose vertices
+// cover its box already.
+fn pcsx_halves_apart(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>, tsb: u32, staged: bool) -> bool {
+    let quad = c0.w > 3.5;
+    if !pcsx_drawn_apart() || c0.w < 2.5 || c0.w > 4.5
+        || (quad && (tsb & 0x0400u) != 0u) || (!quad && staged) {
+        return false;
+    }
+    let a = quad_corner_stage(c0.xyz, false);
+    let b = quad_corner_stage(c1, false);
+    let c = quad_corner_stage(c2, false);
+    var d = c;
+    if quad {
+        d = quad_corner_stage(c3, false);
+    }
+    return min(min(a.z, b.z), min(c.z, d.z)) >= 0.0;
+}
+
+// How the vertex stage placed the fragment's primitive (`prim_drawn_at`).
+fn prim_drawn(in: VsOut) -> u32 {
+    if (in.wound.x & QUAD_HALVES_APART) != 0u {
+        return DRAWN_APART;
+    }
+    return select(DRAWN_AT_PACKET, DRAWN_WIDENED, pcsx_exact_spans());
+}
+
+// Whether a fragment of a quad drawn apart is of its second half: the last
+// corner weighs on no first half.
+fn apart_second(in: VsOut) -> bool {
+    return (in.wound.x & QUAD_HALVES_APART) != 0u && in.prim_bary.w != 0.0;
+}
+
+// The side the fragment's packet shows: the host's verdict, turned round on the
+// half `pcsx_half_corner` winds the other way.
+fn packet_facing(in: VsOut, front_facing: bool) -> bool {
+    return front_facing != apart_second(in);
 }
 
 // Whether no two of a quad's corners are one point: a vertex knows its corner
@@ -690,23 +746,6 @@ fn mesh_vertex_clip(
         clip = psx_native_centre_stage(clip, u.psx_params.z);
     }
     return clip;
-}
-
-// Which of its quad's four corners a vertex is; `-1` for none.
-fn quad_corner_slot(p: vec3<f32>, c0: vec3<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> i32 {
-    if all(p == c0) {
-        return 0;
-    }
-    if all(p == c1) {
-        return 1;
-    }
-    if all(p == c2) {
-        return 2;
-    }
-    if all(p == c3) {
-        return 3;
-    }
-    return -1;
 }
 
 // One corner of a quad on the snapped stage, as `vs_main` places a vertex
@@ -1166,6 +1205,18 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
             vec2<i32>(floor(in.clip_pos.xy)),
         );
     }
+    if (in.wound.x & QUAD_HALVES_APART) != 0u {
+        // Each half offers the whole packet's pixels: its own walk keeps its own.
+        // A folded quad is linked whole, and so is a `GT4` with a half of no area.
+        let x = vec4<i32>(in.quad_x);
+        let y = vec4<i32>(in.quad_y);
+        var half = PrimTri(x.xyz, y.xyz);
+        if apart_second(in) {
+            half = PrimTri(x.yzw, y.yzw);
+        }
+        return !tri_span_has(half, vec2<i32>(floor(in.clip_pos.xy)))
+            || (back && !quad_folded(in.quad_x, in.quad_y, in.prim_n) && !gt4_half_edge_on(in));
+    }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
         // Halves of no area. A Gouraud group's leaf links the quad on one,
         // whichever way the other faces (`bltz` / `bgtz` at
@@ -1309,12 +1360,6 @@ fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -
     return out;
 }
 
-// Whether the walk of triangle `t` fills pixel `p`.
-fn tri_span_has(t: PrimTri, p: vec2<i32>) -> bool {
-    let s = pcsx_tri_span(t, p.y);
-    return p.x >= s.x && p.x < s.y;
-}
-
 // The packet's triangle a fragment is drawn for. A folded quad's halves lie
 // on one side of their shared edge and overlap, so no side test tells them
 // apart there. The GPU draws each in turn, so a fragment is its own host
@@ -1380,7 +1425,7 @@ fn folded_cell_covered(in: VsOut) -> bool {
 // corner it lacks (the walk handed the fragment from the other half's host
 // triangle, at a battle ground cell's tip), or steep (a ray). `prim` otherwise.
 fn split_quad_colour(
-    in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, widened: bool, own: bool,
+    in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, drawn: u32, own: bool,
 ) -> vec3<f32> {
     if !quad_split_known(in) || (in.wound.x & QUAD_C_STAGED) == 0u || z < 1.5 {
         return prim;
@@ -1403,7 +1448,7 @@ fn split_quad_colour(
     // a ray's plane runs its whole colour across a pixel.
     let own_half = select(in.prim_bary.x, in.prim_bary.w, second) != 0.0;
     let lone = select(0, 2, second);
-    let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, widened);
+    let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, drawn);
     let words = select(quad_c.xyz, quad_c.yzw, second);
     let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
     var out = prim;
@@ -1464,9 +1509,8 @@ fn fragment_sample_uv(
     if u.psx_params.z >= 1.5 && in.prim_n >= 3u {
         let z = u.psx_params.z;
         let host = prim_host_point(in.clip_pos.xy, z);
-        let walked = pcsx_exact_spans();
         let t = fragment_tri(in, host, own);
-        var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
+        var at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, prim_drawn(in));
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
                 && !ground_cell_bent(in.quad_x, in.quad_y);
@@ -1560,8 +1604,9 @@ fn affine_inputs(in: VsOut) -> VsOut {
 }
 
 @fragment
-fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
     // affine entry
+    let front_facing = packet_facing(in, host_facing);
     // Taken ahead of any discard, in uniform control flow.
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
@@ -1668,14 +1713,14 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
             prim_colour_rule(
                 u.psx_params.z,
                 draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
-            ), pcsx_exact_spans(),
+            ), prim_drawn(in),
         );
         prim = split_quad_colour(
             in, prim, prim_dx, prim_dy,
             prim_colour_rule(
                 u.psx_params.z,
                 draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
-            ), pcsx_exact_spans(), own_half,
+            ), prim_drawn(in), own_half,
         );
     } else {
         prim = psx_packet_colour(
@@ -1783,8 +1828,9 @@ fn draw_dither(frag_z: f32) -> f32 {
     return u.psx_params.w;
 }
 
-fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
+fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // affine entry
+    let front_facing = packet_facing(in, host_facing);
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
     let uv_dx = dpdx(in.uv_affine);
@@ -1838,9 +1884,9 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         prim = prim_colour_on(
             fragment_tri(in, prim_host_point(in.clip_pos.xy, u.psx_params.z), true),
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
-            in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
+            in.clip_pos.xy, u.psx_params.z, prim_drawn(in),
         );
-        prim = split_quad_colour(in, prim, prim_dx, prim_dy, u.psx_params.z, pcsx_exact_spans(), true);
+        prim = split_quad_colour(in, prim, prim_dx, prim_dy, u.psx_params.z, prim_drawn(in), true);
     } else {
         prim = psx_packet_colour(
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),

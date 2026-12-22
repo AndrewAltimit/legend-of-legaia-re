@@ -75,16 +75,22 @@ fn quad_folded(qx: vec4<f32>, qy: vec4<f32>, n: u32) -> bool {
     return a * b < 0.0;
 }
 
-// Where the host's rasteriser had a triangle's corners: the packet's, or a hair
-// past them on a widened primitive (`pcsx_edge_margin`).
+// How the vertex stage places a primitive's corners: on the packet's own, a hair
+// past them (`pcsx_edge_margin`), or with each of a quad's halves over the whole
+// packet (`pcsx_half_corner`).
+const DRAWN_AT_PACKET: u32 = 0u;
+const DRAWN_WIDENED: u32 = 1u;
+const DRAWN_APART: u32 = 2u;
+
+// Where the host's rasteriser had a triangle's corners.
 struct PrimAt {
     x: vec3<f32>,
     y: vec3<f32>,
 };
 
-fn prim_drawn_at(t: PrimTri, qx: vec4<f32>, qy: vec4<f32>, n: u32, widened: bool) -> PrimAt {
+fn prim_drawn_at(t: PrimTri, qx: vec4<f32>, qy: vec4<f32>, n: u32, drawn: u32) -> PrimAt {
     var at = PrimAt(vec3<f32>(t.x), vec3<f32>(t.y));
-    if (!widened || n < 3u || n > 4u) {
+    if (drawn == DRAWN_AT_PACKET || n < 3u || n > 4u) {
         return at;
     }
     var first = 0;
@@ -92,6 +98,12 @@ fn prim_drawn_at(t: PrimTri, qx: vec4<f32>, qy: vec4<f32>, n: u32, widened: bool
         first = 1;
     }
     for (var i = 0; i < 3; i = i + 1) {
+        if (drawn == DRAWN_APART) {
+            let c = pcsx_half_corner(qx, qy, first + i);
+            at.x[i] = c.x;
+            at.y[i] = c.y;
+            continue;
+        }
         let o = pcsx_edge_margin(qx, qy, n, first + i);
         at.x[i] = at.x[i] + o.x;
         at.y[i] = at.y[i] + o.y;
@@ -252,6 +264,79 @@ fn pcsx_prim_covers(qx: vec4<f32>, qy: vec4<f32>, n: u32, p: vec2<i32>) -> bool 
     return p.x >= b.x && p.x < b.y;
 }
 
+// Where corner `k` of a split quad (or a triangle, its last corner given twice) stands so that each half's host triangle holds
+// the whole packet: the lone corners `v0` and `v3` together off the packet's box,
+// the two the halves share far out along its sides. The host then offers every
+// pixel once per half, and the fragment keeps those its own half's walk fills
+// (`winding_dropped`). A margin past the outline cannot do that: a folded quad's
+// outside is the inside of one half, and a sliver's edges run together faster
+// than any margin parts them. The first half is wound as the packet is and the
+// second the other way (`packet_facing`).
+fn pcsx_half_corner(qx: vec4<f32>, qy: vec4<f32>, k: i32) -> vec2<f32> {
+    // A vertex knows its corner by its place, so a corner standing on another is
+    // that one, and `v0` on a shared corner stands in for it: the first half has
+    // no area then.
+    var j = k;
+    for (var i = k - 1; i >= 0; i = i - 1) {
+        if (qx[i] == qx[k] && qy[i] == qy[k]) {
+            j = i;
+        }
+    }
+    if (j == 0 && qx.x == qx.y && qy.x == qy.y) {
+        j = 1;
+    } else if (j == 0 && qx.x == qx.z && qy.x == qy.z) {
+        j = 2;
+    }
+    var turn = (qx.y - qx.x) * (qy.z - qy.x) - (qx.z - qx.x) * (qy.y - qy.x);
+    if (turn == 0.0) {
+        turn = (qx.w - qx.y) * (qy.z - qy.y) - (qx.z - qx.y) * (qy.w - qy.y);
+    }
+    if (turn < 0.0 && (j == 1 || j == 2)) {
+        j = 3 - j;
+    }
+    // The box a pixel wider than the packet, kept near the largest stage.
+    let far = vec2<f32>(656.0, 528.0);
+    let near = vec2<f32>(-16.0);
+    let lo = clamp(
+        vec2<f32>(min(min(qx.x, qx.y), min(qx.z, qx.w)), min(min(qy.x, qy.y), min(qy.z, qy.w))) - vec2<f32>(1.0),
+        near, far,
+    );
+    let hi = clamp(
+        vec2<f32>(max(max(qx.x, qx.y), max(qx.z, qx.w)), max(max(qy.x, qy.y), max(qy.z, qy.w))) + vec2<f32>(2.0),
+        near, far,
+    );
+    if (j == 1) {
+        return vec2<f32>(2.0 * hi.x - lo.x, lo.y);
+    }
+    if (j == 2) {
+        return vec2<f32>(lo.x, 2.0 * hi.y - lo.y);
+    }
+    return lo;
+}
+
+// Which of its quad's four corners a vertex is; `-1` for none.
+fn quad_corner_slot(p: vec3<f32>, c0: vec3<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> i32 {
+    if all(p == c0) {
+        return 0;
+    }
+    if all(p == c1) {
+        return 1;
+    }
+    if all(p == c2) {
+        return 2;
+    }
+    if all(p == c3) {
+        return 3;
+    }
+    return -1;
+}
+
+// Whether the walk of triangle `t` fills pixel `p`.
+fn tri_span_has(t: PrimTri, p: vec2<i32>) -> bool {
+    let s = pcsx_tri_span(t, p.y);
+    return p.x >= s.x && p.x < s.y;
+}
+
 // How far past its outline a primitive's corner `k` stands, in stage pixels, so
 // that the host's rasteriser offers every pixel that emulator's walk may fill
 // and the fragment keeps the ones it does. The walk steps an edge by a truncated
@@ -366,22 +451,22 @@ fn prim_interp(t: PrimTri, a: vec3<i32>, frag: vec2<f32>, z: f32) -> i32 {
 // of the host's value for a primitive with no corner record.
 fn prim_colour(
     c: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, widened: bool,
+    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, drawn: u32,
 ) -> vec3<f32> {
     if (n < 3u || z < 1.5) {
         return psx_packet_colour(c, z);
     }
-    let t = prim_tri_walked(qx, qy, n, prim_host_point(frag, z), vec2<i32>(floor(frag)), widened);
-    return prim_colour_on(t, c, dx, dy, qx, qy, n, frag, z, widened);
+    let t = prim_tri_walked(qx, qy, n, prim_host_point(frag, z), vec2<i32>(floor(frag)), drawn != DRAWN_AT_PACKET);
+    return prim_colour_on(t, c, dx, dy, qx, qy, n, frag, z, drawn);
 }
 
 // `prim_colour` with the packet's triangle named.
 fn prim_colour_on(
     t: PrimTri, c: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, widened: bool,
+    qx: vec4<f32>, qy: vec4<f32>, n: u32, frag: vec2<f32>, z: f32, drawn: u32,
 ) -> vec3<f32> {
     let host = prim_host_point(frag, z);
-    let at = prim_drawn_at(t, qx, qy, n, widened);
+    let at = prim_drawn_at(t, qx, qy, n, drawn);
     var out = vec3<f32>(0.0);
     for (var i = 0; i < 3; i = i + 1) {
         let a = prim_corner_bytes(at, c[i], dx[i], dy[i], host);

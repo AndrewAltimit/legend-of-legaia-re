@@ -465,3 +465,103 @@ fn a_rays_lone_corner_widens_in_full() {
     let folded = [(82, 245), (23, 164), (71, 229), (16, 155)];
     assert!((0..4).all(|k| len(margin(folded, 4, k)) <= 0.5));
 }
+
+/// A battle packet's halves stand apart under the PCSX-Redux instrument
+/// (`pcsx_half_corner`): each half with an area gets a host triangle that holds
+/// every pixel its walk fills, whatever the packet's shape, and the corners the
+/// fragment stage reads its varyings back at are the ones the vertex stage took.
+/// The shapes are the ones a margin past the outline cannot cover: a ray closed
+/// to a triangle whose tip is a ten thousandth of a radian wide (Orb's beams,
+/// `s91` retail vsync 1377, pixel (134, 46)), a folded quad, a fan's doubled
+/// apex and a triangle given as a quad.
+#[test]
+fn a_packets_halves_each_cover_their_own_walk() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let mut quads: Vec<[(i32, i32); 4]> = vec![
+        [(133, -55), (137, 147), (133, -56), (137, 147)],
+        [(204, 144), (425, -51), (205, 143), (419, -43)],
+        [(191, 146), (185, 147), (219, 143), (207, 144)],
+        [(169, 222), (169, 222), (66, 235), (72, 222)],
+        [(317, 75), (324, 76), (304, 75), (311, 75)],
+        [(10, 10), (60, 14), (20, 50), (10, 10)],
+        [(10, 10), (60, 14), (20, 50), (20, 50)],
+        [(10, 10), (60, 14), (10, 10), (20, 50)],
+    ];
+    let mut s = 0x51_u32;
+    let mut r = |lo: i32, hi: i32| {
+        s = s.wrapping_mul(0x41C6_4E6D).wrapping_add(12345);
+        lo + ((s >> 16) as i32) % (hi - lo)
+    };
+    for _ in 0..60 {
+        quads.push([0; 4].map(|_| (r(-40, 380), r(-60, 280))));
+        let (x, y) = (r(0, 300), r(0, 200));
+        quads.push([0; 4].map(|_| (x + r(0, 9), y + r(0, 9))));
+    }
+    let turn = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    };
+    let mut pixels = 0;
+    for q in quads {
+        let qx = Val::f(&q.map(|c| c.0 as f32));
+        let qy = Val::f(&q.map(|c| c.1 as f32));
+        // A vertex takes the first corner standing where it stands.
+        let at: Vec<(f64, f64)> = (0..4)
+            .map(|k| {
+                let slot = (0..4).find(|&j| q[j] == q[k]).unwrap() as i32;
+                let mut corner = |k: i32| {
+                    let f = m.function("pcsx_half_corner");
+                    let o = m
+                        .call(f, vec![qx.clone(), qy.clone(), Val::I(vec![k])])
+                        .expect("no discard")
+                        .expect("a corner");
+                    (f64::from(o.floats()[0]), f64::from(o.floats()[1]))
+                };
+                let by_slot = corner(slot);
+                assert_eq!(by_slot, corner(k as i32), "{q:?} corner {k}");
+                by_slot
+            })
+            .collect();
+        let p = q.map(|c| (f64::from(c.0), f64::from(c.1)));
+        let packet = match turn(p[0], p[1], p[2]) {
+            0.0 => turn(p[1], p[3], p[2]),
+            t => t,
+        };
+        for (second, walked, host) in [
+            (false, [q[0], q[1], q[2]], [at[0], at[1], at[2]]),
+            (true, [q[1], q[2], q[3]], [at[1], at[3], at[2]]),
+        ] {
+            let area = turn(host[0], host[1], host[2]);
+            for (y, l, r) in walk(walked) {
+                if !(0..240).contains(&y) {
+                    continue;
+                }
+                for x in l.max(0)..r.min(320) {
+                    pixels += 1;
+                    let s = (f64::from(x) + 1.0 - 1.0 / 256.0, f64::from(y));
+                    let e = [
+                        turn(host[0], host[1], s),
+                        turn(host[1], host[2], s),
+                        turn(host[2], host[0], s),
+                    ];
+                    assert!(
+                        e.iter().all(|v| v * area.signum() > 0.0),
+                        "{q:?} second {second}: ({x}, {y}) is not offered"
+                    );
+                }
+            }
+            // A quad whose last corner is its first draws one triangle twice, a
+            // fold whose facing no draw asks for.
+            if area != 0.0 && q[0] != q[3] {
+                assert_eq!(
+                    area > 0.0,
+                    (packet > 0.0) != second,
+                    "{q:?} second {second}"
+                );
+            }
+        }
+    }
+    assert!(pixels > 10_000);
+}

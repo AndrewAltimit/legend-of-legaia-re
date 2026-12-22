@@ -2558,7 +2558,7 @@ fn both_hosts_interpolate_the_gpus_own_bytes() {
                                 corners[0].clone(),
                                 corners[1].clone(),
                                 Val::u(&[4]),
-                                Val::B(vec![false]),
+                                Val::u(&[0]),
                             ],
                         )
                         .ok()

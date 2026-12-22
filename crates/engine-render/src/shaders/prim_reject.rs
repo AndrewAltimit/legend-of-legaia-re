@@ -26,6 +26,23 @@ fn effect_clipped(p: vec3<f32>) -> bool {
     let y = m.x * p.x + m.y * p.y + e.x * p.z;
     return y < b.x || y > b.y;
 }
+
+// Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
+// pixels (`winding_dropped`): that instrument, on a battle or field frame whose
+// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
+// the field's `6`). The overworld's map display shares the battle's `SZ` scale
+// and does not.
+fn pcsx_exact_spans() -> bool {
+    let p = gte_sat_params();
+    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
+}
+
+// Whether that instrument draws a primitive's halves apart (`pcsx_half_corner`):
+// on a battle frame, where a primitive has one depth. A draw under an
+// object-effect clip keeps its corners, whose positions the clip reads.
+fn pcsx_drawn_apart() -> bool {
+    return pcsx_exact_spans() && gte_sat_params().x < 1.5 && unpack2x16float(u.tex_window.z).y < 0.5;
+}
 "#;
 
 pub(crate) const PRIM_NEAR_WGSL: &str = r#"

@@ -190,8 +190,8 @@ pub(crate) fn fx_source() -> String {
     );
     let src = rewrite(
         &src,
-        "@fragment\nfn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32>",
-        "fn fs_main(in: VsOut, front_facing: bool) -> vec4<f32>",
+        "@fragment\nfn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32>",
+        "fn fs_main(in: VsOut, host_facing: bool) -> vec4<f32>",
     );
     format!("{src}\n{LINK_VERTEX_WGSL}\n{STAGE_RULE_WGSL}\n{FX_FRAGMENT_WGSL}")
 }
