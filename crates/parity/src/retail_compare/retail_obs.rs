@@ -194,6 +194,12 @@ pub struct RetailObs {
     /// The field-VM contexts the state holds
     /// ([`crate::retail_compare_script`]).
     pub scripts: crate::retail_compare_script::RetailScripts,
+    /// The flat indices of the record contexts ahead of the ambient emitter
+    /// on actor list `0` ([`records_ahead_of_emitter`]).
+    pub records_ahead_of_emitter: Vec<u16>,
+    /// The credits latch (`_DAT_8007B9B8`): the ending theme is up and the
+    /// chain's loads poll no track.
+    pub credits_latch: bool,
     /// The field VM's script-counter slot table (`0x801C6460`, signed
     /// halfwords). It sits outside the save window, so the card-load seed
     /// cannot restore it; scripts keep timers in it (the door-fade
@@ -1066,6 +1072,8 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            records_ahead_of_emitter: records_ahead_of_emitter(ram),
+            credits_latch: ram.get(0x7_B9B8..0x7_B9BC).is_some_and(|w| w != [0; 4]),
             object_exempt: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_object_exempt_bits(ram)
             } else {
@@ -1237,6 +1245,61 @@ pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) ->
 
 /// The field talk controller's handler (`FUN_801D27E0`, the leader swap).
 pub const TALK_CONTROLLER_HANDLER: u32 = 0x801D_27E0;
+
+/// Stand the records the state's scene load spawned ahead of the ambient
+/// emitter, as the state's list holds them ([`records_ahead_of_emitter`]).
+/// A harness seat: the seed installs them after the load.
+pub fn seat_emitter_order(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    let Some(man) = world.field_vm.channels_man.clone() else {
+        return;
+    };
+    let Ok(file) = legaia_scene_formats::man_section::parse(&man) else {
+        return;
+    };
+    let [n0, n1, _] = file.header.partition_counts.map(|n| n.max(0) as usize);
+    for &flat in &retail.records_ahead_of_emitter {
+        let Some((start, _, len)) = usize::from(flat).checked_sub(n0 + n1).and_then(|i| {
+            legaia_scene_formats::field_disasm::partition_record_span(&file, &man, 2, i)
+        }) else {
+            continue;
+        };
+        let body = &man[start..start + len];
+        for tl in world
+            .cutscene
+            .timeline
+            .iter_mut()
+            .chain(&mut world.field_vm.helper_contexts)
+            .filter(|tl| tl.bytecode.as_slice() == body)
+        {
+            tl.ahead_of_emitter = true;
+        }
+    }
+}
+
+/// The record contexts (tick word `FUN_8003BC08`) list `0` holds ahead of
+/// the ambient emitter (`FUN_801D6058`), by the flat index at `+0x50`: the
+/// ones the scene's load spawned. Empty without an emitter on the list.
+fn records_ahead_of_emitter(ram: &[u8]) -> Vec<u16> {
+    let word = |va: u32| {
+        let at = (va & 0x1F_FFFF) as usize;
+        ram.get(at..at + 4)
+            .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let (mut node, mut ahead) = (word(0x8007_C34C), Vec::new());
+    for _ in 0..512 {
+        if node >> 24 != 0x80 {
+            break;
+        }
+        match word(node + 0x0C) {
+            0x801D_6058 => return ahead,
+            0x8003_BC08 => ahead.push(word(node + 0x50) as u16),
+            _ => {}
+        }
+        node = word(node);
+    }
+    Vec::new()
+}
 
 /// Seat the field talk controller a save holds alive
 /// ([`RetailObs::talk_controller`]): the seed's replay starts after the

@@ -360,6 +360,11 @@ impl WalkFilm {
         super::seat_battle_prestage(session, retail);
         // The talk controller the state holds alive.
         super::seat_talk_controller(session, retail);
+        // The records the state's load spawned, ahead of the emitter.
+        super::seat_emitter_order(session, retail);
+        // A state inside the credits holds the latch the entry before it
+        // raised; without it every scene of the chain loads as a door does.
+        session.host.world.audio.credits_latch |= retail.credits_latch;
         // Every drawn actor's clip where the RAM holds it: a placement's
         // idle phase is the history of the passes since its clip started,
         // which the seed's scene entry does not replay, so a film left on the
@@ -1009,7 +1014,10 @@ impl WalkFilm {
                 }
             }
             let mut pad = self.pad_at(t);
+            // The probe first samples on vsync `1`, so a page already up in
+            // the state has stood for none of its hold on tick `0`'s row.
             if let Some(hand) = hand.as_mut()
+                && t != 1
                 && hand.press(if session.host.world.field_vm.submode_screen.is_open() {
                     if boxes_only { 1 } else { PARKED_PANEL }
                 } else {
