@@ -19,6 +19,7 @@ the term prices it at the menu states' `266`, `TEMPLATE_TICK_PACKET_CYCLES`):
 | a monster's strike or a single-target cast (the plaque, the readout bar, the move name) | `70` to `95` |
 | a party-wide cast with the roster panels up | `155` to `169` |
 | a Done band with nothing up | `20` |
+| a battle end, the plaques still up | `27` and the end's windows |
 
 That is `9` hblanks of template tick on a single-target cast's `0x2B` frames and `21` on a
 party-wide one's. The battle HUD's own predicates name the surfaces on the same frames
@@ -27,6 +28,12 @@ party-wide one's. The battle HUD's own predicates name the surfaces on the same 
 interpreter share, a packet a glyph with each surface's plate fitted (`13` empty, `2` a plaque,
 `49` the readout bar at thirteen digits and `2` a digit either side of it, `42` a roster panel)
 reads the linked count within `3.4` packets rms.
+
+A battle end's windows add to the plaques: `61` packets for the report window, `36` for the level
+window, `41` for a banner line's plate, `91` for the loss window, and one packet a glyph that is not
+a space (the text emitter `0x80036888`). The port counts the glyphs its own windows show
+(`result_windows::result_window_glyphs`, `frame_clock::hud_template_packets`). Grade `capture`
+(runner).
 
 The leaves' intercept holds one level of the HUD for every frame. An opt-in term prices the
 difference from that level: `frame_clock::hud_template_work`, `HudSurfaces` from

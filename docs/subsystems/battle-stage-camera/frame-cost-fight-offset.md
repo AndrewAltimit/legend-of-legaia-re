@@ -200,4 +200,4 @@ Some strikes are low for other reasons. Medusa's strike, Windhash, Spoon's Hyper
 
 ## Next step
 
-The unit prices are settled in the grounded table. What keeps it opt-in is the battle-end gate, which reads `28` rows under its baseline with it, and the passes at a threshold. A move-VM part is priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)); an acting seat's tick is still a mean ([the terms](frame-cost-grounded.md#effect-of-a-single-pass)).
+The unit prices are settled in the grounded table. What keeps it opt-in is the battle-end gate, which reads `24` rows under its baseline with it, and the passes at a threshold. A move-VM part is priced by its own path ([paths of a part](frame-cost-grounded.md#a-parts-paths)); an acting seat's tick is still a mean ([the terms](frame-cost-grounded.md#effect-of-a-single-pass)).
