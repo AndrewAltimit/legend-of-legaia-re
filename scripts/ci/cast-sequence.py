@@ -534,13 +534,17 @@ def ram_u32(ram: bytes, va: int) -> int:
     return int.from_bytes(ram[o:o + 4], "little") if 0 <= o <= len(ram) - 4 else 0
 
 
-def state_popup_ring(out: Path) -> str | None:
+def state_popup_ring(out: Path, drawn: list[int] | None = None) -> str | None:
     """The state's live damage numerals as `LEGAIA_FILM_POPUPS`
     (`slot:value:timer`, oldest first): the ring `ctx[+0x83C]` / `+0x318` /
     `+0x85C` from its write cursor `+0x262`, which is the draw's own order
     (`0x801DF700..0x801DF740`). Slots are the engine's, the monsters packed
     behind the party. Empty for a state with none live, which retires the
-    replay's."""
+    replay's.
+
+    `drawn`, the values the newest pass drew (`popup_law_values`), adds the
+    entries that pass retired: the draw that steps a timer past `0x240` zeroes
+    the value and still shows the numeral, newest slot first."""
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if not ram:
         return None
@@ -549,10 +553,15 @@ def state_popup_ring(out: Path) -> str | None:
         return None
     o = ctx - RAM_BASE
     party = max(1, ram[o])
+    order = [(ram[o + 0x262] + i) & 7 for i in range(8)]
+    values = {slot: ram_u32(ram, ctx + 0x83C + 4 * slot) for slot in order}
+    left = [v for v in drawn or [] if v not in values.values()]
+    for slot in reversed(order):
+        if left and values[slot] == 0 and ram_u32(ram, ctx + 0x85C + 4 * slot) > 0x240:
+            values[slot] = left.pop()
     entries = []
-    for i in range(8):
-        slot = (ram[o + 0x262] + i) & 7
-        value = ram_u32(ram, ctx + 0x83C + 4 * slot)
+    for slot in order:
+        value = values[slot]
         if value == 0:
             continue
         value -= (value >> 31) << 32
@@ -560,6 +569,13 @@ def state_popup_ring(out: Path) -> str | None:
         seat = seat if seat < 3 else party + seat - 3
         entries.append(f"{seat}:{value}:{ram_u32(ram, ctx + 0x85C + 4 * slot)}")
     return ",".join(entries)
+
+
+def popup_law_values(law: str) -> list[int]:
+    """The values of a `LEGAIA_SEAT_POPUP_LAW` seat (`x:y:z:value:age:step,...`),
+    oldest numeral first: what the state's newest pass drew."""
+    rows = [e.split(":") for e in law.split(",") if e.count(":") == 5]
+    return [int(r[3]) for r in sorted(rows, key=lambda r: -int(r[4]))]
 
 
 def state_guard_seats(sstate: str) -> str | None:
@@ -2330,7 +2346,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_FILM_ACTION_FX_PARTS"] = ram_parts
         # ... and the numerals on the state's ring timers: the replay landed
         # the hit on its own pass, and every draw since stood apart by it.
-        if (popups := state_popup_ring(out)) is not None:
+        # The film's opening frame shows the state's newest pass, whose draw
+        # may have been a numeral's last.
+        law = popup_law_values(env.get("LEGAIA_SEAT_POPUP_LAW", ""))
+        if (popups := state_popup_ring(out, law)) is not None:
             env["LEGAIA_FILM_POPUPS"] = popups
     if a.physical and (ring := state_ghost_ring(out)) is not None:
         env["LEGAIA_DIAG_FILM_GHOST_RING"] = ring

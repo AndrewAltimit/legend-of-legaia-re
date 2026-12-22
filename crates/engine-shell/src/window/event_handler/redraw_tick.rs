@@ -987,13 +987,6 @@ impl PlayWindowApp {
                         a.battle.active_target = target;
                     }
                 }
-                // The plates and bars the capture holds landed
-                // (`LEGAIA_SEAT_HUD_GLIDES_LANDED`): the still's seat waits
-                // for the captured tick, which a film never takes, and the
-                // replay's raise began on its own clock. The first three
-                // passes of `jou_gala_lightning_storm_open` drew both name
-                // plates on their way in over retail's standing ones. A seat
-                // of the harness.
                 // The colour lanes and flash blends the state holds
                 // (`LEGAIA_DIAG_FILM_TINT`), which retail's first pass draws
                 // before its tint pass eases them. `seat_film_guard` stands
@@ -1004,6 +997,13 @@ impl PlayWindowApp {
                 for &(slot, blend, lanes, state) in &sc.film_tint {
                     world.seat_film_tint(slot, blend, lanes, state);
                 }
+                // The plates and bars the capture holds landed
+                // (`LEGAIA_SEAT_HUD_GLIDES_LANDED`): the still's seat waits
+                // for the captured tick, which a film never takes, and the
+                // replay's raise began on its own clock. The first three
+                // passes of `jou_gala_lightning_storm_open` drew both name
+                // plates on their way in over retail's standing ones. A seat
+                // of the harness.
                 if sc.seat_hud_glides_landed {
                     world.battle.land_battle_hud_glides();
                 }
@@ -1064,19 +1064,10 @@ impl PlayWindowApp {
                         legaia_engine_battle_vm::battle_ground_grid::ambient_base_rgb(word);
                 }
                 // ... and the numerals on the state's ring timers
-                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
-                if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {
-                    let entries: Vec<(u8, i16, i32)> = v
-                        .split(',')
-                        .filter_map(|e| {
-                            let mut f = e.split(':').map(str::trim);
-                            Some((
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                            ))
-                        })
-                        .collect();
+                // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first),
+                // the one its newest pass drew for the last time included: the
+                // opening frame is that pass.
+                if let Some(entries) = env_popup_ring("LEGAIA_FILM_POPUPS") {
                     let step = world.battle_frame_step();
                     let frame = world.battle_frame_id();
                     self.battle_hud.seat_popup_ring(&entries, step, frame);
@@ -1559,6 +1550,21 @@ fn attract_fmv_id(title: &legaia_engine_title::title::TitleSession) -> Option<i1
         legaia_engine_title::title::TitlePhase::Attract { fmv_id, .. } => Some(fmv_id),
         _ => None,
     }
+}
+
+/// A numeral ring as the film seats spell it, `slot:value:timer,...`, oldest
+/// first (`cast-sequence.py`'s `state_popup_ring`).
+fn env_popup_ring(name: &str) -> Option<Vec<(u8, i16, i32)>> {
+    let v = std::env::var(name).ok()?;
+    let entry = |e: &str| {
+        let mut f = e.split(':').map(str::trim);
+        Some((
+            f.next()?.parse().ok()?,
+            f.next()?.parse().ok()?,
+            f.next()?.parse().ok()?,
+        ))
+    };
+    Some(v.split(',').filter_map(entry).collect())
 }
 
 /// `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (the cast-sequence film's seat,
