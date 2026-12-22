@@ -137,6 +137,7 @@ impl SceneHost {
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
         self.load_scene(name)?;
+        let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and
         // scene-independent: the tutorial's trigger is a disc flag any scene's
         // script could raise, so the text has to be resident before the first
@@ -1526,6 +1527,8 @@ impl SceneHost {
         if matches!(name, "opdeene" | "opstati" | "opurud") {
             self.world.pre_run_entry_script();
         }
+        // What the install's prologues queued has been through the load.
+        self.world.settle_load_cues(ring_before);
         // Drain any pending transition the previous scene left behind.
         self.world.pending_scene_transition = None;
         Ok(())

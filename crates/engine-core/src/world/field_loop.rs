@@ -1889,7 +1889,9 @@ impl World {
         {
             return false;
         }
+        let before = self.queued_sfx_ring_ops();
         self.step_field_frame_slice();
+        self.settle_load_cues(before);
         true
     }
 
@@ -1930,14 +1932,34 @@ impl World {
         true
     }
 
+    /// Park the cues the scene's install left on the ring
+    /// ([`Self::settle_load_cues`]) for the first field frame: nothing drains
+    /// or ages the ring inside a held load. The mode init's sustained
+    /// teardown (`FUN_80017910`) is not a ring write and stays where it is.
+    /// The host calls this as it arms the hold.
+    ///
+    // REF: FUN_801D6704, FUN_8003AEB0
+    pub fn park_load_install_cues(&mut self) {
+        use legaia_engine_system::sound_state::SfxRingOp;
+        let (now, cues) = std::mem::take(&mut self.audio.sfx_ring_ops)
+            .into_iter()
+            .partition(|op| matches!(op, SfxRingOp::ReleaseSustained));
+        self.audio.sfx_ring_ops = now;
+        self.field_vm.load_install_cues = cues;
+    }
+
     /// Hand the first field frame what [`Self::run_install_slice_in_load`]
-    /// parked, ahead of what the frame queues itself.
+    /// and [`Self::park_load_install_cues`] parked, ahead of what the frame
+    /// queues itself.
     pub fn release_load_slice_queues(&mut self) {
+        let mut cues = std::mem::take(&mut self.field_vm.load_install_cues);
         let Some(parked) = self.field_vm.load_slice_queues.take() else {
+            self.audio.sfx_ring_ops.splice(0..0, cues);
             return;
         };
+        cues.extend(parked.ring_ops);
+        self.audio.sfx_ring_ops.splice(0..0, cues);
         self.pending_field_events.splice(0..0, parked.events);
-        self.audio.sfx_ring_ops.splice(0..0, parked.ring_ops);
         self.audio.field_xa_cues.splice(0..0, parked.xa_cues);
         self.camera.zone_requests.splice(0..0, parked.zone_requests);
     }
@@ -2099,6 +2121,17 @@ mod cross_context_cflag_tests {
         w.drain_field_events();
         // The install gate's op, an op-0x35 start of 2005, the boundary.
         w.load_field_script_at(vec![0x24, 0x35, 0xD5, 0x07, 0x01, 0x21, 0x21], 0);
+        use legaia_engine_system::sound_state::SfxRingOp;
+        // The scene's install: a teardown, a cue with no countdown (lost to
+        // the first frame's ager) and one with a countdown.
+        w.release_sustained_sfx();
+        w.push_sfx_cue(0x20C);
+        w.push_sfx_cue(0x20D);
+        w.audio.sfx_ring_ops.push(SfxRingOp::SetLastDelay(30));
+        w.settle_load_cues(0);
+        w.park_load_install_cues();
+        assert_eq!(w.audio.sfx_ring_ops, [SfxRingOp::ReleaseSustained]);
+        w.audio.sfx_ring_ops.clear();
         w.push_sfx_cue(0x21);
         w.pending_field_events.push(FieldEvent::ActorSpawned {
             slot: 3,
@@ -2116,7 +2149,15 @@ mod cross_context_cflag_tests {
         assert!(w.audio.sfx_ring_ops.is_empty());
         assert!(!w.run_install_slice_in_load(), "one install a load");
         w.release_load_slice_queues();
-        assert_eq!(w.audio.sfx_ring_ops.len(), 1);
+        assert_eq!(
+            w.audio.sfx_ring_ops,
+            [
+                SfxRingOp::Push(0x20D),
+                SfxRingOp::SetLastDelay(30),
+                SfxRingOp::Push(0x21)
+            ],
+            "the install's cue, then the slice's"
+        );
         assert!(matches!(
             w.pending_field_events.first(),
             Some(FieldEvent::ActorSpawned { slot: 3, .. })

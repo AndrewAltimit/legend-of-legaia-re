@@ -321,7 +321,7 @@ pub struct AudioState {
     /// own voice pool - so the port surfaces the *event*, not the teardown.
     pub(crate) pending_sound_release: bool,
     /// How many times the field-BGM slot's occupant has been stopped by the
-    /// slot's stop `FUN_800266E0`: the timed release's expiry, whose arm is
+    /// slot's stop `FUN_800266E0`: op `0x35` sub-op `2`, the timed release's expiry, whose arm is
     /// that stop's body, and the sub-op `0xA` commit's release of a held
     /// occupant (`FUN_800266E0` + `FUN_80026520`). A score counted off the
     /// world ([`Self::bgm_slot_stops`]) falls silent at each until the next
@@ -543,8 +543,9 @@ impl AudioState {
         self.bgm_swap.in_flight()
     }
 
-    /// How many times the field-BGM slot's occupant has been stopped (the
-    /// timed release's expiry and the sub-op `0xA` commit's release): a
+    /// How many times the field-BGM slot's occupant has been stopped (sub-op
+    /// `2`, the timed release's expiry and the sub-op `0xA` commit's
+    /// release): a
     /// score counted off the world is silent from a stop to the next start.
     ///
     /// REF: FUN_800266E0, FUN_800267FC
@@ -553,8 +554,8 @@ impl AudioState {
     }
 
     /// How many times op `0x35` sub-op `4` has replayed the slot's score
-    /// from its top (`FUN_80026478`): a score counted off the world restarts
-    /// at each, paused or stopped before it or not.
+    /// from its top (`FUN_80026478`): a score counted off the world goes back
+    /// to its first event at each, paused or stopped before it or not.
     ///
     /// REF: FUN_80026478
     pub fn bgm_replays(&self) -> u32 {
@@ -770,6 +771,45 @@ impl World {
             tap.extend(ops.iter().copied());
         }
         ops
+    }
+
+    /// How many ring ops this frame has queued so far: the mark
+    /// [`Self::settle_load_cues`] takes.
+    pub fn queued_sfx_ring_ops(&self) -> usize {
+        self.audio.sfx_ring_ops.len()
+    }
+
+    /// Put the ring ops queued since `from`, all written inside a scene load,
+    /// through what the load leaves of them: a cue with no countdown is lost,
+    /// one with a countdown stands.
+    ///
+    /// The drainer `FUN_80016B6C` runs at the end of a mode `3` frame and the
+    /// field init's mode `2` runs none, so the ring is next touched by the
+    /// first field frame's begin pass `FUN_8001698C`, whose ager clears every
+    /// slot whose countdown reads zero (`0x80016B14..0x80016B28`) before any
+    /// drain. PCSX-Redux write watch on the ring over `jouind` `P2[4]`'s door:
+    /// the install writes `0x20C` on vsync 2753, the ager clears it on 2961,
+    /// and no voice keys; `map03` to `concnow` the same with `0x205`.
+    ///
+    /// REF: FUN_8001698C, FUN_80016B6C, FUN_801D6704
+    pub fn settle_load_cues(&mut self, from: usize) {
+        let ops = &mut self.audio.sfx_ring_ops;
+        let queued = ops.split_off(from.min(ops.len()));
+        for (at, op) in queued.iter().enumerate() {
+            let stands = match op {
+                SfxRingOp::Push(_)
+                | SfxRingOp::PushUnlessSustained { .. }
+                | SfxRingOp::ReplaceLast(_) => {
+                    matches!(queued.get(at + 1), Some(SfxRingOp::SetLastDelay(d)) if *d > 0)
+                }
+                SfxRingOp::SetLastDelay(d) | SfxRingOp::ArmSlot(_, _, d) => *d > 0,
+                SfxRingOp::WriteSlot(..) => false,
+                SfxRingOp::ReleaseSustained | SfxRingOp::HoldDrain => true,
+            };
+            if stands {
+                ops.push(*op);
+            }
+        }
     }
 
     /// Stand the cue ring's four slots (`0x8007B6D8` ids, `0x8007C338`

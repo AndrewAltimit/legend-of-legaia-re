@@ -198,6 +198,9 @@ impl SceneHost {
                 .field_init_hold
                 .saturating_sub(side_band.saturating_sub(1));
         }
+        if self.world.field_init_hold > 0 {
+            self.world.park_load_install_cues();
+        }
         // The init closes the field-BGM source after its floor, with the
         // poll's reads still to come, and ramps it down until then: the old
         // score is heard fading under the black, not cut at the door.

@@ -353,6 +353,11 @@ pub struct FieldVmState {
     /// ([`crate::world::World::run_install_slice_in_load`]). `None` outside
     /// such a load.
     pub(crate) load_slice_queues: Option<Box<LoadSliceQueues>>,
+    /// The cues the scene's bound objects and placements queued as they were
+    /// installed under a held load
+    /// ([`crate::world::World::park_load_install_cues`]), ahead of the entry
+    /// slice's own.
+    pub(crate) load_install_cues: Vec<crate::world::SfxRingOp>,
     /// The script-counter **slot table** at `0x801C6460` (signed halfwords).
     ///
     /// Written by field-VM `4C CA` (set), `4C CB` (add) and `4C CC`
@@ -436,6 +441,7 @@ impl FieldVmState {
             system_pass_open: true,
             system_install_pass: false,
             load_slice_queues: None,
+            load_install_cues: Vec::new(),
             slot_table: [0; 256],
             player_field_42: 0,
         }
