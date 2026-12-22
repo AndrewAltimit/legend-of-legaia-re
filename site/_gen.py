@@ -1174,6 +1174,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/expansion-pack-map-objects.html", "Expansion packs: NPCs and props", "formats/expansion-pack-map-objects", "formats/expansion-pack-map-objects.html"),
     ("formats/expansion-pack-map-running.html", "Expansion packs: checking and running a map", "formats/expansion-pack-map-running", "formats/expansion-pack-map-running.html"),
     ("formats/expansion-pack-map-dressing.html", "Expansion packs: map dressing", "formats/expansion-pack-map-dressing", "formats/expansion-pack-map-dressing.html"),
+    ("formats/expansion-pack-map-atmosphere.html", "Expansion packs: light, motion and air", "formats/expansion-pack-map-atmosphere", "formats/expansion-pack-map-atmosphere.html"),
     ("formats/expansion-pack-map-terrain.html", "Expansion packs: map terrain and surroundings", "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-terrain.html"),
     ("formats/expansion-pack-items.html", "Expansion packs: items", "formats/expansion-pack-items", "formats/expansion-pack-items.html"),
     ("formats/expansion-pack-audio.html", "Expansion packs: audio", "formats/expansion-pack-audio", "formats/expansion-pack-audio.html"),

@@ -106,7 +106,7 @@
   </table>
     </div>
   </details>
-  <p>The <a href="expansion-pack-map-terrain.html#surround">surround</a>, <a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>, <a href="expansion-pack-map-dressing.html#light-beams">light beam</a> and <a href="expansion-pack-maps.html#entrances">entrance</a> rules are stated in their own sections.</p>
+  <p>The <a href="expansion-pack-map-terrain.html#surround">surround</a>, <a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>, <a href="expansion-pack-map-atmosphere.html#light-beams">light beam</a> and <a href="expansion-pack-maps.html#entrances">entrance</a> rules are stated in their own sections.</p>
 </section>
 
 <section class="doc-section" id="how-large-a-map-can-be">
@@ -131,7 +131,7 @@
   <h2>Known gaps</h2>
   <p>Three behaviours a map author can run into that the format does not yet cover:</p>
   <ul class="bullets">
-    <li>Terrain: the water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
+    <li>Terrain: the water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-atmosphere.html#living-ground">ground motion</a> cannot reach it.</li>
     <li>Camera preset on an in-world entry. A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
     <li>NPC clips: a patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
   </ul>
