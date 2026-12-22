@@ -116,6 +116,27 @@ pub fn first_inline_dialog_offset(body: &[u8], from: usize) -> Option<usize> {
     None
 }
 
+/// A placement's first line: the structural scan's, else a line of one or two
+/// characters the opcode walk stands on.
+///
+/// [`first_inline_dialog_offset`] takes nothing under three bytes, since a
+/// stray `0x1F` in operand data reads the same; the walk standing on it makes
+/// it a lead. `teien` `P1[6]`'s "9" and `vozz` `P1[6]`'s "A" are the lines of
+/// this kind in the disc's records.
+fn placement_first_line(body: &[u8], from: usize) -> Option<usize> {
+    first_inline_dialog_offset(body, from).or_else(|| {
+        LinearWalker::new(body, from).flatten().find_map(|insn| {
+            let short = matches!(insn.info, InsnInfo::TextSegment { len: 1..=2 });
+            let line = body.get(insn.pc + 1..)?;
+            let printable = line
+                .iter()
+                .take_while(|b| (0x21..=0x7E).contains(*b))
+                .count();
+            (short && insn.extended.is_none() && matches!(printable, 1..=2)).then_some(insn.pc)
+        })
+    })
+}
+
 /// Classify every partition-1 actor placement by scanning its field-VM script.
 ///
 /// Pairs each [`ManFile::actor_placements`] entry with the
@@ -189,7 +210,7 @@ pub fn classify_placement(man_file: &ManFile, man: &[u8], p: &ActorPlacement) ->
     // Structural pass: the message text is a run of `0x1F`-lead segments. Carry
     // the record bytes from the first segment's `0x1F` through the record end;
     // `from_inline_dialog` re-finds the lead and types the first segment.
-    let dialog_inline = first_inline_dialog_offset(body, p.script_pc0).map(|o| body[o..].to_vec());
+    let dialog_inline = placement_first_line(body, p.script_pc0).map(|o| body[o..].to_vec());
 
     if dialog_inline.is_some() || interact_id.is_some() {
         PlacementKind::Npc {
@@ -311,7 +332,7 @@ pub fn placement_inline_prologue(
         return None;
     }
     let body = &man[start..end];
-    let first_segment = first_inline_dialog_offset(body, p.script_pc0)?;
+    let first_segment = placement_first_line(body, p.script_pc0)?;
     Some(InlineDialogPrologue {
         body: body.to_vec(),
         entry_pc: p.script_pc0,

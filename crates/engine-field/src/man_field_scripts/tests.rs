@@ -123,6 +123,33 @@ fn classify_warp_script_is_a_portal() {
     );
 }
 
+/// `teien` `P1[6]`'s shape: a wait, a one-character line, the jump back.
+#[test]
+fn a_one_character_line_makes_a_talker() {
+    let (mf, man) =
+        man_with_placement_script(&[0x21, 0x4A, 0x46, 0x00, 0x1F, b'9', 0x00, 0x26, 0xF9, 0xFF]);
+    let placements = mf.actor_placements(&man);
+    let PlacementKind::Npc { dialog_inline, .. } = classify_placement(&mf, &man, &placements[0])
+    else {
+        panic!("the line makes it a talker");
+    };
+    assert_eq!(dialog_inline.unwrap()[..3], [0x1F, b'9', 0x00]);
+    // The talk enters past the spawn section's `0x21` and runs the wait
+    // ahead of the line.
+    let talk = placement_interaction_record(&mf, &man, &placements[0]).expect("a talk");
+    assert_eq!(
+        talk.body[talk.entry_pc..talk.first_segment],
+        [0x4A, 0x46, 0x00]
+    );
+    // A `0x1F` inside an operand is no lead.
+    let (mf, man) = man_with_placement_script(&[0x21, 0x4A, 0x1F, 0x00, 0x26, 0xFC, 0xFF]);
+    let placements = mf.actor_placements(&man);
+    assert_eq!(
+        classify_placement(&mf, &man, &placements[0]),
+        PlacementKind::Plain
+    );
+}
+
 #[test]
 fn is_genuine_warp_gate() {
     // Base opcode, in-range op0 -> genuine (map_id 0..=6 -> op0 100..=106).
