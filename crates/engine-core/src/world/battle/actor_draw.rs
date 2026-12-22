@@ -120,7 +120,7 @@ impl BattleActorDrawPlan {
         bb::apply_body_blend(cba_tsb, self.semi_mode());
         // The near-camera ghost's word takes bank 2, whose leaves write
         // flat packets.
-        if bb::draw_colour_flat_bank(self.draw_colour) {
+        if self.flat_bank() {
             bb::apply_flat_bank(cba_tsb);
         }
     }
@@ -144,7 +144,7 @@ impl BattleActorDrawPlan {
     /// packet-colour stream it re-sends.
     pub fn apply_flat_bank_colours<T: Copy>(&self, colours: &mut [T], indices: &[u32]) {
         use legaia_engine_battle::battle_body_blend as bb;
-        if bb::draw_colour_flat_bank(self.draw_colour) {
+        if self.flat_bank() {
             bb::apply_flat_bank_colours(colours, indices);
         }
     }
@@ -179,8 +179,13 @@ impl BattleActorDrawPlan {
     }
 
     /// Whether the body's colour word takes handler bank 2 (flat packets).
+    /// A shattering body has no bank: `FUN_80029DD8` cues each corner's own
+    /// colour and stores the group's packet code (`sb v0,0x7(s1)` at
+    /// `0x8002A4FC`), so a dying monster's shards stay Gouraud (`0x36`)
+    /// under the fade's `0x85......` word.
     pub fn flat_bank(&self) -> bool {
-        legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
+        self.shatter.is_none()
+            && legaia_engine_battle::battle_body_blend::draw_colour_flat_bank(self.draw_colour)
     }
 
     /// Whether the body takes the tint pass's cue (`cue_far` / `cue_ir0`)
@@ -861,6 +866,23 @@ mod tests {
     use legaia_engine_battle_vm::battle_actor_draw::RotLimbTable;
     use legaia_engine_battle_vm::status_effects::StatusKind;
     use legaia_engine_mode::mode::SceneMode;
+
+    /// The dying fade's word `0x85......` picks handler bank 2, and the shatter
+    /// renderer has none: its shards stay Gouraud in their own corner colours.
+    #[test]
+    fn a_shattering_body_takes_no_flat_bank() {
+        let mut world = world_with_table();
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].battle.flag_word = 0x8500_0000;
+        let plan = |w: &World| w.battle_actor_draw_plan(3, None, 1.0, false).unwrap();
+        assert!(plan(&world).flat_bank());
+        world.actors[3].battle.shatter = 0x200;
+        let p = plan(&world);
+        assert!(p.shatter.is_some() && !p.flat_bank());
+        let mut colours = [[1u8; 4], [2; 4], [3; 4]];
+        p.apply_flat_bank_colours(&mut colours, &[0, 1, 2]);
+        assert_eq!(colours, [[1u8; 4], [2; 4], [3; 4]]);
+    }
 
     fn world_with_table() -> World {
         let mut world = World::default();
