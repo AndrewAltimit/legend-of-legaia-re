@@ -752,6 +752,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         && super::super::redraw_passes::table_clip_on_cpu(
                             &app.session.host.world,
                             i,
+                            None,
                         )
                         .is_some();
                     if !cpu_clipped {

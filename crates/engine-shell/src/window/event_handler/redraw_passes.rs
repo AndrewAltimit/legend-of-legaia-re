@@ -588,7 +588,11 @@ impl PlayWindowApp {
                     // A raised body's corners, for the table renderer's
                     // clip below (`build_posed_actor_overrides` logs the
                     // textured half's the same way).
-                    let clip = bones.and(table_clip_on_cpu(world, ai));
+                    let clip = bones.and(table_clip_on_cpu(
+                        world,
+                        ai,
+                        self.body_draw_plan(ai).as_ref(),
+                    ));
                     let log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
                     let at = |o: usize, v: [i16; 3]| {
                         if clip.is_some() {
@@ -953,7 +957,13 @@ impl PlayWindowApp {
             // renderer does (`battle_draws::BattleTableClip`): each corner's
             // object and object-local vertex, for the clip's effect `Y` and
             // the placement of the corners it synthesises.
-            let table_clip = battle_bones.and(table_clip_on_cpu(&self.session.host.world, ai));
+            let table_clip = battle_bones.and_then(|_| {
+                table_clip_on_cpu(
+                    &self.session.host.world,
+                    ai,
+                    self.body_draw_plan(ai).as_ref(),
+                )
+            });
             let corner_log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
             let at_logged = |o: usize, v: [i16; 3]| {
                 if eye_diag.is_some()
@@ -2130,11 +2140,15 @@ impl PlayWindowApp {
 pub(super) fn table_clip_on_cpu(
     world: &legaia_engine_core::world::World,
     ai: usize,
+    plan: Option<&legaia_engine_core::world::BattleActorDrawPlan>,
 ) -> Option<legaia_engine_world_views::battle_draws::BattleTableClip> {
     static SHADER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    legaia_engine_world_views::battle_draws::battle_actor_table_clip(world, ai).filter(|_| {
-        !*SHADER.get_or_init(|| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_some())
-    })
+    let render_flag = world.actors.get(ai)?.battle.render_flag;
+    legaia_engine_world_views::battle_draws::battle_actor_table_clip(world, ai)
+        .filter(|_| {
+            !*SHADER.get_or_init(|| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_some())
+        })
+        .map(|c| c.cued_by(plan, render_flag))
 }
 
 /// Mark actor `i` of `n` GTE-placed in a per-slot flag list that starts empty

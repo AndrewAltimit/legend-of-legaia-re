@@ -94,7 +94,11 @@ impl LegaiaRuntime {
             .battle_render
             .as_ref()?
             .actor_colour_stream(i as usize)?;
-        let clip = bd::battle_actor_table_clip(&self.scene_host.host()?.world, actor_idx)?;
+        let world = &self.scene_host.host()?.world;
+        let clip = bd::battle_actor_table_clip(world, actor_idx)?.cued_by(
+            self.body_blend_plan(i).as_ref(),
+            world.actors.get(actor_idx)?.battle.render_flag,
+        );
         let (pose, pos, angles, scale, bones) = self.battle_actor_exact_inputs(i)?;
         let verts = base.len() / 3;
         let (mut indices, uvs, cba_tsb, rgba) = if color {

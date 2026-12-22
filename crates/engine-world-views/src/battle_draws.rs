@@ -386,9 +386,46 @@ pub struct BattleTableClip {
     pub hi: i32,
     pub pos: [i16; 3],
     pub node: [i16; 3],
+    /// The body's cue, `(far colour, IR0)` ([`Self::cued_by`]); `None` steps
+    /// the packet colours uncued.
+    pub cue: Option<([u8; 3], u16)>,
 }
 
 impl BattleTableClip {
+    /// The clip with the cue `plan` hands the body. The renderer cues each
+    /// corner (`DPCS` at `0x80027654..0x800277D0`) ahead of the clip
+    /// (`jal 0x80027F00` at `0x80027878`), so a crossing is stepped between
+    /// the cued colours.
+    pub fn cued_by(mut self, plan: Option<&BattleActorDrawPlan>, render_flag: u8) -> Self {
+        self.cue = plan
+            .filter(|p| p.tint_cue_applies(render_flag))
+            .map(|p| (p.tint.rgb(), p.tint.weight));
+        self
+    }
+
+    fn cue_colour(&self, rgb: [u8; 3]) -> [u8; 3] {
+        self.cue.map_or(rgb, |(far, ir0)| {
+            legaia_engine_battle_vm::battle_actor_draw::dpcs_packet(rgb, far, ir0)
+        })
+    }
+
+    /// The packet colour near `rgb` the draw's cue takes to `cued`. The cue is
+    /// a monotone step of at most one unit a unit, so one exists wherever
+    /// `cued` lies between two cued corners; a full cue keeps `rgb`.
+    fn uncue(&self, rgb: [u8; 3], cued: [u8; 3]) -> [u8; 3] {
+        let mut out = rgb;
+        for i in 0..3 {
+            for d in [0i16, -1, 1, -2, 2, -3, 3] {
+                let c = (i16::from(rgb[i]) + d).clamp(0, 255) as u8;
+                if self.cue_colour([c; 3])[i] == cued[i] {
+                    out[i] = c;
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// The effect transform of an object posed by keyframe `key`.
     pub fn object(&self, key: ([i16; 3], [i16; 3])) -> legaia_render_kernels::gte::EffectTransform {
         legaia_render_kernels::gte::EffectTransform::compose(
@@ -423,6 +460,7 @@ pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<Battle
         hi: i32::from(row[4]),
         pos: pos.map(|c| c.round() as i16),
         node: angles.map(|a| a as i16),
+        cue: None,
     })
 }
 
@@ -579,9 +617,26 @@ fn table_clip_walk(
                 }
             })
             .collect();
-        let kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
+        let mut kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
         if kept.len() < 3 {
             continue;
+        }
+        // The crossings again between the cued colours, handed back as the
+        // packet colour the draw's own cue lands there.
+        if clip.cue.is_some() && kept.iter().any(|(r, c)| *c != ring_c[*r]) {
+            let cued: Vec<ClipCorner> = ring_c
+                .iter()
+                .map(|c| ClipCorner {
+                    rgb: clip.cue_colour(c.rgb),
+                    ..*c
+                })
+                .collect();
+            let cued = clip_ring(&cued, clip.lo, clip.hi, textured, true);
+            for ((r, c), (_, q)) in kept.iter_mut().zip(&cued) {
+                if *c != ring_c[*r] {
+                    c.rgb = clip.uncue(c.rgb, q.rgb);
+                }
+            }
         }
         let o = corners[ring[0] as usize].0;
         for t in 1..kept.len() - 1 {
