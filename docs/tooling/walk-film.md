@@ -1072,6 +1072,49 @@ once separates the two runs permanently, and the count stops there; [finding the
 difference](#where-a-film-parts) gives the cause for each film. What the ratchet catches is a
 routine moved onto the wrong clock: every film that draws through it falls.
 
+## NPC talks
+
+The [retail comparison](retail-compare.md) scores where each placement stands and faces at the
+instant a state was saved. [`npc-talks.py`](../../scripts/ci/npc-talks.py) covers what happens when
+the player talks to one: who answers, how the talker turns, what its record does to its heading and
+animation while the pages run, and what the placement goes back to afterwards.
+
+```bash
+scripts/ci/npc-talks.py --record                       # retail side, only the talks the cache lacks
+scripts/ci/npc-talks.py                                # engine side, then the table
+scripts/ci/npc-talks.py --only bubu1_field_door_hop:25 # one talk
+scripts/ci/npc-talks.py --check                        # against the baseline
+scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline
+```
+
+`scripts/ci/film-sets/npc-talks.txt` lists the talks, one for each touchable placement of the field
+states. Both sides stand the player beside the placement, turn him to face it, press Cross once and
+page through the talk. The recorder is
+[`autorun_field_talk_sweep.lua`](../../scripts/pcsx-redux/autorun_field_talk_sweep.lua); it loads the
+state again for every talk, tries each side of the placement in turn, and presses on the vsync after
+the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each
+time. The recordings are kept in `captures/film-retail/npc-talks/`.
+
+A talk agrees when these are all equal:
+
+| Part | Compared |
+|---|---|
+| `before` | Every visible placement's position, heading and animation on the vsync before the press |
+| `opens` | Whether a talk starts |
+| `heading`, `clip` | The talker's headings and animations from the press to the end, in order |
+| `player` | The player's headings, in order |
+| `after` | The talker's heading, animation and position once the talk is over |
+| `others` | The same for every other visible placement |
+
+The vsyncs on which the first page opens and the last one closes are reported beside them. `--check`
+fails a talk that differs in a part it used to agree in, or whose box opens or closes further from
+retail than before. A talk with a new recording is reported until its row is proposed again.
+
+Three kinds of difference are not faults. A placement that wanders on random draws can be elsewhere
+on its path once the two random sequences part. A press that lands on the vsync a game frame opens
+can be read one frame apart. The recorder leaves a shop or a coin counter that a record opens on
+screen, and so does the engine's film, so the rest of such a talk is not compared.
+
 ## The frame-cost gates
 
 The [field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model) is

@@ -16,10 +16,11 @@ pub(super) struct WalkFilm {
     /// (a `LEGAIA_DIAG_TICK_DIGEST` run's engine pad word), used instead of
     /// the spans; the same rows retail's `LEGAIA_PAD_FILE` replays.
     pad_rows: Vec<(u64, u16)>,
-    /// `LEGAIA_RC_WALK_POKE`: `tick:x:z` entries, the player's position
-    /// written on that tick, as the recorder's `LEGAIA_POKE` writes `+0x14` /
-    /// `+0x18`: a beat's walk-on tile is reached without walking to it.
-    pokes: Vec<(u64, i16, i16)>,
+    /// `LEGAIA_RC_WALK_POKE`: `tick:x:z[:heading]` entries ([`Poke`]), the
+    /// player's position written on that tick, as the recorder's
+    /// `LEGAIA_POKE` writes `+0x14` / `+0x18`: a beat's walk-on tile, or the
+    /// spot beside a placement, is reached without walking to it.
+    pokes: Vec<Poke>,
     /// `LEGAIA_RC_WALK_PAGE=<n>`: [`Pager`]'s wait.
     page_after: Option<u32>,
     ticks: u64,
@@ -84,6 +85,30 @@ fn button(name: &str) -> Option<u16> {
     })
 }
 
+/// One `LEGAIA_RC_WALK_POKE` entry: `V:X:Z` stands the player on `(x, z)` at
+/// vsync `V` (`autorun_field_walk_film.lua`), and `V:X:Z:H` also gives him the
+/// retail heading `H` and opens the walk-region box to the whole map
+/// (`autorun_field_talk_sweep.lua`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Poke {
+    vsync: u64,
+    x: i16,
+    z: i16,
+    talk: Option<i16>,
+}
+
+impl Poke {
+    fn parse(item: &str) -> Option<Self> {
+        let mut f = item.trim().split(':');
+        Some(Self {
+            vsync: f.next()?.parse().ok()?,
+            x: f.next()?.parse().ok()?,
+            z: f.next()?.parse().ok()?,
+            talk: f.next().map(str::parse).transpose().ok()?,
+        })
+    }
+}
+
 impl WalkFilm {
     /// `LEGAIA_RC_WALK_AUDIO=1`: the film's session carries the hosts'
     /// director behind a detached output and steps its audio frame once a
@@ -128,14 +153,7 @@ impl WalkFilm {
         let pokes = std::env::var("LEGAIA_RC_WALK_POKE")
             .unwrap_or_default()
             .split(',')
-            .filter_map(|item| {
-                let mut f = item.trim().splitn(3, ':');
-                Some((
-                    f.next()?.parse().ok()?,
-                    f.next()?.parse().ok()?,
-                    f.next()?.parse().ok()?,
-                ))
-            })
+            .filter_map(Poke::parse)
             .collect();
         let page_after = std::env::var("LEGAIA_RC_WALK_PAGE")
             .ok()
@@ -773,6 +791,9 @@ impl WalkFilm {
         let mut pager = 1;
         // The probe's hand reads the state of the vsync it presses on; this
         // one reads the tick before, so it waits one less.
+        // The talk recorder pages boxes only: a panel a record opens (a coin
+        // counter, a shop) stays up on both sides.
+        let boxes_only = self.pokes.iter().any(|p| p.talk.is_some());
         let mut hand = self.page_after.map(|after| Pager {
             after: after.saturating_sub(1),
             state: 1,
@@ -848,13 +869,21 @@ impl WalkFilm {
             }
             // Written between two passes, the probe's poke is read by the pass
             // behind its vsync.
-            for &(_, x, z) in self.pokes.iter().filter(|p| p.0 + 1 == t) {
+            for &Poke { x, z, talk, .. } in self.pokes.iter().filter(|p| p.vsync + 1 == t) {
                 let world = &mut session.host.world;
+                if talk.is_some() {
+                    // The talk probe's poke opens the walk-region box to the
+                    // whole map, so the cull keeps no placement out.
+                    world.terrain.region_attributes.box_bytes = [0, 0, 0x7F, 0x7F];
+                }
                 if let Some(a) = world
                     .player_actor_slot
                     .and_then(|s| world.actors.get_mut(usize::from(s)))
                 {
                     (a.move_state.world_x, a.move_state.world_z) = (x, z);
+                    if let Some(h) = talk {
+                        a.move_state.render_26 = h.wrapping_add(0x800);
+                    }
                     let y = i32::from(a.move_state.world_y);
                     session
                         .camera
@@ -864,7 +893,7 @@ impl WalkFilm {
             let mut pad = self.pad_at(t);
             if let Some(hand) = hand.as_mut()
                 && hand.press(if session.host.world.field_vm.submode_screen.is_open() {
-                    PARKED_PANEL
+                    if boxes_only { 1 } else { PARKED_PANEL }
                 } else {
                     u16::from(pager)
                 })

@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+"""NPC talks: the same press on the same placement, retail beside the port.
+
+    scripts/ci/npc-talks.py --plan > scripts/ci/film-sets/npc-talks.txt   # choose the talks
+    scripts/ci/npc-talks.py --record                                      # retail side, cached
+    scripts/ci/npc-talks.py                                               # engine side, then the table
+    scripts/ci/npc-talks.py --check                                       # against the baseline
+    scripts/ci/npc-talks.py --propose /tmp/npc-talks.json                 # a candidate baseline
+    scripts/ci/npc-talks.py --self-test
+
+The retail comparison corpus scores where each placement stands and faces on
+the instant a state was saved. It says nothing of a talk: whom the press
+reaches, how the talker turns, what a record does to its heading and clip
+while the pages run, and what the placement goes back to. This set talks to
+one placement after another over the field states, with the player stood
+beside it on both sides.
+
+Retail is `scripts/pcsx-redux/autorun_field_talk_sweep.lua`; the engine is a
+walk film (`legaia-engine retail-compare` with LEGAIA_RC_WALK_FILM) from the
+same state, on the talk's own pokes and paging. Each talk scores:
+
+  before    every drawn placement's position, heading and clip on the vsync
+            before the press
+  heading   the talker's headings from the press to the end, in order
+  player    the player's, the same way
+  clip      the talker's clips, in order
+  others    the other drawn placements whose heading, clip or seat ends on
+            another value
+  after     the talker's heading and clip at the last vsync both sides logged
+  open/close  engine minus retail, in vsyncs
+
+The film's input latency (up to two passes) and the end of a page are timing;
+an order of values is not. See `docs/tooling/walk-film.md`.
+Output is retail-derived: never commit it.
+"""
+import argparse
+import concurrent.futures as cf
+import csv
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import lane_guards
+
+REPO = Path(__file__).resolve().parents[2]
+SET = REPO / "scripts/ci/film-sets/npc-talks.txt"
+CACHE = REPO / "captures/film-retail/npc-talks"
+BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
+MANIFEST = REPO / "scripts/scenarios.toml"
+LIBRARY = REPO / "saves/library"
+PAGE_AFTER = 25
+# Vsyncs the two sides' passes may open apart: an end value is read once both
+# have held it this long.
+SETTLE = 8
+PARK = 16256
+# States saved on their way out of the field: nobody there can be talked to.
+TRANSITIONS = {"drake_castle_to_worldmap", "town0e_epilogue_vahn_alone"}
+
+
+def read(path):
+    with open(path, newline="") as f:
+        return [{k: int(v) if v.lstrip("-").isdigit() else v for k, v in r.items()} for r in csv.DictReader(f)]
+
+
+def talks(path):
+    out = []
+    for line in Path(path).read_text().splitlines():
+        f = line.split("#")[0].split()
+        if len(f) == 2:
+            out += [(f[0], int(n)) for n in f[1].split(";")]
+    return out
+
+
+# ---- the plan --------------------------------------------------------------
+
+def field_candidates(backup):
+    """`(scene, [flat])`: the touchable placements of a free-roam state."""
+    sys.path.insert(0, str(REPO / "scripts/pcsx-redux"))
+    import walk_actor_lists as w
+    ram = w.extract_ram(backup)
+    def u32(a):
+        return w.read_u32(ram, a) or 0
+    def ok(a):
+        return 0x80010000 <= a < 0x80200000
+    player = u32(0x8007C364)
+    # Free roam, the player neither engaged nor under the script lock.
+    if u32(0x8007B83C) & 0xFF != 3 or not ok(player) or u32(player + 0x10) & 0x80000:
+        return None
+    scene = w.psx(ram, 0x8007050C, 8).split(b"\0")[0].decode("ascii", "replace")
+    flats, seen = [], set()
+    for k in range(9):
+        n = u32(0x8007C34C + 4 * k)
+        while ok(n) and n not in seen:
+            seen.add(n)
+            flat, flags = w.read_u16(ram, n + 0x50), u32(n + 0x10)
+            x, z = w.read_i16(ram, n + 0x14), w.read_i16(ram, n + 0x18)
+            if (n != player and u32(n + 0x0C) == 0x8003BC08 and flags & 0x20000 and not flags & 1
+                    and not (x >= PARK or z >= PARK) and flat not in flats):
+                flats.append(flat)
+            n = u32(n)
+    return scene, sorted(flats)
+
+
+def plan():
+    """One talk a placement: the fresh card-load states first, then the rest
+    for the placements no earlier state holds up."""
+    scen = tomllib.loads(MANIFEST.read_text())["scenarios"]
+    base = json.loads((REPO / "scripts/ci/retail-compare-baseline.json").read_text())["states"]
+    todo = [s for s in scen if s["label"] in base and "npcs" in base[s["label"]]
+            and "resident_patch" not in s and s.get("backup_fingerprint")
+            and s["label"] not in TRANSITIONS]
+    todo.sort(key=lambda s: ("field_card_boot" not in s["label"], s["label"]))
+    paths = {s["label"]: LIBRARY / "pcsx-redux" / f"{s['backup_fingerprint']}.sstate" for s in todo}
+    todo = [s for s in todo if paths[s["label"]].is_file()]
+    with cf.ProcessPoolExecutor(6) as ex:
+        found = list(ex.map(field_candidates, [paths[s["label"]] for s in todo]))
+    print("# NPC talks: `<capture label> <flat MAN index>;...`, one talk a placement.")
+    print("# Chosen by `scripts/ci/npc-talks.py --plan`: the card-load states first, then")
+    print("# the placements only a later state holds. See docs/tooling/walk-film.md.")
+    done = set()
+    for s, hit in zip(todo, found):
+        new = [f for f in (hit[1] if hit else []) if (hit[0], f) not in done]
+        done |= {(hit[0], f) for f in new} if hit else set()
+        if new:
+            print(s["label"], ";".join(map(str, new)))
+
+
+# ---- the recordings --------------------------------------------------------
+
+def record(todo, cache, iso):
+    by_state, refused = {}, set()
+    for label in {l for l, _ in todo}:
+        log = cache / label / "all.log"
+        for line in log.read_text().splitlines() if log.is_file() else []:
+            f = line.split()
+            # The last side's refusal is the placement's.
+            if len(f) > 2 and f[0].isdigit() and " ok " not in line and "another" not in line and (f[-1] == "4" or "absent" in line):
+                refused.add((label, int(f[0])))
+    for label, flat in todo:
+        if not (cache / label / f"{flat}.poke").is_file() and (label, flat) not in refused:
+            by_state.setdefault(label, []).append(flat)
+    for label, flats in by_state.items():
+        out = cache / label
+        out.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ, LEGAIA_TALKS=";".join(map(str, flats)), LEGAIA_PAGE_AFTER=str(PAGE_AFTER),
+                   LEGAIA_TALK_MAX="520", LEGAIA_TALK_TAIL="60")
+        subprocess.run(
+            ["timeout", "--kill-after=5", str(60 + 25 * len(flats)), "bash",
+             str(REPO / "scripts/pcsx-redux/run_probe.sh"), "--turbo", "--iso", iso, "--scenario", label,
+             "--lua", str(REPO / "scripts/pcsx-redux/autorun_field_talk_sweep.lua"),
+             "--frames", "999999", "--out-dir", str(out)],
+            cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log = (out / "talks.log").read_text() if (out / "talks.log").is_file() else "no log\n"
+        with open(out / "all.log", "a") as f:
+            f.write(log)
+        print(f"{label}: {sum(' ok ' in x for x in log.splitlines())} of {len(flats)}", flush=True)
+
+
+def film(job):
+    label, flat, cache, out, exe = job
+    src, dst = cache / label, out / label
+    dst.mkdir(parents=True, exist_ok=True)
+    n = read(src / f"{flat}.p.csv")[-1]["vsync"]
+    poke, press = (src / f"{flat}.poke").read_text().split()[:2]
+    env = dict(os.environ, RUST_LOG="error",
+               LEGAIA_RC_WALK_FILM=f"{press}-{int(press) + 4}:CROSS",
+               LEGAIA_RC_WALK_POKE=poke,
+               LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER), LEGAIA_RC_WALK_TICKS=str(n + 1),
+               LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"))
+    r = subprocess.run(
+        [str(exe), "retail-compare", "--out", str(dst / "rc" / str(flat)), "--library", str(LIBRARY),
+         "--extracted-root", str(REPO / "extracted"), "--manifest", str(MANIFEST), "--filter", f"={label}"],
+        cwd=REPO, env=env, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if not (dst / f"{flat}.csv").is_file():
+        return f"{label}:{flat}: {r.stderr.strip()[-300:]}"
+    return None
+
+
+# ---- the comparison --------------------------------------------------------
+
+def runs(series):
+    """The values a series takes, in order, each once a stand."""
+    out = []
+    for v in series:
+        if not out or out[-1] != v:
+            out.append(v)
+    return out
+
+
+def actor_tracks(rows, key):
+    """`{flat: [(vsync, row)]}`, a row on each change."""
+    out = {}
+    for r in rows:
+        # The engine writes `-1` for a placement no clip is bound to.
+        r["clip"] = max(r["clip"], 0)
+        out.setdefault(r["flat"], []).append((r[key], r))
+    return out
+
+
+def at(track, v):
+    """The row in force on vsync `v`."""
+    hit = None
+    for t, r in track:
+        if t > v:
+            break
+        hit = r
+    return hit
+
+
+def span(track, a, b):
+    hit = at(track, a)
+    return ([hit] if hit else []) + [r for t, r in track if a < t <= b]
+
+
+def h12(v):
+    return v & 0xFFF
+
+
+def parked(r):
+    return r["x"] >= PARK and r["z"] >= PARK
+
+
+def retired(r):
+    return bool(int(str(r["flags"] or 0), 16) & 8)
+
+
+def compare(cache, out, label, flat):
+    rp, ra = read(cache / label / f"{flat}.p.csv"), read(cache / label / f"{flat}.a.csv")
+    digest = hashlib.sha1((cache / label / f"{flat}.a.csv").read_bytes()).hexdigest()[:12]
+    ep, ea = read(out / label / f"{flat}.csv"), read(out / label / f"{flat}.actors.csv")
+    rt, et = actor_tracks(ra, "vsync"), actor_tracks(ea, "tick")
+    # The placement whose record ran, which need not be the one pressed at.
+    press, *who = (cache / label / f"{flat}.poke").read_text().split()[1:]
+    press = int(press)
+    flat = int(who[0].split(";")[0]) if who else flat
+    row = {"talker": flat, "recording": digest}
+
+    # The dialogue's edges: the pager leaves its rest state, and the touch
+    # hold (`*(0x801C6EA4) + 0x62`) rises as the last page closes.
+    def edges(rows, key):
+        up = next((r[key] for r in rows if r[key] > press and r["pager"] > 1), None)
+        shut = [r[key] for p, r in zip(rows, rows[1:]) if r[key] > press and r["talk"] > p["talk"]]
+        return up, shut[-1] if shut else None
+    ro, rc = edges(rp, "vsync")
+    eo, ec = edges(ep, "tick")
+    last = min(rp[-1]["vsync"], ep[-1]["tick"])
+    left = rp[-1]["mode"] != 3 or rp[-1]["scene"] != rp[0]["scene"]
+    # A talk still open at the recording's end has no close to pair.
+    cut = rp[-1]["pager"] > 1
+    row["open"] = None if None in (ro, eo) else eo - ro
+    row["close"] = None if None in (rc, ec) or cut or left else ec - rc
+    row["opens"] = [ro is not None, eo is not None]
+
+    # Before the press.
+    off = []
+    for f, tr in rt.items():
+        a, b = at(tr, press - 1), at(et.get(f, []), press - 1)
+        if not a or not b or parked(a) or a["flags"] == "" or int(str(a["flags"]), 16) & 2:
+            continue
+        for k in ("seat", "heading", "clip"):
+            x, y = ((a["x"], a["z"]), (b["x"], b["z"])) if k == "seat" else \
+                   (h12(a[k]), h12(b[k])) if k == "heading" else (a[k], b[k])
+            if x != y:
+                off.append([f, k, str(x), str(y)])
+    row["before"] = off
+
+    end = last - SETTLE
+    talker_r, talker_e = rt.get(flat, []), et.get(flat, [])
+    row["heading"] = [runs(h12(r["heading"]) for r in span(talker_r, press - 1, end)),
+                      runs(h12(r["heading"]) for r in span(talker_e, press - 1, end))]
+    row["clip"] = [runs(r["clip"] for r in span(talker_r, press - 1, end)),
+                   runs(r["clip"] for r in span(talker_e, press - 1, end))]
+    row["player"] = [runs(h12(r["heading"]) for r in rp if press - 1 <= r["vsync"] <= end),
+                     runs(h12(r["heading"]) for r in ep if press - 1 <= r["tick"] <= end)]
+    # A record spawned for the talk has a node of its own with no actor behind
+    # it: nothing of it is drawn, so it has no pose to pair.
+    if all(not (r["x"] or r["z"]) for _, r in talker_r):
+        row["heading"], row["clip"] = [[], []], [[], []]
+        talker_r = talker_e = []
+    a, b = at(talker_r, end), at(talker_e, end)
+    # `31 03` retires the talker (a pickup): the port parks the seat, and
+    # retail's node leaves the list where it stood.
+    if a and b and retired(a) and parked(b):
+        a = b = None
+    row["after"] = [[h12(a["heading"]), a["clip"], a["x"], a["z"]] if a else None,
+                    [h12(b["heading"]), b["clip"], b["x"], b["z"]] if b else None]
+    others = []
+    for f, tr in rt.items():
+        a, b = at(tr, end), at(et.get(f, []), end)
+        if f == flat or not a or not b or parked(a):
+            continue
+        # Retail's motion stream walks it: where it is in its walk is phase.
+        moved = len({(r["x"], r["z"]) for _, r in tr}) > 1
+        if (h12(a["heading"]), a["clip"], a["x"], a["z"]) != (h12(b["heading"]), b["clip"], b["x"], b["z"]):
+            others.append([f, "moved" if moved else "still",
+                           [h12(a["heading"]), a["clip"], a["x"], a["z"]], [h12(b["heading"]), b["clip"], b["x"], b["z"]]])
+    row["others"] = others
+    row["rng"] = next((r["vsync"] for r, e in zip(rp, ep[1:]) if int(str(r["rng"]), 16) != int(str(e["rng"]), 16)), None) \
+        if "rng" in rp[0] else None
+    return row
+
+
+def verdict(r):
+    """The fields of a row that part, by name."""
+    out = []
+    if r["opens"][0] != r["opens"][1]:
+        return ["opens"]
+    out += [k for k in ("heading", "player", "clip", "after") if r[k][0] != r[k][1]]
+    out += [k for k in ("before", "others") if r[k]]
+    return out
+
+
+# ---- the baseline ----------------------------------------------------------
+
+def summary(r):
+    off = verdict(r)
+    edge = {k: None if r[k] is None else abs(r[k]) for k in ("open", "close")}
+    return {"recording": r["recording"], "off": off, "parts": len(off), **edge}
+
+
+def worse(base, now):
+    """What a talk lost against its baseline row, as text."""
+    if base["recording"] != now["recording"]:
+        return ["the recording is another one: propose the row again"]
+    out = [f"{k} now differs" for k in now["off"] if k not in base["off"]]
+    for k in ("open", "close"):
+        a, b = base[k], now[k]
+        if a is not None and b is None:
+            out.append(f"{k} is no longer paired")
+        elif b is not None and a is not None and b > a:
+            out.append(f"{k} {a} -> {b} vsyncs apart")
+    return out
+
+
+def check(rows, baseline):
+    base = json.loads(baseline.read_text())["talks"]
+    bad = 0
+    for name, r in sorted(rows.items()):
+        for line in worse(base[name], summary(r)) if name in base else []:
+            print(f"[worse] {name}: {line}")
+            bad += 1
+    gone = sorted(set(base) - set(rows))
+    new = sorted(set(rows) - set(base))
+    print(f"[npc-talks] {len(rows) - len(new)} talks checked, {bad} worse; {len(new)} not in the baseline, "
+          f"{len(gone)} of the baseline not run here")
+    return 1 if bad else 0
+
+
+def self_test():
+    assert runs([1, 1, 2, 2, 1]) == [1, 2, 1]
+    tr = [(1, {"h": 1}), (5, {"h": 2}), (9, {"h": 3})]
+    assert at(tr, 0) is None and at(tr, 5)["h"] == 2 and at(tr, 8)["h"] == 2
+    assert [r["h"] for r in span(tr, 6, 9)] == [2, 3]
+    same = {"opens": [True, True], "heading": [[1, 2, 1], [1, 2, 1]], "player": [[0], [0]], "clip": [[5], [5]],
+            "after": [[1], [1]], "before": [], "others": []}
+    assert verdict(same) == []
+    assert verdict(dict(same, heading=[[1, 2, 1], [1, 2]])) == ["heading"]
+    assert verdict(dict(same, opens=[True, False])) == ["opens"]
+    row = {"recording": "a", "off": ["others"], "parts": 1, "open": 2, "close": 0}
+    assert worse(row, row) == []
+    assert worse(row, dict(row, off=[], open=1)) == []
+    assert worse(row, dict(row, off=["heading"], open=4)) == ["heading now differs", "open 2 -> 4 vsyncs apart"]
+    assert len(worse(row, dict(row, recording="b"))) == 1
+    assert len(worse(row, dict(row, close=None))) == 1
+    print("npc-talks self-test ok")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
+    ap.add_argument("--set", default=str(SET))
+    ap.add_argument("--cache", type=Path, default=CACHE)
+    ap.add_argument("--baseline", type=Path, default=BASELINE)
+    ap.add_argument("--out", type=Path, default=REPO / "target/npc-talks")
+    ap.add_argument("--only", default="", help="labels, or label:flat, comma-separated")
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--no-engine", action="store_true", help="score the engine films already in --out")
+    ap.add_argument("--propose", type=Path)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if a.plan:
+        return plan()
+    only = [s for s in a.only.split(",") if s]
+    todo = [(l, f) for l, f in talks(a.set) if not only or l in only or f"{l}:{f}" in only]
+    cache, out = a.cache.resolve(), a.out.resolve()
+    if a.record:
+        record(todo, cache, a.iso)
+    have = [(l, f) for l, f in todo if (cache / l / f"{f}.poke").is_file()]
+    if not have:
+        print("[skip] no recording of the set on this machine")
+        return 0
+    exe = os.environ.get("LEGAIA_ENGINE_BIN") or REPO / "target/release-test/legaia-engine"
+    if not a.no_engine:
+        lane_guards.require_oracles(exe, "npc-talks")
+        with cf.ThreadPoolExecutor(a.jobs) as ex:
+            for err in ex.map(film, [(l, f, cache, out, exe) for l, f in have]):
+                if err:
+                    print("[no film]", err)
+    rows = {}
+    for l, f in have:
+        if (out / l / f"{f}.actors.csv").is_file():
+            rows[f"{l}:{f}"] = compare(cache, out, l, f)
+    parts = {}
+    for name, r in sorted(rows.items()):
+        v = verdict(r)
+        for k in v:
+            parts[k] = parts.get(k, 0) + 1
+        if v:
+            print(f"{name}: {' '.join(v)}")
+            for k in v:
+                print(f"    {k:8} {r[k]}" if k in ("before", "others") else f"    {k:8} retail {r[k][0]} engine {r[k][1]}")
+    print(f"{len(rows)} talks of {len(todo)} planned, {sum(not verdict(r) for r in rows.values())} the same; off: "
+          + (", ".join(f"{k} {n}" for k, n in sorted(parts.items())) or "none"))
+    for k in ("open", "close"):
+        dts = [r[k] for r in rows.values() if r[k] is not None]
+        if dts:
+            print(f"{k}: engine minus retail " + ", ".join(f"{d:+d} x{dts.count(d)}" for d in sorted(set(dts))))
+    (out / "rows.json").write_text(json.dumps(rows, indent=1) + "\n")
+    if a.propose:
+        talk_rows = ",\n".join(f"  {json.dumps(n)}: {json.dumps(summary(r))}" for n, r in sorted(rows.items()))
+        a.propose.write_text('{"talks": {\n' + talk_rows + "\n}}\n")
+    if a.check:
+        if not a.baseline.is_file():
+            print(f"[skip] no baseline at {a.baseline}")
+            return 0
+        return check(rows, a.baseline)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

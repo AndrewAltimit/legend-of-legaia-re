@@ -99,6 +99,14 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/draws", "skip"),
         ("films/*", "up"),
     ],
+    # A talk beside its recording: the parts that differ and how far its box
+    # opens and closes from retail's fall. The digest names the recording.
+    "scripts/ci/npc-talks-baseline.json": [
+        ("talks/*/parts", "down"),
+        ("talks/*/open", "down"),
+        ("talks/*/close", "down"),
+        ("talks/*", "skip"),
+    ],
     # A battle-end film: its cue, match and image figures and each state's
     # reach, rand and image rise; a state's length gap falls. The retail
     # lengths and cue count belong to the recording.

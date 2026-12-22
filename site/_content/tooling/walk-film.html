@@ -568,6 +568,33 @@ scripts/ci/walk-film-rand.py --propose /tmp/rand.json    # a candidate baseline<
   <p>An early part is not always a defect. An engage, a touch or a CD load that the engine answers at once separates the two runs permanently, and the count stops there; <a href="#where-a-film-parts">finding the cause of a difference</a> gives the cause for each film. What the ratchet catches is a routine moved onto the wrong clock: every film that draws through it falls.</p>
 </section>
 
+<section class="doc-section" id="npc-talks" data-doc="npc-talks">
+  <h2>NPC talks</h2>
+  <p>The <a href="retail-compare.html">retail comparison</a> scores where each placement stands and faces at the instant a state was saved. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/npc-talks.py" target="_blank" rel="noopener"><code>npc-talks.py</code></a> covers what happens when the player talks to one: who answers, how the talker turns, what its record does to its heading and animation while the pages run, and what the placement goes back to afterwards.</p>
+<pre><code>scripts/ci/npc-talks.py --record                       # retail side, only the talks the cache lacks
+scripts/ci/npc-talks.py                                # engine side, then the table
+scripts/ci/npc-talks.py --only bubu1_field_door_hop:25 # one talk
+scripts/ci/npc-talks.py --check                        # against the baseline
+scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline</code></pre>
+  <p><code>scripts/ci/film-sets/npc-talks.txt</code> lists the talks, one for each touchable placement of the field states. Both sides stand the player beside the placement, turn him to face it, press Cross once and page through the talk. The recorder, <code>autorun_field_talk_sweep.lua</code>, loads the state again for every talk, tries each side of the placement in turn, and presses on the vsync after the game's frame pacer moves, so the press reaches the pad read at the same point of a frame each time.</p>
+  <p>A talk agrees when these are all equal:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Part</th><th>Compared</th></tr></thead>
+    <tbody>
+      <tr><td><code>before</code></td><td>Every visible placement's position, heading and animation on the vsync before the press</td></tr>
+      <tr><td><code>opens</code></td><td>Whether a talk starts</td></tr>
+      <tr><td><code>heading</code>, <code>clip</code></td><td>The talker's headings and animations from the press to the end, in order</td></tr>
+      <tr><td><code>player</code></td><td>The player's headings, in order</td></tr>
+      <tr><td><code>after</code></td><td>The talker's heading, animation and position once the talk is over</td></tr>
+      <tr><td><code>others</code></td><td>The same for every other visible placement</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The vsyncs on which the first page opens and the last one closes are reported beside them. <code>--check</code> fails a talk that differs in a part it used to agree in, or whose box opens or closes further from retail than before.</p>
+  <p>Three kinds of difference are not faults. A placement that wanders on random draws can be elsewhere on its path once the two random sequences part. A press that lands on the vsync a game frame opens can be read one frame apart. The recorder leaves a shop or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a talk is not compared.</p>
+</section>
+
 <section class="doc-section" id="the-frame-cost-gates" data-doc="the-frame-cost-gates">
   <h2>The frame-cost gates</h2>
   <p>The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/field-frame-cost.md#the-field-frame-cost-model" target="_blank" rel="noopener">field frame-cost model</a> is scored on the pacer columns of its own idle films, and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-cost-films.py" target="_blank" rel="noopener"><code>field-cost-films.py</code></a> runs every gate:</p>

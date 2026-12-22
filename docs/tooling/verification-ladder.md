@@ -215,6 +215,7 @@ These values are exact, so each has a baseline:
 | Field sound | `field-sound-films.py --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | Paired cue and music edges, their widest offset, and edges only the engine makes, with `scripts/ci/field-sound-baseline.json` |
 | Door sound | `field-sound-films.py --set film-sets/door-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over doors, kingdom maps and a fight run from, with `scripts/ci/door-sound-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
+| NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on, with `scripts/ci/npc-talks-baseline.json` |
 | Cutscenes | `cutscene-films.py --check` ([cutscene films](walk-film.md#cutscene-films)) | The stops of the record's program counter, its lag on the last and the widest op, and the vsyncs the camera is off, with `scripts/ci/cutscene-baseline.json` |
 
 In the last four sets, every film has to run. A film that does not record, or
