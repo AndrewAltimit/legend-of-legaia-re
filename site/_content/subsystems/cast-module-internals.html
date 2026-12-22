@@ -1,8 +1,28 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; image, tick ABI, voice</div>
-  <h1>Cast modules: image layout, tick interface, voice and port notes</h1>
-  <p class="lede">This page is the reference for the <a href="cast-module.html">cast-module tour</a>. It covers how a module image is laid out (head, tick, stager, tail), what the tick routine receives and what it stages, how a cast's CD-XA voice is started and waited on, and the port's model of a module with notes on each one. The tour says what a cast module is and defines <a href="cast-module.html#terms">the words these sections use</a>, so read it first. The full account of what the port executes is on <a href="cast-module-port.html">what the port runs</a>.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; image layout and tick</div>
+  <h1>Cast modules: image layout and tick</h1>
+  <p class="lede">This page is a reference for taking a <a href="cast-module.html">cast module</a> apart: how its bytes are laid out, what its main routine is handed and leaves behind, how the battle finds its routines, and how its phase byte moves. The words used here are under <a href="cast-module.html#terms">terms</a>.</p>
 </header>
+
+<section class="doc-section" id="one-image">
+  <h2>Example: the image of Blazing Slash</h2>
+  <p>PROT 0958 holds the program of one enemy attack. It opens on a table of 256 addresses, one for each value of the phase byte. The code follows, then the descriptions of the effects it creates:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 174" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 12,288 bytes of PROT 0958, to scale: a jump table of 1,024 bytes, the tick of 8,024, the stager of 304, a trampoline of 88, data, and from 0x29EC on bytes left over from PROT 0957.">
+      <rect class="dg-node-accent" x="20.0" y="40" width="68.3" height="60"/><text class="dg-label" x="54.2" y="67">head</text><text class="dg-sub" x="54.2" y="85">jump table</text><text class="dg-sub dg-start" x="20.0" y="30">0</text><rect class="dg-node-ok" x="88.3" y="40" width="535.5" height="60"/><text class="dg-label" x="356.1" y="67">tick</text><text class="dg-sub" x="356.1" y="85">8,024 bytes: the arms of the cast</text><text class="dg-sub" x="88.3" y="30">0x400</text><rect class="dg-node-warn" x="623.8" y="40" width="20.3" height="60"/><text class="dg-sub" x="623.8" y="30">0x2358</text><rect class="dg-node" x="644.1" y="40" width="5.9" height="60"/><rect class="dg-node-accent" x="649.9" y="40" width="86.2" height="60"/><text class="dg-label" x="693.1" y="67">data</text><text class="dg-sub" x="693.1" y="85">records</text><rect class="dg-node" x="736.2" y="40" width="103.8" height="60"/><text class="dg-label" x="788.1" y="67">left over</text><text class="dg-sub" x="788.1" y="85">of 0957</text><text class="dg-sub" x="736.2" y="30">0x29ec</text><path class="dg-edge" d="M633.8,101 V122" fill="none"/><text class="dg-sub" style="text-anchor:end" x="637.8" y="138">stager, 304 bytes</text><path class="dg-edge" d="M646.8,101 V148" fill="none"/><text class="dg-sub" x="646.8" y="162">trampoline, 88 bytes</text>
+    </svg>
+    <figcaption>The 12,288 bytes of PROT 0958 (Blazing Slash), to scale. Two thirds of it is the tick, the routine that the battle calls on every frame.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li>0 to 0x400: the jump table.</li>
+    <li>0x400 to 0x2358: the tick, 8,024 bytes.</li>
+    <li>0x2358 to 0x2488: the stager, which places effects.</li>
+    <li>0x2488 to 0x24E0: a trampoline, which picks the tick by action id.</li>
+    <li>0x24E0 to 0x29EC: effect records.</li>
+    <li>0x29EC to 0x3000: bytes left over from PROT 0957.</li>
+  </ul>
+  <p>The last 1,556 bytes do not belong to it. They are the same as the end of PROT 0957, which was in the buffer before it (<a href="#inherited-tails">inherited tails</a>).</p>
+</section>
 
 <section class="doc-section" id="anatomy">
   <h2>Image layout</h2>
@@ -33,7 +53,8 @@
     <li>the stager, in 10 (0906, 0909, 0910, 0913, 0914, 0916, 0917, 0928, 0929, 0959);</li>
     <li>PROT 0955&rsquo;s trampoline <code>0x801F92A4</code> itself.</li>
   </ul>
-  <p>Eleven heads stack more tables after the first, some one zero word apart. 0917 holds three, all its stager's. 0930, 0941, 0949 and 0966 hold a tick or body table and then the stager's. 0941's base table is therefore its <code>0xB9</code> body's (<code>sltiu 5</code> at <code>0x801F6A84</code>, phase byte <code>ctx+0x279</code>), not the stager's. 0943, 0944, 0950, 0951 and 0952 hold two trampoline-reached bodies' tables, and 0954 two of its tick's. Six stacks part on one zero word (0917, 0930, 0941, 0943, 0952, 0966); the layout parser (<code>slot_b_module::parse</code>) reads past it, so the bare byte account claims their later tables as <code>toc</code> too (220 bytes over the six).</p>
+  <p>Eleven heads stack more tables after the first, some one zero word apart. 0917 holds three, all its stager's. 0930, 0941, 0949 and 0966 hold a tick or body table and then the stager's. 0941's base table is therefore its <code>0xB9</code> body's (<code>sltiu 5</code> at <code>0x801F6A84</code>, phase byte <code>ctx+0x279</code>), not the stager's. 0943, 0944, 0950, 0951 and 0952 hold two trampoline-reached bodies' tables, and 0954 two of its tick's.</p>
+  <p>Six stacks part on one zero word (0917, 0930, 0941, 0943, 0952, 0966); the layout parser (<code>slot_b_module::parse</code>) reads past it, so the bare byte account claims their later tables as <code>toc</code> too (220 bytes over the six).</p>
   <p>PROT 0918&rsquo;s 166-word table is its tick&rsquo;s too, though the reference sits deep in the 7744-byte tick (<code>0x801F8460</code>) and the switch indexes a byte other than the phase. 0946 and 0953 enter at <code>0x801F69FC</code>, four words above the prologue, and their tick forms the table at <code>0x801F6ABC</code> / <code>0x801F6AC0</code> on <code>sltiu 9</code>. <code>slot_b_head_table_owners_real</code> in <code>overlay-images</code> pins every table, its bound and its owner off the disc.</p>
   <p>Of the 25 table-less images, 21 open on code (0926 on its bare <code>jr ra</code> stub) and four on an ASCII name (0907, 0924, 0927, 0957). (These are not the 25 images with internal <code>jal</code>s.)</p>
   <p>The per-image answer is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966"><code>functions/battle.md</code></a>.</p>
@@ -239,443 +260,6 @@
   <p>The rule does not hold for the whole band: the <a href="cast-module-damage.html#the-two-aoe-sweeps">AoE sweeps</a> index the table by their own loop counter and pass that seat as <code>a2</code>.</p>
 </section>
 
-<section class="doc-section" id="voice">
-  <h2>Cast voice (CD-XA)</h2>
-  <p>Each module also plays its cast's spoken line. This section covers how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
-  <h3 id="voice-and-the-drive">Waiting on the CD drive</h3>
-  <p>A cast's spoken line is CD-XA audio streamed from the disc, so a module has to point the drive at the voice's file before it can play it. A summon module does that over two arms. A <strong>seek arm</strong> issues the seek (<code>FUN_8003EAE4</code>; Orb's at <code>0x801F6B98</code>). A later <strong>poll arm</strong> asks the drive whether it is done (<code>CdSync(1)</code> through <code>FUN_8003F2B8(1)</code>, <code>0x801F6BB8</code>) and returns busy until it is. The arm then calls the head cue that starts the line.</p>
-  <p>The drive is usually busy when the seek arm runs. The battle's seek-ahead selector has just sent it to the caster's fanfare file, and the module's seek command blocks the whole game loop until that earlier seek ends. A summon's voice therefore waits on two seeks, the first with the game frozen and the second with frames running under the poll.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Orb's summon as three lanes over time. The CD drive first seeks to the fanfare file the battle's selector asked for, for 27 vsyncs, then seeks to the voice file for 29 vsyncs, then reads it. The module's seek arm issues its seek and blocks the game loop for the first 27 vsyncs; its poll arm then returns busy for 29 vsyncs; when the poll reports done the head cue plays the voice. The game frame is frozen for the first span, with the audio level held, and runs normally during the second.">
-      <text class="dg-label dg-start" x="16" y="56">CD drive</text>
-      <rect class="dg-node-warn" x="200" y="38" width="216" height="30" rx="3"/>
-      <text class="dg-sub" x="308" y="57">seek: the fanfare file</text>
-      <rect class="dg-node-accent" x="416" y="38" width="232" height="30" rx="3"/>
-      <text class="dg-sub" x="532" y="57">seek: the voice file</text>
-      <rect class="dg-node-ok" x="648" y="38" width="196" height="30" rx="3"/>
-      <text class="dg-sub" x="746" y="57">streaming the voice</text>
-      <text class="dg-label dg-start" x="16" y="116">Module arms</text>
-      <rect class="dg-node-warn" x="200" y="98" width="216" height="30" rx="3"/>
-      <text class="dg-sub" x="308" y="117">seek arm: the seek blocks</text>
-      <rect class="dg-node" x="416" y="98" width="232" height="30" rx="3"/>
-      <text class="dg-sub" x="532" y="117">poll arm: busy, holds</text>
-      <path class="dg-edge" d="M648 92 L648 134"/>
-      <text class="dg-sub dg-start" x="656" y="117">head cue: the voice starts</text>
-      <text class="dg-label dg-start" x="16" y="176">Game frame</text>
-      <rect class="dg-node-warn" x="200" y="158" width="216" height="30" rx="3"/>
-      <text class="dg-sub" x="308" y="177">frozen; the duck holds</text>
-      <rect class="dg-node-ok" x="416" y="158" width="428" height="30" rx="3"/>
-      <text class="dg-sub" x="630" y="177">frames run; the summon's duck ramps under the voice</text>
-      <path class="dg-edge-dim" d="M200 210 L844 210"/>
-      <path class="dg-edge-dim" d="M200 206 L200 214 M416 206 L416 214 M648 206 L648 214"/>
-      <text class="dg-sub" x="200" y="230">0</text>
-      <text class="dg-sub" x="416" y="230">27</text>
-      <text class="dg-sub" x="648" y="230">56</text>
-      <text class="dg-sub dg-start" x="16" y="230">vsyncs from the seek arm</text>
-    </svg>
-    <figcaption>Orb's summon, stepped frame by frame from <code>orb_summon_mid_cast</code> with the module phase logged beside mednafen's drive (<code>scripts/mednafen/drive-timeline.py</code>): the seek arm holds <code>27</code> vsyncs behind the selector's seek with the audio level frozen at <code>211</code>, then the voice file's seek runs <code>29</code> vsyncs under the poll arm. Every seek of the five summon states fits one formula: <code>0.3</code> s, plus one second per full-disc traverse, plus two vsyncs of logical seek.</figcaption>
-  </figure>
-  <h4 id="the-level-lifts-to-full">CD volume reset</h4>
-  <p>A level change during a sounding clip resets the CD input's serial volume to full scale before the sequence volumes are set again. If a summon's duck is still ramping when its voice starts, the rest of the line plays at full CD volume. This happens to Orb, whose duck is still ramping because of the frozen frames.</p>
-  <h4 id="in-the-port">In the port</h4>
-  <p><code>battle_cd_drive</code> runs the drive with that seek formula, every vsync. The selector's seek starts once the side-band token drops, because retail's selector waits for it. The seek arm also polls the token before its own seek, so it first waits on the token and then freezes behind the selector's seek.</p>
-  <p>The module's own seek is issued on its seek arm. Both arms are held while the drive is busy, the head cue is skipped on a busy pass, and the audio frame is not stepped while the seek arm blocks.</p>
-  <p>The seek and poll arms are read from each image. The summon images <code>0903..0934</code> carry the pair and no capture module does. Measured against mednafen's audio output (<a href="audio-internals.html#real-pcm">real-PCM cast channel</a>), every summon's voice lands within a quarter second of retail's, at retail's level. Without that order the voices start up to a second early. Gilium's cast, whose state is inside that freeze, scores <code>0.85</code> with the order and <code>0.23</code> without.</p>
-  <h4 id="which-line-a-module-speaks">Voice line selection in the port</h4>
-  <p>The port finds a module's voice by scanning its tick for the first head-cue call in the code. Two single-body modules fork their arm 0 on the caster's latch ahead of that call, so the first call is not always the one that runs: PROT 0946 has Big Wave's line first, while Call Wave calls <code>0x150</code> (<code>XA11</code> channel <code>0</code>), and PROT 0953 has Terio Punch's punch first, while the charge calls <code>0x159</code>. The port resolves both forks.</p>
-  <h3 id="the-head-cue"><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</h3>
-  <p>Near its head every module calls the cue dispatcher <code>FUN_8004FCC8</code> (a few reach the battle sound funnel <code>FUN_8004FE5C</code>) with a <strong>literal</strong> id in <code>$a0</code>.</p>
-  <p>That id selects the <code>XA*.XA</code> file, the sector-filter channel and the read span the CD-XA clip starter <code>FUN_8003D53C</code> runs with.</p>
-  <p>The choice does not depend on the caster.</p>
-  <p>The call sits on one arm of the phase byte <code>ctx[+0x279]</code>, after the arm that seeks (<code>FUN_8003EAE4</code>) and the poll of the drive (<code>FUN_8003F2B8(1)</code>). Which arm that is depends on the module (<code>module_head_cue_arm</code> walks each tick&rsquo;s dispatch):</p>
-  <ul class="bullets">
-    <li>arm <code>3</code> in PROT 0903..0905;</li>
-    <li>arm <code>4</code> in 0906..0908;</li>
-    <li>arm <code>2</code> in most of the rest;</li>
-    <li>arm <code>0</code> in the capture band from 0935.</li>
-  </ul>
-  <p>The poll holds the arm for as long as the drive takes over the seek and the one the battle&rsquo;s seek-ahead selector issued before it, which the port runs on a drive model (<a href="audio.html#summon-voice-timing">the drive holds a summon&rsquo;s voice</a>).</p>
-  <p>A cast is therefore heard well after it arms: PROT 0904's call comes <code>119</code> vsyncs into arm 2, PROT 0927's <code>3</code>.</p>
-  <p>PROT 0926&rsquo;s call is outside its tick, and raises at the arming seam.</p>
-  <p>PROT 0905 (Vera) issues its seek when it leaves the seek arm and not at the arm's head. Arm 2 (<code>0x801F6DA4</code>) drains its countdown and waits on <code>ctx[+0x276]</code> before the <code>jal 0x8003EAE4</code>. The seek therefore goes out on the pass that leaves the arm, and arm 3's <code>FUN_8003F2B8(1)</code> returns busy on its first pass (<code>World::module_seek_on_arm_exit</code>).</p>
-  <p>If the port issued it at the arm's head, the seek would be finished when arm 3 runs thirty passes later. The poll arm would then run one frame where the <code>0x83</code> recording runs two, and the rest of the cast would be one frame-driver <code>rand()</code> short.</p>
-  <p>A multi-spell module's bodies make their own calls (<code>body_head_cue</code>). Some pick the line from who is casting or from which branch arm 0 takes (<code>forked_head_cue</code>, <code>latch_forked_head_cue</code>):</p>
-  <ul class="bullets">
-    <li>Call Wave&rsquo;s <code>0x150</code> against Big Wave&rsquo;s <code>0x151</code>;</li>
-    <li>Terio Punch&rsquo;s charge <code>0x159</code> against its punch <code>0x15A</code>;</li>
-    <li>Glare is Zora&rsquo;s line or everyone&rsquo;s (<code>0x801F6ACC</code>);</li>
-    <li>PROT 0947 forks on Neo Windhash;</li>
-    <li>PROT 0961 and 0962 fork on the formation&rsquo;s first monster;</li>
-    <li>Terror Scream forks on three monster-id bands with no line outside them (<code>0x801F7758..0x801F77B8</code>);</li>
-    <li>the Rogue strikes fork on their element.</li>
-  </ul>
-  <p>PROT 0944&rsquo;s fork on the victim&rsquo;s HP (<code>0x801F6B20..0x801F6B38</code>) is not carried.</p>
-  <p>Glare also sounds when it lands, which is a sound effect and not a voice. Arm 2 of PROT 0940's <code>0x3C</code> body counts out at <code>0x801F6F30</code>, tests Stone, and on a landing calls <code>FUN_8004FE5C(0xF4, ctx[+0x13])</code> (<code>0x15B</code> for Zora, <code>0x801F7018</code>, ring id <code>0x290</code>) ahead of the guard tests. It then steps to arm 3.</p>
-  <p>The port applies the status-only cast on that pass (<code>World::fold_glare_on_its_arm</code>), right after the module tick that counted arm 2 out.</p>
-  <p>The roll is that tick&rsquo;s draw (<code>jal 0x80056798</code> at <code>0x801F6F9C</code>), the second of the pass after the frame driver&rsquo;s: <code>battle_korb2_medusa_glare_mid_cast</code>'s recording steps the seed twice across it.</p>
-  <p>Applied at the head of the next pass, the roll would take that pass's random number and miss, and the landing cue would never play (cue <code>0.000</code>). With <code>--retail-steps --rand-track</code> it lands as in retail: cue <code>1.000</code>, film <code>.903</code>, arm 3 <code>.973</code>.</p>
-  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
-  <p>The routine <code>FUN_801F3990</code>, named the cast-audio dispatcher, is not used by casts. It emits a different, character-split band (<code>char_kind * 0x10 + 0xF8..0xFC</code>, plus <code>0x20C..0x20E</code> on the enemy leg).</p>
-  <p>A cast cannot reach it: its one caller is battle-SM state <code>0x3D</code>, entered only from <code>0x3C</code>, and the Magic arm sets <code>0x3C</code> only when the spell&rsquo;s class byte is <code>&lt; 0x14</code> and its id is <code>&lt; 0x65</code>, which the player Seru block <code>0x81..0x8B</code> fails.</p>
-  <p>The Item arm stores <code>0x3C</code> unconditionally. See <a href="battle-action-helpers.html#audio">the battle action helpers page</a>.</p>
-  <h3 id="cue-id-to-file-channel-and-span">Cue id to file, channel and span</h3>
-  <p>The cue dispatcher <code>FUN_8004FCC8</code> (<code>0x8004FCC8..0x8004FD7C</code> in <code>SCUS_942.54</code>) turns an id into a file, a channel and a span in six steps:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Step</th><th>Rule</th></tr></thead>
-    <tbody>
-      <tr><td>SFX split</td><td><code>sltiu v0, s0, 0x100</code>: ids below <code>0x100</code> leave on the SFX-queue path. No upper bound</td></tr>
-      <tr><td>decline gate 1</td><td><code>ctx[+0x276] != 0</code> (pointer <code>gp+0xA0C</code> = the battle context <code>0x8007BD24</code>)</td></tr>
-      <tr><td>decline gate 2</td><td><code>FUN_8003DE7C(1) != 0</code></td></tr>
-      <tr><td>slot</td><td><code>a1 = id - 0x100</code>; slot = <code>a1 &gt;&gt; 3</code>, remapped <code>1 -&gt; 0x1A</code>, <code>3 -&gt; 0x1B</code>, <code>5 -&gt; 0x1C</code>; slot <code>n</code> is <code>XA&lt;n + 1&gt;.XA</code></td></tr>
-      <tr><td>channel</td><td><code>andi a1, a1, 7</code></td></tr>
-      <tr><td>span</td><td><code>(raw * 60 + 99) / 100</code> vsyncs, <code>raw</code> = the <code>u16</code> at <code>0x800788B8 + (id - 0x100) * 2</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The span is coded as <code>(raw &lt;&lt; 4) - raw &lt;&lt; 2</code> plus <code>0x63</code>, then the reciprocal <code>0x51EB851F</code> with <code>sra 5</code>.</p>
-  <p>The table pointer is formed <code>lui v1, 0x8008; addiu v1, v1, -0x7748; sll v0, a1, 1; addu v0, v0, v1</code> with no range check.</p>
-  <p>The table&rsquo;s real extent is <code>0x110</code> entries (ASCII text begins at index <code>0x110</code>; cast ids run to <code>0x20F</code>, index <code>0x10F</code>).</p>
-  <p>A reader that stops at <code>0x40</code> entries covers the menu / jingle band only.</p>
-  <h4 id="the-two-decline-gates">Decline gates</h4>
-  <p>A cue can resolve and still play nothing, because two gates can decline it. The battle sound funnel <code>FUN_8004FE5C</code> runs the same pair on its voice leg (<code>0x8004FE84..0x8004FEA4</code>).</p>
-  <ul class="bullets">
-    <li>
-      <p><code>ctx[+0x276]</code> is the <strong>side-band applier stage</strong>: the per-turn <code>summon.dat</code> / <code>readef.DAT</code> streaming phase byte that <code>FUN_801DABA4</code> seeds to <code>1</code> every turn and <code>FUN_801F12D0</code> steps back to <code>0</code> (<a href="../formats/summon-readef.html">the summon readef page</a>).</p>
-      <p>No CD-XA clip starts while an ME archive is streaming.</p>
-      <p>A summon module polls the byte itself before installing its actor record and raises its head cue after (PROT 0903: <code>lbu v0,0x276(s1)</code> at <code>0x801F6CC0</code>, <code>jal 0x801F19EC</code> at <code>0x801F6D3C</code>, the cue at <code>0x801F6E50</code>).</p>
-    </li>
-    <li>
-      <p><code>FUN_8003DE7C(1)</code> asks whether a data stream read is in flight.</p>
-      <p>On the retail path (<code>0x8007BA70 == 0</code>, <code>0x8007B8C2 != 0</code>) it does not read its <code>gp+0x91C</code> countdown (<code>beq v0,zero,0x8003DEE4</code> at <code>0x8003DE90</code>, the second test at <code>0x8003DF04</code>). It answers busy only while the stream queue holds a read (<code>lw v0,0x988(gp)</code> / <code>beq</code> at <code>0x8003DF70..0x8003DF78</code>, then <code>CdSync(1)</code> and the command state <code>gp+0x928</code>).</p>
-      <p>The starter <code>FUN_8003D53C</code> arms neither: it stops a data read before starting the clip (<code>0x8003D580..0x8003D59C</code>) and stores the span to <code>gp+0x918</code>.</p>
-      <p>A voice requested while the last clip sounds therefore starts over it.</p>
-      <p>Every PCSX-Redux cast film reads <code>0x8007BA70 = 0</code> and the countdown resting at the stream queue&rsquo;s <code>120</code> through clips that play, and <code>retail-exec</code>'s <code>the_voice_gate_poll_reads_the_stream_queue_not_the_clip</code> runs the routine over any countdown with the queue empty and reads idle.</p>
-      <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
-    </li>
-  </ul>
-  <p>The engine passes the first gate as <code>0</code>, because its side-band is resident and not streamed. It passes the second as the side-band read's stand-in (<code>World::battle_stream_read_in_flight</code>, <code>battle_cast_cue::admit_voice_cue</code>).</p>
-  <p>A sounding clip does hold the drive word <code>0x8007BC20</code> (<code>2</code> for the clip's <code>dur</code> vsyncs, <code>AudioState::battle_xa_busy_frames</code>), which the shout's CD-busy fallback and the block grunt read.</p>
-  <p>Four dispatcher sites in the band pass an id below <code>0x100</code>, which raises a sound effect and not a voice: <code>0x22</code> at <code>0x801F88FC</code> and <code>0x801F894C</code> and <code>0x21</code> at <code>0x801F8B54</code> in PROT 0957, and <code>0x56</code> at <code>0x801F87BC</code> in PROT 0958.</p>
-  <p>None is a head cue; every head cue is <code>&gt;= 0x130</code>.</p>
-  <p>Measured (<code>capture</code>): the resolved spans match the demuxed per-channel clip lengths of <code>XA7.XA</code> channels 0..6 to within 0.05 s on all seven (<code>extracted/XA_WAV</code>).</p>
-  <p>Two live casts confirm the chain: Vera (<code>0905</code>) started <code>FUN_8003D53C(6, 1, 568)</code> and Gimard (<code>0903</code>) <code>FUN_8003D53C(6, 4, 686)</code>.</p>
-  <h4 id="two-modules-pick-their-take-at-random">Random takes</h4>
-  <p>Two modules pick between two takes at random. <code>0936</code> and <code>0937</code> call the BIOS RNG (<code>jal 0x80056798</code>), reduce it to <code>v0 % 2</code>, and add it to a base: <code>addiu a0, v0, 0x1b0</code> in <code>0936</code> and <code>addiu a0, v0, 0x1b2</code> in <code>0937</code>.</p>
-  <p>Hyper Crush speaks on <code>XA23.XA</code> channel 0 or 1 and Hyper Lightning on channel 2 or</p>
-  <p>3.</p>
-  <p>A backward scan for <code>addiu a0, zero, imm</code> reports no literal on both.</p>
-  <h3 id="the-side-band-token">Side-band token</h3>
-  <p>The side-band is the creature and texture data a summon streams from the disc as it opens (<code>summon.dat</code> for a summon, a <code>readef.DAT</code> group each turn). The token is the byte that says such a read is in flight. Both the voice and a summon's opening arms wait on it.</p>
-  <p>The summon invoke <code>0x32</code> seeds the applier stage <code>ctx[+0x276] = 1</code> with the base slot <code>ctx[+0x277]</code>, and <code>FUN_801F12D0</code> walks it: odd stages request a slot of <code>summon.dat</code> (<code>FUN_80055B4C</code>), even stages wait for the transfer SM <code>FUN_801F17F8</code> to land it (<code>ctx[+0x26B]</code> back to <code>0</code>) and upload it.</p>
-  <p>It stops after two slots for a <code>readef</code> group, three for a summon base below <code>0xCB</code> and four from <code>0xCB</code> up (<code>battle_action::sideband_slot_count</code>).</p>
-  <p>A PCSX-Redux capture of each read (the cast-sequence probe&rsquo;s <code>c276</code> column) runs about <code>30</code> vsyncs a slot: Mule&rsquo;s four-slot seed drops <code>119</code> vsyncs after <code>0x32</code> stores it, a two-slot turn seed <code>62</code>.</p>
-  <p>The applier runs behind the action SM, so the stage it drops is down from the next pass on. That pass finds it down in a module's seek arm and blocks inside <code>CdlSetloc</code>, having made the frame driver's <code>rand()</code> once. Recordings of <code>0x9A</code>, <code>0x9C</code>, <code>0x9D</code> and <code>0xA0</code> show the same. On the battle frame cadence the port walks a summon's seed on passes and drops the stage at a pass's end (<code>World::close_sideband_summon_pass</code>). Run on a recording's own passes, this gives the recorded pass on all <code>29</code> Seru films.</p>
-  <p>A pass lasts as long as its own work but drains by the step measured on the frame before. A pass whose work runs over <code>263</code> hblanks on a step of <code>1</code> takes two vsyncs, and the read's clock counts the extra one (<code>BattleState::late_vsyncs</code>).</p>
-  <p>Mule&rsquo;s arm 1 pushes its anchor ahead of the stage test, and arm 0&rsquo;s one-frame cut lands over the first pass&rsquo;s push. The pass that leaves pushes for its whole step.</p>
-  <p>Off that cadence the engine&rsquo;s side-band is resident, so it keeps the byte up for that CD time alone (<code>SIDEBAND_SLOT_READ_VSYNCS</code> a slot, <code>World::tick_sideband_token</code>) and then drops it.</p>
-  <p>While it is up, a module arm that polls it holds (Horn&rsquo;s arm 2, Mule&rsquo;s arm 1; <code>cast_module_camera::sideband_wait_arm</code>), the <code>0x35</code> band word is clamped at <code>1</code>, and the Done band&rsquo;s <code>0x51</code> exit waits.</p>
-  <p>A capture replay stopped on a poll arm holds it there as well (<code>PhaseGate::sideband_wait</code>).</p>
-  <p>The per-turn <code>readef</code> seed <code>FUN_801DABA4</code> makes is not modelled: the engine&rsquo;s turn opens with the byte down.</p>
-  <h3 id="per-module-cue-census">Per-module cue census</h3>
-  <p>This table lists each image's <strong>head</strong> cue: the first dispatcher call inside the image's own <code>content_bytes</code>, excluding its inherited tail.</p>
-  <p>Several modules raise further cues later (<code>0955</code> has six sites, <code>0962</code> four, <code>0941</code> seven counting the funnel); those are per-phase beds.</p>
-  <p><code>0925</code> and <code>0926</code> share a cue because <code>0926</code> is the null-stager sibling of <code>0925</code>.</p>
-  <p>Two single-body modules fork their arm 0 on the caster&rsquo;s latch ahead of the call, and the scan reads the branch laid out first: PROT 0946&rsquo;s is Big Wave&rsquo;s, while Call Wave calls <code>0x150</code> (<code>XA11.XA</code> channel <code>0</code>, <code>0x801F6CF4</code>), and PROT 0953&rsquo;s is the punch, while the charge calls <code>0x159</code> (<code>0x801F6E5C</code>).</p>
-  <p>The port resolves both branches (<code>forked_head_cue</code>, <code>latch_forked_head_cue</code>).</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>PROT</th><th>Image</th><th>Site</th><th>Cue</th><th>File</th><th>Channel</th><th>Span (vsyncs)</th></tr></thead>
-    <tbody>
-      <tr><td>903</td><td><code>summon_gimard</code></td><td><code>0x801F6E50</code></td><td><code>0x134</code></td><td><code>XA7.XA</code></td><td>4</td><td>686 (11.43s)</td></tr>
-      <tr><td>904</td><td><code>summon_theeder</code></td><td><code>0x801F6CA8</code></td><td><code>0x136</code></td><td><code>XA7.XA</code></td><td>6</td><td>807 (13.45s)</td></tr>
-      <tr><td>905</td><td><code>summon_stager_x83</code></td><td><code>0x801F6E70</code></td><td><code>0x131</code></td><td><code>XA7.XA</code></td><td>1</td><td>568 (9.47s)</td></tr>
-      <tr><td>906</td><td><code>summon_gizam</code></td><td><code>0x801F6D08</code></td><td><code>0x133</code></td><td><code>XA7.XA</code></td><td>3</td><td>1141 (19.02s)</td></tr>
-      <tr><td>907</td><td><code>summon_nighto</code></td><td><code>0x801F71F4</code></td><td><code>0x135</code></td><td><code>XA7.XA</code></td><td>5</td><td>960 (16.00s)</td></tr>
-      <tr><td>908</td><td><code>summon_zenoir</code></td><td><code>0x801F6E30</code></td><td><code>0x132</code></td><td><code>XA7.XA</code></td><td>2</td><td>903 (15.05s)</td></tr>
-      <tr><td>909</td><td><code>summon_viguro</code></td><td><code>0x801F6C20</code></td><td><code>0x130</code></td><td><code>XA7.XA</code></td><td>0</td><td>1278 (21.30s)</td></tr>
-      <tr><td>910</td><td><code>summon_swordie</code></td><td><code>0x801F6CEC</code></td><td><code>0x160</code></td><td><code>XA13.XA</code></td><td>0</td><td>898 (14.97s)</td></tr>
-      <tr><td>911</td><td><code>summon_orb</code></td><td><code>0x801F6BC8</code></td><td><code>0x161</code></td><td><code>XA13.XA</code></td><td>1</td><td>935 (15.58s)</td></tr>
-      <tr><td>912</td><td><code>summon_freed</code></td><td><code>0x801F6C2C</code></td><td><code>0x162</code></td><td><code>XA13.XA</code></td><td>2</td><td>1392 (23.20s)</td></tr>
-      <tr><td>913</td><td><code>summon_nova</code></td><td><code>0x801F6D1C</code></td><td><code>0x163</code></td><td><code>XA13.XA</code></td><td>3</td><td>1630 (27.17s)</td></tr>
-      <tr><td>914</td><td><code>summon_gola_gola</code></td><td><code>0x801F6CA0</code></td><td><code>0x164</code></td><td><code>XA13.XA</code></td><td>4</td><td>1281 (21.35s)</td></tr>
-      <tr><td>915</td><td><code>summon_mushura</code></td><td><code>0x801F6D10</code></td><td><code>0x165</code></td><td><code>XA13.XA</code></td><td>5</td><td>1137 (18.95s)</td></tr>
-      <tr><td>916</td><td><code>summon_aluru</code></td><td><code>0x801F6F34</code></td><td><code>0x166</code></td><td><code>XA13.XA</code></td><td>6</td><td>1400 (23.33s)</td></tr>
-      <tr><td>917</td><td><code>summon_barra</code></td><td><code>0x801F6DE8</code></td><td><code>0x168</code></td><td><code>XA14.XA</code></td><td>0</td><td>1578 (26.30s)</td></tr>
-      <tr><td>918</td><td><code>summon_kemaro</code></td><td><code>0x801F6F80</code></td><td><code>0x169</code></td><td><code>XA14.XA</code></td><td>1</td><td>1953 (32.55s)</td></tr>
-      <tr><td>919</td><td><code>summon_spoon</code></td><td><code>0x801F6DA0</code></td><td><code>0x16a</code></td><td><code>XA14.XA</code></td><td>2</td><td>941 (15.68s)</td></tr>
-      <tr><td>920</td><td><code>summon_slippery</code></td><td><code>0x801F6CF4</code></td><td><code>0x16b</code></td><td><code>XA14.XA</code></td><td>3</td><td>1152 (19.20s)</td></tr>
-      <tr><td>921</td><td><code>summon_iota</code></td><td><code>0x801F6D70</code></td><td><code>0x16c</code></td><td><code>XA14.XA</code></td><td>4</td><td>1233 (20.55s)</td></tr>
-      <tr><td>922</td><td><code>summon_puera</code></td><td><code>0x801F6D5C</code></td><td><code>0x16d</code></td><td><code>XA14.XA</code></td><td>5</td><td>1438 (23.97s)</td></tr>
-      <tr><td>923</td><td><code>summon_gilium</code></td><td><code>0x801F6CC4</code></td><td><code>0x16e</code></td><td><code>XA14.XA</code></td><td>6</td><td>2208 (36.80s)</td></tr>
-      <tr><td>924</td><td><code>stager_ultimate_rave</code></td><td><code>0x801F6D10</code></td><td><code>0x189</code></td><td><code>XA18.XA</code></td><td>1</td><td>1713 (28.55s)</td></tr>
-      <tr><td>925</td><td><code>summon_spikefish</code></td><td><code>0x801F6D5C</code></td><td><code>0x188</code></td><td><code>XA18.XA</code></td><td>0</td><td>1487 (24.78s)</td></tr>
-      <tr><td>926</td><td><code>summon_stager_x98</code></td><td><code>0x801F6D5C</code></td><td><code>0x188</code></td><td><code>XA18.XA</code></td><td>0</td><td>1487 (24.78s)</td></tr>
-      <tr><td>927</td><td><code>summon_juggernaut</code></td><td><code>0x801F6D94</code></td><td><code>0x177</code></td><td><code>XA15.XA</code></td><td>7</td><td>2590 (43.17s)</td></tr>
-      <tr><td>928</td><td><code>summon_palma</code></td><td><code>0x801F6D9C</code></td><td><code>0x171</code></td><td><code>XA15.XA</code></td><td>1</td><td>2771 (46.18s)</td></tr>
-      <tr><td>929</td><td><code>summon_mule</code></td><td><code>0x801F6E34</code></td><td><code>0x170</code></td><td><code>XA15.XA</code></td><td>0</td><td>2706 (45.10s)</td></tr>
-      <tr><td>930</td><td><code>summon_horn</code></td><td><code>0x801F6DA0</code></td><td><code>0x173</code></td><td><code>XA15.XA</code></td><td>3</td><td>1857 (30.95s)</td></tr>
-      <tr><td>931</td><td><code>summon_jedo</code></td><td><code>0x801F6D5C</code></td><td><code>0x175</code></td><td><code>XA15.XA</code></td><td>5</td><td>2890 (48.17s)</td></tr>
-      <tr><td>932</td><td><code>summon_meta</code></td><td><code>0x801F6DF8</code></td><td><code>0x172</code></td><td><code>XA15.XA</code></td><td>2</td><td>2789 (46.48s)</td></tr>
-      <tr><td>933</td><td><code>summon_terra</code></td><td><code>0x801F6D60</code></td><td><code>0x174</code></td><td><code>XA15.XA</code></td><td>4</td><td>2844 (47.40s)</td></tr>
-      <tr><td>934</td><td><code>summon_ozma</code></td><td><code>0x801F6D60</code></td><td><code>0x176</code></td><td><code>XA15.XA</code></td><td>6</td><td>2532 (42.20s)</td></tr>
-      <tr><td>935</td><td><code>cast_earthquake</code></td><td><code>0x801F6C10</code></td><td><code>0x19c</code></td><td><code>XA20.XA</code></td><td>4</td><td>583 (9.72s)</td></tr>
-      <tr><td>936</td><td><code>cast_hyper_crush</code></td><td><code>0x801F6B30</code></td><td><code>0x1b0/0x1b1</code></td><td><code>XA23.XA</code></td><td>0/1</td><td>705/839 (11.75/13.98s)</td></tr>
-      <tr><td>937</td><td><code>cast_hyper_lightning</code></td><td><code>0x801F6AFC</code></td><td><code>0x1b2/0x1b3</code></td><td><code>XA23.XA</code></td><td>2/3</td><td>735/696 (12.25/11.60s)</td></tr>
-      <tr><td>938</td><td><code>cast_chaos_breath</code></td><td><code>0x801F6AA4</code></td><td><code>0x1ac</code></td><td><code>XA22.XA</code></td><td>4</td><td>792 (13.20s)</td></tr>
-      <tr><td>939</td><td><code>cast_spore_gas</code></td><td><code>0x801F6BB8</code></td><td><code>0x152</code></td><td><code>XA11.XA</code></td><td>2</td><td>522 (8.70s)</td></tr>
-      <tr><td>940</td><td><code>cast_glare_divide</code></td><td><code>0x801F6AEC</code></td><td><code>0x1b7</code></td><td><code>XA23.XA</code></td><td>7</td><td>539 (8.98s)</td></tr>
-      <tr><td>941</td><td><code>cast_steal</code></td><td><code>0x801F6AB0</code></td><td><code>0x155</code></td><td><code>XA11.XA</code></td><td>5</td><td>783 (13.05s)</td></tr>
-      <tr><td>942</td><td><code>cast_power_up</code></td><td><code>0x801F6A9C</code></td><td><code>0x1b6</code></td><td><code>XA23.XA</code></td><td>6</td><td>1355 (22.58s)</td></tr>
-      <tr><td>943</td><td><code>cast_curse</code></td><td><code>0x801F6A9C</code></td><td><code>0x1c3</code></td><td><code>XA25.XA</code></td><td>3</td><td>1061 (17.68s)</td></tr>
-      <tr><td>944</td><td><code>cast_guilty_cross</code></td><td><code>0x801F6B3C</code></td><td><code>0x1ad</code></td><td><code>XA22.XA</code></td><td>5</td><td>879 (14.65s)</td></tr>
-      <tr><td>945</td><td><code>cast_water_column</code></td><td><code>0x801F6AA8</code></td><td><code>0x19d</code></td><td><code>XA20.XA</code></td><td>5</td><td>441 (7.35s)</td></tr>
-      <tr><td>946</td><td><code>cast_call_wave</code></td><td><code>0x801F6C28</code></td><td><code>0x151</code></td><td><code>XA11.XA</code></td><td>1</td><td>604 (10.07s)</td></tr>
-      <tr><td>947</td><td><code>cast_v_windhash</code></td><td><code>0x801F6AEC</code></td><td><code>0x19e</code></td><td><code>XA20.XA</code></td><td>6</td><td>375 (6.25s)</td></tr>
-      <tr><td>948</td><td><code>cast_cross_beam</code></td><td><code>0x801F6CB0</code></td><td><code>0x148</code></td><td><code>XA10.XA</code></td><td>0</td><td>411 (6.85s)</td></tr>
-      <tr><td>949</td><td><code>cast_water_crystals</code></td><td><code>0x801F6E20</code></td><td><code>0x145</code></td><td><code>XA9.XA</code></td><td>5</td><td>597 (9.95s)</td></tr>
-      <tr><td>950</td><td><code>cast_rolling_flare</code></td><td><code>0x801F6AC8</code></td><td><code>0x1a8</code></td><td><code>XA22.XA</code></td><td>0</td><td>1388 (23.13s)</td></tr>
-      <tr><td>951</td><td><code>cast_chaos_flare</code></td><td><code>0x801F6C60</code></td><td><code>0x1b5</code></td><td><code>XA23.XA</code></td><td>5</td><td>1288 (21.47s)</td></tr>
-      <tr><td>952</td><td><code>cast_bloody_horns</code></td><td><code>0x801F6E88</code></td><td><code>0x15f</code></td><td><code>XA12.XA</code></td><td>7</td><td>392 (6.53s)</td></tr>
-      <tr><td>953</td><td><code>cast_terio_punch</code></td><td><code>0x801F6CDC</code></td><td><code>0x15a</code></td><td><code>XA12.XA</code></td><td>2</td><td>602 (10.03s)</td></tr>
-      <tr><td>954</td><td><code>cast_fatal_decision</code></td><td><code>0x801F6D74</code></td><td><code>0x149</code></td><td><code>XA10.XA</code></td><td>1</td><td>540 (9.00s)</td></tr>
-      <tr><td>955</td><td><code>cast_white_shield</code></td><td><code>0x801F6B0C</code></td><td><code>0x157</code></td><td><code>XA11.XA</code></td><td>7</td><td>359 (5.98s)</td></tr>
-      <tr><td>956</td><td><code>cast_water_hazard</code></td><td><code>0x801F6AB4</code></td><td><code>0x15b</code></td><td><code>XA12.XA</code></td><td>3</td><td>783 (13.05s)</td></tr>
-      <tr><td>957</td><td><code>summon_effect_table</code></td><td><code>0x801F6AF8</code></td><td><code>0x15c</code></td><td><code>XA12.XA</code></td><td>4</td><td>1012 (16.87s)</td></tr>
-      <tr><td>958</td><td><code>cast_blazing_slash</code></td><td><code>0x801F6E9C</code></td><td><code>0x198</code></td><td><code>XA20.XA</code></td><td>0</td><td>1192 (19.87s)</td></tr>
-      <tr><td>959</td><td><code>cast_megaton_press</code></td><td><code>0x801F6B80</code></td><td><code>0x199</code></td><td><code>XA20.XA</code></td><td>1</td><td>1437 (23.95s)</td></tr>
-      <tr><td>960</td><td><code>cast_plasma_strike</code></td><td><code>0x801F6AC4</code></td><td><code>0x15d</code></td><td><code>XA12.XA</code></td><td>5</td><td>849 (14.15s)</td></tr>
-      <tr><td>961</td><td><code>cast_dead_end_crisis</code></td><td><code>0x801F6AD4</code></td><td><code>0x1c1</code></td><td><code>XA25.XA</code></td><td>1</td><td>1224 (20.40s)</td></tr>
-      <tr><td>962</td><td><code>cast_blade_breath</code></td><td><code>0x801F6A90</code></td><td><code>0x1c0</code></td><td><code>XA25.XA</code></td><td>0</td><td>767 (12.78s)</td></tr>
-      <tr><td>963</td><td><code>cast_genocidal_cannon</code></td><td><code>0x801F6AD4</code></td><td><code>0x1b4</code></td><td><code>XA23.XA</code></td><td>4</td><td>1828 (30.47s)</td></tr>
-      <tr><td>964</td><td><code>cast_element_change</code></td><td><code>0x801F6C1C</code></td><td><code>0x1c4</code></td><td><code>XA25.XA</code></td><td>4</td><td>1202 (20.03s)</td></tr>
-      <tr><td>965</td><td><code>cast_doomsday</code></td><td><code>0x801F6B0C</code></td><td><code>0x1c2</code></td><td><code>XA25.XA</code></td><td>2</td><td>1910 (31.83s)</td></tr>
-      <tr><td>966</td><td><code>cast_evil_seru_magic</code></td><td><code>0x801F6B1C</code></td><td><code>0x1ae</code></td><td><code>XA22.XA</code></td><td>6</td><td>3269 (54.48s)</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
-<section class="doc-section" id="port">
-  <h2>What the port runs</h2>
-  <p>Both hosts run the band through one seam. The spawn pool indexes all 64 entries and parses each image's spawn records from the user's disc, on a module's first read. The tick bodies are ported one function per address: dispatch bound, simulation-state writes, the damage step (baked power, wrapper, clamp shape, accumulate, HP write, reaction stage) and the phase advance.</p>
-  <p>Some parts of each function are left out: the GPU-packet arms other than Theeder's, Swordie's, Slippery's rain, Aluru's light bands and Cross Beam's beam; the camera arms of modules with no director; and the per-arm frame gating of bodies with no director or countdown table. Death Game's roulette is ported (the pad, the timer, the pick, its two sprites and the labels under the cards) except for its fourth card's heal flash.</p>
-  <p>Death Game (action <code>0x76</code>, PROT 0957) deals four cards, shuffles them in thirteen swaps and lets the player pick one on the pad, even on the monster's turn; the timer picks for them after five seconds. Each card's own script turns it over through the module's stager. The card decides the result: the victim's whole bar, the caster's, a quarter of each, or a quarter of each back. Two of the Pueras deal a stacked table.</p>
-  <p>The pointer reads the pad once a game frame, as the console does. A press counts when the direction is held at the frame's start and was not at the previous one, so a press made partway through a frame moves the pointer on the next.</p>
-  <p>While the cards lie face up, two lines under each say who falls or what both sides take, centred on the card and read from the module's own strings. The module also takes the move's name label down itself, on the pass that draws the faces, and Evil Seru Magic does the same on its tenth arm; from there the HUD leaves the label off for the rest of the cast.</p>
-  <p>The <a href="cast-module-port.html">port page</a> holds the engine side piece by piece, and the measured arm timing the port is checked against:</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-port.html#retail-seats-in-the-engine">Retail seats in the engine</a></li>
-    <li><a href="cast-module-port.html#the-seat-walks">Hide and show loops</a></li>
-    <li><a href="cast-module-port-screen.html#a-fade-takes-its-spawning-frames-step">First step of a fade</a></li>
-    <li><a href="cast-module-port-creature.html#the-creature-seat">The creature seat</a></li>
-    <li><a href="cast-module-port-creature.html#the-creatures-loop-counter-0x21b">The creature&rsquo;s loop counter (<code>+0x21B</code>)</a></li>
-    <li><a href="cast-module-port-screen.html#module-fades">Module fades</a></li>
-    <li><a href="cast-module-port-screen.html#presentation-calls">Presentation calls</a></li>
-    <li><a href="cast-module-port.html#spawn-reports">Spawn reports</a></li>
-    <li><a href="cast-module-notes-swordie.html#module-stagers-and-spawn-reports">Module stagers and spawn reports</a></li>
-    <li><a href="cast-module-port.html#staged-records-end-with-their-action">Staged records end with their action</a></li>
-    <li><a href="cast-module-port-timing.html#method">Method</a></li>
-    <li><a href="cast-module-port-timing.html#player-seru-walks">Player-Seru walks</a></li>
-    <li><a href="cast-module-port-timing.html#capture-class-walks">Capture-class walks</a></li>
-  </ul>
-  <h3 id="directors">Directors</h3>
-  <p>A <strong>director</strong> is the port's version of a module's arms. For each arm it holds the gate, the shots and drifts, the captions and the seat writes, read from that module's disassembly. There are three kinds, depending on how much of the body the port has.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Kind</th><th>Modules</th><th>What it does</th></tr></thead>
-    <tbody>
-      <tr><td>Body-paced</td><td><code>0910..0913</code></td><td>The tick body is ported and holds its own arms; the director runs ahead of it, never holds, and is called again behind a body that has let its arm through, so each arm's pass shot, caption and spawns land on the pass itself.</td></tr>
-      <tr><td>Whole-chain</td><td>the summon creatures whose bodies are not ported (Gola Gola through Ozma)</td><td>The director is the phase chain: it drains the module's countdown by the module's own product, holds while the gate holds, stores each literal phase, and folds the cast's outcome once the phase passes the hit arm.</td></tr>
-      <tr><td>Capture</td><td>keyed on module and body, such as Thunder Storm, Steal, Void Accessories, Curse All, Power Up, Stone Circle, Earthquake, Element Change, Scythe Wind, V-Windhash</td><td>Runs in state <code>0x70</code> against a held camera; it moves the camera only where the module does, and some own the phase outright.</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>A body runs once per battle frame in retail, and the engine ticks the module on every display tick. Anything a body places once per pass is therefore placed on the tick that opens a battle frame, and an arm's hand-over waits for the next one. Placing it on every tick would make Ultra Charge's arm 1 draw about four times the rays its capture holds.</p>
-  <p>A capture body with no camera port is the most common difference a frame-by-frame comparison finds. Such a body runs its arms in a tick and draws its cell's whole record set at once.</p>
-  <h4 id="the-pass-that-leaves-an-arm-still-moves-the-whole-step">Last pass of an arm</h4>
-  <p>The pass that finishes an arm moves as far as any other. An arm's every-pass moves of the seats and the focus come ahead of its countdown test and are scaled by the frame step. The engine's module ticks stop on the tick that hands over, so they repeat the arm's held moves and its camera drift for the rest of that pass. Without this, Gi Delilas' three runs in Blazing Slash end some 330 units short of retail's.</p>
-  <h4 id="plasma-strikes-close-waits-for-lus-charge-to-end">Plasma Strike: Lu's closing clip</h4>
-  <p>The burst arm stages the victim's knockdown with the commit bump and Lu's closing clip without one. Lu therefore plays her charge clip to its last frame before the closing clip starts. With a bump, the closing clip would start at the burst and Lu would be in a different pose through the next arm's shot.</p>
-  <h4 id="the-burst-raises-its-number">Plasma Strike: damage number</h4>
-  <p>After its damage roll the burst arm pushes the roll as a popup over the victim and clears the readout flag, which a later arm raises as it passes. Retail's film shows the burst's number over Noa through the column's shot and the <code>DAMAGE</code> cluster after it, and the port does the same.</p>
-  <p>Lu's seven flurry hits draw nothing in retail's film because Noa's Spirit stance blocks all seven. The engine rolls the same block inputs on its own random numbers and sometimes lets one through.</p>
-  <h4 id="a-pass-drifts-then-cuts">Camera drift before a cut</h4>
-  <p>Megaton Press and Plasma Strike move the camera ahead of each arm's countdown test and make the arm's cut after it, so a cut lands on its own endpoint. The engine must not continue the old drift for the rest of that pass after the cut. If it does, each of Plasma Strike's climbing cuts starts one step's drift past retail's, and the offset carries into the column's shot. The same order applies to Megaton Press's cut to the sinking victim.</p>
-  <h4 id="a-passs-sums-are-the-passs">Sums over a whole pass</h4>
-  <p>A module adds to its words once a battle frame, by the whole frame's step, while the port runs that frame as one-vsync ticks. Two cases have to follow the frame.</p>
-  <p>The first is a test on a word the arm has just added to, which reads the frame's sum. Barra's climb into the clouds turns round when its word passes <code>0xA0</code>, and every vsync of the frame that crosses the line still climbs. Tested per tick, the turning frame would sink a vsync early and the rest of the arc would be short.</p>
-  <p>The second is a one-off store beside a per-frame drift, which is not repeated over the frame. Gilium's camera drops <code>0x100</code> once as it hands over, not once per vsync.</p>
-  <h4 id="che-jumps-at-rate-4">Megaton Press: jump speed</h4>
-  <p>Megaton Press's jump arm stores Che's animation rate 2 on every pass and queues her next clip on the last. The clip commit runs after the module in the same frame and raises any rate but 8 to 4, so Che jumps at rate 4. If the engine commits the clip first and then stores the 2, she jumps at half that pace, low and near the camera.</p>
-  <h4 id="the-victim-sinks-then-lands-on-its-mark">Megaton Press: victim height</h4>
-  <p>Before Che's jump, Megaton Press lowers Gala a little every frame and, on the frame it moves on, stores his height outright. That store replaces the rest of the frame's movement. If the engine finished the frame's lowering after the store, Gala would be a few units too low through the jump and Che would look shifted beside him.</p>
-  <h3 id="seating">Record seating per arm</h3>
-  <p>A module whose arms are not ported has its whole record set seated at the caster on the band's first <code>0x70</code> tick. The bodies with ported spawn calls seat them on the passes their arms make them, which also keeps a cell's other bodies' records off the screen. Among them: Evil Seru Magic, Mystic Circle, Ultra Charge, Mystic Shield, Guilty Cross, Call Wave / Big Wave, Megaton Press, Plasma Strike and Final Crisis. Spikefish seats its records per arm the same way on the summon side.</p>
-  <p>Kiss of Death (PROT 0955) is one of them. Its arm 0 seats the lips that fill the frame over black, hides every standing seat and shows the caster again. Arms 1 and 2 seat a burst record on every other pass and keep the handles, and arm 2's last pass halts them all. Arm 1's last pass tints the caster a soft red.</p>
-  <p>Without those writes the whole record set goes in on the band's first tick and the camera cuts to a victim who is still on screen. A frame-by-frame film of the cast scores <code>.449</code> against retail without them and <code>.815</code> with them.</p>
-  <p>Arm 3's cut then swaps the two: it shows the victim and hides the caster, so arms 4 and 5 frame the victim alone, and the closing arm shows every living seat again. The body draws one random number, on arm 4's roll, and the "Paralyzed" message bar belongs to the miss leg only, since a hit branches past it. With those the film scores <code>.848</code>. A hit also throws a <code>1</code> over the victim, the numeral the body pushes beside its one-point HP write; a miss throws none. Stone Circle's arms 1 and 3 halt the whole part pool on their pass, so the charge and its column are gone once the stones rise.</p>
-  <h4 id="scythe-wind-turns-its-caster-on-arm-2">Scythe Wind: caster heading</h4>
-  <p>Arm 2 turns Nova onto the victim's body point, and every later shot's yaw subtracts that new heading. Arm 4's hit turns the victim away from Nova. With the heading left from the walk, the closing shot would be about 20 units of yaw away from retail's.</p>
-  <h4 id="the-last-arm-drains-twice-a-pass">Closing arms that drain twice</h4>
-  <p>Bloody Horns' arm 6, Scythe Wind's arm 5 and Rolling Flare's arm 4 each take <code>scalar × step</code> off their countdown before the shot, which aims on the drained word, and again after it while the word is still positive. A recording of Scythe Wind shows the arm's yaw falling at twice a single drain's rate. All three readings are from the module images' instructions, checked against retail films.</p>
-  <h4 id="a-compare-behind-the-drain-reads-the-whole-frames-word">Compares after a drain</h4>
-  <p>Retail takes a battle frame's whole drain off a countdown in one step and compares what is left. The port drains a display tick at a time, so in the port a compare that retail makes once a frame must read the word as the whole frame leaves it. Blazing Slash's paced hits, Rolling Flare's burn, Guilty Cross's falling cross, Slime Divide's shake, Jedo's sparks and Megaton Press's hits each read it that way.</p>
-  <h4 id="a-burning-body-needs-its-red-and-every-draw-of-it-burns">Burning bodies</h4>
-  <p>A cast sets a struck body's impact selector <code>+0x21F</code>, and the anim decode sheds fire from it only once the body's red lane reaches <code>0xB0</code>. Two modules supply the red themselves.</p>
-  <p>Rolling Flare (PROT 0950) also stores the soft-red tint state <code>+0x21C = 7</code> through the end of its arm 3 and clears it on the pass. Both stores test the word the pass has already drained; testing it before the drain starts the fire a frame late and changes the draw order. Element Change's strikes (PROT 0964) give the standing-in creature its element's tint state beside the selector.</p>
-  <p>The burn loop runs inside the draw callback, which the after-image walk calls for every ghost, so a body with two ghosts sheds three times the puffs. Each puff draws on the game's one <code>rand()</code> stream, so a recording's draw count shows when a burn is missing. Gola Gola's Rolling Flare and Gaza's Astral Wave draw what retail draws, frame for frame.</p>
-  <h4 id="a-recording-of-every-draw-names-what-the-port-left-out">Finding missing effects from random draws</h4>
-  <p>Logging each <code>rand()</code> call with its caller on retail, beside the engine's word per tick, shows where a summon film first draws differently. Several of those places are effects that a summon's own code spawns into the 2D effect pool: Zenoir's summoning ring (whose sparks alone are ninety-seven draws on one frame), Vera's restore, Kemaro's landing and Orb's heal.</p>
-  <p>Others are the burn Theeder's creature carries while it rises, Mushura scattering the empty monster seats before it appears, the frame on which Orb seats its star swarm, and Jedo jittering its sparks. With all of them ported, Zenoir's film follows retail's random stream through its finisher and scores <code>.964</code>.</p>
-  <h4 id="a-creatures-bare-clip-stage-waits-for-the-clips-end">Element Change: golem clips and ghosts</h4>
-  <p>In Element Change's strikes the golem standing in for the Rogue keeps its strike clip well into the arm that follows the hit. The arm clears its clip byte without the commit bit, so the clip plays to its natural end, and while it plays the after-image walk draws the golem's two ghosts, each shedding the body's fire.</p>
-  <p>The party's own fire goes out sooner, in retail and in the port, once the tint machine has eased each body back to its neutral colour. The port holds the golem's stage to the clip's end, and a creature that the cast removes leaves no ghosts.</p>
-  <h4 id="divide-seats-its-clone-beside-the-slime-not-inside-it">Slime Divide: clone position</h4>
-  <p>The split body (PROT 0940, <code>0x801F78B8</code>) saves the slime's ground position on arm 0 and rocks the slime side to side about it through arm 2, further on every pass. On the pass that ends the arm it moves the saved point a side step the other way and seats the clone there, with the slime's heading and a white flash.</p>
-  <p>A retail recording of a Green Slime's Divide shows the slime finishing about 500 units to one side of its old seat and the clone about 500 to the other. The port seats the clone on that side-stepped point in the slime's white flash, and both play hosts draw its mesh.</p>
-  <h4 id="a-casters-clip-follows-the-modules-stores-not-its-own-length">Caster clips</h4>
-  <p>A caster's clip can play longer than its own length. The animation tick commits whatever clip is staged when the playing one ends, so a clip that a module staged and left staged plays again from its first keyframe. Koru holds Ultra Charge's pose through the whole charge this way.</p>
-  <p>A clip parked on its hold window stays there until the module clears the hold budget. Earthquake, Hyper Crush and Rolling Flare do that on the pass that stages the idle, so the clip runs out and the idle follows.</p>
-  <p>Glare's cut onto its victim hides the caster under a zero colour word, and a hidden monster does not animate. Medusa therefore stays on the keyframe she had at the cut until the action's closing pan.</p>
-  <h4 id="the-closing-store-also-decides-the-speed-of-what-follows">Plasma Strike: closing speed</h4>
-  <p>Plasma Strike cuts Lu Delilas's last clip to idle on its final arm. The pan that closes an action puts every fighter back on full animation speed, but only once the acting monster is off a solo attack clip. If the clip were left to play out, the fighters would finish the action at half speed.</p>
-  <h4 id="only-chaos-breath-rolls-between-its-victims">Chaos Breath: random draws</h4>
-  <p>Chaos Breath draws two random numbers per victim for its two poisons. Mystic Circle and Doomsday sweep the party with nothing between one damage roll and the next, so each victim's roll starts where the last one ended. Two extra draws per victim in those casts would give the second and third victims different damage from the console.</p>
-  <h4 id="fatal-decision-resets-the-camera-before-its-last-arms">Fatal Decision: camera reset and spell label</h4>
-  <p>As the wheel's icons are retired the module zeroes the camera's orbit counter, so the shot of the victim and the closing pan count from zero. The module never clears the framing style, so the pan comes round the far side. The outcome's name stays in the spell label until the action ends: the module writes it into the label and never writes the spell's name back.</p>
-  <h4 id="fatal-decisions-wheel-turns-once-a-frame">Fatal Decision: wheel speed</h4>
-  <p>The module runs once per battle frame and scales its spin by how many screen refreshes that frame took. The port also turns it once a frame. Run one refresh at a time, the slowdown would be computed on a different countdown each step, and on a slow frame the wheel could stop one slot over.</p>
-  <p>The victim of Aluru's instant kill does not flinch. On the kill path the module never rolls the hit, so the victim plays no reaction and gains no spirit.</p>
-  <h4 id="the-golem-of-a-second-rogue-strike-opens-at-half-rate">Element Change: golem speed on a second strike</h4>
-  <p>The golem of a battle's second Rogue strike opens at half rate and that of the first at a quarter. The strike's last arm stages the golem seat's idle with the commit bump after the golem is gone, so nothing consumes it. The next golem's first tick commits on that leftover bit, and a commit raises the installer's quarter rate to a half.</p>
-  <h4 id="the-two-halves-of-a-divide-always-part">Slime Divide: direction</h4>
-  <p>The split rocks the caster about its seat once a battle frame. On the frame its countdown runs out it pushes the split point to the side opposite the caster's last step and seats the clone there, so the two halves always move apart. Which side each takes depends on whether the arm ran an odd or even number of frames, and so on the frame rate.</p>
-  <h3 id="stagers">Stagers</h3>
-  <p>A part's move-VM op <code>0x20</code> reaches its module's stager through the table at <code>0x801F6734</code>, and the stager seats further parts on the caller. A charge record whose whole program is that call draws nothing itself: Power Up's ground glow and Stone Circle's column come from their stagers.</p>
-  <p>The port runs the stagers that parts call on both the summon side and the capture side. On the capture side, a module's calls run when its body is directed arm by arm. They are dropped when its record set is seated whole, because that set already holds what they would seat.</p>
-  <p>Pacing matters in Blazing Slash, where the stager seats the flames under the caster. Two emitters pace them: one seats a rising cone pair every eleven frames, so four pairs are at staggered heights, and the other seats the flame rows once and then the ring alone. Seated whole at once, one cone pair and the rows would grow unchecked through the cast.</p>
-  <p>A call runs as soon as the frame's part tick ends, so what it seats is created on its caller's frame, as in retail, where the call runs inside the caller's own step. Element Change's first rays, for example, appear on the same frame as their emitter. Arm 0 seats that emitter on the crystal's middle (the caster's display point, raised by its pose) and not on the floor.</p>
-  <p>The same rule seats Gilium's rings, so each takes its first growth step on the pass its arm opens, and Juggernaut's spawns, while the fades and shakes the same calls make stay on the module's tick. Theeder's stager seats the cyan pulses one of its records calls eleven times, and Cross Beam's the red fade the beams flare under; both calls run. Zenoir's rays and Gizam's stager spawns are placed on the creature's display point, its pose centre at the pose's height, not on its ground seat.</p>
-  <p>Barra's victim follows the creature's flight through the same kind of per-arm writes. It is taken off its seat onto the stage origin, carried up on the creature's arc and turned round a circle hanging beneath it. Both are tipped nose-down into the dive and tinted green. The victim is hung high, dropped to the ground, and put back on its seat once the camera has framed it there. The tipping is a pitch that battle bodies carry on both hosts.</p>
-  <h4 id="two-more-things-the-modules-do-themselves">Gizam and Theeder: hiding and captions</h4>
-  <p>Gizam hides its creature with both a hidden flag and a cleared colour, so while its bubbles gather the creature is neither drawn nor animated. With the flag alone the port would draw it at the caster through the whole build-up.</p>
-  <p>Theeder prints its own captions. The spell name shows as the creature arrives and is cleared before the attack. The attack name shows once the creature has finished its rise and stays up until the laser retracts.</p>
-
-  <h4 id="some-modules-edit-their-creatures-clip-data-mid-cast">Creature clip edits</h4>
-  <p>A summon creature's clips are a record streamed for the cast, and a few modules write into it. They change a clip's root speed, which slides the body along its facing while the clip plays, or its solo byte, which gives the clip after-images.</p>
-  <p>Theeder sets a backward speed for one arm, so the creature backs off before it sweeps its laser and the camera follows it there. Swordie marks its strike clip so the slashes leave after-images, and Gola Gola marks its spin the same way. Zenoir slows its run over the victim a little every frame. The port makes all of these stores.</p>
-  <p>Two rules decide where those after-images show. A body behind the camera is skipped before it is drawn, along with its after-images, so Swordie's stop the moment the camera turns to its victim. When Gola Gola shatters at the end, its after-images shatter with it; drawn whole, they would leave an olive copy of the creature in the shot.</p>
-  <p>Two enemy casts switch after-images off themselves. Plasma Strike clears its caster's trail as the flurry starts, and the evolved Cort's Final Crisis clears his and turns them off for the rest of the cast.</p>
-  <h4 id="barras-sky-slides">Barra and Palma: moving sky</h4>
-  <p>Barra's module arms the scanline backdrop as its creature climbs into the clouds, and from then on two words of its own move the backdrop's sample origin a little every frame: down the page and back along it while the clouds rush past, back up for the dive, and down again as the backdrop fades. The tick ends every frame by turning the two words into the backdrop's start column and start row, and the port does the same.</p>
-  <p>Palma's module moves its sky in the same way. Its arms slide three words at their own rates, and the tick's end combines them with the camera's yaw, pitch and eye height into the backdrop's start column and row, and into the roll of the planet it seats at the start. The same module takes the ground away halfway through the creature's climb, and so does the port.</p>
-  <p>The white flashes while the clouds rush past are cloud sprites close to the camera. Four cloud sprites, each a quarter of the cloud texture, are launched at the camera in turn, one a frame, so the frame whitens once every four frames of the game, and where the flashes fall follows the frame pacing, not a random draw.</p>
-  <h4 id="gizams-ray-fan-stands-on-the-creatures-body-point">Gizam: ray fan position</h4>
-  <p>The twenty rays behind Bubble Crush are a camera-facing part the module seats on the creature's drawn body point, which sits on the shot's line of sight, so retail's rays meet at the centre of the screen. Seated on the creature's seat on the floor instead, every ray meets twenty to thirty rows lower. On the body point the bubble arm matches retail almost pixel for pixel. A bubble that looks larger in a side-by-side comparison is the next frame of its flipbook.</p>
-  <h4 id="some-shots-frame-where-the-body-is-drawn-not-where-it-stands">Shots aimed at the drawn body</h4>
-  <p>A few summon shots aim at where a body is drawn, not at its seat. A battle body has both positions: the seat, which its walks and turns use, and the point its pose has carried it to, which its clip moves as it plays. Barra's last shot frames its victim where the knockdown has laid it, a long way from its seat; aimed at the seat, the camera would stand inside the fallen body. Aluru's damage shot, Swordie's closing shots and Zenoir's shots of its strike do the same, and the port aims each at the drawn point.</p>
-  <h4 id="kemaros-victim-goes-dark">Kemaro: victim colour and spear</h4>
-  <p>After Kemaro strikes, its victim is drawn as a near-black silhouette through the rest of the cast. The colour comes from the same tint the target cursor uses to dim the monsters it does not point at, and both hosts draw that tint as retail does: black, not a lighter dim. The shots of the strike aim a little above the floor, at the height of the effect the cast placed beside the victim.</p>
-  <p>The long streak that crosses the screen as Kemaro strikes is a spear. The cast places it beside the creature and moves it a step each frame down the line to its victim, resets it and moves it again, then sets it at the victim's height. The port moves it the same way, and the last two arms of the cast score close to the recording frame for frame.</p>
-  <h4 id="two-discs-nobody-sees">Kemaro: hidden discs</h4>
-  <p>The cast draws two discs that are never visible. Beside the spear it places two flat discs at the victim, turned to the camera's own angle so that they sit far down its line of sight, past the farthest depth the PlayStation's geometry hardware can hold. The console files anything that far into the very last slot of its draw list, which it paints first; the cast's sky gradient was filed into the same slot earlier and is painted on top, hiding the discs completely.</p>
-  <p>A capture of retail's draw list painted with and without them gives the same picture. Drawn over the sky they would show as a large disc, so both hosts leave out whatever would land in that slot while the sky gradient covers it.</p>
-  <h4 id="v-windhashs-trail-sits-on-the-cameras-aim">V-Windhash: trail position</h4>
-  <p>The Ghost Knight's blade leaves a trail of glowing sheets, a new pair each frame. Retail works out the frame's camera aim and places the pair there. The port runs a frame as several small steps and places the pair after the last of them. Placed after the first, the pair is a step behind the camera, and the older sheets swing past it and paint broad orange fans across the screen where retail shows a narrow V. With the pair on the last step the trail matches retail's draw list, and all three of the cast's films score much closer.</p>
-  <h4 id="neo-windhash-rolls-its-curse-before-its-damage">Neo Windhash: Curse roll</h4>
-  <p>The stronger swing has a one-in-four chance to Curse its victim, and retail rolls that chance just before it rolls the hit. The order affects the damage, because both rolls take numbers from the same stream. On the Ghost Knight's recording the hit lands 771 in retail and in the port; without the Curse roll it would land 807.</p>
-  <h4 id="some-summon-motions-step-once-a-frame-not-once-a-tick">Motions stepped once a frame</h4>
-  <p>Nova's whirlwind turns its victim, and its camera round it, by a fixed amount each time the game runs a frame, however long that frame took; so does the victim's spin as it falls. When the battle slows down, retail runs fewer, longer frames and the turn is smaller. The port takes each turn once per battle frame, and on a film paced to retail's own frames its camera follows the recording.</p>
-  <p>A tipped or banked body, like Kemaro's frozen victim or Mushura's banking creature, casts no ground shadow in retail or in the port.</p>
-  <h4 id="nightos-resisted-death-waits-as-long-as-it-should">Nighto: resisted death</h4>
-  <p>When Nighto's instant death is resisted, the cast holds on its countdown before it ends. The countdown runs on the battle frame, so at the game's slower frame pacing a per-vsync count would run up to two and a half times too fast and end a resisted cast early; the port ends it on retail's frame.</p>
-  <h4 id="kemaro-grows-out-of-nothing">Kemaro: arrival and kill</h4>
-  <p>Kemaro appears spinning and grows from nothing to full size as it turns. When its spear kills the target, the target stays frozen on the flinch it was speared on and does not drop into a knockdown, and in a scripted fight it is laid down in front of the caster. The spear's travel and the walk that follows start and end on retail's frames.</p>
-  <h4 id="gimards-fire-spares-a-stoned-foe">Gimard: Stoned target</h4>
-  <p>Gimard's breath lands on its one target only when that monster is not turned to stone. A Stoned target takes no damage, does not flinch and does not turn to face the creature, in retail and in the port. The creature also sinks into the floor by a whole frame's worth each frame, so on the frame its descent ends it is as deep as in retail.</p>
-  <h4 id="water-crystals-hides-the-whole-field">Water Crystals: hidden seats and exit</h4>
-  <p>The spell hides every seat while its crystals fall. It hides the monster row by the number of monsters in it, so a fifth monster at the back is hidden too. Its last arm then waits for the victim. If the victim lives it waits until it is idle, and if it falls it waits until it is on its down clip or has faded out.</p>
-  <h4 id="terras-whirl-and-orbit-are-a-frames-too">Terra and Meta: row motion, scale and shadows</h4>
-  <p>Terra lifts the parts of its whirlwind, and swings the monster row round in its orbit, by a step each time the game runs a frame. Spread over every tick of the frame, both would lose part of a step on the frame an arm hands over and turn the orbit several times too far, so the port runs each once a frame. The whirl's heights and the row's path then match a recording of retail.</p>
-  <p>When a frame moves the camera and then cuts to a new shot, the rest of the frame's camera drift is not added after the cut. Adding it would put Terra's later shots slightly off.</p>
-  <p>Terra and Meta shrink the monster row to half size for their casts, and halve each monster's body radius with it. The dark shadow disc under a body is drawn through the same scaled matrix as the body, so the shrunk row's shadows are a quarter of their usual size.</p>
-  <p>Meta's creature comes down from the sky behind a clipping plane. The module clips its body against a tilted plane, stretched by the creature's one-and-a-half size, so the descending creature stays hidden until it passes the plane, and then drops to an ordinary floor clip.</p>
-  <h4 id="mushuras-victim-steps-back-before-the-stampede">Mushura: victim position</h4>
-  <p>As the creature falls, Mushura pushes its victim a sixth of its body's width further away and turns it to face straight down the lane. The reaction to the first hit then slides it back along that line. Without both steps the victim stops short, and the creature reaches it as soon as its rampage begins and knocks it the other way.</p>
-  <h4 id="mushuras-rampage-picks-one-target-a-frame">Mushura: rampage</h4>
-  <p>On each frame of the stampede the creature hits whatever it reaches, picks a new target at random if it has reached its current one, and turns toward it. The port makes the pick once a frame too; picking on every display tick could change the target several times in a frame and send the creature elsewhere. A victim hit dead ahead also turns to the creature's right, not its left, so it is knocked the way retail knocks it.</p>
-  <p>As the creature lands, Mushura slows its idle to three quarters for the rest of the cast, which thins the dust it kicks up. With these three rules the port's Mushura draws retail's random numbers to the end of the cast, runs the same path and scores <code>.978</code>, against <code>.934</code> without them.</p>
-  <p>Puera's yellow edge glow is a ring locked to the camera. It is so close to the eye that only the GTE's divide cap brings it onto the screen, and the port's PSX mode applies that cap in battle as well as on the field.</p>
-  <p>Its ring of twenty-three spikes is seated again as crystals that rain down round the monster. The crystals draw front faces only, as does every battle effect mesh whose colour word lacks the double-sided bit. Drawn on both sides, their additive walls would add up to white instead of pink.</p>
-  <p>Mule sets the monster row's visibility arm by arm. One arm shows every living monster on each of its passes, two hide the row, a later one shows it again, and the hit arm shows the monsters it strikes. Its early arms also move the camera anchor under the opening cut, so the director applies that cut again on the moved anchor each pass. Without that, the row fills the screen where retail frames it small in the distance.</p>
-  <h4 id="every-summon-camera-is-checked-against-the-module-itself">Checking cameras against the module code</h4>
-  <p>Every summon camera is compared with the module's own code. The <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a> runs each summon image from the user's disc, arm by arm from its first to its last, and compares every pass with the director: whether it holds, where the camera is headed and how long its tween runs, and the controller rumble. It found several writes that reading the arms had missed. Slippery's closing shot frames the whole monster row, its depth twice the row's spread, not one monster at half depth. Jedo lifts a camera left below the floor line as it kills the row. Barra puts the camera back on its victim's seat as it lets go.</p>
-  <p>Palma&rsquo;s sweep stores the camera on its last pass too, its creature close-up keeps the offset of the shot before it, and it jolts the controller a second time. Mushura turns its creature before framing it on each pass of its rampage, so the camera does not trail it by a frame.</p>
-  <p>Ozma's last framing aims at a randomly placed part, its spray's third point, and the port aims there too. Any other aim puts the camera about ninety units to one side of retail's through Ozma's closing arms. Palma's sweep also rolls the camera, tilting the lifted monsters as it circles them; the battle camera carries that roll, without which the lifted monster draws up to twenty-five pixels off retail's.</p>
-  <p>The check also runs each summon from retail's own battle seats, with the caster on a wing and the target across a three- and a four-monster row, so a creature or a camera that turns one way from the middle of the row turns the other way too. This variant also found that Palma lifts the monster row and its camera rises with the first monster in the row.</p>
-  <p>When that monster is already down, nothing lifts it and retail's camera stays level, and so does the port's. The check also holds each summon on its wait for the side-band read, as a real cast does for a second or so. Slippery keeps pulling its camera back while it waits there, and so does the port. Pausing the pull would open the shot closer than retail's.</p>
-  <p>Melt Spray, the enemy spell that weakens a party member, is checked the same way, against what retail writes to its target. Retail takes a tenth off each of the five stats it touches. A stat it would bring to zero stays at 1 and does not wrap to 65535. The port does the same.</p>
-  <p>Terror Scream steals its target&rsquo;s turn. Retail&rsquo;s version hands back a queued item and moves the turn on even when the target has already acted this round; a sibling spell&rsquo;s steal skips both in that case, so the port runs Terror Scream&rsquo;s own. A target that has already used an item this round does not get it back a second time: the item&rsquo;s own turn clears the mark as it ends, so only an item still waiting for its turn is returned.</p>
-  <p>Its last arm waits on the victim, and the wait depends on which side the victim is on: a fallen party member must lie on the down clip, a fallen monster must have faded out, and no clip is read for a monster at all. Melt Spray and Kiss of Death, in the same module, wait the same way. Waiting on the down clip for both sides would let a monster the cast felled end the cast before its fade finished.</p>
-  <h4 id="who-is-hidden-during-a-cast">Hidden bodies during a cast</h4>
-  <p>Many casts hide everyone but the caster, then show the field again. The check also runs each cast through the port&rsquo;s own battle code beside the module, and compares which bodies are drawn, and in what colour, on every frame. Retail&rsquo;s hiding loops are not all alike, and the port follows each. Most walk the first seven seats, so a fifth monster is never hidden. A few walk by the count of monsters and do reach it, and Guilty Cross hides it that way but shows the row again with the seven-seat loop, so a fifth monster stays invisible until the cast ends.</p>
-  <p>Curse All and Guilty Cross hide a fallen party member along with the rest, and Curse All shows it again with the row. Mystic Circle hides the party while the circle rises and shows it at the cut, Guilty Cross hides nothing at its start, and Void Accessories brings the field back on retail&rsquo;s frame, not one early. Chaos Breath and Mystic Circle colour each member they hit, Element Strike&rsquo;s wind colours the party green, and its other elements colour a member the hit has just knocked down too.</p>
-  <h3 id="waits">Side-band wait and VRAM recolours</h3>
-  <p>Two pieces of retail timing and colour are outside the tick bodies. The first is a wait. A summon's opening arms can wait on the <strong>side-band token</strong>, the applier stage <code>ctx[+0x276]</code> that stays up while the cast's slots of <code>summon.dat</code> stream off the disc, about 30 vsyncs a slot. The port's side-band is already in memory, so it keeps the token up for that CD time alone, and a director holds on the module's poll arm while it is up, so the opening waits last as long as retail's. The poll holds the arm's way out and not what runs ahead of it: Barra's arm 1 finishes its rise first.</p>
-  <p>The second is colour: a part can recolour VRAM. Mule's underwater backdrop cycles its colours because one of its parts is a CLUT-cell cycler that captures the backdrop's palette row and swings its hue every frame. Battle parts run that recolour the way field ambient parts do.</p>
-  <p>A module also keeps the handles of the parts and fades it spawns in arrays of its own and later kills them, sometimes a whole array in one loop. The port follows those kills, and one of them clears Gilium's screen after its white-out.</p>
-  <p>Cort's Mystic Shield is the only module effect retail keeps alive across actions. It consists of two records from the game executable itself, a camera-facing textured sphere and the scroller that animates its texture. They are seated on Cort by the shield's arm 4 and posed every frame by the actor pass until he is worn to half HP, when a burst replaces it. The port seats, poses and breaks it the same way, in a scene of its own that continues after the cast.</p>
-  <p>The sphere and its scroller are list nodes of the battle pass, so they tick once a battle frame for as many vsyncs as the frame spans. Ticked once a vsync, the scroller would roll the sphere's colour bands a third as fast, and the sphere would be blue where retail's is purple.</p>
-  <p>The pose also copies Cort's own render scale onto the sphere each frame, so when Evil Seru Magic shrinks him to half size for its closing arms the shield shrinks with him. At full size it would fill the screen, and the arm 22 camera dolly would pass through it some forty ticks early.</p>
-  <h3 id="once-a-pass">Per-pass rates</h3>
-  <p>A module arm runs once a battle pass, and a pass spans its frame step in vsyncs. What an arm moves, it moves by its rate times the step, in one go. The port ticks the band once a vsync, so an arm that applies a rate has to apply it on the pass's opening tick and hold through the others. If the rate were split across the ticks, truncated shares and compounding terms would give a different result from retail's. The cases below show the effect.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 196" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A pass of step 4. Retail applies the arm's rate times four once, on the pass's opening tick, and holds. Ticked per vsync, the rate times one runs four times; each share is truncated, so a shove moves about half as far, and a term that grows with what came before compounds four times.">
-      <text class="dg-label dg-start" x="16" y="58">retail</text>
-      <rect class="dg-node-accent" x="150" y="36" width="170" height="40" rx="4"/><text class="dg-sub" x="235" y="60">rate &times; 4, once</text>
-      <rect class="dg-node" x="320" y="36" width="170" height="40" rx="4"/><text class="dg-sub" x="405" y="60">holds</text>
-      <rect class="dg-node" x="490" y="36" width="170" height="40" rx="4"/><text class="dg-sub" x="575" y="60">holds</text>
-      <rect class="dg-node" x="660" y="36" width="170" height="40" rx="4"/><text class="dg-sub" x="745" y="60">holds</text>
-      <text class="dg-label dg-start" x="16" y="124">per vsync</text>
-      <rect class="dg-node-warn" x="150" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="235" y="126">rate &times; 1</text>
-      <rect class="dg-node-warn" x="320" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="405" y="126">rate &times; 1</text>
-      <rect class="dg-node-warn" x="490" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="575" y="126">rate &times; 1</text>
-      <rect class="dg-node-warn" x="660" y="102" width="170" height="40" rx="4"/><text class="dg-sub" x="745" y="126">rate &times; 1</text>
-      <text class="dg-edge-label" x="490" y="22" text-anchor="middle">one pass at step 4: four vsyncs</text>
-      <text class="dg-edge-label" x="490" y="168" text-anchor="middle">a shift truncates each share: Chaos Breath&rsquo;s pull goes about half as far</text>
-      <text class="dg-edge-label" x="490" y="184" text-anchor="middle">a term grown on each tick compounds: Dark Typhoon&rsquo;s spin takes its pull four times</text>
-    </svg>
-    <figcaption>The port runs the arm&rsquo;s rate on the tick that opens a pass, at the pass&rsquo;s step; the kernel differential and the capture-camera differential compare the result at every step.</figcaption>
-  </figure>
-  <ul class="bullets">
-    <li><strong>Dark Typhoon</strong> grows its party swirl's pull once a pass by twice the step and turns the spin by the grown pull once. Grown on each vsync, the party swings past retail's bearings and the struck members fall elsewhere.</li>
-    <li><strong>Chaos Breath</strong> pulls each party seat toward the caster by <code>(table &times; 2 &times; step) &gt;&gt; 12</code> once a pass. Its arm 3 timer stops on zero: a pass with less than its step left spends the rest and stores <code>0</code>.</li>
-    <li><strong>Paralyzing Wave</strong>&rsquo;s arm 3 drains its countdown on the pass that leaves it too, so that pass spends its whole step there.</li>
-    <li><strong>Hyper Crush</strong>'s arm 4 drains its module word on every pass, its last included, and that pass hands over on its opening tick, so the port drains the rest of the pass there. Held a pass longer, every ribbon ring of arms 5 and 6 would be a pass behind.</li>
-    <li><strong>Thunder Needle</strong>'s arm 4 adds the frame step to its ring word once a pass, ahead of the sixteen lightning streaks it draws on that word. The port deals the ring on the pass's first tick; stepped one a tick, every ring falls short of retail's, its streaks draw fewer <code>rand()</code> words, and every later bolt uses a shifted stream.</li>
-    <li><strong>Gigaton Press</strong> seats its five strike records on the caster while it is still at the jump's height, below the floor at the strike, and only then puts it back on the ground. Seated after the grounding, the pillar's disc would lie edge-on on the floor under the low camera. The height used is the one the whole frame reached, because the jump word steps by the frame step before the strike's test. Read one display tick into the frame, it would put the pillar's base well above retail's.</li>
-    <li><strong>Evil Seru Magic</strong>'s salmon fades spawn inside the part walk, after the pass has ticked its fade actors, so each first steps and draws on the next pass, the frame after the HP falls. Added at once, the flash would appear a pass early.</li>
-  </ul>
-  <h4 id="smaller-per-module-facts-the-films-pinned">Other details pinned by films</h4>
-  <ul class="bullets">
-    <li><strong>Zenoir</strong> names the victim its arm 0 latched into a module word, not the caster's live target byte. A later arm turns that byte into the enemy-row code, so reading it live would make the splash strike a monster out of reach.</li>
-    <li><strong>Zenoir</strong>'s finisher puts a monster it strikes into the defeat fade only when the hit kills it. A monster that survives the summon stays visible. The killed one still sounds its defeat cue, which depends on the death arm's own flag and not on the fade.</li>
-    <li><strong>Guilty Cross</strong> hides Cort by his colour word as well as his flag on the cut to the victim and releases his clip&rsquo;s loop, so the pose runs to its end; the shield sphere keys on the same word, so it is off while he is hidden.</li>
-    <li><strong>Call Wave</strong> tints Zeto soft red through the charge; <strong>Big Wave</strong>'s halt sweep leaves the two records the module kept no handle for. One of them is the water sheet across the whole floor that the party stands in during the hit.</li>
-    <li><strong>Mystic Circle</strong> and <strong>Mystic Shield</strong> flush their parts only once the terminal arm's countdown has run out. Flushed on its first tick, the floor circle and light columns would vanish two ticks after they appear.</li>
-    <li><strong>Spoon</strong> turns its heal's fans and column against the creature's facing, where Orb adds the facing. Turned Orb's way, every part of the heal would be off retail's yaw by twice the facing.</li>
-    <li><strong>Horn</strong> re-seats the party on its formation points, facing forward, for the whole cast and puts them back before the closing cut.</li>
-    <li><strong>Earthquake</strong>&rsquo;s arm 0 parks the caster&rsquo;s cast clip on one frame and arm 2 moves its loop window, so arm 1 waits on the module&rsquo;s own window and the rock arms open on retail&rsquo;s pass.</li>
-    <li><strong>Chaos Flare</strong>'s arms 2 and 6 move the charge clip's loop, so Songi holds the crouch and then the rear, and the clip does not run out to idle.</li>
-    <li><strong>Glare</strong> rolls its Stone inside the pass that counts arm 2 out, on that pass's second random draw. Rolled a pass later, on another number, it misses and its landing does not sound.</li>
-    <li><strong>Rogue Thunder</strong>'s spray seats two rounds a pass, two random draws each. With one round, every pass would draw two numbers fewer than retail's.</li>
-    <li><strong>Rogue Thunder</strong>'s closing ring of eight ribbons round the caster gives each ribbon its own seed, a run stepping down from <code>0x56CE</code>, over the one its ribbon op wrote. The seed is the ribbon's own random stream and picks every segment of its arc. With the op's seed kept on all eight, the same arc would be drawn eight times. Gilium's six-ribbon ring takes the same run. With the seeds the cast's recording scores <code>.936</code> (<code>.903</code> on the op's seed) and its ring arm <code>.876</code> (<code>.736</code>).</li>
-    <li><strong>Nova</strong>'s held ring yaw adds to the turn the ring's own program has already made. The ring starts spinning on its first tick, before the module's yaw lands, and the port seats the ring after the pass, so a plain store would overwrite that first turn and stand every ring an eighth of a turn behind retail's through the closing arms. Added, the cast scores <code>.992</code> (<code>.969</code> stored), its last arm <code>.995</code> (<code>.836</code>).</li>
-    <li><strong>Curse</strong> and <strong>Curse All</strong> are cast, although no monster record lists them among its spells. The monster AI's per-monster switch casts them, Curse for Skull Knight and Curse All for Dead Bone (<a href="../formats/spell-table.html">spell table</a>).</li>
-    <li><strong>Kiss of Death</strong> sounds only on a hit, and retail's miss is silent. A film whose replay drew a different random number plays the hit's cues; that is a difference in the harness and not in the cast.</li>
-  </ul>
-</section>
 <section class="doc-section" id="entry-tables">
   <h2>Entry tables and trampolines</h2>
   <p>The three tables in PROT 0898 are listed on the <a href="cast-module.html#reaching">overview page</a>. This section describes the dispatchers that use them and the trampolines in the capture-class modules.</p>
@@ -836,4 +420,14 @@
   <p>The band timer <code>ctx[+0x6D8]</code> belongs to the battle context, not to the module. A player-Seru cast finds it at <code>120</code> (<code>0x78</code>) on its first tick and the sustain state <code>0x35</code> drains it by the frame step; a capture-class cast leaves it at <code>20</code> throughout (333 tick entries of PROT 0959).</p>
   <p>PROT 0904, 0907 and 0908 use it as their own countdown, which holds the action SM in <code>0x35</code> until the module lets it go negative (<a href="battle-action.html#summon-overlay">state <code>0x35</code></a>): their arms in <code>0x35</code> drain the module's <code>rate * speed</code> plus the SM's <code>rate</code> a pass.</p>
   </section>
-
+<span class="moved-ids" data-moved="cast-module-voice.html"><span id="cue-id-to-file-channel-and-span"></span><span id="in-the-port"></span><span id="per-module-cue-census"></span><span id="the-casts-own-cd-xa-voice"></span><span id="the-head-cue"></span><span id="the-level-lifts-to-full"></span><span id="the-side-band-token"></span><span id="the-two-decline-gates"></span><span id="two-modules-pick-their-take-at-random"></span><span id="voice"></span><span id="voice-and-the-drive"></span><span id="which-line-a-module-speaks"></span></span>
+<span class="moved-ids" data-moved="cast-module-enemy-casts.html"><span id="neo-windhash-rolls-its-curse-before-its-damage"></span><span id="scythe-wind-turns-its-caster-on-arm-2"></span><span id="v-windhashs-trail-sits-on-the-cameras-aim"></span><span id="water-crystals-hides-the-whole-field"></span></span>
+<span class="moved-ids" data-moved="cast-module-port-rules.html"><span id="a-burning-body-needs-its-red-and-every-draw-of-it-burns"></span><span id="a-casters-clip-follows-the-modules-stores-not-its-own-length"></span><span id="a-compare-behind-the-drain-reads-the-whole-frames-word"></span><span id="a-pass-drifts-then-cuts"></span><span id="a-passs-sums-are-the-passs"></span><span id="a-recording-of-every-draw-names-what-the-port-left-out"></span><span id="barras-sky-slides"></span><span id="che-jumps-at-rate-4"></span><span id="directors"></span><span id="divide-seats-its-clone-beside-the-slime-not-inside-it"></span><span id="every-summon-camera-is-checked-against-the-module-itself"></span><span id="once-a-pass"></span><span id="only-chaos-breath-rolls-between-its-victims"></span><span id="plasma-strikes-close-waits-for-lus-charge-to-end"></span><span id="port"></span><span id="seating"></span><span id="smaller-per-module-facts-the-films-pinned"></span><span id="some-modules-edit-their-creatures-clip-data-mid-cast"></span><span id="some-shots-frame-where-the-body-is-drawn-not-where-it-stands"></span><span id="some-summon-motions-step-once-a-frame-not-once-a-tick"></span><span id="stagers"></span><span id="the-burst-raises-its-number"></span><span id="the-closing-store-also-decides-the-speed-of-what-follows"></span><span id="the-last-arm-drains-twice-a-pass"></span><span id="the-pass-that-leaves-an-arm-still-moves-the-whole-step"></span><span id="the-two-halves-of-a-divide-always-part"></span><span id="the-victim-sinks-then-lands-on-its-mark"></span><span id="two-more-things-the-modules-do-themselves"></span><span id="waits"></span><span id="who-is-hidden-during-a-cast"></span></span>
+<span class="moved-ids" data-moved="cast-module-enemy-casts-last.html"><span id="a-creatures-bare-clip-stage-waits-for-the-clips-end"></span><span id="the-golem-of-a-second-rogue-strike-opens-at-half-rate"></span></span>
+<span class="moved-ids" data-moved="cast-module-notes-later.html"><span id="kemaro-grows-out-of-nothing"></span><span id="kemaros-victim-goes-dark"></span><span id="two-discs-nobody-sees"></span></span>
+<span class="moved-ids" data-moved="cast-module-enemy-casts-later.html"><span id="fatal-decision-resets-the-camera-before-its-last-arms"></span><span id="fatal-decisions-wheel-turns-once-a-frame"></span></span>
+<span class="moved-ids" data-moved="cast-module-summons.html"><span id="terras-whirl-and-orbit-are-a-frames-too"></span></span>
+<span class="moved-ids" data-moved="cast-module-notes.html"><span id="gimards-fire-spares-a-stoned-foe"></span></span>
+<span class="moved-ids" data-moved="cast-module-notes-gizam.html"><span id="gizams-ray-fan-stands-on-the-creatures-body-point"></span><span id="nightos-resisted-death-waits-as-long-as-it-should"></span></span>
+<span class="moved-ids" data-moved="cast-module-evolved.html"><span id="mushuras-rampage-picks-one-target-a-frame"></span><span id="mushuras-victim-steps-back-before-the-stampede"></span></span>
+<script src="../js/moved-ids.js"></script>

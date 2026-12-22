@@ -89,6 +89,11 @@
 <section class="doc-section" id="prot-0964-element-change-rogue-wind--thunder--flame">
   <h2>Element Change, Rogue Wind / Thunder / Flame (PROT 0964)</h2>
   <p>A Rogue, which is a crystal, changes its element with <code>0xAF</code> and strikes with <code>0xB0</code>..<code>0xB2</code>. <code>0xAF</code> cuts to the caster, then hides every party seat each pass while TR z creeps.</p>
+  <span id="a-creatures-bare-clip-stage-waits-for-the-clips-end"></span>
+  <p>In Element Change's strikes the golem standing in for the Rogue keeps its strike clip well into the arm that follows the hit. The arm clears its clip byte without the commit bit, so the clip plays to its natural end, and while it plays the after-image walk draws the golem's two ghosts, each shedding the body's fire.</p>
+  <p>The party's own fire goes out sooner, in retail and in the port, once the tint machine has eased each body back to its neutral colour. The port holds the golem's stage to the clip's end, and a creature that the cast removes leaves no ghosts.</p>
+  <span id="the-golem-of-a-second-rogue-strike-opens-at-half-rate"></span>
+  <p>The golem of a battle's second Rogue strike opens at half rate and that of the first at a quarter. The strike's last arm stages the golem seat's idle with the commit bump after the golem is gone, so nothing consumes it. The next golem's first tick commits on that leftover bit, and a commit raises the installer's quarter rate to a half.</p>
   <p><code>0xB0</code>..<code>0xB2</code> run one body: arm 1 branches on the AI counter <code>0x801C8FE4</code>, the roll Element Change last accepted, into three six-arm variants of one shape. The camera walks and cuts sit on the same <code>k</code>, the arm's index within its variant, and only Wind's first two walks and first cut differ.</p>
 
   <h3 id="the-golem">The golem</h3>

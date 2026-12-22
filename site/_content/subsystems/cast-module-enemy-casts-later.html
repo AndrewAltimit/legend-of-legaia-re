@@ -9,6 +9,10 @@
 <section class="doc-section" id="prot-0954-fatal-decision">
   <h2>Fatal Decision (PROT 0954)</h2>
   <p>The cast is a roulette: a ring of outcome icons spins, the player stops it, and the icon it lands on is applied. The body (<code>0x801F6A58</code>, thirteen arms and a terminal <code>0xFF</code>) runs the camera, records, wheel and outcome. Port: <code>cast_fatal_decision</code> (the arms) and <code>world::battle::fatal_decision</code> (the battle side), dispatched ahead of every other body. None of its damage goes through the fold.</p>
+  <span id="fatal-decision-resets-the-camera-before-its-last-arms"></span>
+  <p>As the wheel's icons are retired the module zeroes the camera's orbit counter, so the shot of the victim and the closing pan count from zero. The module never clears the framing style, so the pan comes round the far side. The outcome's name stays in the spell label until the action ends: the module writes it into the label and never writes the spell's name back.</p>
+  <span id="fatal-decisions-wheel-turns-once-a-frame"></span>
+  <p>The module runs once per battle frame and scales its spin by how many screen refreshes that frame took. The port also turns it once a frame. Run one refresh at a time, the slowdown would be computed on a different countdown each step, and on a slow frame the wheel could stop one slot over.</p>
 
   <h3 id="wheel">Wheel</h3>
   <span id="prot-0954-fatal-decision-is-ported-whole"></span><span id="the-wheel"></span><span id="the-spin"></span><span id="who-stops-it"></span><span id="the-landing"></span><span id="the-tick"></span>

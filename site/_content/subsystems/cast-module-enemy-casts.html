@@ -62,6 +62,11 @@
 <section class="doc-section" id="prot-0947-v-windhash-and-neo-windhash">
   <h2>V-Windhash and Neo Windhash (PROT 0947)</h2>
   <p>The caster winds up and swings a blade of light across the stage. The body (<code>0x801F69F0</code>) is a chain body with a director, <code>cast_module_camera::v_windhash_camera</code>.</p>
+  <span id="v-windhashs-trail-sits-on-the-cameras-aim"></span>
+  <p>The Ghost Knight's blade leaves a trail of glowing sheets, a new pair each frame. Retail works out the frame's camera aim and places the pair there. The port runs a frame as several small steps and places the pair after the last of them.</p>
+  <p>Placed after the first, the pair is a step behind the camera, and the older sheets swing past it and paint broad orange fans across the screen where retail shows a narrow V. With the pair on the last step the trail matches retail's draw list, and all three of the cast's films score much closer.</p>
+  <span id="neo-windhash-rolls-its-curse-before-its-damage"></span>
+  <p>The stronger swing has a one-in-four chance to Curse its victim, and retail rolls that chance just before it rolls the hit. The order affects the damage, because both rolls take numbers from the same stream. On the Ghost Knight's recording the hit lands 771 in retail and in the port; without the Curse roll it would land 807.</p>
 
   <h3 id="hidden-seats">Hidden seats</h3>
   <p>The caster and the victim are never on screen together. Arm 0 hides every party seat and live monster and shows the caster alone, and arm 2 shows the victim and hides the caster.</p>
@@ -107,6 +112,8 @@
   <h2>Water Crystals (PROT 0949)</h2>
   <span id="prot-0949-freeze-ramp"></span>
   <p>Freed stands over a disc of sea and freezes the victim inside a shell of ice.</p>
+  <span id="water-crystals-hides-the-whole-field"></span>
+  <p>The spell hides every seat while its crystals fall. It hides the monster row by the number of monsters in it, so a fifth monster at the back is hidden too. Its last arm then waits for the victim. If the victim lives it waits until it is idle, and if it falls it waits until it is on its down clip or has faded out.</p>
   <p><strong>Sea disc.</strong> Arm 0 seats <code>0x801F7720</code> on the caster's own seat (<code>addiu a0,s4,0x34</code> / <code>addiu a1,s4,0x44</code> at <code>0x801F6C4C..0x801F6C50</code>), where its first thirteen calls take the stack's zeroed trios. A <code>--retail-parts</code> recording of <code>battle_jou_freed_v3_water_crystals_mid_cast</code> holds the node at the caster's <code>(-600, 0, 825)</code> from arm 1 on.</p>
   <p>At the stage origin the disc's far edge would fall short of the horizon and show the stage floor: the film reads <code>.981</code> against <code>.782</code> there on <code>--retail-steps --rand-track</code>, its long arm <code>.996</code> against <code>.726</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p><strong>Ice shell.</strong> Arm 2 halts twelve records by handle (<code>0x801F8214..=0x801F8240</code>, walk <code>0x801F7024..0x801F713C</code>) and leaves the rest of the pool running. The backdrop <code>0x801F76BC</code> has no handle there. <code>0x801F7720</code> keeps running and is carried onto the victim's ground through the handle at <code>0x801F8210</code> (<code>0x801F6F48..0x801F6F64</code>). Port: <code>capture_arm_halts_records</code>, <code>capture_arm_moves_to_victim</code>.</p>
@@ -140,6 +147,7 @@
   <h2>Scythe Wind (PROT 0951)</h2>
   <span id="scythe-wind-builder"></span><span id="the-arms-pin-both-seats"></span>
   <p>The caster walks into reach and throws wind at the victim, who is knocked back. <code>cast_module_camera::scythe_wind_camera</code> carries arms 2 to 5 of the <code>0x5B</code> body (<code>0x801F77E8</code>); arms 0 and 1 are the walk.</p>
+  <p>Arm 2 turns Nova onto the victim's body point, and every later shot's yaw subtracts that new heading. Arm 4's hit turns the victim away from Nova. With the heading left from the walk, the closing shot would be about 20 units of yaw away from retail's.</p>
   <p><strong>Rates and spawns.</strong> Arm 2 slows both seats to rate <code>1</code>, and arms 3 and 4 each put one back as they pass. Below <code>scalar &lt;&lt; 6</code>, arm 4 seats four scattered records a pass, each on five <code>rand()</code> draws of the world stream. Arm 0's <code>MoveImage</code> copies the CLUT at <code>(0xD0, 0x1DC)</code> onto <code>(0xE0, 0x1DC)</code>, and the wind draws through the copy.</p>
   <p><strong>Camera.</strong> Arms 3 to 5 re-aim a twelve-frame shot on every pass, so the framing trails an endpoint that follows the countdown and does not cut. Each calls the builder <code>FUN_801D829C</code> ahead of its hold (<code>0x801F7CD4</code>, <code>0x801F7E08</code>, <code>0x801F80B0</code>), so the tween table in RAM is built from the current pass's gap.</p>
   <p>Bloody Horns' arms 3 to 6 do the same (<code>0x801F7624</code>, <code>0x801F7798</code>, <code>0x801F78EC</code>, <code>0x801F7A7C</code>). Both bodies build their arm-2 shot once (<code>cast_module_camera::capture_shot_rearms_every_pass</code>).</p>

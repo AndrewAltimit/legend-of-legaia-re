@@ -25,6 +25,12 @@
   <h2>Mushura</h2>
   <span id="band-exits"></span>
   <p>Mushura runs down the victim's lane, then chases the monsters around the stage and hits each one it reaches. The module has no other hit, so the band folds nothing for it. The chase's hits clamp to live HP and are what kills. Grades in this section are <code>disassembly</code> + <code>capture</code> unless noted.</p>
+  <span id="mushuras-victim-steps-back-before-the-stampede"></span>
+  <p>As the creature falls, Mushura pushes its victim a sixth of its body's width further away and turns it to face straight down the lane. The reaction to the first hit then slides it back along that line. Without both steps the victim stops short, and the creature reaches it as soon as its rampage begins and knocks it the other way.</p>
+  <span id="mushuras-rampage-picks-one-target-a-frame"></span>
+  <p>On each frame of the stampede the creature hits whatever it reaches, picks a new target at random if it has reached its current one, and turns toward it.</p>
+  <p>The port makes the pick once a frame too; picking on every display tick could change the target several times in a frame and send the creature elsewhere. A victim hit dead ahead also turns to the creature's right, not its left, so it is knocked the way retail knocks it.</p>
+  <p>As the creature lands, Mushura slows its idle to three quarters for the rest of the cast, which thins the dust it kicks up. With these three rules the port's Mushura draws retail's random numbers to the end of the cast, runs the same path and scores <code>.978</code>, against <code>.934</code> without them.</p>
 
   <h3 id="opening-clip">Opening clip</h3>
   <span id="mushura-seat-arm"></span>
@@ -65,6 +71,7 @@
 <section class="doc-section" id="prot-0916-aluru">
   <h2>Aluru (PROT 0916)</h2>
   <p>Aluru assembles from shards and fires a horizontal beam of light. One roll decides whether the beam kills the victim outright or damages it. Port: <code>cast_module_camera::aluru_direct</code> carries the whole chain (<code>ModuleProfile::director_body</code>, hit arm <code>0x12</code>): the gates on the band word, every shot and the arms 5 / 6 yaw drift, the captions, the spawn calls of arms 3, 4, 9 and 14, the creature's assembly and the band spread.</p>
+  <p>The victim of Aluru's instant kill does not flinch. On the kill path the module never rolls the hit, so the victim plays no reaction and gains no spirit.</p>
 
   <h3 id="kill-roll">Kill roll</h3>
   <span id="arm-0-the-verdict"></span><span id="the-two-ways-the-cast-ends"></span><span id="port"></span>
