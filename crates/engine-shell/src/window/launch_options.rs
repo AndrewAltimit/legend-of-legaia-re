@@ -955,10 +955,11 @@ pub struct ScreenshotConfig {
     /// cursors wait for the host to take the bind.
     pub seat_return_rebinds:
         std::cell::Cell<Vec<legaia_engine_capture::field_seeds::ObjectClipSeed>>,
-    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z,..`: a granted flee's runners
-    /// as the retail recording's first run-band row holds them, stood on the
-    /// replay's grant beside the party's bars.
-    pub flee_seats: Vec<(u8, i16, i16)>,
+    /// `LEGAIA_SEAT_FLEE_SEATS=seat:x:z[:bx:bz],..`: a granted flee's runners,
+    /// and the monsters it halts with their body pairs, as the retail
+    /// recording's first run-band row holds them, stood on the replay's grant
+    /// beside the party's bars. Seats are retail's.
+    pub flee_seats: Vec<FleeSeat>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -2209,12 +2210,15 @@ impl ScreenshotConfig {
                 .map(|v| {
                     v.split(',')
                         .filter_map(|e| {
-                            let mut f = e.trim().split(':');
-                            Some((
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                                f.next()?.parse().ok()?,
-                            ))
+                            let mut f = e.trim().splitn(4, ':');
+                            Some(FleeSeat {
+                                seat: f.next()?.parse().ok()?,
+                                live: (f.next()?.parse().ok()?, f.next()?.parse().ok()?),
+                                body: f.next().and_then(|b| {
+                                    let (x, z) = b.split_once(':')?;
+                                    Some((x.parse().ok()?, z.parse().ok()?))
+                                }),
+                            })
                         })
                         .collect()
                 })
@@ -3030,6 +3034,15 @@ mod display_filter_launch_tests {
 /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR`'s value: the clip, its cursor, and on a
 /// gate film the body's effect-script and cue-track walk cursors.
 pub type SeatCursor = (u8, i32, Option<(u8, u8)>);
+
+/// One seat of `LEGAIA_SEAT_FLEE_SEATS`: retail's seat number, its live pair,
+/// and the body pair the separation pass measures a halted monster on.
+#[derive(Debug, Clone, Copy)]
+pub struct FleeSeat {
+    pub seat: u8,
+    pub live: (i16, i16),
+    pub body: Option<(i16, i16)>,
+}
 
 /// A battle state's parked field beyond its ambient parts
 /// (`legaia_parity::retail_compare::retail_stashed_field`).

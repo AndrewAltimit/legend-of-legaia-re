@@ -126,6 +126,16 @@ impl PlayWindowApp {
                     rows.len()
                 );
             }
+            // On the overworld the player's heading alone
+            // (`LEGAIA_DIAG_RETURN_FIELD_HEADING`): its clips and streams are
+            // the field's records.
+            if mode == legaia_engine_mode::mode::SceneMode::WorldMap
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(h) = sc.seat_return_field.take().and_then(|s| s.heading)
+            {
+                self.session.host.world.seed_player_heading(h);
+                log::info!("capture: seated the overworld player's heading {h}");
+            }
             // ... and its clip words, morph lanes and player
             // (`LEGAIA_DIAG_RETURN_FIELD_*`): touch, walk and cutscene
             // history the replay's fresh scene does not hold.

@@ -889,6 +889,13 @@ impl PlayWindowApp {
             None if super::redraw_present::step_track_lag().is_some() => {
                 super::redraw_present::AT_STATE_PASS.load(std::sync::atomic::Ordering::Relaxed)
             }
+            // A granted flee's film opens on `0x65`, by the recorder's rule.
+            // The seats that wait on `Self::cast_film_begun` hold the state's
+            // own instant, rounds before the flee, and stay out of it.
+            None if std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run") => {
+                let w = &self.session.host.world;
+                w.battle_ctx.action_state == 0x65 && w.battle_ctx.absorbed_seru != 0
+            }
             None => self.cast_film_begun(),
         }
     }
@@ -1178,10 +1185,18 @@ impl PlayWindowApp {
                 // run-band row holds them (`LEGAIA_SEAT_FLEE_SEATS`): the
                 // staging halves and quarters the seats the round before
                 // left, and the replay's monsters struck on its own stream.
-                for &(seat, x, z) in &sc.flee_seats {
-                    if let Some(a) = self.session.host.world.actors.get_mut(usize::from(seat)) {
-                        a.move_state.world_x = x;
-                        a.move_state.world_z = z;
+                // The halted monsters stand with them: the separation pass
+                // pushes the runners round their bodies.
+                let world = &mut self.session.host.world;
+                let seats =
+                    legaia_engine_battle_vm::battle_slot::SeatMap::new(world.party.party_count);
+                for f in &sc.flee_seats {
+                    if let Some(a) = seats
+                        .engine(f.seat)
+                        .and_then(|e| world.actors.get_mut(usize::from(e)))
+                    {
+                        (a.move_state.world_x, a.move_state.world_z) = f.live;
+                        a.battle.seat = f.body.or(a.battle.seat);
                     }
                 }
             }

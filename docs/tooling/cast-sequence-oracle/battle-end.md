@@ -154,8 +154,13 @@ mash and held films have `gimard_solo`'s lengths state for state on both sides.
   its runners start up to a pass of their walk off retail's and pass the lens on other frames
   (the run band read `.908`, its worst pair `.325`). A recording made with `LEGAIA_PAIRS_TRACE`
   holds every seat's live pair, and the child stands the party on its first run-band row at the
-  grant (`LEGAIA_SEAT_FLEE_SEATS`): the band then reads `.991`. A recording without
-  `pairs.csv` seats nothing.
+  grant (`LEGAIA_SEAT_FLEE_SEATS`). The monsters are seated the same way, body pair included,
+  because the separation pass still pushes the runners round them after they leave the stage. A
+  recording without `pairs.csv` seats nothing.
+- **A granted flee on retail's words.** A `--run-away` line also takes `--retail-steps` and
+  `--rand-force`; the tracks open at the recording's `cast` vsync, on the run band's first pass.
+  Without them the runners' flee clips open on the replay's own `rand()` words, up to a clip
+  phase off retail's. With them `rugi_flee`'s run and exit fade draw retail's pixels.
 - **The field after a flee** runs the battle state's own ambient programs. The child puts the
   field parts that the battle parked in VRAM on the first field frame after the return ([Rogue's
   Tower](../../subsystems/field-ambient-fx.md#rogues-tower-one-texture-two-looks)), so

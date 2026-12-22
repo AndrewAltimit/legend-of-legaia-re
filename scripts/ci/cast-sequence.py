@@ -876,14 +876,20 @@ def state_body_cursors(out: Path) -> str | None:
 
 def flee_seats(pairs: Path) -> str | None:
     """`seat:x:z,..` of the party seats' live pairs on the first run-band
-    (`0x65`) row of a recording's `pairs.csv`, or `None` without one."""
+    (`0x65`) row of a recording's `pairs.csv`, or `None` without one. A
+    monster seat the flee halts carries its body pair behind them
+    (`seat:x:z:bx:bz`): its colour word stays lit, so the separation pass
+    pushes the runners round where it stood."""
     if not pairs.exists():
         return None
     with open(pairs, newline="") as f:
         row = next((r for r in csv.DictReader(f) if int(r["st7"]) == 0x65), None)
     if row is None:
         return None
-    return ",".join(f"{s}:{row[f's{s}lx']}:{row[f's{s}lz']}" for s in range(3) if int(row[f"s{s}drawn"])) or None
+    seats = [f"{s}:{row[f's{s}lx']}:{row[f's{s}lz']}" for s in range(3) if int(row[f"s{s}drawn"])]
+    seats += [":".join([str(s)] + [row[f"s{s}{c}"] for c in ("lx", "lz", "bx", "bz")])
+              for s in range(3, 8) if int(row.get(f"s{s}drawn") or 0)]
+    return ",".join(seats) or None
 
 
 def state_body_pairs(out: Path) -> str | None:
@@ -2557,7 +2563,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # monsters struck on retail's rand() stream and shoved their targets,
         # the replay's on its own, and the flee staging halves and quarters
         # whatever it finds. A recording made with LEGAIA_PAIRS_TRACE holds
-        # every seat's live pair; its first run-band row seats the party.
+        # every seat's live pair; its first run-band row seats the party and
+        # the monsters it runs from.
         if (seats := flee_seats(out / "retail" / "pairs.csv")):
             env["LEGAIA_SEAT_FLEE_SEATS"] = seats
     if a.battle_end:
@@ -2680,8 +2687,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # read off the row a pass's wait ended on, which the scorer's pairing
         # already finds (`cast_sequence_strict::every_pass_track`).
         track = out / "retail-rand.txt"
-        begin = "0" if a.physical else done.get("cast", "0")
-        opening = ["--opening", env["LEGAIA_FILM_RAND"]] if a.physical and "LEGAIA_FILM_RAND" in env else []
+        # A granted flee's film opens on its roll's pass, rounds past the
+        # state's own word.
+        from_state = a.physical and not a.run_away
+        begin = "0" if from_state else done.get("cast", "0")
+        opening = ["--opening", env["LEGAIA_FILM_RAND"]] if from_state and "LEGAIA_FILM_RAND" in env else []
         if subprocess.run([exe, "cast-sequence-rand-track", "--retail", str(out / "retail"),
                            "--from", str(max(0, int(begin))), "--out", str(track)] + opening, cwd=REPO).returncode:
             return False, 0, False
