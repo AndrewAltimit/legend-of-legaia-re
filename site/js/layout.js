@@ -212,6 +212,8 @@ const NAV = [
       { heading: 'Battle: on screen' },
       { href: 'subsystems/battle-frame.html', text: 'Battle frame, step by step', key: 'subsystems/battle-frame' },
       { href: 'subsystems/battle-stage-camera.html', text: 'Battle stage and camera', key: 'subsystems/battle-stage-camera' },
+      { href: 'subsystems/battle-transition.html', text: 'Battle stage and camera: transition from the field', key: 'subsystems/battle-transition', indent: true, kind: 'more' },
+      { href: 'subsystems/battle-smooth-camera.html', text: 'Battle stage and camera: smooth camera', key: 'subsystems/battle-smooth-camera', indent: true, kind: 'more' },
       { href: 'subsystems/battle-stage-camera-case-notes.html', text: 'Battle stage and camera: case notes', key: 'subsystems/battle-stage-camera-case-notes', indent: true, kind: 'notes' },
       { href: 'subsystems/battle-actor-rendering.html', text: 'Battle actor rendering', key: 'subsystems/battle-actor-rendering' },
       { href: 'subsystems/battle-hud.html', text: 'Battle HUD', key: 'subsystems/battle-hud' },

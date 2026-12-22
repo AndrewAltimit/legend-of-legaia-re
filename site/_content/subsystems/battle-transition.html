@@ -1,0 +1,97 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle &middot; transition from the field</div>
+  <h1>Field-to-battle transition</h1>
+  <p class="lede">When a battle starts, the picture of the field breaks apart, the screen goes black while the fight is read from the disc, and the battle fades in. This page covers those few seconds: the five styles the picture can break apart in, what is loaded behind the black screen, and how the port reproduces an effect that relies on a screen that is never cleared.</p>
+</header>
+
+<section class="doc-section" id="intro" data-doc-sub="field-to-battle-intro-presentation">
+  <h2>Order of events</h2>
+  <p>A separate overlay (a block of code loaded from the disc for this purpose) runs the transition. It copies the last field frame once and draws one of five styles from that copy.</p>
+  <figure class="diagram timing-strip" style="--ticks: 9">
+    <div class="ts-lane"><span class="ts-name">Screen</span>
+      <span class="ts-bar" style="--at:0; --len:2">field</span>
+      <span class="ts-bar ts-accent" style="--at:2; --len:3">transition</span>
+      <span class="ts-bar ts-dim" style="--at:5; --len:2">black</span>
+      <span class="ts-bar ts-ok" style="--at:7; --len:2">fight</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Time</span>
+      <span class="ts-bar" style="--at:2; --len:3">132 display frames</span>
+      <span class="ts-bar" style="--at:5; --len:2">about 2.7 s</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Work</span>
+      <span class="ts-bar ts-accent" style="--at:2; --len:1">capture</span>
+      <span class="ts-bar" style="--at:3; --len:2">draw the style</span>
+      <span class="ts-bar ts-warn" style="--at:5; --len:2">read monsters, party, arena</span>
+      <span class="ts-bar ts-ok" style="--at:7; --len:2">fade in</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Music</span>
+      <span class="ts-bar" style="--at:5; --len:4">battle music</span>
+    </div>
+    <figcaption>From the last field frame to the first battle frame. Widths show the order and not the time. The swirl style takes 252 display frames instead of 132. The port skips the black stretch unless loading pauses are enabled.</figcaption>
+  </figure>
+  <p>Every battle entry uses it: a random encounter, a scripted fight, and a world-map contact.</p>
+  <p class="provenance">Transition overlay PROT 0979, tick <code>FUN_801CF5BC</code>.</p>
+</section>
+
+<section class="doc-section" id="styles">
+  <h2>The five styles</h2>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Style</th><th>Retail tick</th></tr></thead>
+    <tbody>
+      <tr><td>Scatter particles</td><td><code>FUN_801CFDA0</code></td></tr>
+      <tr><td>Scatter with spin-up (boss entry)</td><td><code>FUN_801D0370</code></td></tr>
+      <tr><td>Tile shatter</td><td><code>FUN_801D0D24</code></td></tr>
+      <tr><td>Swirl fan</td><td><code>FUN_801D1888</code> / <code>FUN_801D1A20</code></td></tr>
+      <tr><td>Screen-strip curtain</td><td><code>FUN_801D11D0</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The scripted-fight bit of the per-battle flags selects the spin-up style. The curtain renders to a texture, and only its row pass reaches the screen.</p>
+</section>
+
+<section class="doc-section" id="accumulated-drawing">
+  <h2>Drawing without clearing the screen</h2>
+  <p>The screen is not cleared during the transition, so the particle styles draw over their own earlier frames.</p>
+  <ul class="bullets">
+    <li><strong>Spin-up</strong> keeps the field visible behind its particles.</li>
+    <li><strong>Scatter</strong>, which three formations use, darkens the screen slightly every frame. The parts of the field that have not yet moved are redrawn at rest and keep their brightness. Where a patch has flown away the field fades out over about half a second, and each flying patch leaves a fading trail. The fade rate was read from a frame-by-frame recording of one of those fights. The effect redraws every third frame, so the trails are separate squares. A patch that has moved off adds its light to whatever it passes over, so the field brightens where patches cross.</li>
+    <li><strong>Swirl</strong> accumulates its white discs and late bands. It redraws every second or third frame at first and every fourth once the bands break up. The port redraws on the same frames.</li>
+  </ul>
+  <p>Both hosts keep a model of the uncleared screen for the two particle styles and the curtain, which reproduces the fade. Without it, a patch that leaves would expose black.</p>
+</section>
+
+<section class="doc-section" id="the-battle-load">
+  <h2>Loading</h2>
+  <p>Retail shows a black screen for about 2.7 seconds between the transition&rsquo;s last frame and the fight. It reads the first monster, seats the party, reads the other monsters and the arena, and then draws. During the load only the battle music runs; there is no camera movement, random roll or sound cue.</p>
+  <p>With loading pauses enabled, the port waits as long as those reads take on the console&rsquo;s drive. By default they are skipped and the fight opens as soon as the transition ends.</p>
+</section>
+
+<section class="doc-section" id="entry-fade">
+  <h2>Fade into the fight</h2>
+  <span id="the-battle-entry-fade"></span>
+  <p>Every fight starts with a full-screen fade. Battle init holds the screen on one colour until the stage loads, four counter units into the <a href="battle-stage-camera.html#the-battle-entry-sweep">entry sweep</a>, the camera's opening move. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#styles">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
+  <p>The same loader pass hides the evolved Cort until his arrival module places him, and that module waits for the sweep to end.</p>
+</section>
+
+<section class="doc-section" id="random-numbers">
+  <h2>Random numbers</h2>
+  <p>The styles use the game&rsquo;s single <code>rand()</code> stream. The transition&rsquo;s setup draws the tile shatter&rsquo;s spawn delays and corner jitter, and the spin-up&rsquo;s particle delays, from it. On the console an encounter met while walking takes 706 draws in the setup and none for the rest of the transition. The port takes the same draws at the same point, so the same seed gives the same transition and leaves the stream in the same state for the fight.</p>
+</section>
+
+<section class="doc-section" id="captured-frame">
+  <h2>The copied frame</h2>
+  <p>Retail copies the displayed framebuffer. Both hosts of the port read back their finished frame on the tick the transition starts. The capture includes the 3D pass with any enabled enhancements (lighting and time of day, ground fog, see-through walls, glow) and the screen layers over it (retail&rsquo;s fog-pool particles, drop shadows, light pools, fades). It excludes the transition&rsquo;s own layer, which is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
+  <p>Retail draws a 224-row area from VRAM row 4 and copies the display from row 0. Every style&rsquo;s texture coordinates therefore expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent, and the port places its capture the same way. If the frame were placed at <code>v = 0</code>, the shatter would start four rows too high and the tile grid&rsquo;s wrapped last row would show below retail&rsquo;s 224 rows.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-stage-camera.html">Battle stage and camera</a>
+    <a href="battle.html">Battle</a>
+    <a href="../formats/encounter.html">Encounter record</a>
+    <a href="cutscene.html#the-fades-second-argument-is-a-blend-mode-not-a-depth">Cutscene and transitions</a>
+  </div>
+</section>

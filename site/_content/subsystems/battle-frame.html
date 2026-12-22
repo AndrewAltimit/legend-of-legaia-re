@@ -1,32 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle frame</div>
   <h1>Battle frame overview</h1>
-  <p class="lede">A battle frame is produced in four stages. The battle code updates the state of the fight. Every body and effect is converted to GPU packets. The packets are linked into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a> by depth. The GPU then draws the table from far to near. This page follows one frame through the four stages and links to the reference page for each. The order matters because it decides whether a change is visible in the same frame or the next.</p>
+  <p class="lede">A battle frame is one pass through the battle code. The fight moves on by one step, every fighter and effect is turned into drawing commands, the commands are sorted by depth, and the graphics chip draws them from far to near. This page follows one frame through these stages. The order matters because it decides whether a change shows in the same frame or in the next one.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Update</dt><dd>The action state machine <code>FUN_801E295C</code>, then the per-body anim tick <code>FUN_80047430</code> (<a href="battle-action.html">action state machine</a>, <a href="battle-actor-rendering.html">actor rendering</a>)</dd>
-    <dt>Cast tick</dt><dd>The cast tick <code>FUN_801E09F8</code>, called from the draw, after every body's tick (<a href="battle-action-helpers.html">action helpers</a>)</dd>
-    <dt>Draw</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
-    <dt>Ordering</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
-    <dt>GPU</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
-    <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-internals.html#frame-step">frame step</a>)</dd>
-  </dl>
-  <p>Terms used on this page:</p>
-  <dl class="kv terms">
-    <dt>Pass</dt><dd>One run of the battle code, update and draw, which is one <em>battle frame</em> (<a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>).</dd>
-    <dt>Frame step</dt><dd>The number of vsyncs (vertical blanks, a sixtieth of a second each) that a pass stays on screen.</dd>
-    <dt>Seat</dt><dd>A combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters).</dd>
-    <dt>Clip, cursor</dt><dd>A clip is one animation of a body. Its cursor is the position within it.</dd>
-    <dt>Film</dt><dd>A <a href="../reference/glossary.html#t-still-film">frame-by-frame recording</a> of one action on retail, paired with the port playing the same action.</dd>
-    <dt>Retail, port, hosts</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the shipped game. The <a href="../reference/glossary.html#t-port">port</a> is this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> are the native window and the browser page.</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="the-frame">
   <h2>Frame diagram</h2>
+  <p>One pass of the battle code, update and draw together, makes one <em>battle frame</em>. A pass is not tied to the display: the frame stays on screen for one to four vsyncs, sixtieths of a second (<a href="#pacing">frame length</a>).</p>
   <p>The top band is the update (the <em>tick</em>), where the state of the fight changes. The middle band is the draw. It contains one piece of game logic, the cast tick. The bottom band is the GPU drawing what was linked.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 564" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A battle frame in three bands. Tick band, in order: the action state machine FUN_801E295C, the separation pass, the stage colour pass, the camera, then the anim tick FUN_80047430 for each body: cursor advance, root motion, hit walk, commits. Draw band: the first drawn body runs a once-a-frame preamble behind the latch ctx+0x272, holding the effect walker FUN_801E0080 and the cast tick FUN_801E09F8; then each body runs its tint pass FUN_8004A908, its pose decoder FUN_8004998C and its per-primitive dispatch FUN_80043390 through the GTE, and every primitive is linked into an ordering table bucket by its mean depth. The HUD and other screen-space emitters link into the same table. GPU band: DrawOTag walks the table from the far bucket to the near one, and each packet goes through texel, palette, modulate, blend and dither into the 15-bit framebuffer. An arrow from the cast tick back to the next frame's tick says the state machine reads the cast tick's census one pass later.">
@@ -293,7 +273,7 @@
       <text class="dg-label" x="773" y="117">heads</text>
       <text class="dg-sub" x="773" y="135">entry 2</text>
 
-      <rect class="dg-node" x="818" y="46" width="62" height="104" rx="4"/>
+      <rect class="dg-node" x="815" y="46" width="68" height="104" rx="4"/>
       <text class="dg-label" x="849" y="72">chrome</text>
       <text class="dg-sub" x="849" y="92">1 and 0,</text>
       <text class="dg-sub" x="849" y="110" style="font-size:11.5px">own modes</text>
@@ -319,15 +299,60 @@
 
 <section class="doc-section" id="pacing">
   <h2>Frame length</h2>
+  <p>A battle frame has no fixed length. It spans one to four vsyncs, usually two, and three or four in heavy close-ups. The number is the <strong>frame step</strong>, and every timer, camera move and animation in the battle advances by it.</p>
+  <figure class="diagram timing-strip" style="--ticks: 9">
+    <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:1">1</span><span style="--at:2">2</span><span style="--at:3">3</span><span style="--at:4">4</span><span style="--at:5">5</span><span style="--at:6">6</span><span style="--at:7">7</span><span style="--at:8">8</span></div>
+    <div class="ts-lane"><span class="ts-name">Battle frame</span>
+      <span class="ts-bar ts-ok" style="--at:0; --len:2">frame 1</span>
+      <span class="ts-bar ts-warn" style="--at:2; --len:3">frame 2: a costly draw</span>
+      <span class="ts-bar ts-accent" style="--at:5; --len:3">frame 3</span>
+      <span class="ts-bar ts-accent" style="--at:8; --len:1">4</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Step it runs on</span>
+      <span class="ts-bar" style="--at:0; --len:2">2</span>
+      <span class="ts-bar" style="--at:2; --len:3">2</span>
+      <span class="ts-bar" style="--at:5; --len:3">3</span>
+      <span class="ts-bar" style="--at:8; --len:1">3</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Timers move by</span>
+      <span class="ts-bar" style="--at:0; --len:2">2</span>
+      <span class="ts-bar" style="--at:2; --len:3">2</span>
+      <span class="ts-bar" style="--at:5; --len:3">3</span>
+      <span class="ts-bar" style="--at:8; --len:1">3</span>
+    </div>
+    <figcaption>Three battle frames on a clock of vsyncs. The numbers are an example. Frame 2 costs more than two vsyncs of work, so it stays on screen for three, although its timers move by only two. Its cost raises the step from frame 3 on.</figcaption>
+  </figure>
   <p>At the end of the frame the driver <code>FUN_80016B6C</code> writes the frame's cost, in hblanks (horizontal blanks, one per scanline), into a sixteen-entry ring. The highest value in the ring selects the next frame step: 1, 2, 3 or 4 vsyncs. The next pass runs once, with that step applied to every counter.</p>
   <p>An expensive cast, with many additive sheets or a full party, raises the step, and the same clip then plays over fewer, longer passes. For this reason a recording is compared pass by pass on the game's own clock and not vsync by vsync.</p>
+  <h3 id="the-frame-step">Frame step</h3>
+  <p>The frame driver measures the cost of each frame and converts it into a <strong>frame step</strong> of one to four vsyncs (usually two, or three or four in heavy summon close-ups). The action state machine, the camera walker, effect waits and root motion all scale by the step. The driver keeps the costs of the last sixteen frames in a ring buffer and takes the step from the highest of them.</p>
+  <p>A step computed on one pass applies to the next. The first frame of an expensive draw therefore still runs at the previous, shorter step (<a href="battle-frame-cost-case-notes.html#steps-in-casts">example</a>).</p>
+  <p>By default the port uses retail&rsquo;s cadence: the whole battle pass runs once per frame, at the default step of two, and every counter is tested once per pass and reduced by the step. The <em>Retail battle cadence</em> toggle (<code>WorldToggles::battle_sm_frame_cadence</code>, see <a href="engine.html#fidelity">engine</a>) turns this off. The battle then steps every vsync and its timers are reduced by one. In retail&rsquo;s battle captures, the cadence matches retail&rsquo;s frame on at least as many states as the per-vsync pass, with the largest gain in summon close-ups.</p>
+
+  <h3 id="a-frames-span">Frame span</h3>
+  <p>The step is the minimum length of a frame. If the work runs past the step's last vertical blank, the frame continues to the first blank after the work ends. <code>VSync(n)</code> waits for the count to reach its target, then for the next blank, and then stores the frame's base, so the length of a frame is:</p>
+  <figure class="formula">
+    <pre>span = max(step, (cost + 20) / 263 + 1)</pre>
+    <figcaption>In vsyncs; <code>cost</code> is the frame's cost in hblanks.</figcaption>
+  </figure>
+  <p>The <code>20</code> hblanks cover work done after the cost is recorded (the vblank handler, <code>VSync</code>'s return, the ring update). The formula comes from the disassembly and the constant from emulator recordings.</p>
   <p>No battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the minimum step, so a frame exceeds its step only because of its cost. Three things account for most of the expensive frames:</p>
   <ul class="bullets">
     <li><strong>Voice clips.</strong> While a clip plays, the clip player polls the CD drive from its interrupt and takes part of the CPU time.</li>
-    <li><strong>After-image ghosts.</strong> Each ghost repeats the body's whole object draw.</li>
+    <li><strong>After-image ghosts.</strong> A Super Art&rsquo;s slow motion adds ghosts, and each one repeats the body's whole object draw.</li>
     <li><strong>Backdrop and ground grid.</strong> Every backdrop primitive is transformed before the off-screen test drops it, and the grid processes all its cells.</li>
   </ul>
-  <p>The ring and the step boundaries are on <a href="battle-internals.html#frame-step">battle internals</a>. Measurements of these costs, and the port's model of them, are on <a href="battle-frame-cost-case-notes.html#measured-costs">battle frame cost</a>.</p>
+  <h3 id="cost-model">Cost model in the port</h3>
+  <p>The port does not emulate a PlayStation CPU, so it estimates the cost of each frame from what the frame contains.</p>
+  <p>Every polygon of a battle object goes through one per-primitive dispatcher (<code>FUN_80043390</code>). A frame&rsquo;s CPU work therefore depends mainly on the number of polygons it links into the ordering table. The port estimates the cost in three steps:</p>
+  <ol class="seq">
+    <li>A <em>census</em> of world state counts what retail would link: the backdrop, the visible grid cells, each posed body, ghosts, shadows and effect parts. It applies retail&rsquo;s own rules for dropping primitives. It runs in the scene host&rsquo;s tick, so every host gets the same count.</li>
+    <li>Each counted unit has a price in hblanks, added to a base cost per frame. While a voice clip is read, the work is multiplied by the share of CPU time the polls take.</li>
+    <li>The total goes through the same sixteen-frame ring and the same span formula as in retail.</li>
+  </ol>
+  <p>Inside a summon or an enemy cast, a module arm that has been recorded uses the step read from the recording.</p>
+  <p>The default prices were fitted to emulator recordings. Two opt-in tables, derived and grounded, take their values from cycle counts in the retail interpreter. A console and PCSX-Redux take different amounts of time for the same frame, and the port can model either. The prices, measurements and switches are on <a href="battle-frame-cost.html">battle frame cost</a>.</p>
+  <p>The ring and the step boundaries are on <a href="battle-internals.html#frame-step">battle internals</a>. Measurements are in the <a href="battle-frame-cost-case-notes.html#measured-costs">case notes of battle frame cost</a>.</p>
 </section>
 
 <section class="doc-section" id="measured">
@@ -338,6 +363,27 @@
     <li><strong>Cast tick.</strong> In a <a href="../tooling/cast-sequence-oracle.html">cast-sequence film</a>, the landing cue, the reaction cue and the flash each fall on the pass given in the <a href="#cast-tick">cast tick table</a>.</li>
     <li><strong>Picture.</strong> The <a href="../tooling/retail-compare.html">retail comparison corpus</a> scores it in PSX mode at the native 320x240, where the dither pattern is part of the image.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+  <dl class="kv">
+    <dt>Update</dt><dd>The action state machine <code>FUN_801E295C</code>, then the per-body anim tick <code>FUN_80047430</code> (<a href="battle-action.html">action state machine</a>, <a href="battle-actor-rendering.html">actor rendering</a>)</dd>
+    <dt>Cast tick</dt><dd>The cast tick <code>FUN_801E09F8</code>, called from the draw, after every body's tick (<a href="battle-action-helpers.html">action helpers</a>)</dd>
+    <dt>Draw</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
+    <dt>Ordering</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
+    <dt>GPU</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
+    <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-internals.html#frame-step">frame step</a>)</dd>
+  </dl>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Pass</dt><dd>One run of the battle code, update and draw, which is one <em>battle frame</em> (<a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>).</dd>
+    <dt>Frame step</dt><dd>The number of vsyncs (vertical blanks, a sixtieth of a second each) that a pass stays on screen.</dd>
+    <dt>Seat</dt><dd>A combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters).</dd>
+    <dt>Clip, cursor</dt><dd>A clip is one animation of a body. Its cursor is the position within it.</dd>
+    <dt>Film</dt><dd>A <a href="../reference/glossary.html#t-still-film">frame-by-frame recording</a> of one action on retail, paired with the port playing the same action.</dd>
+    <dt>Retail, port, hosts</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the shipped game. The <a href="../reference/glossary.html#t-port">port</a> is this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> are the native window and the browser page.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
