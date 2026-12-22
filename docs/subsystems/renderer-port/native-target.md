@@ -214,10 +214,15 @@ their length. Four kinds of corner are held to half a pixel:
   shrinks that half. `s8F` read a colour step low at `(44, 194)` that way.
 - A triangle's colours are read back off the host's plane, a step off once its tip moves
   that far. A quad has its packet's colours (below).
-- A quad closed to a triangle, two of its corners in one place, stays held too. Moved, such
-  rays give `s9F` about `150` more identical frames, but `s91` loses a blended layer at
-  `(134, 46)` in three frames that were identical (retail vsyncs `1377` to `1381`). The
-  cause of that pixel is open.
+- A quad closed to a triangle, two of its corners in one place.
+
+A margin only approximates the walk, so a battle frame does not rely on it for a primitive
+the emulator walks as triangles. The vertex stage stretches each half until its host
+triangle holds the whole packet box (`pcsx_half_corner`, `pcsx_halves_apart`), and the
+fragment keeps the pixels of its own half's walk (`tri_span_has`). The host then offers
+every walked pixel once per half, whatever the primitive's shape: a ray closed to a
+triangle, a folded quad, a sliver a pixel wide. A blended pixel that both walks fill takes
+both layers, as the emulator's two triangles do. The margin remains for field frames.
 
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half

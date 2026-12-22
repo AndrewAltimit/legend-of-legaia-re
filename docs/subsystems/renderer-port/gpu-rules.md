@@ -22,7 +22,8 @@ exactly half way:
 - PCSX-Redux's software GPU (`drawSoftwareLineFlat` in its `soft.cc`) runs a
   midpoint Bresenham per octant that keeps the row on a tie and draws nothing
   for a zero-length line. It is that emulator's capture rule, read where its
-  span rules are (`ui_tint::truncated_rows`).
+  span rules are (`ui_tint::truncated_rows`). Its clip leaves the stage's last
+  column and row, `319` and `223`, out of a sloped line.
 
 The slot machine's paylines take it on the 640-wide display
 ([paylines](../minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380));
@@ -115,14 +116,23 @@ their own corners, and where the plane stands on a half texel on that edge they 
 texels. A battle popup digit the pop ramp has scaled draws `24` texels over `18` pixels, so at
 nine across and nine down both `U` and `V` stand on `11.5`, on the diagonal.
 `battle_gimard_tail_fire_b`'s pixels `(237, 41)` and `(256, 41)` are those two, and they are
-retail's on the second half. No Mednafen still falls under the rule, and a PCSX-Redux still keeps
-that emulator's own walk of the outline. The mesh pass's quads (`prim_tri_at`) still give a shared
+retail's on the second half. No Mednafen still falls under the rule. A PCSX-Redux still keeps
+that emulator's own walk: a quad it splits is drawn as two halves over the packet's box, each
+keeping the pixels its own triangle walk fills (`FLAG_HALVES_BOXED`), and a flat textured one is
+walked by its outline. The mesh pass's quads (`prim_tri_at`) still give a shared
 pixel to the first half.
 
-Two quirks are the PCSX-Redux instrument's alone. That emulator writes an undithered
+Three quirks are PCSX-Redux's alone. That emulator writes an undithered
 opaque Gouraud texture two pixels at a time (`drawPoly3TGEx4i`) and hands each
 pair's colours down in one `int16_t`, so the second pixel takes the first's colour
 (`prim_colour_rule`).
+
+One the port does not reproduce. The emulator's truncated colour gradient can end a fade to black
+one step under zero. Its overflow test (`r & 0x7fffff00` in `getTextureTransColShadeXDither`)
+then reads the negative sum over a black pixel as too large and writes full brightness.
+Rolling Combo's additive fades leave such isolated yellow, red and white pixels on the black
+stage. Whether a pixel overflows depends on the pixel beneath it, which the blend state cannot
+test, and the console saturates correctly. The port leaves those pixels black.
 
 Another is its 8-bit quad loop's. A flat textured quad on an 8-bit page draws two pixels at a
 time too, and where the drawn span is odd, the last pixel reads the `V` one step past its own
@@ -155,6 +165,12 @@ therefore gives each fan triangle corners of its own
 so each interpolates, links, walks, size-limits and widens as the `GT3` it is.
 Clean output keeps the shared fan, whose near reject and mean-depth order also
 read the record.
+
+The arm's winding test is an `NCLIP` over the first three corners as `RTPT` wrote them, in
+whole pixels, and a negative area drops the quad. `far_arm_node_mesh` takes the test on
+the same whole pixels where the node is placed through the GTE. On unrounded
+corners a far, nearly edge-on side of Stone Circle's pillars passed the test that retail's
+rounded corners fail, and drew a one-pixel sliver.
 
 <a id="an-objects-registers-are-floored-on-the-cpu"></a>
 

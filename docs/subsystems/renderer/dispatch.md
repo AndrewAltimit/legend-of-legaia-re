@@ -155,6 +155,9 @@ backdrop's untextured quads are outside the rule. Its spinning slot `1` is not
 marked either: its mirrored copy is a draw of its own under a both-sided `NCLIP` word, with no twin beside each quad. No recording shows
 one of its quads edge-on.
 
+An effect node's mesh is tested on the CPU, on its projected corners, so it takes the same drop
+there under a double-sided colour word (`leaf_links` in `effect_draws.rs`, both hosts).
+
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)
 
 Three helpers hang off the table-driven renderer `FUN_8002735C`. None is

@@ -18,7 +18,9 @@ Both hosts run the span test in the same vertex stage as the near reject
 `primSxy`), armed in battle and on the field (`camera_frame::prim_gpu_span_h`:
 the battle camera's `H = 256`, the field camera's own `_DAT_8007B6F4`, riding
 the parameters' enable lane). A split quad is dropped only when both halves
-exceed the limit.
+exceed the limit. The 2D quads take the same limit (`screen_prim::gpu_wrap_packets`):
+Turning Laser's glow has the corners `(183, 130)`, `(185, 130)`, `(-1024, 1023)` and
+`(-1022, 1023)` on one pass, and retail shows none of it.
 
 The limit reads the corners the GTE wrote, so the span test takes them through
 the GTE's register limits first (`prim_near_reject::gte_screen_offset`): `IR1` /

@@ -266,8 +266,8 @@ fn pcsx_prim_covers(qx: vec4<f32>, qy: vec4<f32>, n: u32, p: vec2<i32>) -> bool 
     return p.x >= b.x && p.x < b.y;
 }
 
-// Where corner `k` of a split quad (or a triangle, its last corner given twice) stands so that each half's host triangle holds
-// the whole packet: the lone corners `v0` and `v3` together off the packet's box,
+// Where corner `k` of a split quad (or a triangle, its last corner given twice)
+// stands so that each half's host triangle holds the whole packet: the lone corners `v0` and `v3` together off the packet's box,
 // the two the halves share far out along its sides. The host then offers every
 // pixel once per half, and the fragment keeps those its own half's walk fills
 // (`winding_dropped`). A margin past the outline cannot do that: a folded quad's
@@ -419,9 +419,9 @@ fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
     // the halves with them. The outline's outside is the inside of one half of a
     // folded quad. And a triangle's colours are read back off the host's plane
     // (`prim_corner_bytes`), a step off once its tip moves that far, where a
-    // quad has its packet's (`split_quad_colour`). A quad closed to a triangle
-    // (two corners in one place) would gain frames of some films and lose a
-    // blended layer in another. `dot(s, s)` is `2 * turn`
+    // quad has its packet's (`split_quad_colour`). The fourth is a quad closed to
+    // a triangle, two corners in one place. A battle frame's halves need no
+    // margin (`pcsx_half_corner`). `dot(s, s)` is `2 * turn`
     // without the cancellation near-opposite normals bring.
     let s = na + nb;
     return s * 2.0 * PCSX_EDGE_MARGIN / max(dot(s, s), PCSX_MARGIN_MIN_TURN);

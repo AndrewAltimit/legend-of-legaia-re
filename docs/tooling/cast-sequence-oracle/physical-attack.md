@@ -56,7 +56,10 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   (`LEGAIA_FILM_ACTION_FX_PARTS`, `World::seat_film_action_fx_parts`) and the numeral ring's
   timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the gate. A state with none
   retires the replay's, and the gate's own pass steps neither again: the RAM's have had that
-  pass.
+  pass. Two leftovers go with them. A numeral whose timer ran out on the state's newest pass
+  is out of the live ring but was still drawn on that pass, so the opening frame seats it for
+  one draw (`state_popup_ring`). A burst the replay has queued but not yet dealt is dropped,
+  since the seated parts already hold it.
 - **The after-image ring.** A film that opens inside a swing draws its first ghosts off the
   passes behind the gate, which the replay's ring holds from its lead-in. The gate seats the
   history the state's RAM holds, a slot a pass (`LEGAIA_DIAG_FILM_GHOST_RING`,
