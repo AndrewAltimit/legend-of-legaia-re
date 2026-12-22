@@ -335,8 +335,9 @@ impl IntroPart {
         for p in &d.packets {
             let pc: [(ScreenXY, i32); 4] = std::array::from_fn(|c| project(d.verts[p.verts[c]]));
             // A quad links at its corners' summed depth `>> 8` - the bucket
-            // the film's ray packets sit in at view depth `0x3C0`.
-            let otz = pc.iter().map(|c| c.1).sum::<i32>() >> 8;
+            // the film's ray packets sit in at view depth `0x3C0` - as the
+            // byte offset the style bodies' links are keyed on.
+            let otz = (pc.iter().map(|c| c.1).sum::<i32>() >> 8) << 2;
             let col = |c: usize| -> [u8; 4] {
                 let cued = colour.cue(p.rgb[c]);
                 let m = |k: u8| ((u16::from(k) * PATCH_TEXEL_8) >> 7).min(255) as u8;

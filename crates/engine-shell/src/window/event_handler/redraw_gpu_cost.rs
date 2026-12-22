@@ -365,7 +365,7 @@ pub(super) fn battle_prim_census_screen(
                 xy: q.xy,
                 textured: false,
                 clut: 0,
-                tpage: u16::from(q.abr_mode) << 5,
+                tpage: u16::from(q.abr_mode & 3) << 5,
                 semi: q.semi_transparent,
                 gouraud: q.gouraud.is_some(),
                 color: {

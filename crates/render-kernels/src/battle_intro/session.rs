@@ -150,6 +150,8 @@ pub struct BattleIntro {
     /// The clock [`BattleIntro::advance_to`] last stepped to and the frame it
     /// emitted there.
     pub(super) last_frame: Option<(i16, IntroFrame)>,
+    /// Where [`BattleIntro::draw_pass`]'s next frame stands on the clock.
+    pub(super) pass_clock: i16,
     /// The parts the init seated beside the style ([`IntroPartRuntime`]),
     /// `None` for an emitter armed without them.
     pub(super) parts: Option<Box<dyn IntroPartRuntime>>,
@@ -271,6 +273,7 @@ impl BattleIntro {
             display_accum_back: Vec::new(),
             pending_display_frames: 0,
             last_frame: None,
+            pass_clock: 0,
             parts: None,
             margin_tiles: Vec::new(),
             margin_particles: Vec::new(),
@@ -726,6 +729,22 @@ mod capture_landing_tests {
         let _ = a.advance_to(36);
         assert_eq!(a.advance_to(37).prims, ticked, "37 holds 36's frame");
         assert_eq!(a.advance_to(38).prims, ticked, "38 holds 36's frame");
+    }
+
+    /// Retail's own frames: the clock starts at `0`, each pass draws at the
+    /// clock it finds and leaves its step on it, and a vsync between two
+    /// passes keeps the last picture.
+    #[test]
+    fn a_draw_pass_runs_at_the_clock_it_finds() {
+        let mut a = bare_intro(IntroStyle::SpinUpParticles);
+        let mut b = bare_intro(IntroStyle::SpinUpParticles);
+        let mut at = 0;
+        for step in [2, 4, 3, 3] {
+            let want = b.tick(at, step).prims;
+            assert_eq!(a.draw_pass(step).prims, want);
+            assert_eq!(a.held_frame().prims, want);
+            at += i16::from(step);
+        }
     }
 
     /// Two source rows, captured 1:1 into a 2-row rect: the top-down path

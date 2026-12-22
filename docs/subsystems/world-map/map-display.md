@@ -112,7 +112,10 @@ and leaving darkens in the same steps.
 
 ### Frame rate
 
-The display runs one frame every five vsyncs, because the survey view draws the whole kingdom. A
+On `map02` the display runs one frame every five vsyncs, because the survey view draws the whole
+kingdom. The other two kingdoms cost more: walk films of `map01_field_door_hop` and
+`map03_field_door_hop` hold six vsyncs a frame. The port runs all three at five
+(`MAP_DISPLAY_FRAME_VSYNCS`). A
 PCSX-Redux walk film of `map02_field_door_hop` with the display up holds the frame pacer's ring
 cursor `0x8007B758` for five vsyncs a frame, each frame time at the `0x2BC` cap; the timer
 `0x801CF778` steps on that clock (`4 -> 0` at vsyncs `56, 61, 66, 71`, interactive at `76`), and a

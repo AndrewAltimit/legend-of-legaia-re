@@ -380,6 +380,9 @@ pub struct FieldLocomotion {
     /// the walk-on dispatcher; seeded `2` on scene entry. See
     /// [`legaia_engine_field::field_player_clip`].
     pub clip_base: u16,
+    /// [`Self::clip_base`] as the last system-channel reset found it, for an
+    /// encounter the same pass rolls (`World::on_field_step`).
+    pub(crate) clip_base_walked: u16,
     /// The player actor's clip id `+0x5C`, as the settle tail last stored it.
     /// The pad step writes a base only while it is positive.
     pub player_clip: i16,
@@ -478,6 +481,7 @@ impl FieldLocomotion {
             party_clip_meta: Vec::new(),
             player_clip_rate: legaia_engine_field::field_anim::CLIP_RATE as i16,
             clip_base: legaia_engine_field::field_player_clip::BASE_IDLE,
+            clip_base_walked: legaia_engine_field::field_player_clip::BASE_IDLE,
             player_clip: legaia_engine_field::field_player_clip::BASE_IDLE as i16,
             player_party_bank: true,
             clip_override: 0,

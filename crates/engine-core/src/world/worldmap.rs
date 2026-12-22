@@ -133,7 +133,9 @@ impl World {
         // Move the player first, then auto-engage any portal the player just
         // walked onto (sets its SM to Transitioning), so the entity SM step
         // below fires the portal's transition the *same* tick.
+        let before_walk = self.fog_player_world_pos();
         self.step_world_map_locomotion();
+        self.step_owed_element_pass(before_walk);
         self.auto_engage_world_map_portals();
         // The overworld runs the field overlay's walk tick too (the frame
         // driver `FUN_801D1344` calls `FUN_801D0B90` right before the
@@ -184,6 +186,7 @@ impl World {
         // the entity-SM countdown path and the region-roll path.
         if let Some(formation_id) = self.world_map.pending_encounter.take() {
             self.begin_world_map_encounter(formation_id);
+            self.keep_stride_into_battle();
         }
     }
 
@@ -266,6 +269,15 @@ impl World {
         }
         self.world_map.map_display_wait = MAP_DISPLAY_FRAME_VSYNCS - 1;
         self.tick_map_display();
+    }
+
+    /// Whether the open display runs a frame on the next tick, from a retail
+    /// recording's own passes: how long a frame of the survey takes is
+    /// retail's drawing cost. A harness seat.
+    pub fn seat_map_display_frame(&mut self, opens: bool) {
+        if self.world_map.map_display.is_some() && self.world_map.map_display_load_hold == 0 {
+            self.world_map.map_display_wait = u8::from(!opens);
+        }
     }
 
     /// The display is up and in its interactive mode (`0x32`).

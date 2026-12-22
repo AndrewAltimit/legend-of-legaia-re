@@ -8,13 +8,15 @@
 //!
 //! The view `0x1F8003C8` is the identity with zero translation (the
 //! transition's view from its second frame on), the GTE screen centre the
-//! port's `INTRO_OFX` / `INTRO_OFY`, the dispatcher's OT shift `0` and its
+//! port's `INTRO_OFX` / `INTRO_OFY`, the dispatcher's OT shift `INTRO_OT_SHIFT` and its
 //! near cutoff `0x1F80037E` the port's `INTRO_NEAR_OTZ`. The records' `v`
 //! bytes stay off the bottom row's wrapped `0`, where the port departs from
 //! the stored bytes by choice (`unwrap_bottom_edge_v`).
 
 use crate::common::{Rng, diff_offsets, scus_cpu};
-use legaia_render_kernels::battle_intro::{INTRO_NEAR_OTZ, INTRO_OFX, INTRO_OFY, emit_tile};
+use legaia_render_kernels::battle_intro::{
+    INTRO_NEAR_OTZ, INTRO_OFX, INTRO_OFY, INTRO_OT_SHIFT, emit_tile,
+};
 use legaia_render_kernels::battle_intro_tiles::{
     TileCorner, TileGrid, TileRecord, tick_tile_grid_emit,
 };
@@ -184,7 +186,7 @@ fn seat_render_state(cpu: &mut Cpu) {
     cpu.gte.write_ctrl(26, 0x80);
     cpu.mem.wr32(PRIM_PTR, PRIMS);
     cpu.mem.wr32(OT_PTR, OT);
-    cpu.mem.wr8(OT_SHIFT, 0);
+    cpu.mem.wr8(OT_SHIFT, INTRO_OT_SHIFT as u8);
     cpu.mem.wr16(NEAR_OTZ, INTRO_NEAR_OTZ as u16);
     cpu.mem.wr32(SYSTEM_FLAGS, 0);
     cpu.mem.wr32(LINK_MASK, 0x00FF_FFFF);

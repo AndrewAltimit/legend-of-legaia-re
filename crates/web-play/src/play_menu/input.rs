@@ -370,10 +370,14 @@ impl LegaiaRuntime {
             }
         }
         // Circle on the root list (or a sub-session that asked to close the
-        // menu entirely) finishes the session; restore the suspended scene
+        // menu entirely) finishes the session, once a backed-out menu's
+        // windows have slid off; restore the suspended scene
         // mode and drop the menu, exactly as `close_field_menu` does.
-        let outcome = self.root_menu().and_then(|m| m.outcome());
-        if let Some(FieldMenuOutcome::Closed | FieldMenuOutcome::Confirmed(_)) = outcome {
+        let finished = self
+            .scene_host
+            .host()
+            .is_some_and(|h| field_menu_dispatch::pause_menu_finished(&h.world, self.root_menu()));
+        if finished {
             self.play_menu_close();
         }
     }

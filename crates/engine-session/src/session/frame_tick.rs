@@ -434,7 +434,9 @@ impl<S: AudioSink> BootSession<S> {
         // driver that ticks the session - every headless run - parked on it
         // forever. The native window still takes its own arm first (it also
         // skips its per-frame tail); both call the same kernel.
-        self.step_pause_wipe();
+        if !std::mem::take(&mut self.pause_opened_by_claim) {
+            self.step_pause_wipe();
+        }
         let input = &self.host.world.input;
         let edge = input.pad() & !input.pad_prev();
         if self.step_name_entry_frame(edge) {

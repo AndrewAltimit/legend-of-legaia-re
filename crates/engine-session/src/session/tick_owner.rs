@@ -60,7 +60,9 @@ pub enum TickOwner {
     PauseMenuSpawned,
     /// A pause press opened the menu (`press_field_menu`). `true` = a
     /// script's op-`0x49` press, which plays no confirm blip. The field
-    /// darkens under the wipe from the next tick.
+    /// still ticks: retail's accept is a leg of the controller's frame, and
+    /// that frame's walk, draws and `rand()` calls run on behind it. The
+    /// engaged bit the press raised holds the player.
     PauseMenuOpened(bool),
     /// A menu-overlay screen that suspends the field (shop, prize exchange)
     /// takes the tick: the host steps its session on the tick's edge.
@@ -85,10 +87,12 @@ impl<S: AudioSink> BootSession<S> {
         }
         let owner = self.claim_tick_owner(claims, edge);
         match owner {
-            TickOwner::Field(_) => {}
+            // The accept is a leg of the field's own frame, which runs on
+            // under it: its tick pumps.
+            TickOwner::Field(_) | TickOwner::PauseMenuOpened(_) => {}
             // The list opens on a clean count, whatever was held coming in
             // (`FUN_80030628` zeroes the chord).
-            TickOwner::PauseMenuOpened(_) | TickOwner::PauseMenuSpawned => {
+            TickOwner::PauseMenuSpawned => {
                 self.host.world.input.pump_held(claims.held);
                 self.host.world.input.reset_menu_repeat();
             }
@@ -157,6 +161,7 @@ impl<S: AudioSink> BootSession<S> {
             && claims.pause_menu_ready
             && let PauseMenuPress::Opened { scripted } = self.press_field_menu(pad_press)
         {
+            self.pause_opened_by_claim = true;
             return TickOwner::PauseMenuOpened(scripted);
         }
         if claims.overlay_suspends {

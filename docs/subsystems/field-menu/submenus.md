@@ -119,7 +119,13 @@ materialises ahead of its `jal 0x801D6628`:
 | `0x0C` | `0x801E4CC4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
 | `0x0D` | `0x801E4CE4` | `0x20` | `0x801E4F18` |
 
+The exit is a sub-screen too. The root's cancel requests screen `0x00` (`FUN_801DD12C`): its phase `0`
+closes every window, and phase `1` waits the latch out (`0x801DD17C..0x801DD184`) before it writes
+the exit code. The windows slide off for twelve frames and the menu ends behind them.
+
 ### In the port
+
+A host keeps the root session until `pause_menu_finished` reports the exit's slide is over.
 
 `MenuWidgetState::step_motion` is the motion pass and keeps the
 latch; the [kernel differential](../../tooling/retail-kernel-differential.md)

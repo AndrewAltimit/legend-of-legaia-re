@@ -248,7 +248,9 @@ pub struct FlatQuad {
     /// gradient. Everything flat leaves it `None`.
     pub gouraud: Option<[[u8; 4]; 4]>,
     pub semi_transparent: bool,
-    /// ABR blend mode 0..=3 (only consulted when `semi_transparent`).
+    /// ABR blend mode 0..=3 (only consulted when `semi_transparent`), with
+    /// [`ABR_DITHER_DOWN`] added where the quad's draw-mode packet clears the
+    /// dither bit.
     pub abr_mode: u8,
     pub ot_index: u32,
     /// Per-corner scene depth, for the one screen primitive that must hide
@@ -1061,6 +1063,11 @@ pub const FLAG_BLENDED_POLY: u32 = 8;
 /// quad takes [`FLAG_BLENDED_POLY`] as one behind the chrome does; the bit
 /// never reaches a vertex.
 pub const TPAGE_DITHER_UP: u16 = 1 << 9;
+/// A [`FlatQuad::abr_mode`] bit on a semi-transparent Gouraud quad whose own
+/// draw-mode packet leaves the dither bit clear: the pause wipe's bands
+/// (`0xE100005E`, `FUN_8003479C`). The other blended Gouraud fills on record
+/// raise it.
+pub const ABR_DITHER_DOWN: u8 = 4;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
 /// packet that lowers the dither bit: retail's `0` and `1`, and the one the
 /// port stands a window box in to keep it behind its own words.
@@ -1671,9 +1678,13 @@ fn push_prim(
                 // its own for the blend, and every Gouraud one on record keeps
                 // the dither up there, in the chrome buckets too: the attached
                 // lights (`0xE100023E`), the credits' fade bands
-                // (`0xE1000255`), the dialog fill.
+                // (`0xE1000255`), the dialog fill. The pause wipe's bands
+                // are the exception ([`ABR_DITHER_DOWN`]).
                 match (q.gouraud.is_some(), q.semi_transparent) {
                     (false, _) => 0,
+                    (true, true) if q.abr_mode & ABR_DITHER_DOWN != 0 => {
+                        FLAG_GOURAUD | FLAG_UNDITHERED
+                    }
                     (true, true) => FLAG_GOURAUD,
                     (true, false) => gouraud_flags(q.ot_index),
                 },

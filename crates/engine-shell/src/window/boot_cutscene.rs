@@ -891,13 +891,16 @@ impl PlayWindowApp {
         }
     }
 
-    /// Drop the pause menu once its session is over: the player backed out,
+    /// Drop the pause menu once its session is over: the player backed out
+    /// and the windows have slid off (`pause_menu_finished`),
     /// or a sub-screen asked to close the menu entirely (`resume(true)`).
     /// Restores the suspended scene mode, or the title a menu was opened
     /// from.
     fn close_finished_menu(&mut self) {
-        let menu = self.session.field_menu.as_ref();
-        if menu.and_then(|m| m.outcome()).is_none() {
+        if !legaia_engine_menu_runtime::field_menu_dispatch::pause_menu_finished(
+            &self.session.host.world,
+            self.session.field_menu.as_ref(),
+        ) {
             return;
         }
         self.session.close_field_menu();

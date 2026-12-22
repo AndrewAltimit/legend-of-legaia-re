@@ -790,10 +790,12 @@ impl World {
             // `FUN_8001E1B4`, sentinels at `0x8001E338..0x8001E364`), so the
             // emitter's node is gone for the whole transition.
             // REF: FUN_801CE8CC, FUN_8001E1B4
-            // In the field it runs behind the player's tick instead (the
-            // Field arm below).
+            // In the field and on the overworld it runs behind the player's
+            // tick instead (the two arms below).
             element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
-            if element_pass && self.mode != SceneMode::Field {
+            let on_foot = self.mode == SceneMode::WorldMap && self.world_map.map_display.is_none();
+            self.cutscene.element_pass_owed = element_pass && on_foot;
+            if element_pass && self.mode != SceneMode::Field && !on_foot {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
                 self.tick_cutscene_elements(delta, || rng.step());
                 self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:660");
@@ -1063,8 +1065,12 @@ impl World {
                 self.detect_field_actor_motion();
                 // Locomotion animation: the clip tick at the settle's tail,
                 // off the pick the settle just made, folded into the
-                // player's `pose_frame` for the host's posed-mesh rebuild.
-                self.tick_field_player_anim();
+                // player's `pose_frame` for the host's posed-mesh rebuild. The
+                // battle intro's init rebuilds the actor lists, so no clip
+                // steps under it.
+                if !self.battle_intro_owns_frame() {
+                    self.tick_field_player_anim();
+                }
                 // A committed battle suspends every field script context
                 // until the fight returns (`Self::field_scripts_held_for_battle`).
                 let scripts_held = self.field_scripts_held_for_battle();
@@ -1300,6 +1306,24 @@ impl World {
                 // `tick_world_map` share it.
                 self.dialog.input_consumed = false;
                 let install_ran = self.step_install_slice_ahead_of_records();
+                // Clock a committed overworld encounter's field-to-battle
+                // transition (the intro overlay rides this phase) and open
+                // the fight when it elapses - the world-map twin of the
+                // field drain in `live_field_tick`.
+                self.tick_encounter();
+                if let Some(roll) = self.drain_encounter_formation() {
+                    self.enter_world_map_battle(roll);
+                }
+                // A fight that opened here owns the rest of the tick.
+                if self.mode != SceneMode::WorldMap {
+                    return None;
+                }
+                // The player's node heads the actor list, so his tick runs
+                // ahead of the emitter's, of the system channel's (the
+                // encounter roll, then the scripts) and of the placements',
+                // as in the field arm: each draws `rand()` in that order.
+                // REF: FUN_801D1344, FUN_801D6058, FUN_801DA51C
+                self.tick_world_map();
                 self.step_spawned_record_contexts();
                 // The scene system script (ctx `0xFB`, MAN `P1[0]`). The
                 // overworld is a mode-3 field-run scene and retail runs its
@@ -1353,15 +1377,6 @@ impl World {
                 // exactly as a town's do (a live `map01` actor list holds
                 // four clip-bound actors resolving into that bank).
                 self.tick_actor_anims();
-                // Clock a committed overworld encounter's field-to-battle
-                // transition (the intro overlay rides this phase) and open
-                // the fight when it elapses - the world-map twin of the
-                // field drain in `live_field_tick`.
-                self.tick_encounter();
-                if let Some(roll) = self.drain_encounter_formation() {
-                    self.enter_world_map_battle(roll);
-                }
-                self.tick_world_map();
                 None
             }
             SceneMode::Dance => {

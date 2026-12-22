@@ -69,10 +69,18 @@ impl MenuScreen {
     }
 }
 
+/// The sub-screen the root picker's cancel (`0x801D6D04`) and the ready
+/// check's Yes request: the menu's exit.
+pub const SUBSCREEN_EXIT: u8 = 0x00;
+
 /// The programs each sub-screen's phase 0 hands `FUN_801D6628`, in call
 /// order, by sub-screen id. Read off each handler's phase-0 arm (the `a0`
 /// materialised ahead of the `jal 0x801D6628`).
 pub const SUBSCREEN_ENTRY_PROGRAMS: &[(u8, &[u32])] = &[
+    // FUN_801DD12C final exit, 0x801DD15C..0x801DD164: phase 0 closes every
+    // window and phase 1 waits the latch out (0x801DD17C..0x801DD184) before
+    // it writes the exit code.
+    (SUBSCREEN_EXIT, &[0x801E_4A78]),
     // FUN_801D6B20 root picker, 0x801D6B54.
     (0x01, &[0x801E_4BC0]),
     // FUN_801D6D38 ready check, 0x801D6D7C.
@@ -185,6 +193,8 @@ pub struct MenuSlideLock {
     seen: Option<MenuScreen>,
     /// What the sub-screen runs once the latch is back at zero.
     next: Option<Queued>,
+    /// Frames the lock has taken on [`Self::screen`].
+    frames: u16,
 }
 
 /// A wait on the latch [`MenuSlideLock`] stands in, and what ends it.
@@ -206,11 +216,16 @@ impl MenuSlideLock {
         self.seen
     }
 
+    /// Frames the lock has taken on the screen it last saw, the one that
+    /// ran its phase 0 included.
+    pub fn frames(&self) -> u16 {
+        self.frames
+    }
+
     /// Forget the screen (the menu closed); the next screen named is a
     /// fresh open.
     pub fn reset(&mut self) {
-        self.seen = None;
-        self.next = None;
+        *self = Self::default();
     }
 
     /// Whether the screen has windows still to open: none of them is on the
@@ -250,6 +265,10 @@ impl MenuSlideLock {
             return true;
         };
         let before = self.seen.replace(now);
+        self.frames = match before {
+            Some(b) if b == now => self.frames.saturating_add(1),
+            _ => 1,
+        };
         if before == Some(now) {
             let mut open = widgets.slide_latch() == 0;
             if open && let Some(next) = self.next.take() {
@@ -411,6 +430,26 @@ mod tests {
         // Phase 0, then eleven frames reading a raised latch.
         assert_eq!(open.iter().position(|&o| o), Some(12), "{open:?}");
         assert!(open[12..].iter().all(|&o| o));
+    }
+
+    /// The exit closes every window and has the last one off the list twelve
+    /// frames on.
+    #[test]
+    fn the_exit_slides_the_windows_out() {
+        let (mut lock, mut w, mut s) = (MenuSlideLock::default(), widgets(), scripts());
+        s.lock_programs
+            .push((0x801E_4A78, vec![0x05, 0, 0, 0, 0, 0, 0, 0]));
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x01), 20);
+        let exit = MenuScreen::at(SUBSCREEN_EXIT);
+        assert!(!lock.frame(&mut w, Some(&s), Some(exit), 1));
+        assert_eq!(w.closing_origins().len(), 1);
+        let mut n = 1;
+        while w.slide_latch() != 0 {
+            assert!(!lock.frame(&mut w, Some(&s), Some(exit), 1));
+            n += 1;
+        }
+        assert_eq!((n, lock.frames()), (12, 12));
+        assert!(w.closing_origins().is_empty());
     }
 
     #[test]

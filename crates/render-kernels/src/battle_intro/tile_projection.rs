@@ -24,10 +24,18 @@ pub const INTRO_H: u16 = 0x80;
 /// live shatter capture.
 pub const INTRO_NEAR_OTZ: i32 = 0x10;
 
-/// `ZSF4` during the transition: the dispatcher writes
-/// `0x400 >> (_DAT_1F8003A4 & 0x1F)` and the shift is `0` in the live
-/// capture, so `AVSZ4` yields `(sz0+sz1+sz2+sz3) >> 2` - the plain average.
-pub const INTRO_ZSF4: i32 = 0x400;
+/// The ordering-table shift byte `0x1F8003A4` during the transition: the
+/// field's `3` becomes `4` on the first frame of the intro's game mode (`9`)
+/// and the fight's `2` as it leaves. Read on every style, and at the entry of
+/// the dispatcher `FUN_80043390` and its leaf `FUN_80044DC8`
+/// (`ropeway_field_route_walk`, `karisto_sol_pre_encounter`).
+pub const INTRO_OT_SHIFT: u32 = 4;
+
+/// `ZSF4` during the transition: the dispatcher writes `0x400 >> s` for
+/// [`INTRO_OT_SHIFT`] (`0x8004356C..0x8004357C`), so `AVSZ4` yields the
+/// corners' average depth `>> 4`, and [`INTRO_NEAR_OTZ`] drops a primitive
+/// whose average is nearer than `0x100`.
+pub const INTRO_ZSF4: i32 = 0x400 >> INTRO_OT_SHIFT;
 
 /// Overlay VA of the tile seeder's corner-offset table (`0x801CE8BC`, four
 /// words) inside PROT 0979. `parse_tile_corner_table` reads it; the values
@@ -265,9 +273,9 @@ pub(super) fn push_ft4_quad(
         return false;
     }
     // `0x80044EB4..0x80044F2C`: the flag byte's `0x10` takes the largest
-    // corner depth (the OT shift is `0` here) in place of `AVSZ4`.
+    // corner depth, shifted by the table's shift, in place of `AVSZ4`.
     let otz = if cue.is_some_and(|c| c.max_sz) {
-        p.iter().map(|c| c.sz).max().unwrap_or(0)
+        p.iter().map(|c| c.sz).max().unwrap_or(0) >> INTRO_OT_SHIFT
     } else {
         avsz4_with_scale(p[0].sz, p[1].sz, p[2].sz, p[3].sz, INTRO_ZSF4)
     };
@@ -287,9 +295,15 @@ pub(super) fn push_ft4_quad(
         }
         None => color,
     };
-    let Some(xy) = gpu_span_cut(std::array::from_fn(|i| {
-        (p[i].xy.x as i16, p[i].xy.y as i16)
-    })) else {
+    // A frame drawn for the PCSX-Redux software GPU's captures takes that
+    // GPU's size test, which keeps or drops the quad whole.
+    let corners = std::array::from_fn(|i| (p[i].xy.x as i16, p[i].xy.y as i16));
+    let kept = if crate::ui_tint::truncated_rows() {
+        crate::screen_prim::gpu_draws_quad(corners, true).then_some(corners)
+    } else {
+        gpu_span_cut(corners)
+    };
+    let Some(xy) = kept else {
         return false;
     };
     prims.push(ScreenPrim::Textured(ScreenQuad {
@@ -300,7 +314,8 @@ pub(super) fn push_ft4_quad(
         color,
         gouraud: None,
         semi_transparent,
-        ot_index: otz as u32,
+        // `andi s2,s2,0xfffc`: the byte offset of a whole table word.
+        ot_index: otz as u32 & !3,
         depth: None,
     }));
     true

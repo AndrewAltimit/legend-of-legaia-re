@@ -7,8 +7,8 @@
 use super::FieldMenuSubsession;
 use legaia_engine_core::world::World;
 use legaia_engine_menus::equip_session::EquipState;
-use legaia_engine_menus::field_menu::{FieldMenuPhase, FieldMenuSession};
-use legaia_engine_menus::menu_slide_lock::{MenuScreen, STEP_NOTICE};
+use legaia_engine_menus::field_menu::{FieldMenuOutcome, FieldMenuPhase, FieldMenuSession};
+use legaia_engine_menus::menu_slide_lock::{MenuScreen, STEP_NOTICE, SUBSCREEN_EXIT};
 use legaia_engine_menus::pause_screens::{PauseItemsFocus, UseRoute};
 use legaia_engine_menus::save_select::SaveSelectMode;
 use legaia_engine_menus::spell_menu::SpellMenuPhase;
@@ -17,8 +17,9 @@ use legaia_engine_menus::spell_menu::SpellMenuPhase;
 /// sub-screen, no program, no lock.
 pub const PORT_ONLY_SUBSCREEN: u8 = 0xFF;
 
-/// The retail sub-screen (`DAT_801E46A4`) the pause menu stands on, `None`
-/// once the root session is done.
+/// The retail sub-screen (`DAT_801E46A4`) the pause menu stands on: the exit
+/// once the player backed out of the root, `None` once a sub-screen ended the
+/// menu.
 pub fn pause_screen(
     menu: &FieldMenuSession,
     sub: Option<&FieldMenuSubsession>,
@@ -31,6 +32,7 @@ pub fn pause_screen(
             sub.map(subsession_screen)
                 .unwrap_or_else(|| MenuScreen::at(row.retail_subscreen())),
         ),
+        FieldMenuPhase::Done(FieldMenuOutcome::Closed) => Some(MenuScreen::at(SUBSCREEN_EXIT)),
         FieldMenuPhase::Done(_) => None,
     }
 }
@@ -138,6 +140,21 @@ pub fn pause_slide_settled(
     let screen = menu.and_then(|m| lock_screen(world, m, sub));
     let lock = &world.menu.pause_slide_lock;
     lock.screen() == screen && !lock.opening_later() && world.menu.widgets.slide_latch() == 0
+}
+
+/// Whether a host drops the pause menu now: its session has an outcome, and
+/// a menu the player backed out of has slid its windows off. Retail's cancel
+/// requests sub-screen `0x00`, which closes every window and writes the exit
+/// code once the slide latch is back at zero. Without the overlay's programs
+/// there is no slide and the outcome is the close.
+///
+/// REF: FUN_801DD12C (`0x801DD15C..0x801DD19C`)
+pub fn pause_menu_finished(world: &World, menu: Option<&FieldMenuSession>) -> bool {
+    match menu.and_then(|m| m.outcome()) {
+        None => false,
+        Some(FieldMenuOutcome::Closed) => pause_slide_settled(world, menu, None),
+        Some(_) => true,
+    }
 }
 
 /// Where the pause menu's draw places each window this frame

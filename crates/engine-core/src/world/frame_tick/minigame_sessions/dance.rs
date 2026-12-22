@@ -42,7 +42,12 @@ impl World {
         self.spawn_ambient_record(1, [0, 0, 0]);
         // State `1` itself is a game tick ahead of the first READY run
         // (state `3`): the parts' gate reads `25` at banner counter `72`.
-        self.ambient.pending_game_ticks = 1;
+        // A hall staged over a count-in already running is owed a tick for
+        // each run the banner has made.
+        let banner_runs = self.minigames.dance_countin.as_ref().map_or(0, |c| {
+            c.frame().max(0) / i32::from(legaia_engine_minigames::dance::COUNTIN_ANIM_PERIOD_VSYNCS)
+        });
+        self.ambient.pending_game_ticks = 1 + banner_runs as u32;
     }
 
     /// Carry the walked-in scene's painted palette cells into the hall's VRAM,

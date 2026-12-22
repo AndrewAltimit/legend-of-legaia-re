@@ -1070,13 +1070,28 @@ impl World {
     /// the base to walk `1` is bound by the next settle and kept - no store
     /// arrives to undo it.
     ///
+    /// A committed battle holds it too: the encounter roll raises the lock
+    /// itself, and `FUN_801DA51C` calls it (`jal 0x801D9E1C` at `0x801DA5B0`)
+    /// ahead of the system channel. The last field frame - the picture the
+    /// battle intro breaks up - so keeps the player in stride (`ropeway`'s
+    /// walk film: clip `3` at cursor `80` on the frame that stores mode `8`).
+    /// The port rolls behind this store, so a roll that hits puts the base
+    /// back ([`Self::keep_stride_into_battle`]).
+    ///
     /// REF: FUN_801DA51C (the system-channel call and its lock gate),
-    /// FUN_80039B7C (the store)
+    /// FUN_80039B7C (the store), FUN_801D9E1C
     pub(crate) fn tick_field_system_channel_clip_reset(&mut self) {
-        if self.field_player_movement_locked() {
+        if self.field_player_movement_locked() || self.field_scripts_held_for_battle() {
             return;
         }
+        self.locomotion.clip_base_walked = self.locomotion.clip_base;
         self.field_system_channel_clip_reset();
+    }
+
+    /// A step's encounter roll hit: the pass's clip-base reset
+    /// ([`Self::tick_field_system_channel_clip_reset`]) never ran on retail.
+    pub(crate) fn keep_stride_into_battle(&mut self) {
+        self.locomotion.clip_base = self.locomotion.clip_base_walked;
     }
 
     /// The anim-clip tail of the settle (`FUN_801D1BA0` at

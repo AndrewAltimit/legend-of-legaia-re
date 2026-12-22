@@ -216,15 +216,6 @@ impl LegaiaRuntime {
                     self.tick_field_party_hud();
                     continue;
                 }
-                TickOwner::PauseMenuOpened(scripted) => {
-                    self.play_menu_attach_opened(scripted);
-                    r.menu_ticked = true;
-                    r.menu_opened = true;
-                    edge = 0;
-                    self.play_tick_overlay_sfx();
-                    self.tick_field_party_hud();
-                    continue;
-                }
                 // A shop or the prize exchange suspends the field and takes
                 // the tick: its session steps on the tick's edge, and the SFX
                 // scheduler steps under it.
@@ -234,7 +225,15 @@ impl LegaiaRuntime {
                     self.play_tick_overlay_sfx();
                     continue;
                 }
-                TickOwner::Field(neutral) => {
+                // The accept of a menu press is the field's own frame: the
+                // menu is stood up and the tick runs on below.
+                TickOwner::Field(_) | TickOwner::PauseMenuOpened(_) => {
+                    if let TickOwner::PauseMenuOpened(scripted) = owner {
+                        self.play_menu_attach_opened(scripted);
+                        r.menu_ticked = true;
+                        r.menu_opened = true;
+                    }
+                    let neutral = owner == TickOwner::Field(true);
                     // The room frame first: its screen may hold the pad.
                     let pad = if neutral { 0 } else { pad };
                     let taken = self

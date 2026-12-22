@@ -82,6 +82,10 @@ pub fn context_locked_screen_draws(
 /// 0x80084140`), and the counter runs while the menu is open, so the clock
 /// ticks on the open menu.
 ///
+/// A menu the player backed out of draws nothing either: the exit opens no
+/// window, and the ones the root had up slide off through the carry
+/// (`pause_menu::PauseScreenCarry`).
+///
 /// A menu suspended on a row with no sub-session up yet draws nothing: the
 /// only way there is a script's menu press that opens a screen directly (a
 /// save point's `49 01`, entry context kind `1`), and retail never opens the
@@ -99,6 +103,7 @@ pub fn field_menu_root_draws(
     if matches!(
         root.phase(),
         legaia_engine_menus::field_menu::FieldMenuPhase::Suspended { .. }
+            | legaia_engine_menus::field_menu::FieldMenuPhase::Done(_)
     ) {
         return PauseMenuDraws::default();
     }

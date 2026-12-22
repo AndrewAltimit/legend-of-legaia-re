@@ -14,7 +14,7 @@
 
 use crate::common::{Rng, scus_cpu};
 use legaia_render_kernels::battle_intro::{
-    INTRO_NEAR_OTZ, INTRO_OFX, INTRO_OFY, emit_swirl_band, gpu_span_cut,
+    INTRO_NEAR_OTZ, INTRO_OFX, INTRO_OFY, INTRO_OT_SHIFT, emit_swirl_band, gpu_span_cut,
 };
 use legaia_render_kernels::battle_intro_swirl::{
     BANDS, SwirlBuildOutcome, SwirlHalf, SwirlMesh, SwirlTrig, build_swirl_mesh, swirl_band_draw,
@@ -99,7 +99,7 @@ fn seat_render_state(cpu: &mut Cpu) {
     cpu.gte.write_ctrl(26, 0x80);
     cpu.mem.wr32(PRIM_PTR, PRIMS);
     cpu.mem.wr32(OT_PTR, OT);
-    cpu.mem.wr8(OT_SHIFT, 0);
+    cpu.mem.wr8(OT_SHIFT, INTRO_OT_SHIFT as u8);
     cpu.mem.wr16(NEAR_OTZ, INTRO_NEAR_OTZ as u16);
     cpu.mem.wr32(SYSTEM_FLAGS, 0);
     cpu.mem.wr32(LINK_MASK, 0x00FF_FFFF);

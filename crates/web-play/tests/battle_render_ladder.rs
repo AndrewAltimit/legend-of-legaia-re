@@ -619,7 +619,8 @@ fn rung4_target_ring_pad_driven(rt: &mut LegaiaRuntime) -> Result<(), String> {
     let mut peak_strip = 0usize;
     let mut cycles = 0u32;
     let mut fx_prim_frames = 0u32;
-    for i in 0..260u32 {
+    // Room for a fight that opens on the enemies' turn.
+    for i in 0..900u32 {
         if !rt.play_battle_active() {
             break;
         }

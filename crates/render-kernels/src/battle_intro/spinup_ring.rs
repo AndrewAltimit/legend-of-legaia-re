@@ -26,7 +26,7 @@ pub const SPINUP_RING_VIEW_Z: i32 = 0x800;
 /// The ring's flat colour (`params +0x08 = 0x303030`).
 pub const SPINUP_RING_RGB: u32 = 0x0030_3030;
 
-/// The expanding shockwave ring `FUN_801D0370` draws behind its confetti:
+/// The expanding shockwave ring `FUN_801D0370` draws with its confetti:
 /// `FUN_801D1CFC(phase)`, `phase = clock * 0xA0`.
 ///
 /// The tail builds a procedural annulus via `FUN_80028158(scratch, 0, 0x60,
@@ -88,7 +88,7 @@ pub fn emit_spinup_ring(phase: i32, prims: &mut Vec<ScreenPrim>) -> bool {
             gouraud: None,
             semi_transparent: true,
             abr_mode: 0,
-            ot_index: otz as u32,
+            ot_index: otz as u32 & !3,
             depth: None,
         }));
         drawn = true;

@@ -348,6 +348,10 @@ pub struct BootSession<S: AudioSink> {
     /// [`Self::tick`] neither auto-opens [`Self::field_menu`] on Start nor
     /// ticks it.
     host_owns_pause_menu: bool,
+    /// [`Self::claim_tick`] opened the pause menu on the tick about to run:
+    /// the wipe counts from the vsync after the accept's, so this tick's
+    /// [`Self::tick`] leaves it be.
+    pause_opened_by_claim: bool,
     /// The pad buttons whose edge opens the pause menu: [`MENU_BUTTONS`],
     /// or retail's own mask with Select in it for a driver that has no
     /// settings chord ([`Self::set_menu_buttons`]).

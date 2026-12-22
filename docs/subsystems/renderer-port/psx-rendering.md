@@ -137,6 +137,8 @@ Truncation is `psx_write5` on both hosts. The clean frame's textured blend pass 
 
 **Where the bit is down.** An `E1` that lowers it comes ahead of the 2D chrome (the HUD's buckets `0..1`, the menu and shop windows). On the overworld it is in the farthest bucket of all: the sky band [`FUN_801F73E4`](../world-map/terrain-placing.md#sky-band-fun_801f73e4) links its draw-mode packet there with `dtd` clear, so every overworld frame draws undithered from its first primitive. `World::frame_dither` answers no while the overworld shows.
 
+**The pause wipe draws undithered.** Its bands carry their own draw-mode word (`0xE100005E`, `FUN_8003479C`), whose dither bit is clear, so the curtain is truncated although it is a blended Gouraud fill. The port marks those quads `screen_prim::ABR_DITHER_DOWN`.
+
 **The chrome's packet heads the HUD's run**, not bucket `1` itself. A packet linked into the bucket after the HUD lands ahead of it and draws with the dither still up. The battle damage popup is one (`FUN_801DF6B8` links its digits at `ot + 4` after the HUD). The console dithers those digits, so the port marks them (`screen_prim::TPAGE_DITHER_UP`, set by `battle_numerals` on a quad at `POPUP_OT`), and they take the blended-polygon dither that the bucket rule (`CHROME_OT_BUCKETS`) keeps off the rest of the chrome.
 
 **Screen-space primitives.** The GPU dithers a `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not, and the overlay's opaque entries do the same (`opaque_out` in the screen-overlay shader). The flags are one decision that both hosts read (`screen_prim::psx_rule_flags`, with `dithers_opaque_write` naming the quads that take it):

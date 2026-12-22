@@ -2,6 +2,7 @@
 //! wipe, the save rack, and the per-tick menu and sub-screen steps.
 
 use super::*;
+use legaia_engine_menus::menu_slide_lock::SUBSCREEN_EXIT;
 
 /// The player's engaged bit (`+0x10 & 0x80000`) the menu accept raises.
 const PAUSE_ENGAGED_BIT: u32 = 0x0008_0000;
@@ -194,6 +195,13 @@ impl<S: AudioSink> BootSession<S> {
     /// menu is open.
     pub fn close_field_menu(&mut self) {
         if self.field_menu.take().is_some() {
+            // The hold counts from the closing press, and the windows have
+            // been sliding off since (`pause_menu_finished`).
+            let lock = &self.host.world.menu.pause_slide_lock;
+            let slid = match lock.screen() {
+                Some(s) if s.subscreen == SUBSCREEN_EXIT => lock.frames(),
+                _ => 0,
+            };
             reset_pause_slide_lock(&mut self.host.world);
             // Retail-faithful mode holds black while the field overlay
             // reloads (`LOAD_HOLD_CLOSE_VSYNCS`), the world still in `Menu`
@@ -207,7 +215,7 @@ impl<S: AudioSink> BootSession<S> {
                 );
             // The field brightens back under the lifting wipe (phase 4).
             if reload {
-                self.pause_wipe.close_with_reload();
+                self.pause_wipe.close_with_reload(slid);
             } else {
                 self.pause_wipe.close();
             }
@@ -278,6 +286,12 @@ impl<S: AudioSink> BootSession<S> {
         &self.pause_wipe
     }
 
+    /// Harness seat: end the menu overlay's load where a recording's ends
+    /// ([`PauseWipe::seat_load`](legaia_engine_system::pause_wipe::PauseWipe::seat_load)).
+    pub fn seat_menu_load(&mut self, ends: bool) {
+        self.pause_wipe.seat_load(ends);
+    }
+
     /// Advance the pause wipe one frame. [`Self::tick`] does this itself; a
     /// host that runs the menu frames without ticking the session (both play
     /// hosts) calls it on those frames until the menu has spawned.
@@ -285,7 +299,7 @@ impl<S: AudioSink> BootSession<S> {
         let step = self.host.world.clock.frame_step;
         self.pause_wipe.tick(step);
         self.step_pause_release(step);
-        self.hand_over_spawned_menu(step.max(1));
+        self.hand_over_spawned_menu(step.max(1) + 1);
         // The load hold: the field is stopped and its last frame stands under
         // the curtain, drawn by the field's rules (`World::draw_mode`), until
         // the hold ends.
@@ -339,9 +353,8 @@ impl<S: AudioSink> BootSession<S> {
             return;
         }
         let step = world.clock.frame_step;
-        // The frame opens on the vsync after the spawning pass's.
-        if self.pause_wipe.finish_spawn(step) {
-            self.hand_over_spawned_menu(1);
+        if let Some(since) = self.pause_wipe.finish_spawn(step) {
+            self.hand_over_spawned_menu(since);
         }
     }
 
@@ -530,7 +543,10 @@ impl<S: AudioSink> BootSession<S> {
             }
         }
 
-        self.field_menu.as_ref().and_then(|m| m.outcome()).is_some()
+        legaia_engine_menu_runtime::field_menu_dispatch::pause_menu_finished(
+            &self.host.world,
+            self.field_menu.as_ref(),
+        )
     }
 
     /// The pause menu's blip for the last [`Self::tick`] that stepped it, as

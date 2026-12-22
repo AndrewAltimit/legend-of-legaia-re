@@ -692,7 +692,7 @@ The cyclers follow one leader through op `0x20`. The overlay installs `FUN_801D3
 
 Arm `1` with `-200` on record `2`'s first frames is why the hall opens dark: `minigame_dance_retail_ready` holds that leader at `H 96, V -200` on gate `25` at banner counter `72`, and every follower reads the same.
 
-The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance state. State `1` is a game tick ahead of the first READY run, so a part's gate reads one past the banner's run count.
+The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance state. State `1` is a game tick ahead of the first READY run, so a part's gate reads one past the banner's run count. A hall staged over a count-in already under way is owed one tick for each run its banner has made.
 
 Port: `World::stage_dance_ambient` moves the walked-in scene's ambient seat aside and installs the hall's, `World::step_dance_ambient` repaints the hall's own VRAM (the native window's venue copy, the page's `play_mg_dance_ambient_step`), and `MoveVmHostImpl::ext_20` carries arms `0` and `1` while the seat is the hall's. The walked-in scene's VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out.
 

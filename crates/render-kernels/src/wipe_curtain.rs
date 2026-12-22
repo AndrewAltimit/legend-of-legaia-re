@@ -35,7 +35,7 @@
 //!
 //! PORT: FUN_8003479C
 
-use crate::screen_prim::{FlatQuad, ScreenPrim};
+use crate::screen_prim::{ABR_DITHER_DOWN, FlatQuad, ScreenPrim};
 
 /// The level the emitter clamps to, and at which it covers the screen.
 pub const CURTAIN_FULL: i32 = 0xF2;
@@ -168,7 +168,7 @@ pub fn curtain_prims(level: i32, stage_h: i16) -> Vec<ScreenPrim> {
                     color: t,
                     gouraud: Some([t, t, b, b]),
                     semi_transparent: true,
-                    abr_mode: 2,
+                    abr_mode: 2 | ABR_DITHER_DOWN,
                     ot_index: CURTAIN_OT,
                     depth: None,
                 }))
@@ -181,6 +181,10 @@ pub fn curtain_prims(level: i32, stage_h: i16) -> Vec<ScreenPrim> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screen_prim::{
+        BlendClass, PsxScreenRule, build_geometry_widened, dithers_opaque_write, psx_rule_flags,
+        stamp_rule_flags,
+    };
 
     #[test]
     fn level_zero_draws_nothing() {
@@ -266,7 +270,16 @@ mod tests {
             panic!("flat")
         };
         assert!(band.semi_transparent);
-        assert_eq!(band.abr_mode, 2);
+        assert_eq!(band.abr_mode, 2 | ABR_DITHER_DOWN);
+        assert_eq!(ScreenPrim::Flat(band).blend_class(), BlendClass::Semi(2));
+        // The mode word the band draws under has bit 9 clear, so neither
+        // dither table reaches it.
+        assert_eq!(CURTAIN_MODE_SUBTRACT & 0x200, 0);
+        let geo = build_geometry_widened(&[ScreenPrim::Flat(band)], 320, 240, 1.0);
+        let rule = psx_rule_flags(PsxScreenRule::Gpu, true);
+        for v in &geo.vertices {
+            assert!(!dithers_opaque_write(stamp_rule_flags(v.flags, rule)));
+        }
         assert_eq!(
             band.gouraud,
             Some([

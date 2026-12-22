@@ -235,6 +235,21 @@ impl World {
         })
     }
 
+    /// The overworld's element pass, where the tick owes one: behind the walk
+    /// that started at `before`, as the field's
+    /// ([`Self::follow_focus_step`]).
+    pub(crate) fn step_owed_element_pass(&mut self, before: [i32; 3]) {
+        if !std::mem::take(&mut self.cutscene.element_pass_owed) {
+            return;
+        }
+        self.cutscene.element_focus_step = self.follow_focus_step(before);
+        let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
+        let mut rng = crate::world::WorldRng::new(self.rng_state);
+        self.tick_cutscene_elements(delta, || rng.step());
+        self.diag_rand_span(self.rng_state, rng.state(), "worldmap:elements");
+        self.rng_state = rng.state();
+    }
+
     /// Run every live element for one frame and return what they asked for.
     ///
     /// `_frame_step` is retail's `DAT_1F800393`. The emitter's scene arm does

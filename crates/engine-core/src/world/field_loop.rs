@@ -114,6 +114,7 @@ impl World {
                         if (step || self.encounters.scripted_formation_pending)
                             && self.on_field_step()
                         {
+                            self.keep_stride_into_battle();
                             self.encounters.intro_store_lead =
                                 super::encounters::INTRO_STORE_LEAD_TICKS;
                         }

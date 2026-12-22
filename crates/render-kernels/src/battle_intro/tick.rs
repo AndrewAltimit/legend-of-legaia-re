@@ -113,6 +113,30 @@ impl BattleIntro {
         frame
     }
 
+    /// One of retail's own frames: the style integrates once by the frame's
+    /// step, and its clock takes the step behind the draw
+    /// (`+0x1A += DAT_1F800393` at each tick's tail), so the frame the entity
+    /// opens on stands at clock `0`. The shatter's spins truncate per call
+    /// (`(spin * frame_step) >> 4`), so a frame of three is not three of one:
+    /// stepped by vsync ([`Self::advance_to`]) every shard's turn parts from
+    /// retail's within a few frames.
+    pub fn draw_pass(&mut self, frame_step: u8) -> IntroFrame {
+        let step = frame_step.max(1);
+        let at = self.pass_clock;
+        self.pass_clock = at.saturating_add(i16::from(step));
+        let frame = self.tick(at, step);
+        self.last_frame = Some((at, frame.clone()));
+        frame
+    }
+
+    /// The last frame emitted, for a vsync that opens no frame.
+    pub fn held_frame(&self) -> IntroFrame {
+        self.last_frame
+            .as_ref()
+            .map(|(_, f)| f.clone())
+            .unwrap_or_default()
+    }
+
     /// Advance one frame and emit.
     ///
     /// `elapsed` is the live transition entity's `+0x1A`; the emitter adopts it

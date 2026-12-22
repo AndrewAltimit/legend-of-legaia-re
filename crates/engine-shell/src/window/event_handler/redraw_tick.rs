@@ -503,10 +503,7 @@ impl PlayWindowApp {
                         legaia_engine_session::audio_director::RETAIL_MENU_CONFIRM_CUE,
                     );
                 }
-                self.tick_menu_sfx();
-                self.tick_field_party_hud();
-                self.prev_pad = self.pad;
-                return false;
+                // The accept's frame is the field's: its tick follows.
             }
             TickOwner::OverlayScreen | TickOwner::Field(_) => {}
         }
@@ -515,7 +512,10 @@ impl PlayWindowApp {
         // prologue's 3D keeps playing under the crawl in retail, so the tick
         // and its whole tail still run). Under a suspending screen the field
         // is frozen below.
-        let neutral = !matches!(owner, TickOwner::Field(false));
+        let neutral = !matches!(
+            owner,
+            TickOwner::Field(false) | TickOwner::PauseMenuOpened(_)
+        );
         let field_pad = if neutral { 0 } else { self.pad };
         let field_pad = self.step_simple_dialog_picker(field_pad);
         let field_suspended = owner == TickOwner::OverlayScreen;

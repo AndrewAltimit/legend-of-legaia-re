@@ -77,9 +77,26 @@ pub fn step_battle_intro(
         }
     });
     intro.set_view_widen(view_widen);
-    // Stepped to the entity's clock, one step per clock unit
-    // (`BattleIntro::advance_to`).
-    let prims = intro.advance_to(entity.elapsed).prims;
+    // The smooth transition is stepped to the entity's clock, one step per
+    // clock unit (`BattleIntro::advance_to`). With the field's smooth bodies
+    // off, the world runs retail's game frames and the transition draws on
+    // them, each at its own step.
+    let world = &host.world;
+    let prims = if world.toggles.smooth_actors || !world.clock.game_tick_live {
+        intro.advance_to(entity.elapsed)
+    } else if armed {
+        // The entity's first tick is the init's own pass, still on the
+        // field's step: it draws nothing over the field's picture
+        // (`autorun_battle_entry_timeline.lua` over `ropeway_field_route_walk`
+        // reads the clock at `0` there, then `2, 6, 9, 12`).
+        intro.draw_pass(world.clock.frame_step);
+        Default::default()
+    } else if world.clock.game_tick_fired {
+        intro.draw_pass(world.clock.frame_step)
+    } else {
+        intro.held_frame()
+    }
+    .prims;
     BattleIntroStep::Frame {
         prims,
         elapsed: entity.elapsed,

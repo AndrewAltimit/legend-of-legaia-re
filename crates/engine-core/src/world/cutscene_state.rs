@@ -50,6 +50,9 @@ pub struct CutsceneState {
     /// What this pass's walk adds to the focus the element channel reads
     /// (`World::follow_focus_step`).
     pub(crate) element_focus_step: [i32; 2],
+    /// The overworld's element pass is owed this tick, behind the player's
+    /// walk (`World::step_owed_element_pass`).
+    pub(crate) element_pass_owed: bool,
     /// Active opening-cutscene narration presenter, or `None` when no cutscene
     /// narration is playing. Installed by [`crate::world::World::open_cutscene_narration`]
     /// (the `opdeene` opening prologue) with the inline subtitle pages decoded
@@ -195,6 +198,7 @@ impl CutsceneState {
             elements: Vec::new(),
             element_frame: Default::default(),
             element_focus_step: [0; 2],
+            element_pass_owed: false,
             pending_fmv_trigger: None,
             active_fmv: None,
             return_mode: None,
