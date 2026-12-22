@@ -348,7 +348,7 @@ fn seed_through_door(
     mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
 ) -> Result<()> {
     use legaia_engine_system::input::PadButton;
-    let _landing = session.resume_save(save, &door.from, opts);
+    super::save_flags::resume_state(session, save, &door.from, opts);
     let here = session.host.scene.as_ref().map(|s| s.name.clone());
     anyhow::ensure!(
         here.as_deref() == Some(door.from.as_str()),
@@ -524,7 +524,7 @@ fn seed_and_settle_cut(
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {
             None => {
-                let _landing = session.resume_save(save, &retail.scene, &opts);
+                super::save_flags::resume_state(&mut session, save, &retail.scene, &opts);
             }
             Some(door) => seed_through_door(
                 &mut session,

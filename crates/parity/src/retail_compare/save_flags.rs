@@ -37,6 +37,24 @@ pub fn keep_first_scene_flag(
     session.host.world.reapply_man_load_entry_flags();
 }
 
+/// Land a lifted state's save through the card-load path, and start its
+/// frame count where a captured state's stands. A card load opens a game
+/// frame on its first tick (`World::open_game_frame_after_field_init`); a
+/// save state was taken between two frames, so its next one opens a whole
+/// step later. The image channel's window does the same under
+/// `LEGAIA_SEAT_STATE_PHASE`.
+pub fn resume_state(
+    session: &mut legaia_engine_session::native::NativeSession,
+    save: legaia_save::SaveFile,
+    scene: &str,
+    opts: &legaia_engine_session::session::FieldLiveOpts,
+) {
+    let _landing = session.resume_save(save, scene, opts);
+    let world = &mut session.host.world;
+    world.clock.actor_vsync_accum = 0;
+    world.ambient.clut_vsync_accum = 0;
+}
+
 /// Raise or lower one system flag in a lifted save.
 pub fn set_system_flag(save: &mut legaia_save::SaveFile, idx: u16, on: bool) {
     if let Some(b) = save

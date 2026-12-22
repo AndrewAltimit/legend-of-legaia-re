@@ -938,7 +938,7 @@ fn run_engine_minigame(
         &save,
         legaia_engine_core::world::MAN_LOAD_FIRST_SCENE_FLAG,
     );
-    let _landing = session.resume_save(save, departure, &FieldLiveOpts::default());
+    super::save_flags::resume_state(&mut session, save, departure, &FieldLiveOpts::default());
     session.host.world.man_load_first_scene = first_scene;
     session.host.world.reapply_man_load_entry_flags();
     for _ in 0..WARP_TICK {

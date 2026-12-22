@@ -2019,7 +2019,7 @@ impl RetailObs {
             player_battle: true,
             ..Default::default()
         };
-        let _landing = session.resume_save(save, &self.scene, &opts);
+        super::save_flags::resume_state(&mut session, save, &self.scene, &opts);
         let block = &session.host.world.terrain.map_region_block;
         let Some(table) = RegionTable::parse(block) else {
             return false;

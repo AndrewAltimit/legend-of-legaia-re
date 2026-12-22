@@ -313,6 +313,13 @@ fn enter_launch_scene(
                 resume.scene.clone()
             };
             let landing = session.resume_save(sf, &target, field_live_opts);
+            // The harness lands a save state this way
+            // (`retail_compare::resume_state`): taken between two frames, its
+            // next one opens a whole step later, not on the first tick.
+            if std::env::var_os("LEGAIA_SEAT_STATE_PHASE").is_some() {
+                session.host.world.clock.actor_vsync_accum = 0;
+                session.host.world.ambient.clut_vsync_accum = 0;
+            }
             log::info!(
                 "play-window: --resume-save landed {} ({:?})",
                 landing.kind(),
