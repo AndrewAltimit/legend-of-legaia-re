@@ -170,8 +170,7 @@ the chain (`opening_chain_active`), installs the cutscene timeline whose
 SceneChange ops walk the remaining legs, and the page renders the
 presentation layer from per-frame reads: the narration crawl + title card
 (`play_cutscene_text_draws_json`, font quads at the roller's PSX 240-line
-Ys), the "It was the Seru." caption (`cutscene_caption_*`, faded by the
-engine's alpha), the prologue sepia grade + gold depth-cue ramp
+Ys), the prologue sepia grade + gold depth-cue ramp
 (`play_cutscene_state_json` mirrors `World::scene_color_grade` /
 `scene_depth_cue`; the page stages them as WebGL uniforms), the
 narration input lock, and the retail intro-skip

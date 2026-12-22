@@ -231,10 +231,6 @@ pub(super) fn value_checks(
             "camera.follow",
             cam.follow_distance.is_finite() && cam.follow_height.is_finite(),
         ),
-        (
-            "cutscene.caption_alpha",
-            w.cutscene.caption_alpha.is_finite(),
-        ),
     ];
     for (field, ok) in floats {
         if !ok {

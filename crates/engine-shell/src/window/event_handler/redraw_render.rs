@@ -179,7 +179,6 @@ impl PlayWindowApp {
             muscle_hub_blend,
             save_chrome_draw_vec,
             save_chrome_blend,
-            caption_draw_vec,
             chrome_draw_vec,
         } = self.build_overlay_draws(w, h, cam);
         let overlay = TextOverlay {
@@ -221,14 +220,6 @@ impl PlayWindowApp {
             draws: &muscle_hub_draw_vec,
             blend: &muscle_hub_blend,
         });
-        let caption_overlay = self
-            .caption_atlas
-            .as_ref()
-            .map(|(atlas, _, _)| TextOverlay {
-                atlas,
-                draws: &caption_draw_vec,
-                blend: &[],
-            });
         let scene_clear = self.frame_clear_color(game_over_hold);
 
         // Slot 1: logos OR title-art bands (title still
@@ -236,12 +227,7 @@ impl PlayWindowApp {
         // the save-menu chrome (panel + slot pills) when
         // Continue is active, or the menu-glyph atlas
         // (deprecated no-disc title-menu fallback) otherwise.
-        // The opdeene caption takes slot 1 when active: during the opening
-        // cutscene the boot-UI logo / title overlays are inactive (their
-        // draw vecs empty), so there is no contention.
-        let sprites_slot_1 = if !caption_draw_vec.is_empty() {
-            caption_overlay.as_ref()
-        } else if !logo_draw_vec.is_empty() {
+        let sprites_slot_1 = if !logo_draw_vec.is_empty() {
             logo_overlay.as_ref()
         } else if !title_draw_vec.is_empty() {
             title_overlay.as_ref()

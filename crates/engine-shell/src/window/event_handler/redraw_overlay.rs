@@ -22,8 +22,6 @@ pub(in crate::window) struct OverlayDraws {
     /// shop / name-entry / battle chrome.
     pub save_chrome_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
     pub save_chrome_blend: Vec<legaia_engine_render::OverlayBlendSpan>,
-    /// The opening caption quad.
-    pub caption_draw_vec: Vec<legaia_engine_ui::SpriteDraw>,
     /// The window's chrome when it draws light, from its own atlas; empty
     /// when it rides the glyph layer.
     pub chrome_draw_vec: Vec<TextDraw>,
@@ -541,36 +539,6 @@ impl PlayWindowApp {
         save_chrome_draw_vec.extend(venue_chrome);
         save_chrome_draw_vec.extend(name_entry_chrome);
         save_chrome_draw_vec.extend(battle.sprites);
-        // Opening-cutscene "It was the Seru." caption: the opdeene baked TIM
-        // (`World::cutscene.caption`) blitted centered and faded
-        // (`cutscene_caption_alpha`) over the gap between the two narration
-        // crawls. One textured quad sampling the caption atlas - the
-        // background palette entry is transparent, so only the white text
-        // draws over the scene; alpha 0 emits nothing. Placed through the
-        // stage transform the rest of the stage-space overlay uses (retail
-        // centers it horizontally, mid-screen ~y110 over the villager
-        // tableau): scaling by `h / 240` in window pixels drew it larger
-        // than the stage and off its centre whenever the window is not a
-        // stage multiple, where the page's overlay canvas is the stage.
-        let caption_draw_vec: Vec<legaia_engine_ui::SpriteDraw> = {
-            let alpha = self.session.host.world.cutscene.caption_alpha;
-            match self.caption_atlas.as_ref() {
-                Some((_, cw, ch)) if alpha > 0.001 => {
-                    let (origin, s) = self.save_select_stage(w, h);
-                    let s = s.max(1);
-                    let dw = *cw * s;
-                    let dh = *ch * s;
-                    let dx = origin.0 + (320 * s as i32 - dw as i32) / 2;
-                    let dy = origin.1 + 110 * s as i32 - dh as i32 / 2;
-                    vec![legaia_engine_ui::SpriteDraw {
-                        dst: (dx, dy, dw, dh),
-                        src: (0, 0, *cw, *ch),
-                        color: [1.0, 1.0, 1.0, alpha.clamp(0.0, 1.0)],
-                    }]
-                }
-                _ => Vec::new(),
-            }
-        };
         // The cast speed controls' hint, placed like a message window: at
         // the foot of the frame, whatever the layout (the page's call too).
         if let Some(hint) = self.session.cast_pace().hint() {
@@ -601,7 +569,6 @@ impl PlayWindowApp {
             muscle_hub_blend,
             save_chrome_draw_vec,
             save_chrome_blend,
-            caption_draw_vec,
             chrome_draw_vec,
         }
     }

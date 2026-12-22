@@ -61,9 +61,6 @@
       this.tileActorSlots = new Set();   /* every board-owned slot, drawn or not */
       this.animProps = [];
       this._battle = null;   /* scene swap invalidates the battle upload */
-      /* Scene-owned caption image (the prologue's baked TIM): re-resolve on
-       * the next draw that needs it. */
-      this._captionBlit = undefined;
 
       this.renderer.uploadVram(rt.field_vram_bytes());
 

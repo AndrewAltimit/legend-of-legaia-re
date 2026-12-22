@@ -61,7 +61,6 @@ impl LegaiaRuntime {
     /// { "locked": bool,          // freeze the pad this frame (feed 0)
     ///   "chain": bool,           // opening chain playing (skip available)
     ///   "narration": bool, "card": bool,
-    ///   "caption_alpha": 0.0,    // "It was the Seru." fade (0 = hidden)
     ///   "grade": { "gold": [r,g,b], "strength": s } | null,
     ///   "cue": { "far": [r,g,b], "near_z": f, "far_z": f, "max_ir0": f } | null }
     /// ```
@@ -99,11 +98,6 @@ impl LegaiaRuntime {
             "chain": w.cutscene.opening_chain_active,
             "narration": narration,
             "card": card,
-            "caption_alpha": if w.cutscene.caption.is_some() {
-                w.cutscene.caption_alpha
-            } else {
-                0.0
-            },
             "grade": grade,
             "palette_grade": palette_grade,
             "cue": cue,
@@ -166,24 +160,6 @@ impl LegaiaRuntime {
             Some(target) => target.to_string(),
             None => String::new(),
         }
-    }
-
-    /// The "It was the Seru." caption image (a baked TIM the prologue blits,
-    /// faded, between the two narration crawls), RGBA8. Empty when the
-    /// current scene carries none.
-    pub fn cutscene_caption_rgba(&self) -> Vec<u8> {
-        self.world()
-            .and_then(|w| w.cutscene.caption.as_ref())
-            .map(|c| c.rgba.clone())
-            .unwrap_or_default()
-    }
-
-    /// `[width, height]` of the caption image; `[0, 0]` when none.
-    pub fn cutscene_caption_dims(&self) -> Vec<u32> {
-        self.world()
-            .and_then(|w| w.cutscene.caption.as_ref())
-            .map(|c| vec![c.width, c.height])
-            .unwrap_or_else(|| vec![0, 0])
     }
 
     /// Camera parameters for the cutscene shot, decoded from the timeline's

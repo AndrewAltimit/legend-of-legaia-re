@@ -719,40 +719,6 @@ impl World {
             &mut self.cutscene.crawl_released,
             &mut self.field_vm.channels,
         );
-        // Fade the "It was the Seru." caption image (opdeene's baked-TIM
-        // caption, `Self::cutscene_caption`). It is target-visible in the
-        // FIRST gap after a narration crawl block has shown (a block opened,
-        // `seq >= 1`, and has since scrolled out - narration inactive), and
-        // fades out on the next block or scene end (the image is cleared on
-        // scene entry). At the retail-video-pinned crawl rate the blocks run
-        // back-to-back, so the first real gap lands after the LAST crawl -
-        // the caption fades in over the held villager tableau, which is
-        // where the retail capture shows it. The smooth alpha ramp stands in
-        // for the TIM's two-CLUT fade steps.
-        //
-        // The timeline's post-crawl hold can run long, so `in_gap` alone
-        // would freeze the caption on screen. Bound it to a retail-like ~2 s
-        // beat: once it has been fully shown for `CAPTION_HOLD_FRAMES`, fade
-        // it back out and keep it hidden (the counter never resets within
-        // the scene, so the caption shows exactly once).
-        if self.cutscene.caption.is_some() {
-            const CAPTION_FADE_STEP: f32 = 0.06;
-            const CAPTION_HOLD_FRAMES: u32 = 180;
-            let in_gap = self.cutscene.narration_seq >= 1 && !self.cutscene_narration_active();
-            if in_gap && self.cutscene.caption_alpha >= 1.0 {
-                self.cutscene.caption_shown_frames =
-                    self.cutscene.caption_shown_frames.saturating_add(1);
-            }
-            let hold_elapsed = self.cutscene.caption_shown_frames >= CAPTION_HOLD_FRAMES;
-            let target = if in_gap && !hold_elapsed { 1.0 } else { 0.0 };
-            if self.cutscene.caption_alpha < target {
-                self.cutscene.caption_alpha =
-                    (self.cutscene.caption_alpha + CAPTION_FADE_STEP).min(target);
-            } else if self.cutscene.caption_alpha > target {
-                self.cutscene.caption_alpha =
-                    (self.cutscene.caption_alpha - CAPTION_FADE_STEP).max(target);
-            }
-        }
         // Tick the live `4C E1` text balloon (FUN_801DA7F0 handler; see
         // `legaia_engine_dialog::text_balloon`). The handler tests the player's
         // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),

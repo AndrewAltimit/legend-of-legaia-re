@@ -129,23 +129,6 @@ impl PlayWindowApp {
             r.set_scene_viewport(scene_viewport);
             r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
         }
-        // Upload (or drop) the opdeene "It was the Seru." caption sprite
-        // atlas to track World state. The caption image is present only
-        // while opdeene is loaded and never changes, so upload it once on
-        // first sight and drop it when the scene clears it (scene change).
-        // Disjoint fields: `r` borrows `win.renderer`, the image lives under
-        // `session`, the cache is `caption_atlas`.
-        if self.caption_atlas.is_none()
-            && let Some(cap) = self.session.host.world.cutscene.caption.as_ref()
-        {
-            match r.upload_sprite_atlas(&cap.rgba, cap.width, cap.height) {
-                Ok(atlas) => self.caption_atlas = Some((atlas, cap.width, cap.height)),
-                Err(e) => log::warn!("caption atlas upload: {e:#}"),
-            }
-        } else if self.caption_atlas.is_some() && self.session.host.world.cutscene.caption.is_none()
-        {
-            self.caption_atlas = None;
-        }
         self.stage_grade_and_cull(r, cutscene_cam);
         // World-map mode frames the loaded map with the
         // controller-driven camera (azimuth / zoom / pan); an active

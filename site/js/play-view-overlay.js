@@ -419,12 +419,10 @@
         this._overlayPainted = paintKey;
         return;
       }
-      /* Opening-cutscene narration crawl / title card / "It was the Seru."
-       * caption: font-atlas text quads + one faded image quad over the live
-       * 3D prologue scene. */
+      /* Opening-cutscene narration crawl / title card: font-atlas text
+       * quads over the live 3D prologue scene. */
       let cutDrew = false;
-      if (this._cut && (this._cut.narration || this._cut.card
-          || this._cut.caption_alpha > 0.001)
+      if (this._cut && (this._cut.narration || this._cut.card)
           && typeof this.rt.play_cutscene_text_draws_json === 'function') {
         let txt = null;
         try { txt = JSON.parse(cutJson !== null ? cutJson : this.rt.play_cutscene_text_draws_json(ov.width, ov.height)); }
@@ -434,36 +432,6 @@
         if (txt && txt.open && this._menuFont) {
           this._menuFont.blit(ctx, txt.texts);
           cutDrew = true;
-        }
-        /* Caption image (a baked TIM): centered horizontally, mid-screen
-         * ~y110 of the PSX 240-line frame, scaled by h/240, faded by the
-         * engine's alpha - the native window's caption quad. */
-        if (this._cut.caption_alpha > 0.001) {
-          if (this._captionBlit === undefined) {
-            this._captionBlit = null;
-            try {
-              const cd = this.rt.cutscene_caption_dims();
-              if (cd && cd[0] > 0 && cd[1] > 0) {
-                const rgba = this.rt.cutscene_caption_rgba();
-                if (rgba && rgba.length) {
-                  this._captionBlit = new AtlasBlitter(rgba, cd[0], cd[1]);
-                }
-              }
-            } catch (e) { this._captionBlit = null; }
-          }
-          if (this._captionBlit) {
-            const scale = ov.height / 240;
-            const dw = Math.round(this._captionBlit.w * scale);
-            const dh = Math.round(this._captionBlit.h * scale);
-            const dx = Math.round((ov.width - dw) / 2);
-            const dy = Math.round((110 / 240) * ov.height - dh / 2);
-            this._captionBlit.blit(ctx, [{
-              dst: [dx, dy, dw, dh],
-              src: [0, 0, this._captionBlit.w, this._captionBlit.h],
-              color: [1, 1, 1, Math.min(1, this._cut.caption_alpha)],
-            }]);
-            cutDrew = true;
-          }
         }
         if (cutDrew) {
           this._overlayActive = true;

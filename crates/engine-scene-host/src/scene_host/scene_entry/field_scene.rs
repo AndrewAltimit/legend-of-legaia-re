@@ -178,11 +178,6 @@ impl SceneHost {
         self.world.dialog.inline = None;
         self.world.dialog.current = None;
         self.world.cutscene.card = None;
-        // Drop the previous scene's caption image (only `opdeene` re-decodes one
-        // below); reset its fade + hold so a re-entry starts hidden.
-        self.world.cutscene.caption = None;
-        self.world.cutscene.caption_alpha = 0.0;
-        self.world.cutscene.caption_shown_frames = 0;
         self.world.field_vm.channels.clear();
         self.world.field_vm.object_slot_ramps.clear();
         self.world.field_vm.actor_tints.clear();
@@ -1410,17 +1405,6 @@ impl SceneHost {
             // confirm press with the hand-off bit armed skips the whole
             // remaining opening to `town01` (retail `FUN_801D1344`).
             self.world.cutscene.opening_chain_active = true;
-            // Decode the "It was the Seru." caption image from the scene's
-            // geometry pack (PROT 0749). It is a baked TIM, not text - the host
-            // blits it, faded, in the gap between the two narration crawls (see
-            // `legaia_engine_scene::cutscene_caption`). `None` when the disc / entry is absent.
-            if let Some(scene) = self.scene.as_ref() {
-                self.world.cutscene.caption =
-                    legaia_engine_scene::cutscene_caption::decode_opdeene_caption(scene);
-                if self.world.cutscene.caption.is_some() {
-                    log::info!("prologue: decoded 'It was the Seru.' caption image (PROT 0749)");
-                }
-            }
             match self
                 .scene
                 .as_ref()
