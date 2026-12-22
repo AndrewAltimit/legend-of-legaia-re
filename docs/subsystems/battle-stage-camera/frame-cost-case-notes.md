@@ -1559,7 +1559,7 @@ film of each set filmed plain (image mean):
 The battle-end set splits. With the table the two `garmel` ends read `.997` against `.986` and the
 three `gimard` ends `1.000` against `.992`, but `ropeway_noa_javelin_kill` falls to `.981` from
 `.994`, `gaza2_s81_kill` to `.953` from `.970` and `gobu_s81_kill` to `.9987` from `.9993`, and seven
-states open on another `rand()` word. `battle-end-films.py --gate` reads `24` rows under its
+states open on another `rand()` word. `battle-end-films.py --gate` reads `28` rows under its
 baseline, where the fitted line reads none.
 
 Gimard's cast (`s81`) is the one Seru film that moves, and there the table is nearer retail: the arm

@@ -283,9 +283,9 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, every set that prices frames scores higher with it, but [`16` of `404`
+Filmed plain, every set that prices frames scores higher with it, but [`16` of `453`
 films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
-gate reads `24` rows under its baseline, so the table stays opt-in. The scores and what parts each film are in the [case
+gate reads `28` rows under its baseline, so the table stays opt-in. The scores and what parts each film are in the [case
 notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames
 stand on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
 
