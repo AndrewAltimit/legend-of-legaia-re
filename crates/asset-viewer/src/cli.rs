@@ -21,16 +21,6 @@ impl Bundle {
     /// Return the `tim_scan/<entry>/` directories this bundle overlays.
     /// Skips entries that don't exist on disk.
     pub(crate) fn dirs(self, root: &Path) -> Vec<PathBuf> {
-        self.scan_dirs(root, "tim_scan")
-    }
-
-    /// The same entries' `tmd_scan/<entry>/` directories, where their models
-    /// are.
-    pub(crate) fn tmd_dirs(self, root: &Path) -> Vec<PathBuf> {
-        self.scan_dirs(root, "tmd_scan")
-    }
-
-    fn scan_dirs(self, root: &Path, scan: &str) -> Vec<PathBuf> {
         let entries: &[&str] = match self {
             // Extraction entries 865..890 (directory names carry the
             // extractor's CDNAME-derived labels, which sit +2 from the
@@ -72,7 +62,7 @@ impl Bundle {
                 "0890_sound_data2",
             ],
         };
-        let scan_root = root.join(scan);
+        let scan_root = root.join("tim_scan");
         entries
             .iter()
             .map(|e| scan_root.join(e))
