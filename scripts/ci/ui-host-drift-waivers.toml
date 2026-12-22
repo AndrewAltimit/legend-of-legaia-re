@@ -416,6 +416,7 @@ scene state that does not exist yet, and the page's overlay draws the title /
 disc chooser rather than any of their outputs.
 """
 skips = [
+    "follow_player_rig_change",
     "drain_and_route_field_events",
     "drive_npc_clips",
     "poll_field_shop",
@@ -448,6 +449,7 @@ that calls `tick_frame` while the prompt is up runs nothing - no stray pad
 edge reaches the prompt, and nothing behind it advances.
 """
 skips = [
+    "follow_player_rig_change",
     "drain_and_route_field_events",
     "drive_npc_clips",
     "poll_field_shop",
@@ -479,6 +481,7 @@ movie that finishes this frame falls through, as the native window's finish
 is drained before it counts ticks.
 """
 skips = [
+    "follow_player_rig_change",
     "drain_and_route_field_events",
     "drive_npc_clips",
     "poll_field_shop",
@@ -559,6 +562,7 @@ output the page draws on a held frame needs the same treatment, and this row
 is where that is recorded.
 """
 skips = [
+    "follow_player_rig_change",
     "audio_director",
     "drain_and_route_field_events",
     "drive_npc_clips",
@@ -603,6 +607,12 @@ web = "drive_npc_clips"
 reason = "Each host's per-tick ANIMATE cue step, both a wrapper over the one engine kernel `World::drain_field_anim_cues` (op-`0x4B` NPC re-targets resolved against the slot's bundle, `A2 F8` player gestures pushed onto the world's clip player). Both then step their NPC clip players one tick through `engine-session`'s `step_npc_clip_players`; the window's draw pass only reads the playheads."
 
 # --- kernel pairing: one host's frame path only ----------------------------
+
+[[frame_kernel]]
+host = "web"
+kernel = "follow_player_rig_change"
+host_only = true
+reason = "The page's drain of `World::take_player_rig_change`: the lead's clips through `scene_actors::bind_lead_rig`, then the rig's mesh. The window runs the same two steps once a frame inside `rebind_live_npc_models` (`window/assets/npc_models.rs`), from its redraw rather than its tick loop. The signal stays raised on the world until a frame drains it, so an arm that skips the step delays the rebuild and loses nothing."
 
 [[frame_kernel]]
 host = "native"
