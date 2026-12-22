@@ -308,7 +308,12 @@ fn frames() -> Vec<Frame> {
     for mvp in [camera(0.0, 2400.0), camera(0.7, 6000.0)] {
         for curve in [0.0, 1.0, 6.0] {
             for snap in [false, true] {
-                for prim_near in [[0.0; 4], [1.0, 1.0, 2.0, 120.0], [352.0, 1.0, 2.0, 120.0]] {
+                for prim_near in [
+                    [0.0; 4],
+                    [1.0, 1.0, 2.0, 120.0],
+                    [352.0, 1.0, 2.0, 120.0],
+                    [352.0, 1.0, 2.0, -120.0],
+                ] {
                     for order in [None, Some(0), Some(1), Some(2), Some(4), Some(8)] {
                         out.push(Frame {
                             mvp,
@@ -1019,6 +1024,64 @@ fn an_overworld_prim_keys_inside_its_entry_on_both_hosts() {
             assert!(depths[0] > last, "{k}: later-linked stands deeper");
             last = depths[0] + 4e-3;
         }
+    }
+}
+
+/// A wide clean frame keeps the long panel the console's polygon-size limit
+/// skips (`prim_near_reject::keep_long`) and still skips one that stands
+/// wholly beside the eye; a PSX-mode frame skips both.
+#[test]
+fn a_wide_clean_frame_keeps_the_long_panel_on_both_hosts() {
+    use legaia_render_kernels::prim_near_reject as pnr;
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    let retail = pnr::shader_params(Some((1.0, 3)), Some(256.0));
+    let wide = pnr::keep_long(retail);
+    // A wall 200 units beside the eye, from behind it to `far` ahead.
+    let wall = |far: f32| {
+        [
+            [200.0, -400.0, -2600.0],
+            [200.0, -400.0, far - 2400.0],
+            [200.0, 400.0, -2600.0],
+            [200.0, 400.0, far - 2400.0],
+        ]
+    };
+    for (far, params, snap, kept) in [
+        (4000.0, retail, false, false),
+        (4000.0, wide, false, true),
+        (900.0, wide, false, false),
+        (4000.0, wide, true, false),
+    ] {
+        let c = wall(far);
+        let depths = c.map(|p| p[2] + 2400.0);
+        assert_eq!(pnr::long_kept(params, &depths), kept || snap);
+        let f = Frame {
+            mvp: camera(0.0, 2400.0),
+            curve: 0.0,
+            snap,
+            prim_near: params,
+            ground_drop: 0.0,
+            order: None,
+            gte_sat: [0.0; 2],
+            link: None,
+            stage_w: 0.0,
+        };
+        let mut corners = c.map(|p| [p[0], p[1], p[2], 1.0]);
+        corners[0][3] = 4.0;
+        // The far corner stands in front of the eye: a kept one projects.
+        let v = Vertex {
+            pos: c[1],
+            colour: [0x80; 3],
+            fa: [0.0; 4],
+            fb: [0.0; 4],
+            corners,
+        };
+        let native = run_native(&mut mn, &f, &v);
+        let page = run_page(&mut mp, &f, &v);
+        assert_eq!(native.1, page.1, "{far} {params:?} {snap}");
+        assert_eq!(!native.1, kept, "{far} {params:?} {snap}");
     }
 }
 

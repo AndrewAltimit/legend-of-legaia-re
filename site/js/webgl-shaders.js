@@ -684,6 +684,8 @@ bool primReachesFront(mat4 m) {
   return front;
 }
 
+/* prim_near_reject::LONG_REACH_SZ. */
+const int PRIM_LONG_REACH = 1024;
 bool primNearRejected(mat4 m, bool clean) {
   if (u_prim_near.x < 0.5 || a_prim_c0.w < 2.5) return false;
   int shift = int(u_prim_near.z);
@@ -694,17 +696,25 @@ bool primNearRejected(mat4 m, bool clean) {
     sum += primSz(m, a_prim_c3, u_prim_near.y);
     zsf = 0x400 >> shift;
   }
-  if (((zsf * sum) >> 12) < int(u_prim_near.w)) return true;
+  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w))) return true;
   /* The GPU polygon-size limit (prim_near_reject::gpu_span_rejected), armed
    * when the enable lane carries the projection's H. A quad is split
    * [0,1,2] / [1,3,2]; it drops only when both halves would. A clean frame
    * (no PSX snap) skips an oversize half only when it is an artefact the
-   * limit keeps off a retail screen (cleanHalfRejected). */
+   * limit keeps off a retail screen (cleanHalfRejected); one that shows more
+   * than retail's picture also keeps a long panel that runs far ahead
+   * (prim_near_reject::keep_long, LONG_REACH_SZ). */
   if (u_prim_near.x < 1.5) return false;
   vec2 s0 = primSxy(m, a_prim_c0.xyz);
   vec2 s1 = primSxy(m, a_prim_c1);
   vec2 s2 = primSxy(m, a_prim_c2);
   if (clean) {
+    if (u_prim_near.w < 0.0) {
+      int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
+        max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
+      if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));
+      if (far >= PRIM_LONG_REACH) return false;
+    }
     bool g0 = primCornerGarbled(m, a_prim_c0.xyz);
     bool g1 = primCornerGarbled(m, a_prim_c1);
     bool g2 = primCornerGarbled(m, a_prim_c2);

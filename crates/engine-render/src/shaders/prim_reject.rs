@@ -207,6 +207,9 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
     return clamp(i32(sz), 0, 0xFFFF);
 }
 
+// `prim_near_reject::LONG_REACH_SZ`.
+const PRIM_LONG_REACH: i32 = 1024;
+
 fn prim_near_rejected(
     m: mat4x4<f32>,
     c0: vec4<f32>,
@@ -226,7 +229,7 @@ fn prim_near_rejected(
         zsf = 0x400 >> shift;
     }
     let otz = (zsf * sum) >> 12u;
-    if (otz < i32(p.w)) {
+    if (otz < i32(abs(p.w))) {
         return true;
     }
     // The GPU polygon-size limit (`prim_near_reject::gpu_span_rejected`),
@@ -246,7 +249,18 @@ fn prim_near_rejected(
     // measures (a pillar beside the camera in `conc3_ceremony_mist_pillar`).
     // A long ray drawn wholly in front of the eye and below that edge (the
     // Genesis Tree burst's in `vozz_tree_burst`) stays.
+    // One that shows more than retail's picture also keeps a long panel that
+    // runs far ahead (`prim_near_reject::keep_long`).
     if (u.psx_params.z < 0.5) {
+        if (p.w < 0.0) {
+            var far = max(prim_sz(m, c0.xyz, p.y), max(prim_sz(m, c1, p.y), prim_sz(m, c2, p.y)));
+            if (c0.w > 3.5) {
+                far = max(far, prim_sz(m, c3, p.y));
+            }
+            if (far >= PRIM_LONG_REACH) {
+                return false;
+            }
+        }
         let g0 = prim_corner_garbled(m, c0.xyz, p.y, p.x);
         let g1 = prim_corner_garbled(m, c1, p.y, p.x);
         let g2 = prim_corner_garbled(m, c2, p.y, p.x);

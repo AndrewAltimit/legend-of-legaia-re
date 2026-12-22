@@ -1414,7 +1414,7 @@ impl Renderer {
     /// `span_h` arms the GPU's polygon-size limit on top
     /// ([`legaia_render_kernels::prim_near_reject::gpu_span_rejected`]).
     pub fn set_prim_near_reject(&self, cut: Option<(f32, u32)>, span_h: Option<f32>) {
-        self.set_prim_near_reject_linked(cut, span_h, None);
+        self.set_prim_near_reject_linked(cut, span_h, None, false);
     }
 
     /// [`Self::set_prim_near_reject`], with the `(sz_per_w, ot_shift)` a
@@ -1422,14 +1422,22 @@ impl Renderer {
     /// it runs no near reject (`link`, the overworld's
     /// `camera_frame::prim_link_scale`;
     /// [`legaia_render_kernels::prim_near_reject::shader_params_linked`]).
+    /// `keep_long`: the frame shows more than retail's picture
+    /// ([`legaia_render_kernels::prim_near_reject::keep_long`]).
     pub fn set_prim_near_reject_linked(
         &self,
         cut: Option<(f32, u32)>,
         span_h: Option<f32>,
         link: Option<(f32, u32)>,
+        keep_long: bool,
     ) {
-        self.prim_near
-            .set(legaia_render_kernels::prim_near_reject::shader_params_linked(cut, span_h, link));
+        use legaia_render_kernels::prim_near_reject as pnr;
+        let params = pnr::shader_params_linked(cut, span_h, link);
+        self.prim_near.set(if keep_long {
+            pnr::keep_long(params)
+        } else {
+            params
+        });
     }
 
     /// The GTE's register limits under PSX mode

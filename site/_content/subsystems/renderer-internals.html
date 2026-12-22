@@ -213,6 +213,7 @@
     <li>it runs past the limit from a corner off the screen's top or left edge, as PCSX-Redux's limit measures it. A pillar just beside the camera in one ceremony shot is hidden that way.</li>
   </ul>
   <p>A long polygon drawn wholly in front of the eye and inside those edges stays at any size. The Genesis Tree's burst of light is the case: it throws two rays off the bottom of the screen, 620 and 855 rows tall, which the console's limit removes along with the white centre they add to. The clean frame draws them, as PCSX-Redux does. PSX mode keeps the console's limit.</p>
+  <p>A field frame that shows more than retail's picture (widescreen, a distance preset, a turned or zoomed view) also keeps an oversize polygon that runs far ahead of the eye, with a corner at <code>SZ</code> 1024 or more (<code>prim_near_reject::keep_long</code>). The walls of <code>juui1</code>'s tunnel and the sky sheet over <code>korout</code>'s bridge start behind the eye, so their near corners are garbled. Retail skips them, and the holes fall at or past the edge of its 4:3 picture. A wider view showed them as black wedges that came and went as the camera moved. A pillar beside the lens stands wholly near the eye and is still skipped.</p>
   <h3 id="gte-limit-cases">GTE register limits</h3>
   <p>The ice floor in Noa's cavern (<code>noaru</code>) is a bowl twenty thousand units across, and it reaches three of the limits:</p>
   <ul class="bullets">

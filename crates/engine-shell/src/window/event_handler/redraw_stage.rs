@@ -739,6 +739,13 @@ impl PlayWindowApp {
                 retail_camera,
                 self.overworld_curve_scale(cutscene_cam),
             ),
+            legaia_engine_world_views::field_view_window::shows_past_retail(
+                &self.session.host.world,
+                self.session.frame_draw_mode(),
+                &self.session.camera,
+                self.field_debug_camera,
+                self.view_widen(),
+            ),
         );
         // The GTE's register limits (`camera_frame::gte_saturation`), read
         // by the mesh vertex stages under PSX mode only.

@@ -116,6 +116,37 @@ pub fn shader_params_linked(
     }
 }
 
+/// The depth (`SZ`) the farthest corner of a primitive must reach for a wide
+/// clean frame to keep it past the polygon-size limit ([`keep_long`]).
+///
+/// A long panel beside the camera - the walls of `juui1`'s tunnel, the sky
+/// sheet over `korout`'s bridge - runs from behind the eye far into the
+/// scene, so its near corners are garbled and its span is past the limit.
+/// Retail skips it, and the hole mostly falls outside the 4:3 picture; a
+/// wider or pulled-back view shows it as a black wedge that comes and goes
+/// with the camera. What the limit is there to keep off (a pillar at the
+/// lens) stands wholly near the eye. The panels measured reach past `1200`.
+/// Shader twins: `PRIM_LONG_REACH`.
+pub const LONG_REACH_SZ: i32 = 1024;
+
+/// [`shader_params`] for a frame that shows more of the scene than retail's
+/// (`field_view_window::shows_past_retail`): a clean frame then keeps an
+/// oversize primitive whose farthest corner is at least [`LONG_REACH_SZ`]
+/// ahead. Carried as the sign of the near floor's lane; a PSX-mode frame
+/// ignores it, and the near reject itself is unchanged.
+pub fn keep_long(params: [f32; 4]) -> [f32; 4] {
+    [params[0], params[1], params[2], -params[3]]
+}
+
+/// Whether [`keep_long`] keeps a primitive whose corners sit at
+/// `view_depths` past the polygon-size limit.
+pub fn long_kept(params: [f32; 4], view_depths: &[f32]) -> bool {
+    params[3] < 0.0
+        && view_depths
+            .iter()
+            .any(|&w| screen_z(w * params[1]) >= LONG_REACH_SZ)
+}
+
 /// The view depth (clip `w`) that `buckets` ordering-table slots span under
 /// [`shader_params`]' parameters: a slot is `4 << ot_shift` `SZ` (the leaves'
 /// `OTZ = (ZSF * sum) >> 12` with `ZSF4 = 0x400 >> ot_shift`, then `andi

@@ -88,6 +88,21 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
     }
 }
 
+/// Whether a field frame shows more of the scene than retail's picture: a
+/// view the crop widens or frees ([`crop_framing_at`]). Both play hosts then
+/// keep the long panels the console's polygon-size limit skips
+/// (`legaia_render_kernels::prim_near_reject::keep_long`).
+pub fn shows_past_retail(
+    world: &World,
+    draw_mode: SceneMode,
+    camera: &Camera,
+    debug_camera: bool,
+    widen: f32,
+) -> bool {
+    draw_mode == SceneMode::Field
+        && (widen > 1.0 || crop_framing(world, camera, debug_camera) != CropFraming::Retail)
+}
+
 /// [`crop_framing`] for a widescreen view `widen` times wider than the 4:3
 /// stage (`legaia_engine_camera::widescreen::widen_factor`): the draw-side
 /// visible-tile window grows with the view, so the widened sides draw the
