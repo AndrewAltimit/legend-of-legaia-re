@@ -29,6 +29,8 @@
 /formats/character-mesh-battle.html
 /formats/character-mesh.html
 /formats/data-field.html
+/formats/dialog-font-accents.html
+/formats/dialog-font-lines.html
 /formats/dialog-font.html
 /formats/disc.html
 /formats/dmy.html
@@ -96,6 +98,7 @@
 /formats/tmd.html
 /formats/vab.html
 /formats/window-script.html
+/formats/world-map-overlay-draw.html
 /formats/world-map-overlay.html
 /formats/xa.html
 /guides/android.html

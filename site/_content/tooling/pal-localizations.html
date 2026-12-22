@@ -194,7 +194,7 @@
   </table>
   <p>The accented capitals CP437 lacks sit at their <strong>CP850</strong> positions: <code>Â</code> <code>0xB6</code>, <code>È</code> <code>0xD4</code>, <code>Î</code> <code>0xD7</code>, <code>Ì</code> <code>0xDE</code>, <code>Ô</code> <code>0xE2</code>.</p>
   <ul class="bullets">
-    <li><strong>Two bytes draw a placeholder box on the PAL disc itself.</strong> Its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either. So retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font.html#the-pal-renderer">dialog font</a>).</li>
+    <li><strong>Two bytes draw a placeholder box on the PAL disc itself.</strong> Its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either. So retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font-accents.html#the-pal-renderer">dialog font</a>).</li>
     <li><strong>The French executable folds <code>oe</code> / <code>OE</code></strong> to its ligature cells at draw time; the script itself spells both letters.</li>
     <li><strong>Glyph space and control space stay disjoint.</strong> No accent byte falls in the <code>0xC0..0xCF</code> two-byte-opcode window.</li>
     <li><strong>How many cells each language needs.</strong> German needs 7, French about 14, Italian about 10; the union is about 40.</li>

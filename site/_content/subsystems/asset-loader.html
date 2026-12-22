@@ -343,7 +343,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
       <tr><td>2</td><td>the field-character texture pack: eight TIMs, among them the three Vahn / Noa / Gala atlas pages at texture page <code>(832, 256)</code> with per-character CLUTs on row 478</td></tr>
     </tbody>
   </table>
-  <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
+  <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay-draw.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
   <p>The two block names do not match the extraction entries that carry these names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It carries neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
     <p>The <code>init_data</code> block resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
 

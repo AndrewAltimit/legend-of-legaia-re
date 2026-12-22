@@ -297,7 +297,7 @@
     <li>The alias rewrite changes the source string. The first pass stores <code>0xCE</code> and the rebased operand over the <code>0x5E XX</code> pair (<code>0x80036560</code> / <code>0x80036568</code>) and <code>0xCF</code> over an <code>0xFF</code> (<code>0x8003657C</code>). A string drawn once therefore holds the runtime form afterwards; drawing it again is the same.</li>
     <li>The third argument decides the colour escape. Non-zero copies the <code>0xCF</code> pair (<code>0x80036610..0x8003662C</code>), zero drops it. The renderer passes <code>1</code> into its buffer at <code>0x800740EC</code>; the width measurer <code>FUN_80035F04</code> passes <code>0</code> into a stack buffer.</li>
   </ul>
-  <p>How much of <code>0x800740EC</code> a shipped string fills is on <a href="dialog-font.html#the-expansion-buffer">dialog font &sect; the expansion buffer</a>.</p>
+  <p>How much of <code>0x800740EC</code> a shipped string fills is on <a href="dialog-font-lines.html#the-expansion-buffer">dialog font &sect; the expansion buffer</a>.</p>
     </div>
   </details>
   <h4 id="fun-80036888">Renderer, <code>FUN_80036888</code></h4>

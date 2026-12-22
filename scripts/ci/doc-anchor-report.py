@@ -75,6 +75,8 @@ mirrors = _load("mirrors", "scripts/ci/check-site-doc-mirrors.py")
 # split, so the whole group restates it and the whole group is its target. A
 # `<key>-internals` page joins its tour without a row here.
 SPLITS = {
+    "formats/world-map-overlay": ["formats/world-map-overlay-draw"],
+    "formats/dialog-font": ["formats/dialog-font-lines", "formats/dialog-font-accents"],
     "formats/sfx-table": ["formats/sfx-table-playback"],
     "formats/summon-readef": ["formats/summon-readef-playback"],
     "formats/move-power": ["formats/move-power-effects"],

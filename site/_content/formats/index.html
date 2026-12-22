@@ -176,6 +176,11 @@
       <div class="card-title"><span>World-map slot-4 records</span> <span class="tag tag-done">Confirmed</span></div>
       <div class="card-body">Slot 4 of each kingdom bundle: the world-map scene's ANM animation bank, the same clip container every field scene carries. Not a mesh library and not the continent terrain.</div>
     </a>
+    <a class="card" href="world-map-overlay-draw.html">
+      <span class="card-kicker">Companion to Slot-4 records</span>
+      <div class="card-title"><span>World-map animation: from the bank to the screen</span> <span class="tag tag-done">Confirmed</span></div>
+      <div class="card-body">Where the slot-4 bank is loaded, how an actor picks a clip, and the primitive dispatcher and model table that draw it.</div>
+    </a>
     <a class="card" href="str-fmv-table.html">
       <div class="card-title"><span>STR FMV table</span> <span class="tag tag-done">Confirmed</span></div>
       <div class="card-body">How the game finds its movies: a 23-slot dispatch table in the cutscene overlay, nine retail slots covering every movie on the disc; per-scene triggers are literal operands in the scene scripts.</div>
@@ -341,6 +346,16 @@
     <a class="card" id="dialog-font" href="dialog-font.html">
       <div class="card-title"><span>Dialog font</span> <span class="tag tag-done">Confirmed</span></div>
       <div class="card-body">The proportional Latin font the dialog renderer draws with: a 256-entry width table and a 38-entry escape table in the executable, 4bpp glyph bitmaps in VRAM at <code>(896, 0)</code>.</div>
+    </a>
+    <a class="card" href="dialog-font-lines.html">
+      <span class="card-kicker">Companion to Dialog font</span>
+      <div class="card-title"><span>Dialog font: line width and typing speed</span> <span class="tag tag-done">Confirmed</span></div>
+      <div class="card-body">The pixels each text box holds, how a line is measured, and the typewriter speed of dialogue.</div>
+    </a>
+    <a class="card" href="dialog-font-accents.html">
+      <span class="card-kicker">Companion to Dialog font</span>
+      <div class="card-title"><span>Dialog font: accented letters</span> <span class="tag tag-done">Confirmed</span></div>
+      <div class="card-body">The accented cells of the USA and European font sheets, and the font the patcher installs for translations.</div>
     </a>
     <a class="card" href="place-names.html">
       <div class="card-title"><span>Place names</span> <span class="tag tag-done">Confirmed</span></div>
