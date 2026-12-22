@@ -83,7 +83,10 @@ pub const SCANLINE_CLUT: u16 = 0x7A00;
 /// The ordering-table bucket both band quads link at (`ot + 0x3FFC`).
 pub const WASH_OT: u32 = 0xFFF;
 
-/// The screen line the band loop stops at (`slti v0, s1, 0xE0`).
+/// The screen line the band loop stops at (`slti v0, s1, 0xE0`). The hosts'
+/// stage is taller than retail's draw area, so the emitters take the stage's
+/// height and run on past this line to it: ended here, the wash left a black
+/// bar along the bottom of the picture. A parity check passes this line.
 pub const WASH_BOTTOM: i32 = 0xE0;
 
 /// The right edge every band quad spans to (`li s4, 0x13F`).
@@ -220,8 +223,8 @@ impl CastColourWash {
 
 /// The band mode's packets for this frame, in link order (each band's
 /// upper quad first). Empty for an unarmed wash, a zero band height, or a
-/// scanline mode.
-pub fn band_prims(w: &CastColourWash) -> Vec<ScreenPrim> {
+/// scanline mode. `stage_h` is the stage's height ([`WASH_BOTTOM`]).
+pub fn band_prims(w: &CastColourWash, stage_h: i32) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     if !w.armed() || w.mode != 0 || w.height == 0 {
         return out;
@@ -243,7 +246,7 @@ pub fn band_prims(w: &CastColourWash) -> Vec<ScreenPrim> {
             depth: Some(CornerDepth::new([1.0; 4])),
         })
     };
-    while y < WASH_BOTTOM {
+    while y < stage_h.max(WASH_BOTTOM) {
         let mid = (i32::from(w.height) >> 1) + y;
         out.push(quad(y, mid, a, b));
         out.push(quad(mid, h + y, b, a));
@@ -272,8 +275,9 @@ pub fn scanline_wobble(w: &CastColourWash, y: i32) -> u8 {
 
 /// The scanline modes' strips for this frame (module docs), in link order.
 /// Empty for an unarmed wash, a band mode or a zero band height (whose
-/// divide traps in retail). The per-line arrays read as zero.
-pub fn scanline_prims(w: &CastColourWash) -> Vec<ScreenPrim> {
+/// divide traps in retail). The per-line arrays read as zero. `stage_h` is the
+/// stage's height ([`WASH_BOTTOM`]).
+pub fn scanline_prims(w: &CastColourWash, stage_h: i32) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     if !w.armed() || !matches!(w.mode, 1 | 2) || w.height == 0 {
         return out;
@@ -293,9 +297,16 @@ pub fn scanline_prims(w: &CastColourWash) -> Vec<ScreenPrim> {
             depth: Some(CornerDepth::new([1.0; 4])),
         })
     };
-    for y in 0..WASH_BOTTOM {
+    for y in 0..stage_h.max(WASH_BOTTOM) {
         let u = scanline_wobble(w, y).wrapping_add(w.u_base);
-        let v = w.v_base.wrapping_add(y as u8);
+        // Rows past retail's last one mirror the ones above it: the row after
+        // it is the picture's other end (spell `0x8F`'s sky under its clouds).
+        let row = if y < WASH_BOTTOM {
+            y
+        } else {
+            2 * WASH_BOTTOM - 1 - y
+        };
+        let v = w.v_base.wrapping_add(row as u8);
         let s = 0xFF - i16::from(u);
         let yy = y as i16;
         out.push(strip(0, s, yy, u, 0xFF, v));
@@ -438,11 +449,14 @@ mod tests {
     fn unarmed_or_scanline_draws_nothing() {
         let mut w = kemaro();
         w.alpha = 0;
-        assert!(band_prims(&w).is_empty());
+        assert!(band_prims(&w, WASH_BOTTOM).is_empty());
         let mut w = kemaro();
         w.mode = 1;
-        assert!(band_prims(&w).is_empty());
-        assert!(scanline_prims(&kemaro()).is_empty(), "a band mode");
+        assert!(band_prims(&w, WASH_BOTTOM).is_empty());
+        assert!(
+            scanline_prims(&kemaro(), WASH_BOTTOM).is_empty(),
+            "a band mode"
+        );
     }
 
     fn mule() -> CastColourWash {
@@ -474,7 +488,7 @@ mod tests {
 
     #[test]
     fn each_line_wraps_the_row_across_the_screen() {
-        let p = scanline_prims(&mule());
+        let p = scanline_prims(&mule(), WASH_BOTTOM);
         // Line 0: u = 0xFF, s = 0 -> [0, 0] then [0, 0xFF] then [0xFF, 0x13F].
         let quad = |i: usize| match p[i] {
             ScreenPrim::Textured(q) => q,
@@ -505,7 +519,7 @@ mod tests {
         // Mode 2 mirrors the second strip.
         let mut w2 = mule();
         w2.mode = 2;
-        let p2 = scanline_prims(&w2);
+        let p2 = scanline_prims(&w2, WASH_BOTTOM);
         let ScreenPrim::Textured(m) = p2[1] else {
             panic!("textured")
         };
@@ -514,7 +528,7 @@ mod tests {
 
     #[test]
     fn one_tall_band_covers_the_frame_a_to_b_to_a() {
-        let p = band_prims(&kemaro());
+        let p = band_prims(&kemaro(), WASH_BOTTOM);
         assert_eq!(p.len(), 2, "h = 0xFF reaches past 0xE0 in one band");
         let ScreenPrim::Flat(q) = p[0] else {
             panic!("flat")
@@ -547,13 +561,53 @@ mod tests {
             w.step_scroll(1);
         }
         assert_eq!(w.scroll, 1, "41 steps of 1 over a 40-line band");
-        let p = band_prims(&w);
+        let p = band_prims(&w, WASH_BOTTOM);
         let ScreenPrim::Flat(q) = p[0] else {
             panic!("flat")
         };
         assert_eq!(q.xy[0].1, -1, "the first band starts at -scroll");
         // Bands until y reaches 0xE0: -1, 39, ... 199 -> 6 bands.
         assert_eq!(p.len(), 12);
+    }
+
+    /// The hosts' stage has 16 rows more than retail's draw area: both modes
+    /// cover them, and retail's own packets come first and unchanged.
+    #[test]
+    fn a_taller_stage_is_washed_to_its_bottom() {
+        let rows = |p: &ScreenPrim| match p {
+            ScreenPrim::Flat(q) => (q.xy[0].1, q.xy[2].1),
+            ScreenPrim::Textured(q) => (q.xy[0].1, q.xy[2].1),
+        };
+        let mut bands = kemaro();
+        bands.height = 40;
+        for (retail, tall) in [
+            (band_prims(&bands, WASH_BOTTOM), band_prims(&bands, 260)),
+            (
+                scanline_prims(&mule(), WASH_BOTTOM),
+                scanline_prims(&mule(), 260),
+            ),
+        ] {
+            assert_eq!(tall[..retail.len()], retail[..]);
+            let mut bottom = 0;
+            for (top, end) in tall.iter().map(rows) {
+                assert!(top <= bottom, "a gap above row {top}");
+                bottom = bottom.max(end);
+            }
+            assert!(bottom >= 260, "washed to {bottom}");
+        }
+        // The added lines read only texture rows retail's own lines read.
+        let texel_rows = |list: Vec<ScreenPrim>| -> std::collections::BTreeSet<u8> {
+            list.iter()
+                .map(|p| match p {
+                    ScreenPrim::Textured(q) => q.uv[0].1,
+                    _ => panic!("a strip"),
+                })
+                .collect()
+        };
+        assert_eq!(
+            texel_rows(scanline_prims(&mule(), 260)),
+            texel_rows(scanline_prims(&mule(), WASH_BOTTOM))
+        );
     }
 
     /// Widescreen: each scanline row continues past both display edges with
@@ -563,7 +617,7 @@ mod tests {
         for mode in [1u8, 2] {
             let mut w = mule();
             w.mode = mode;
-            let prims = scanline_prims(&w);
+            let prims = scanline_prims(&w, WASH_BOTTOM);
             let more = scanline_margin_strips(&prims, 40, 320);
             assert!(scanline_margin_strips(&prims, 0, 320).is_empty());
             for y in [0i16, 57, 0xDF] {

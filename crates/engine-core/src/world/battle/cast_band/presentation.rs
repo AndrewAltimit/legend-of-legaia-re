@@ -686,10 +686,10 @@ impl World {
         let p = &self.casting.module_pres;
         let mut out = Vec::new();
         if p.wash_live {
-            out.extend(legaia_render_kernels::cast_colour_wash::band_prims(&p.wash));
-            out.extend(legaia_render_kernels::cast_colour_wash::scanline_prims(
-                &p.wash,
-            ));
+            use legaia_render_kernels::cast_colour_wash::{band_prims, scanline_prims};
+            let stage_h = i32::from(legaia_render_kernels::screen_prim::PSX_DISPLAY_H);
+            out.extend(band_prims(&p.wash, stage_h));
+            out.extend(scanline_prims(&p.wash, stage_h));
         }
         out
     }

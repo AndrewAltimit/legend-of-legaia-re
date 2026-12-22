@@ -173,3 +173,10 @@ the port's vertical extent, so everything reads about 7% smaller relative to
 the window and the bottom 16 rows are frame the hardware never shows.
 Closing it moves every pinned 2D rect - a screen-convention change, not a
 projection one.
+
+A packet retail ends on its literal bottom row `0xE0` leaves those 16 rows black, a bar
+under the picture, unless its emitter runs on to the port's stage. The shutter bars
+(`cinematic_bar_prims`), the fade curtain (`curtain_prims`) and the cast colour wash
+(`cast_colour_wash::band_prims`, `scanline_prims`) take the stage height for that. The
+wash's textured rows past `0xDF` mirror the ones above them, so they show nothing of the
+picture retail does not.
