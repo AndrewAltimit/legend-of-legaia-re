@@ -1098,6 +1098,13 @@ pub const FLAG_UNDITHERED: u32 = 0x1000;
 /// fragment to keep the pixels the PCSX-Redux walk fills ([`walks_whole`]).
 pub const FLAG_WALK_BOXED: u32 = 0x2000;
 
+/// `flags` bit set when each half of a quad the PCSX-Redux instrument splits
+/// covers its packet's box on its own, for the fragment to keep the pixels
+/// that half's walk fills. A shared edge standing on a whole column opens its
+/// span there under the emulator's truncated slope, a pixel ahead of the host's
+/// fill rule, and a folded quad's halves overlap.
+pub const FLAG_HALVES_BOXED: u32 = 0x4000;
+
 /// The nearest-drawn stretch of a frame's ordering table that a draw-mode
 /// packet with the dither bit down leaves undithered: every entry from `0`
 /// through `through`. Such a packet links at the head of its entry, so the
@@ -1164,13 +1171,14 @@ pub fn gpu_draws_quad(q: [(i16, i16); 4], redux: bool) -> bool {
     })
 }
 
-/// The frame's screen packets as the GPU takes them: a quad with a
-/// coordinate outside the signed 11-bit field is wrapped onto it
-/// ([`gpu_vertex_field`]) and then drawn or skipped by the rule the frame
-/// is drawn under ([`gpu_draws_quad`]). Retail's emitters store whole
+/// The frame's screen packets as the GPU takes them: a coordinate outside the
+/// signed 11-bit field is wrapped onto it ([`gpu_vertex_field`]), and every
+/// quad is then drawn or skipped by the rule the frame is drawn under
+/// ([`gpu_draws_quad`]). Retail's emitters store whole
 /// halfwords, so a point the projector clamped to `-1024` and a builder
 /// then offset (Theeder's beam core glow, `x - 2`) reaches the GPU on the
-/// far side of the screen. A quad inside the field is left as it is. PSX
+/// far side of the screen. A quad inside the field can be past the size limit
+/// too: Turning Laser's glow runs from `(183, 130)` to `(-1024, 1023)`. PSX
 /// mode only: the clean frame keeps the geometry the emitter meant.
 pub fn gpu_wrap_packets(prims: &mut Vec<ScreenPrim>, redux: bool) {
     prims.retain_mut(|p| {
@@ -1178,12 +1186,8 @@ pub fn gpu_wrap_packets(prims: &mut Vec<ScreenPrim>, redux: bool) {
             ScreenPrim::Flat(q) => &mut q.xy,
             ScreenPrim::Textured(q) => &mut q.xy,
         };
-        let wrapped = xy.map(|(x, y)| (gpu_vertex_field(x), gpu_vertex_field(y)));
-        if wrapped == *xy {
-            return true;
-        }
-        *xy = wrapped;
-        gpu_draws_quad(wrapped, redux)
+        *xy = xy.map(|(x, y)| (gpu_vertex_field(x), gpu_vertex_field(y)));
+        gpu_draws_quad(*xy, redux)
     });
 }
 
@@ -2159,6 +2163,14 @@ mod gpu_wrap_tests {
         gpu_wrap_packets(&mut redux, true);
         assert_eq!(redux.len(), 2);
         assert_eq!(redux[0].corners()[2], (1022, 1023));
+        // Turning Laser's glow lies inside the field and past the limit, its
+        // third corner negative: both skip it.
+        let laser = [(183, 130), (185, 130), (-1024, 1023), (-1022, 1023)];
+        for rule in [false, true] {
+            let mut prims = vec![glow(laser)];
+            gpu_wrap_packets(&mut prims, rule);
+            assert!(prims.is_empty());
+        }
         // A negative second corner past the limit drops it there too.
         assert!(!gpu_draws_quad(
             [(1022, 0), (-10, 0), (1022, 9), (0, 9)],

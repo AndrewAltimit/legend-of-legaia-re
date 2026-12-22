@@ -102,6 +102,13 @@ fn console_pixels(mut a: (i32, i32), mut b: (i32, i32)) -> Vec<(i32, i32)> {
     out
 }
 
+/// The last column and row of the stage's drawing area, `GP0(E4)`'s corner off
+/// the draw environment's first row (`(319, 227)` under `(0, 4)` in battle).
+/// The emulator's sloped walks stop short of both (`x < drawW`, `y < drawH` in
+/// `line_E_SE_Flat` and its siblings), so a streak loses its pixel there; its
+/// axis runs, and either GPU's polygons, reach them.
+const PCSX_LINE_END: (i32, i32) = (319, 223);
+
 /// The PCSX-Redux software GPU's walk: a straight run on an axis, else the
 /// endpoints put left to right and one of four midpoint loops, keyed on the
 /// slope, each keeping the minor coordinate while its decision is `<= 0`.
@@ -150,6 +157,12 @@ fn pcsx_pixels(a: (i32, i32), b: (i32, i32)) -> Vec<(i32, i32)> {
         out.push((x, y));
     }
     out
+}
+
+/// Whether the emulator writes a walked pixel of the line `a`-`b`
+/// ([`PCSX_LINE_END`]).
+fn pcsx_writes(a: (i32, i32), b: (i32, i32), (x, y): (i32, i32)) -> bool {
+    a.0 == b.0 || a.1 == b.1 || (x < PCSX_LINE_END.0 && y < PCSX_LINE_END.1)
 }
 
 /// The pixels a Gouraud line from `a` (colour `ca`) to `b` (colour `cb`)
@@ -214,6 +227,7 @@ pub fn shaded_line_pixels(
     };
     px.into_iter()
         .zip(0..)
+        .filter(|&(p, _)| rule == LineRule::Console || pcsx_writes(a, b, p))
         .map(|(p, i)| (p, colour(i)))
         .collect()
 }
@@ -223,6 +237,9 @@ pub fn shaded_line_pixels(
 pub fn line_runs(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i32, i32)> {
     let mut runs: Vec<(i32, i32, i32)> = Vec::new();
     for (x, y) in line_pixels(a, b, rule) {
+        if rule == LineRule::PcsxRedux && !pcsx_writes(a, b, (x, y)) {
+            continue;
+        }
         if let Some(r) = runs.last_mut()
             && r.1 == y
         {
@@ -472,6 +489,26 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    /// The emulator's sloped walk leaves the drawing area's last column and
+    /// row out, its axis runs do not, and the console draws both.
+    #[test]
+    fn the_emulators_sloped_line_stops_short_of_the_last_column() {
+        let lit = |a, b, rule| {
+            let flat: i32 = line_runs(a, b, rule).iter().map(|r| r.2).sum();
+            let shaded = shaded_line_pixels(a, b, [64; 3], [0; 3], rule).len();
+            assert_eq!(flat as usize, shaded);
+            shaded
+        };
+        let sloped = ((310, 10), (325, 40));
+        let past = line_pixels(sloped.0, sloped.1, LineRule::PcsxRedux);
+        let kept = past.iter().filter(|p| p.0 < 319).count();
+        assert_eq!(lit(sloped.0, sloped.1, LineRule::PcsxRedux), kept);
+        assert_eq!(lit(sloped.0, sloped.1, LineRule::Console), 31);
+        assert_eq!(lit((319, 10), (319, 40), LineRule::PcsxRedux), 31);
+        assert_eq!(lit((100, 223), (120, 223), LineRule::PcsxRedux), 21);
+        assert_eq!(lit((100, 213), (110, 223), LineRule::PcsxRedux), 10);
     }
 
     #[test]

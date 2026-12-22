@@ -326,22 +326,36 @@ impl Renderer {
                 // whatever the packet's two triangles cover: the host
                 // offers the packet's box and the fragment keeps the
                 // walk's pixels (`overlay_walked`).
-                if legaia_render_kernels::screen_prim::walks_whole(flags)
+                // A quad that splits is two such walks: `v0` and `v3` stand
+                // together on the box's corner and the two corners they share
+                // far out along its sides, so each half's triangle holds the
+                // whole box.
+                if pcsx
                     && quad.len() == 4
                     && quad.iter().all(|v| v.depth == quad[0].depth)
                     && let Some(&p) = packets.get(quad_n)
                     && p.n == 4
                 {
+                    use legaia_render_kernels::screen_prim as sp;
                     let lo = |c: [i16; 4]| f32::from(c.into_iter().min().unwrap_or(0));
                     let hi = |c: [i16; 4]| f32::from(c.into_iter().max().unwrap_or(0));
                     let (x0, x1) = (lo(p.x) - 1.0, hi(p.x) + 1.0);
                     let (y0, y1) = (lo(p.y) - 1.0, hi(p.y) + 1.0);
-                    for (v, [x, y]) in quad
-                        .iter_mut()
-                        .zip([[x0, y0], [x1, y0], [x0, y1], [x1, y1]])
-                    {
+                    let (corners, bit) = if sp::walks_whole(flags) {
+                        (
+                            [[x0, y0], [x1, y0], [x0, y1], [x1, y1]],
+                            sp::FLAG_WALK_BOXED,
+                        )
+                    } else {
+                        let (far_x, far_y) = (2.0 * x1 - x0, 2.0 * y1 - y0);
+                        (
+                            [[x0, y0], [far_x, y0], [x0, far_y], [x0, y0]],
+                            sp::FLAG_HALVES_BOXED,
+                        )
+                    };
+                    for (v, [x, y]) in quad.iter_mut().zip(corners) {
                         v.pos = [2.0 * x / view_w as f32 - 1.0, 1.0 - 2.0 * y / h as f32];
-                        v.flags |= legaia_render_kernels::screen_prim::FLAG_WALK_BOXED;
+                        v.flags |= bit;
                     }
                 }
                 for v in quad {

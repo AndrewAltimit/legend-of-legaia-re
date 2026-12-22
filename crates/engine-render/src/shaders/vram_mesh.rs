@@ -613,7 +613,7 @@ fn pcsx_quad_boxed(tsb: u32) -> bool {
 // cover its box already.
 fn pcsx_halves_apart(c0: vec4<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>, tsb: u32, staged: bool) -> bool {
     let quad = c0.w > 3.5;
-    if !pcsx_drawn_apart() || c0.w < 2.5 || c0.w > 4.5
+    if !pcsx_drawn_apart() || c0.w < 2.5 || c0.w > 5.5
         || (quad && (tsb & 0x0400u) != 0u) || (!quad && staged) {
         return false;
     }
