@@ -1,11 +1,23 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; Incense, doors and the Door of Light</div>
   <h1>Incense, doors and the Door of Light</h1>
-  <p class="lede">Five field sequence breaks. Four are ways Legend of Legaia lets a player go where the story is not ready for them: an Incense notice that swallows a cutscene trigger, an Incense effect that outlives its save file, a boss-room door that opens to one button press from beside its guards, and one patch of floor in Nivora Ravine where a Door of Light works. The fifth blocks the story: a spar with Tetsu that, fought too early, keeps the hunters from coming home. Each is traced to the code and scene data on the USA disc.</p>
+  <p class="lede">Four ways to get past something the story has put in front of you, and one way to lock the story for good. With Incense you can walk through a cutscene or carry its effect into another file. Two guards at level 99 can be passed with one button press. A Door of Light works in one spot of a place where it should not. And a fight with Tetsu, taken too early, means that the hunters never come home.</p>
 </header>
-
-<div class="notice">
-  <div class="notice-title">How to read this page</div>
+<section class="doc-section" id="entries">
+  <h2>The cases</h2>
+  <table class="stack">
+    <thead><tr><th>Case</th><th>What you see</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#incense-trigger-bypass">Walk through a cutscene</a></td><td>The notice that the Incense has worn off appears, and the cutscene or boss fight on that spot does not.</td><td>Useful</td></tr>
+      <tr><td><a href="#incense-carry-over">Incense in a new game</a></td><td>You load another file or start a new game, and there are still no random battles.</td><td>Useful</td></tr>
+      <tr><td><a href="#juggernaut-room-door">Past the level-99 guards</a></td><td>The door of the Juggernaut Room opens although the guards are there.</td><td>Useful</td></tr>
+      <tr><td><a href="#noa-sigil-door-of-light">Door of Light in Nivora</a></td><td>It can be used on the glowing crest, and nowhere around it.</td><td>Useful</td></tr>
+      <tr><td><a href="#tetsu-spar-before-measuring">The hunters never return</a></td><td>In Rim Elm, the story stops after Mei has measured Vahn.</td><td>Harmful: the game cannot go on</td></tr>
+    </tbody>
+  </table>
+  <details class="disclosure">
+    <summary>How the evidence was made, and the terms in the folds</summary>
+    <div class="disclosure-body">
   <p>Everything here is read from the disassembly of the game program and its field <a href="../../reference/glossary.html#t-overlay">overlay</a> (the code loaded while the party walks a map; <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a> 0897 of the disc's main archive, load base <code>0x801CE818</code>) and from the scene files. The Juggernaut Room door is also captured on an emulator, and its section says how each capture was set up; so is one reading in the carry-over section, and the early spar in the Tetsu section. The rest is static: where those sections say what a debugger shows, that is a prediction from the code.</p>
   <p>Terms the sections share:</p>
   <ul>
@@ -16,10 +28,60 @@
     <li>A flag number such as <code>0x470</code> is a <a href="../../reference/glossary.html#t-story-flag">story flag</a>, one bit of the flag bank at <code>0x80085758</code>. A record's header gates, C1 and C2, are lists of story flags tested before the record is spawned.</li>
     <li>The <strong>transient flag word</strong> is a separate word at <code>0x1F800394</code>, in the <a href="../../reference/glossary.html#t-scratchpad">scratchpad</a>, that field scripts set and clear a bit at a time.</li>
   </ul>
-</div>
-
+    </div>
+  </details>
+</section>
 <section class="doc-section" id="incense-trigger-bypass">
   <h2>Incense trigger bypass</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Useful</span> <span><b>Evidence</b> Read from the code and the disc. Not watched in an emulator.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>You step on the spot where a cutscene, a boss fight or an exit should start. At that very moment the notice that the Incense has worn off appears. You close it, and nothing else happens. You can walk on.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Use one Incense. It lasts for about 34 seconds of <strong>walking</strong>. Time standing still does not count.</li>
+  <li>Walk so that the notice comes up on the exact step that takes you onto the trigger.</li>
+  <li>Close the notice and go on in the same direction.</li>
+</ol>
+<p>Only walking counts, so the same route always takes the same time. Practise the route, and adjust it with a few extra steps. Up to four uses of Incense add up, to about 137 seconds.</p>
+</dd>
+<dt>Where it works</dt>
+<dd>
+<p>The trigger must be a single tile deep in the direction you walk. These fit:</p>
+<ul class="bullets">
+  <li>the fight with <strong>Jette</strong>;</li>
+  <li>the dreams of <strong>Vahn, Noa and Gala</strong> in Uru Mais.</li>
+</ul>
+<p>It does not work on people, on doors that open when you touch them, or on places where you have to press a button. If you step off the trigger and on again, it fires as usual.</p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>In every frame the game does four things in a fixed order. When the Incense runs out, step 2 freezes the player to show the notice. But step 1 has already said that the player may move, so step 3 still moves them onto the trigger. Step 4 then finds a frozen player on a new tile. It notes the tile as dealt with, and starts nothing.</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 250" role="img" aria-label="Four steps of one frame in call order: gate, walk tick, mover, trigger test. On the expiry frame the walk tick sets the movement lock after the gate has passed; the mover still moves the player across a tile edge and the trigger test stores the tile without running its record."><text class="dg-label dg-start" x="10" y="20">The frame in which the Incense runs out</text><rect class="dg-node" x="10" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="82.5" y="55">1  Gate</text><text class="dg-label" x="82.5" y="74">may they move?</text><text class="dg-sub" x="82.5" y="92">lock clear: carry on</text><line class="dg-edge" x1="155" y1="69" x2="158" y2="69"/><path fill="var(--dg-accent)" d="M165 69 L158 65 L158 73 Z"/><rect class="dg-node-warn" x="165" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="237.5" y="55">2  Walk tick</text><text class="dg-label" x="237.5" y="74">Incense drains</text><text class="dg-sub" x="237.5" y="92">1 to 0: LOCK SET</text><line class="dg-edge" x1="310" y1="69" x2="313" y2="69"/><path fill="var(--dg-accent)" d="M320 69 L313 65 L313 73 Z"/><rect class="dg-node" x="320" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="392.5" y="55">3  Mover</text><text class="dg-label" x="392.5" y="74">walking</text><text class="dg-sub" x="392.5" y="92">player still moves</text><line class="dg-edge" x1="465" y1="69" x2="468" y2="69"/><path fill="var(--dg-accent)" d="M475 69 L468 65 L468 73 Z"/><rect class="dg-node-warn" x="475" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="547.5" y="55">4  Trigger test</text><text class="dg-label" x="547.5" y="74">new tile?</text><text class="dg-sub" x="547.5" y="92">locked: tile stored</text><rect class="dg-node-warn" x="165" y="112" width="455" height="8" rx="2"/><text class="dg-label" x="392" y="136">movement lock set from here to the end of the frame</text><rect class="dg-node" x="140" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="200" y="212">tile before</text><rect class="dg-node-warn" x="260" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="320" y="212">trigger tile</text><rect class="dg-node" x="380" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="440" y="212">tile after</text><rect class="dg-node-accent" x="244" y="170" width="10" height="12" rx="2"/><rect class="dg-node-accent" x="264" y="170" width="10" height="12" rx="2"/><line class="dg-edge" x1="254" y1="164" x2="261" y2="164"/><path fill="var(--dg-accent)" d="M268 164 L261 160 L261 168 Z"/><text class="dg-sub dg-start" x="510" y="174">each tile is</text><text class="dg-sub dg-start" x="510" y="188">128 units wide</text><text class="dg-sub dg-start" x="10" y="174">player crosses</text><text class="dg-sub dg-start" x="10" y="188">the tile edge</text><text class="dg-label" x="320" y="238">The tile is noted as dealt with, and nothing starts: the trigger is spent</text></svg>
+<figcaption>What happens in that frame, in order. The lock is set after the gate has already let the frame through and before the trigger test, so the move happens and the trigger does not. Predicted from the disassembly; not an emulator capture.</figcaption>
+</figure>
+<p>On an ordinary step nobody is frozen, and the trigger fires.</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 250" role="img" aria-label="Four steps of one frame in call order: gate, walk tick, mover, trigger test. On an ordinary frame the lock stays clear and the trigger test spawns the record of the tile just entered."><text class="dg-label dg-start" x="10" y="20">An ordinary frame</text><rect class="dg-node" x="10" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="82.5" y="55">1  Gate</text><text class="dg-label" x="82.5" y="74">may they move?</text><text class="dg-sub" x="82.5" y="92">lock clear: carry on</text><line class="dg-edge" x1="155" y1="69" x2="158" y2="69"/><path fill="var(--dg-accent)" d="M165 69 L158 65 L158 73 Z"/><rect class="dg-node" x="165" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="237.5" y="55">2  Walk tick</text><text class="dg-label" x="237.5" y="74">Incense drains</text><text class="dg-sub" x="237.5" y="92">no expiry: no lock</text><line class="dg-edge" x1="310" y1="69" x2="313" y2="69"/><path fill="var(--dg-accent)" d="M320 69 L313 65 L313 73 Z"/><rect class="dg-node" x="320" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="392.5" y="55">3  Mover</text><text class="dg-label" x="392.5" y="74">walking</text><text class="dg-sub" x="392.5" y="92">moves the player</text><line class="dg-edge" x1="465" y1="69" x2="468" y2="69"/><path fill="var(--dg-accent)" d="M475 69 L468 65 L468 73 Z"/><rect class="dg-node-ok" x="475" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="547.5" y="55">4  Trigger test</text><text class="dg-label" x="547.5" y="74">new tile?</text><text class="dg-sub" x="547.5" y="92">record spawns</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="165" y="112" width="455" height="8" rx="2"/><text class="dg-sub" x="392" y="136">movement lock stays clear</text><rect class="dg-node" x="140" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="200" y="212">tile before</text><rect class="dg-node-ok" x="260" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="320" y="212">trigger tile</text><rect class="dg-node" x="380" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="440" y="212">tile after</text><rect class="dg-node-accent" x="244" y="170" width="10" height="12" rx="2"/><rect class="dg-node-accent" x="264" y="170" width="10" height="12" rx="2"/><line class="dg-edge" x1="254" y1="164" x2="261" y2="164"/><path fill="var(--dg-accent)" d="M268 164 L261 160 L261 168 Z"/><text class="dg-sub dg-start" x="510" y="174">each tile is</text><text class="dg-sub dg-start" x="510" y="188">128 units wide</text><text class="dg-sub dg-start" x="10" y="174">player crosses</text><text class="dg-sub dg-start" x="10" y="188">the tile edge</text><text class="dg-label" x="320" y="238">A new tile and a free player: the scene of that tile starts</text></svg>
+<figcaption>For comparison, an ordinary frame: the lock stays clear and the trigger test spawns the record of the tile just entered.</figcaption>
+</figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Useful for a speedrun. Players report that skipping Jette costs you the Door of Light for the rest of the game. That has not been checked.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>The skip works in the same way.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
 <dl class="kv">
   <dt>Reported as</dt><dd>When the notice that the Incense has worn off appears on the step that would have entered a cutscene trigger or loading zone, the notice appears and the trigger never fires (community report).</dd>
   <dt>Cause</dt><dd>The Incense expiry sets the movement lock mid-frame; the player still steps onto the trigger tile, and a locked crossing is recorded without running.</dd>
@@ -29,17 +91,9 @@
 </dl>
   <p>The trigger code never looks at the Incense. What the two share is the <b>movement lock</b>, the bit that tells the game a script or window owns the player.</p>
   <p>Each frame the game asks once whether the player is free. If so it runs the walk tick, then moves the player, then compares the player's tile with the last one to see whether a trigger tile was entered. When the Incense runs out, the walk tick raises the lock so its notice window can take the pad. That happens <em>after</em> the frame's question and <em>before</em> the move, and the player still moves that frame.</p>
-<figure class="diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 250" role="img" aria-label="Four steps of one frame in call order: gate, walk tick, mover, trigger test. On the expiry frame the walk tick sets the movement lock after the gate has passed; the mover still moves the player across a tile edge and the trigger test stores the tile without running its record."><text class="dg-label dg-start" x="10" y="20">The frame the Incense runs out - FUN_801D1344, in call order</text><rect class="dg-node" x="10" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="82.5" y="55">1  Gate</text><text class="dg-label" x="82.5" y="74">0x801D1694</text><text class="dg-sub" x="82.5" y="92">lock clear: carry on</text><line class="dg-edge" x1="155" y1="69" x2="158" y2="69"/><path fill="var(--dg-accent)" d="M165 69 L158 65 L158 73 Z"/><rect class="dg-node-warn" x="165" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="237.5" y="55">2  Walk tick</text><text class="dg-label" x="237.5" y="74">0x801D0D14</text><text class="dg-sub" x="237.5" y="92">1 to 0: LOCK SET</text><line class="dg-edge" x1="310" y1="69" x2="313" y2="69"/><path fill="var(--dg-accent)" d="M320 69 L313 65 L313 73 Z"/><rect class="dg-node" x="320" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="392.5" y="55">3  Mover</text><text class="dg-label" x="392.5" y="74">0x801D0334</text><text class="dg-sub" x="392.5" y="92">player still moves</text><line class="dg-edge" x1="465" y1="69" x2="468" y2="69"/><path fill="var(--dg-accent)" d="M475 69 L468 65 L468 73 Z"/><rect class="dg-node-warn" x="475" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="547.5" y="55">4  Trigger test</text><text class="dg-label" x="547.5" y="74">0x801D2158</text><text class="dg-sub" x="547.5" y="92">locked: tile stored</text><rect class="dg-node-warn" x="165" y="112" width="455" height="8" rx="2"/><text class="dg-label" x="392" y="136">movement lock set from here to the end of the frame</text><rect class="dg-node" x="140" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="200" y="212">tile before</text><rect class="dg-node-warn" x="260" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="320" y="212">trigger tile</text><rect class="dg-node" x="380" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="440" y="212">tile after</text><rect class="dg-node-accent" x="244" y="170" width="10" height="12" rx="2"/><rect class="dg-node-accent" x="264" y="170" width="10" height="12" rx="2"/><line class="dg-edge" x1="254" y1="164" x2="261" y2="164"/><path fill="var(--dg-accent)" d="M268 164 L261 160 L261 168 Z"/><text class="dg-sub dg-start" x="510" y="174">each tile is</text><text class="dg-sub dg-start" x="510" y="188">128 units wide</text><text class="dg-sub dg-start" x="10" y="174">player crosses</text><text class="dg-sub dg-start" x="10" y="188">the tile edge</text><text class="dg-label" x="320" y="238">last tile = trigger tile, FUN_8003BDE0 never called: the trigger is spent</text></svg>
-<figcaption>The frame the Incense runs out, in call order. The lock is set after the gate has already let the frame through and before the trigger test, so the move happens and the trigger does not. Predicted from the disassembly; not an emulator capture.</figcaption>
-</figure>
   <p>If that move crosses onto a trigger tile, the trigger test finds a new tile and a locked player. Its rule for that case is to write the tile down as handled and do nothing else. Once the notice is dismissed the player is standing on the trigger tile, and only a fresh crossing fires a trigger. The trigger is used up without running.</p>
   <p>The Incense drains by time spent moving: one use is <code>0x40</code> walk ticks of <code>0x20</code> vsyncs each, about 34 seconds of walking, capped at <code>0x100</code> ticks (about 137 seconds). That is why a fixed walking route reproduces the skip. This is read from the code; it has not been captured on an emulator.</p>
-<figure class="diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 250" role="img" aria-label="Four steps of one frame in call order: gate, walk tick, mover, trigger test. On an ordinary frame the lock stays clear and the trigger test spawns the record of the tile just entered."><text class="dg-label dg-start" x="10" y="20">An ordinary frame - FUN_801D1344, in call order</text><rect class="dg-node" x="10" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="82.5" y="55">1  Gate</text><text class="dg-label" x="82.5" y="74">0x801D1694</text><text class="dg-sub" x="82.5" y="92">lock clear: carry on</text><line class="dg-edge" x1="155" y1="69" x2="158" y2="69"/><path fill="var(--dg-accent)" d="M165 69 L158 65 L158 73 Z"/><rect class="dg-node" x="165" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="237.5" y="55">2  Walk tick</text><text class="dg-label" x="237.5" y="74">0x801D0CDC</text><text class="dg-sub" x="237.5" y="92">no expiry: no lock</text><line class="dg-edge" x1="310" y1="69" x2="313" y2="69"/><path fill="var(--dg-accent)" d="M320 69 L313 65 L313 73 Z"/><rect class="dg-node" x="320" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="392.5" y="55">3  Mover</text><text class="dg-label" x="392.5" y="74">0x801D0334</text><text class="dg-sub" x="392.5" y="92">moves the player</text><line class="dg-edge" x1="465" y1="69" x2="468" y2="69"/><path fill="var(--dg-accent)" d="M475 69 L468 65 L468 73 Z"/><rect class="dg-node-ok" x="475" y="34" width="145" height="70" rx="3"/><text class="dg-label" x="547.5" y="55">4  Trigger test</text><text class="dg-label" x="547.5" y="74">0x801D2184</text><text class="dg-sub" x="547.5" y="92">record spawns</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="165" y="112" width="455" height="8" rx="2"/><text class="dg-sub" x="392" y="136">movement lock stays clear</text><rect class="dg-node" x="140" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="200" y="212">tile before</text><rect class="dg-node-ok" x="260" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="320" y="212">trigger tile</text><rect class="dg-node" x="380" y="156" width="120" height="40" rx="0"/><text class="dg-sub" x="440" y="212">tile after</text><rect class="dg-node-accent" x="244" y="170" width="10" height="12" rx="2"/><rect class="dg-node-accent" x="264" y="170" width="10" height="12" rx="2"/><line class="dg-edge" x1="254" y1="164" x2="261" y2="164"/><path fill="var(--dg-accent)" d="M268 164 L261 160 L261 168 Z"/><text class="dg-sub dg-start" x="510" y="174">each tile is</text><text class="dg-sub dg-start" x="510" y="188">128 units wide</text><text class="dg-sub dg-start" x="10" y="174">player crosses</text><text class="dg-sub dg-start" x="10" y="188">the tile edge</text><text class="dg-label" x="320" y="238">new tile and player free: FUN_8003BDE0 spawns the tile's record</text></svg>
-<figcaption>For comparison, an ordinary frame: the lock stays clear and the trigger test spawns the record of the tile just entered.</figcaption>
-</figure>
-  <h3>Mechanism</h3>
+  <h4>Mechanism</h4>
 <ol class="steps steps-vertical">
   <li><b>0x801D1694</b><span>Gate: the per-frame player routine tests the lock once. A free player continues.</span></li>
   <li><b>0x801D0D14</b><span>Walk tick: the Incense window goes from 1 to 0, the notice record is installed and the movement lock is set.</span></li>
@@ -70,8 +124,7 @@
 <tr><td>Gala's dream</td><td><code>uru</code></td><td><code>(80..82, 99)</code></td><td>P2[31], no gates, exit to <code>urudre3</code></td></tr>
 </tbody>
 </table></div>
-<details class="disclosure">
-<summary>Instruction-level walkthrough</summary>
+<h4>Instruction-level walkthrough</h4>
 <p>The Incense part of the walk tick. The lines from <code>0x801D0D04</code> on run only on the tick that takes the window from 1 to 0.</p>
 <pre><code>801d0cd4  lw    v0,-0x4a00(v1)     ; 0x8007B600, the window
 801d0cdc  beq   v0,zero,exit       ; already 0: nothing to do
@@ -99,10 +152,9 @@
 801d21c8  jal  0x801d5630          ; kind 0 lookup, then timer = 0x26
 801d2270  sw   s0,-0x4238(v0)      ; last tile = this tile</code></pre>
 <p>The walk tick itself runs only when the accumulator at <code>0x801F2274</code> holds <code>0x21</code> or more, and takes <code>0x20</code> off it. The mover adds the frame's vsync count (<code>0x1F800393</code>) at <code>0x801D08EC..0x801D0928</code> on any frame with non-zero movement.</p>
-</details>
-  <h3>What the port does</h3>
+<h4>The port</h4>
   <p>The port keeps retail's frame order and lock test, so the skip reproduces. Past the walk gate, <code>World::step_field_locomotion</code> runs <code>tick_field_walk_regen</code>, whose zero edge raises the notice and the player's <code>0x80000</code> lock (<code>World::raise_incense_notice</code>), and then moves the player in the same frame. The scene host's <code>dispatch_walk_on_trigger</code> stores the new tile as handled before it tests the lock, and <code>walk_on_crossing</code> returns neither a record nor a teleport for a locked player.</p>
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
 <tbody>
@@ -125,20 +177,56 @@
 <tr><td><code>uru .PCH records 29 / 33 / 31</code></td><td>disc</td><td>Dream trigger strips</td><td>disc data</td></tr>
 </tbody>
 </table></div>
-  <h3>Scope</h3>
+  <h4>Scope</h4>
   <p>Between the gate and the mover call the only code is the walk tick, and the Incense edge is its only lock write, so Incense is the only source of this on the walking path. The kingdom overworld runs the same routine. The skip lasts one pass: the record never ran, so its one-shot flag is not set and a later crossing of the same tile fires it.</p>
 <p>Related pages: <a href="../../subsystems/field-locomotion.html">field locomotion</a>, <a href="../../formats/scene-v12-table.html">the walk-on trigger sidecar</a>, <a href="../../subsystems/field-menu.html">the pause menu</a>.</p>
-  <h3>Verifying it</h3>
+  <h4>Verifying it</h4>
   <p>Break on <code>0x801D0D14</code>. On the hit, note the player position, run to <code>0x801D2068</code> in the same frame and compare the new tile against <code>0x8007BDC8</code> / <code>0x8007BDCC</code>. To force the case, write <code>1</code> to <code>0x8007B600</code> and <code>0x21</code> to <code>0x801F2274</code> on the frame before the player's centre crosses into <code>chitei2</code> tile <code>(18, 14)</code>. Prediction: the branch at <code>0x801D2158</code> is taken, <code>0x8003BDE0</code> is not called from <code>0x801D2184</code>, and flag <code>0x470</code> stays clear.</p>
-  <h3>Open questions</h3>
+  <h4>Open questions</h4>
   <ul>
     <li>The community reports that the Jette skip costs the Door of Light for the rest of the game; that is not traced. A capture of 0x1F800394 after the skip, and of whether FUN_801D9E1C still reaches 0x801DA058, would settle it.</li>
     <li>The out-of-bounds uses in the community reports are not matched to specific tiles.</li>
   </ul>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="incense-carry-over">
   <h2>Incense carry-over into a new game</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Useful</span> <span><b>Evidence</b> Read from the code and the disc. The transfer itself was not watched in an emulator.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>Incense is active. You load a different file, or start a new game, and random battles still do not come. Speedrunners call it the Incense File Transfer, and name the runs that use it &ldquo;New Game+&rdquo;.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Use Incense, up to four times.</li>
+  <li>Get back to the title screen <strong>without</strong> resetting the console or turning it off. A Game Over does it.</li>
+  <li>Load another file, or start a new game.</li>
+</ol>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>Loading a file and starting a new game both rewrite one block of memory, the block that is kept on the memory card. The time left on the Incense is stored somewhere else, inside the program itself. Nothing resets it except loading the program again.</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 244" role="img" aria-label="A memory strip drawn to scale: the game program image ends at 0x8007B800 with the Incense window at 0x8007B600 just inside it, while the block that is saved, loaded and rebuilt for a new game starts at 0x80084140. Nothing that resets or restores game state reaches the Incense window."><text class="dg-label dg-start" x="20" y="20">The memory of the console, to scale</text><rect class="dg-node" x="20" y="52" width="546.61" height="30" rx="0"/><text class="dg-label" x="233.305" y="72">the game program</text><rect class="dg-node-ok" x="610.228" y="52" width="8.29251" height="30" rx="0"/><line class="dg-edge" x1="565.975" y1="40" x2="565.975" y2="90"/><text class="dg-label" x="455" y="38">time left on the Incense</text><line class="dg-edge" x1="614.374" y1="90" x2="614.374" y2="104"/><path fill="var(--dg-accent)" d="M614.374 84 L610.374 91 L618.374 91 Z"/><text class="dg-label" x="510" y="118">the block that is saved</text><text class="dg-label dg-start" x="20" y="146">Memory card load: rewrites the saved block only</text><text class="dg-label dg-start" x="20" y="166">New Game: rewrites the saved block only</text><text class="dg-label dg-start" x="20" y="186">Other resets clear a fixed list, and the Incense is not on it</text><text class="dg-sub dg-start" x="20" y="214">Seven places in the program use the number: add, limit, compare, read, count down, test.</text><text class="dg-sub dg-start" x="20" y="230">None sets it to zero. Only loading the program again does.</text></svg>
+<figcaption>The time left on the Incense sits just inside the end of the program. Saving, loading and New Game all act on the block further up.</figcaption>
+</figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Useful. Only the remaining time is carried over, 137 seconds of walking at most. Items, levels and money are not. It also makes the <a href="#incense-trigger-bypass">trigger bypass</a> possible in a file that has no Incense, long before the shops sell it. And if you save first, use Incense and then load that save, you have the effect and still own the item.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>It works until you close the program.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
 <dl class="kv">
   <dt>Reported as</dt><dd>Use Incense, then load a different save or start a New Game without resetting the console, and the no-encounter effect is still running. Speedrunners call the trick the Incense File Transfer and name the categories that use it New Game+ (community report).</dd>
   <dt>Cause</dt><dd>The Incense window is one number in the program's own memory, outside the block that is saved, loaded or rebuilt for a new game.</dd>
@@ -146,23 +234,20 @@
   <dt>Affects</dt><dd>The Incense window only, up to <code>0x100</code> ticks (about 137 seconds of walking)</dd>
   <dt>Status</dt><dd><span class="tag tag-done">explained</span> - read from the disc; the carry-over itself is not captured on an emulator</dd>
 </dl>
-  <p>"New Game+" is the community's name for this glitch, not a carry-over mode of the kind other games ship. <b>The only thing that transfers is the remaining Incense steps.</b> The name stuck because the trick splits the speedrun categories: a run that starts with Incense already burning skips the early random battles, and it also has the <a href="#incense-trigger-bypass">trigger bypass</a> available from the first minutes, long before the item can be bought, so the route differs from that of a run without it.</p>
+  <p>"New Game+" is the community's name for this glitch, not a carry-over mode of the kind other games ship.</p>
+  <p><b>The only thing that transfers is the remaining Incense steps.</b> The name stuck because the trick splits the speedrun categories: a run that starts with Incense already burning skips the early random battles, and it also has the <a href="#incense-trigger-bypass">trigger bypass</a> available from the first minutes, long before the item can be bought, so the route differs from that of a run without it.</p>
   <p>The window is a single number kept in the game program's own memory rather than in the block that goes to the memory card. Loading a file does not restore it and starting a new game does not clear it, so whatever was left keeps draining as the party walks. Only a reset or power cycle, which reloads the program, returns it to zero.</p>
-<figure class="diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 244" role="img" aria-label="A memory strip drawn to scale: the game program image ends at 0x8007B800 with the Incense window at 0x8007B600 just inside it, while the block that is saved, loaded and rebuilt for a new game starts at 0x80084140. Nothing that resets or restores game state reaches the Incense window."><text class="dg-label dg-start" x="20" y="20">Main RAM from 0x80010000 to 0x80086000, to scale</text><rect class="dg-node" x="20" y="52" width="546.61" height="30" rx="0"/><text class="dg-label" x="233.305" y="72">SCUS_942.54 load image, 0x80010000..0x8007B800</text><rect class="dg-node-ok" x="610.228" y="52" width="8.29251" height="30" rx="0"/><line class="dg-edge" x1="565.975" y1="40" x2="565.975" y2="90"/><text class="dg-label" x="455" y="38">Incense window, 0x8007B600</text><line class="dg-edge" x1="614.374" y1="90" x2="614.374" y2="104"/><path fill="var(--dg-accent)" d="M614.374 84 L610.374 91 L618.374 91 Z"/><text class="dg-label" x="510" y="118">saved window, 0x80084140 + 0x1A18</text><text class="dg-label dg-start" x="20" y="146">Memory card load: restores the saved window only</text><text class="dg-label dg-start" x="20" y="166">New Game: rebuilds the saved window only</text><text class="dg-label dg-start" x="20" y="186">Mode-entry reset FUN_8001DCF8: a fixed list, the Incense window is not on it</text><text class="dg-sub dg-start" x="20" y="214">Seven instructions touch 0x8007B600: add 0x40, clamp, compare, read, subtract 1, test.</text><text class="dg-sub dg-start" x="20" y="230">None stores a constant, so only reloading the program returns it to zero.</text></svg>
-<figcaption>Main RAM to scale. The Incense window sits just inside the top of the program image; saving, loading and New Game all act on the block further up.</figcaption>
-</figure>
   <p>Two consequences follow. Saving, using Incense and reloading keeps both the effect and the item. And because the wear-off notice still appears, the trigger bypass becomes available in a file that has no Incense.</p>
-  <h3>Mechanism</h3>
+  <h4>Mechanism</h4>
 <ol class="steps steps-vertical">
   <li><b>0x8007B600</b><span>The window sits inside the program image, which ends at 0x8007B800; its value in the file is zero.</span></li>
   <li><b>0x80084140</b><span>The <a href="../../reference/glossary.html#t-save-block">save block</a> is a 0x1A18-byte copy of the live window further up in memory.</span></li>
   <li><b>0x80046870</b><span>Seven instructions on the disc touch the window: the top-up, the validator, the drain and the encounter test. None stores a constant.</span></li>
   <li><b>FUN_8001DCF8</b><span>The mode-entry reset writes a fixed list of globals; the Incense window is not on it.</span></li>
 </ol>
-  <h3>What the port does</h3>
+<h4>The port</h4>
   <p>The port reproduces the carry-over within a running session. The window is <code>FieldLocomotion::walk_regen_window</code>, outside anything a save restores: the card load (<code>resume_card_load</code>, then <code>load_full</code>) does not touch it, and <code>World::begin_new_game</code> leaves it off its reset list on purpose. What was left keeps draining after a load or a New Game until the engine is restarted, and the wear-off notice still comes (<code>engine-save-state/tests/incense_window.rs</code> pins all three: a card load, a New Game, a fresh engine).</p>
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
 <tbody>
@@ -177,16 +262,60 @@
 <tr><td><code>0x8007B5FC</code></td><td>SCUS data</td><td>Encounter step counter; value in the file is 0x3CE (974), not saved</td><td>disc data, capture</td></tr>
 </tbody>
 </table></div>
-  <h3>Scope</h3>
+  <h4>Scope</h4>
   <p>The most that can be carried is the cap, <code>0x100</code> ticks. Any other global kept outside <code>0x80084140..0x80085B58</code> and off the reset list behaves the same way.</p>
-  <p>The encounter step counter <code>0x8007B5FC</code> is another number outside the saved window. Its value in the program file is <code>0x3CE</code> (974), and that is what it holds after a power-on and a memory-card load; this one is a capture, on an unmodified played save loaded from a <a href="../../reference/glossary.html#t-capture-provenance">cold boot</a> (power-on, then a memory-card load through the title screen). The first battle after a cold load in a room with encounter rate 18 therefore comes on step 55, every time. Whether the counter is on the reset list is not checked here.</p>
+  <p>The encounter step counter <code>0x8007B5FC</code> is another number outside the saved window. Its value in the program file is <code>0x3CE</code> (974), and that is what it holds after a power-on and a memory-card load; this one is a capture, on an unmodified played save loaded from a <a href="../../reference/glossary.html#t-capture-provenance">cold boot</a> (power-on, then a memory-card load through the title screen).</p>
+  <p>The first battle after a cold load in a room with encounter rate 18 therefore comes on step 55, every time. Whether the counter is on the reset list is not checked here.</p>
 <p>Related page: <a href="../../subsystems/save-screen.html">the save screen</a>.</p>
-  <h3>Verifying it</h3>
+  <h4>Verifying it</h4>
   <p>Write <code>0x100</code> to <code>0x8007B600</code>, reach the title screen without resetting the console (a Game Over does it), start a New Game and read the address on the first frame of free walking. Prediction: <code>0x100</code> less the ticks walked. After a reset it reads zero.</p>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="juggernaut-room-door">
-  <h2>Juggernaut's Room door</h2>
+  <h2>Juggernaut&rsquo;s Room door</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Useful</span> <span><b>Evidence</b> Done in an emulator with the controller, after placing the party in the hall by hand. Taking the chest was watched with two story flags set by hand.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>In Ratayu castle two guards stand before the Juggernaut Room, and should let you pass only at level 99. From the right spot beside one of them, a single press of the button opens the door.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Stand below the left guard, a little to the left of him.</li>
+  <li>Hold Up and Right. You slide up along his outer side.</li>
+  <li>Stop when you are level with him, still facing diagonally at the door.</li>
+  <li>Press the button you talk with.</li>
+</ol>
+<p>The right guard works too, with Up and Left. If the guard talks after you press, you are too low. If nothing happens, you are too high. If he starts talking <em>without</em> a press, you have gone up to the wall, but you are in the right column.</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 356" role="img" aria-label="To-scale top-down plan of the Juggernaut Room door in Ratayu castle, one pixel per world unit, north up. The door prop is centred at 3584, 7424 with an interact box 80 units each way. Two guards stand at 3520, 7296 and 3648, 7296, each with a talk box 72 units each way. The lower edge of the door box overlaps the top of both talk boxes. A narrow standing strip lies just outside each guard, at x 3442 to 3448 and x 3720 to 3726, z 7282 to 7302; from either strip the interact point, 64 units across and 64 up, lands in the overlap."><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="40" y="106" width="52" height="64"/><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="348" y="106" width="52" height="64"/><text class="dg-sub" x="66" y="142">wall</text><text class="dg-sub" x="374" y="142">wall</text><rect class="dg-node-accent" x="140" y="26" width="160" height="160"/><rect class="dg-node-ok" x="140" y="162" width="160" height="24"/><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="92" y="106" width="128" height="128"/><rect fill="none" stroke="var(--warn)" stroke-width="1.8" x="84" y="162" width="144" height="144"/><rect fill="none" stroke="var(--warn)" stroke-width="1.8" x="212" y="162" width="144" height="144"/><rect fill="var(--ok)" x="77" y="227" width="8" height="22"/><rect fill="var(--ok)" x="355" y="227" width="8" height="22"/><polyline class="dg-edge-dim" points="48,338 80,306 80,260"/><path fill="var(--dg-ink-dim)" d="M80 251 L76 260 L84 260 Z"/><polyline class="dg-edge-dim" points="392,338 360,306 360,260"/><path fill="var(--dg-ink-dim)" d="M360 251 L356 260 L364 260 Z"/><line class="dg-edge" x1="80" y1="242" x2="137" y2="185"/><path fill="var(--dg-accent)" d="M144 178 L135 181 L141 187 Z"/><circle fill="var(--dg-accent)" cx="80" cy="242" r="4"/><line class="dg-edge" x1="360" y1="242" x2="303" y2="185"/><path fill="var(--dg-accent)" d="M296 178 L305 181 L299 187 Z"/><circle fill="var(--dg-accent)" cx="360" cy="242" r="4"/><circle fill="var(--warn)" cx="156" cy="234" r="6"/><circle fill="var(--warn)" cx="284" cy="234" r="6"/><text class="dg-sub" x="156" y="256">guard</text><text class="dg-sub" x="284" y="256">guard</text><rect fill="var(--dg-accent)" x="206" y="103" width="28" height="6" rx="0"/><text class="dg-label" x="220" y="72">door</text><text class="dg-sub" x="220" y="86">(3584, 7424)</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="92" y1="330" x2="92" y2="340"/><text class="dg-sub" x="92" y="348">x 3456</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="220" y1="330" x2="220" y2="340"/><text class="dg-sub" x="220" y="348">x 3584</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="348" y1="330" x2="348" y2="340"/><text class="dg-sub" x="348" y="348">x 3712</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="34" y1="234" x2="40" y2="234"/><text class="dg-sub dg-start" x="2" y="230">z 7296</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="34" y1="106" x2="40" y2="106"/><text class="dg-sub dg-start" x="2" y="102">z 7424</text><rect class="dg-node-accent" x="412" y="24" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="34">Door prop</text><text class="dg-sub dg-start" x="432" y="48">its box: 80 units each way</text><circle fill="var(--warn)" cx="419" cy="68" r="5"/><text class="dg-label dg-start" x="432" y="72">Two guards, 128 apart</text><text class="dg-sub dg-start" x="432" y="86">(3520, 7296) and (3648, 7296)</text><text class="dg-sub dg-start" x="432" y="100">outline: talk box, 72 each way</text><rect class="dg-node-ok" x="412" y="114" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="124">Inside both boxes</text><text class="dg-sub dg-start" x="432" y="138">the press counts as a talk,</text><text class="dg-sub dg-start" x="432" y="152">and the door receives it</text><rect fill="var(--ok)" x="415" y="164" width="8" height="16" rx="0"/><text class="dg-label dg-start" x="432" y="176">Where to stand</text><text class="dg-sub dg-start" x="432" y="190">x 3442..3448 or 3720..3726</text><text class="dg-sub dg-start" x="432" y="204">z 7282..7302</text><line class="dg-edge" x1="412" y1="230" x2="421" y2="221"/><path fill="var(--dg-accent)" d="M427 215 L418 218 L424 224 Z"/><text class="dg-label dg-start" x="432" y="228">The interact point</text><text class="dg-sub dg-start" x="432" y="242">64 across and 64 up: from</text><text class="dg-sub dg-start" x="432" y="256">(3444, 7288) it is (3508, 7352)</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="412" y="270" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="280">Walk-on tile (27, 57)</text><text class="dg-sub dg-start" x="432" y="294">not reachable on foot</text><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="412" y="308" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="318">Wall</text><text class="dg-sub dg-start" x="432" y="332">walking stops at z = 7314</text></svg>
+<figcaption>The door, both guards and the two standing strips, to scale at one pixel per world unit (a floor tile is 128 units). The arrows are the interact point of a player facing diagonally at the door; each ends inside the door's box and a guard's talk box at once. The dashed lines are the captured approach. A community screenshot of the method shows Vahn immediately to the right of the right-hand guard, which is the right-hand strip.</figcaption>
+</figure>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>A press of the button checks one point in front of you, to see who is there. From this spot the point is close enough to the guard <em>and</em> to the door.</p>
+<p>The game goes through everybody in the room. The guard is there, so the press counts as a talk. The door is there as well, and it comes later in the list, so the door gets the talk. The door has no lock at that time, because on your first visit you need to go through it.</p>
+</dd>
+<dt>What is behind the door</dt>
+<dd>
+<p>Once the Saryu story is done, a chest with the <strong>Evil Talisman</strong>. Before that the room is empty.</p>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Useful, and safe. The way out of the room leads back to the hall. If you reach level 99 later you still get the key, for a room that you have already emptied.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>The port hands a button press to the last body in the list, by the same rule. Nobody has tried this door in it yet.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
 <dl class="kv">
   <dt>Reported as</dt><dd>The two guards in front of the Juggernaut Room in Ratayu castle, who stand aside only for a party at level 99, can be beaten early: "you come at it from the side", stand at an exact spot beside one guard, and one press of the interact button opens the door (community report; the method is shown in <a href="https://www.youtube.com/shorts/z5rk_CL5H9Q">this community video</a>).</dd>
   <dt>Cause</dt><dd>From a strip beside a guard, one interact press lands in his talk box and the door's box at once; he makes it a talk, and the door, later in the actor list, gets it.</dd>
@@ -194,16 +323,13 @@
   <dt>Affects</dt><dd>This door, in both story states that have the guards, from either side; the same last-hit rule applies wherever an NPC and a prop share an interact point</dd>
   <dt>Status</dt><dd><span class="tag tag-done">explained</span> - traced in the disassembly and captured on an emulator; the player was placed by poked coordinates and then driven by pad</dd>
 </dl>
-  <p><b>The party does not walk past the guards. The door has no lock of its own while they stand there, so anything that reaches the door opens it. Standing beside one of them, a single press of the interact button reaches a point that is inside the guard's talk box and the door's box at the same time. The guard makes the press count as a talk; the door, which comes later in the game's list of actors, is the one that receives it. The door opens and its own script walks the party through.</p>
+  <p>The party does not walk past the guards. The door has no lock of its own while they stand there, so anything that reaches the door opens it. Standing beside one of them, a single press of the interact button reaches a point that is inside the guard's talk box and the door's box at the same time.</p>
+  <p>The guard makes the press count as a talk; the door, which comes later in the game's list of actors, is the one that receives it. The door opens and its own script walks the party through.</p>
   <p>The spot is narrow. Along the outer side of each guard there is a strip about eight units wide where he does not stop a player walking up. Stand in that strip level with the guard, face diagonally toward the door and press: the game checks one point 64 units across and 64 units up, and from the strip that point is close enough to both the guard and the door.</p>
-<figure class="diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 356" role="img" aria-label="To-scale top-down plan of the Juggernaut Room door in Ratayu castle, one pixel per world unit, north up. The door prop is centred at 3584, 7424 with an interact box 80 units each way. Two guards stand at 3520, 7296 and 3648, 7296, each with a talk box 72 units each way. The lower edge of the door box overlaps the top of both talk boxes. A narrow standing strip lies just outside each guard, at x 3442 to 3448 and x 3720 to 3726, z 7282 to 7302; from either strip the interact point, 64 units across and 64 up, lands in the overlap."><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="40" y="106" width="52" height="64"/><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="348" y="106" width="52" height="64"/><text class="dg-sub" x="66" y="142">wall</text><text class="dg-sub" x="374" y="142">wall</text><rect class="dg-node-accent" x="140" y="26" width="160" height="160"/><rect class="dg-node-ok" x="140" y="162" width="160" height="24"/><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="92" y="106" width="128" height="128"/><rect fill="none" stroke="var(--warn)" stroke-width="1.8" x="84" y="162" width="144" height="144"/><rect fill="none" stroke="var(--warn)" stroke-width="1.8" x="212" y="162" width="144" height="144"/><rect fill="var(--ok)" x="77" y="227" width="8" height="22"/><rect fill="var(--ok)" x="355" y="227" width="8" height="22"/><polyline class="dg-edge-dim" points="48,338 80,306 80,260"/><path fill="var(--dg-ink-dim)" d="M80 251 L76 260 L84 260 Z"/><polyline class="dg-edge-dim" points="392,338 360,306 360,260"/><path fill="var(--dg-ink-dim)" d="M360 251 L356 260 L364 260 Z"/><line class="dg-edge" x1="80" y1="242" x2="137" y2="185"/><path fill="var(--dg-accent)" d="M144 178 L135 181 L141 187 Z"/><circle fill="var(--dg-accent)" cx="80" cy="242" r="4"/><line class="dg-edge" x1="360" y1="242" x2="303" y2="185"/><path fill="var(--dg-accent)" d="M296 178 L305 181 L299 187 Z"/><circle fill="var(--dg-accent)" cx="360" cy="242" r="4"/><circle fill="var(--warn)" cx="156" cy="234" r="6"/><circle fill="var(--warn)" cx="284" cy="234" r="6"/><text class="dg-sub" x="156" y="256">guard</text><text class="dg-sub" x="284" y="256">guard</text><rect fill="var(--dg-accent)" x="206" y="103" width="28" height="6" rx="0"/><text class="dg-label" x="220" y="72">door</text><text class="dg-sub" x="220" y="86">(3584, 7424)</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="92" y1="330" x2="92" y2="340"/><text class="dg-sub" x="92" y="348">x 3456</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="220" y1="330" x2="220" y2="340"/><text class="dg-sub" x="220" y="348">x 3584</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="348" y1="330" x2="348" y2="340"/><text class="dg-sub" x="348" y="348">x 3712</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="34" y1="234" x2="40" y2="234"/><text class="dg-sub dg-start" x="2" y="230">z 7296</text><line fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" x1="34" y1="106" x2="40" y2="106"/><text class="dg-sub dg-start" x="2" y="102">z 7424</text><rect class="dg-node-accent" x="412" y="24" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="34">Door prop</text><text class="dg-sub dg-start" x="432" y="48">its box: 80 units each way</text><circle fill="var(--warn)" cx="419" cy="68" r="5"/><text class="dg-label dg-start" x="432" y="72">Two guards, 128 apart</text><text class="dg-sub dg-start" x="432" y="86">(3520, 7296) and (3648, 7296)</text><text class="dg-sub dg-start" x="432" y="100">outline: talk box, 72 each way</text><rect class="dg-node-ok" x="412" y="114" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="124">Inside both boxes</text><text class="dg-sub dg-start" x="432" y="138">the press counts as a talk,</text><text class="dg-sub dg-start" x="432" y="152">and the door receives it</text><rect fill="var(--ok)" x="415" y="164" width="8" height="16" rx="0"/><text class="dg-label dg-start" x="432" y="176">Where to stand</text><text class="dg-sub dg-start" x="432" y="190">x 3442..3448 or 3720..3726</text><text class="dg-sub dg-start" x="432" y="204">z 7282..7302</text><line class="dg-edge" x1="412" y1="230" x2="421" y2="221"/><path fill="var(--dg-accent)" d="M427 215 L418 218 L424 224 Z"/><text class="dg-label dg-start" x="432" y="228">The interact point</text><text class="dg-sub dg-start" x="432" y="242">64 across and 64 up: from</text><text class="dg-sub dg-start" x="432" y="256">(3444, 7288) it is (3508, 7352)</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="412" y="270" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="280">Walk-on tile (27, 57)</text><text class="dg-sub dg-start" x="432" y="294">not reachable on foot</text><rect fill="var(--dg-ink-dim)" fill-opacity="0.16" stroke="var(--dg-line)" x="412" y="308" width="14" height="12" rx="0"/><text class="dg-label dg-start" x="432" y="318">Wall</text><text class="dg-sub dg-start" x="432" y="332">walking stops at z = 7314</text></svg>
-<figcaption>The door, both guards and the two standing strips, to scale at one pixel per world unit (a floor tile is 128 units). The arrows are the interact point of a player facing diagonally at the door; each ends inside the door's box and a guard's talk box at once. The dashed lines are the captured approach. A community screenshot of the method shows Vahn immediately to the right of the right-hand guard, which is the right-hand strip.</figcaption>
-</figure>
   <p>A little too low and the guard just talks. A little too high and nothing happens. At the very top of the strip, against the wall, the guard talks without any button press, which is the sign players use to know they are in the right column.</p>
   <p>The door is unlocked for a story reason. It is the route to the boss on the first trip through the castle, so its script opens on touch, and the room is closed before and after that by standing two guards in front of it. A party that reaches level 99 and talks to Saryu gets the guards removed and a key, and only then does the door ask for the key.</p>
   <p>Behind the door, once the Saryu story is done, the chest gives the <b>Evil Talisman</b> and asks for no key. Before that the room is empty. Nothing is duplicated and nothing locks: the room's exit puts the party back in front of the guards, and reaching level 99 later still gives the key, which then opens a room whose chest is already taken.</p>
-  <h3>Mechanism</h3>
+  <h4>Mechanism</h4>
 <ol class="steps steps-vertical">
   <li><b>retockin P0[0] +0x16</b><span>Door prop, centre (3584, 7424): flag 0x650 set opens it; flag 0x64F set asks for key item 0xBF; with neither set the script jumps straight to open and leave, and writes no flag.</span></li>
   <li><b>0x801F2254</b><span>The interact button tests one point 64 units out on a compass of eight. At heading 0xA00 it is (x + 64, z + 64); at 0x600 it is (x - 64, z + 64).</span></li>
@@ -233,7 +359,7 @@
 <tr><td>Level 99, talked to Saryu (<code>0x64F</code> set)</td><td>parked off the map</td><td>takes item <code>0xBF</code>, sets <code>0x650</code>, opens</td></tr>
 </tbody>
 </table></div>
-  <h3>The capture</h3>
+  <h4>The capture</h4>
   <p>PCSX-Redux on the retail disc, starting from a memory-card load made in Ratayu town after a cold boot. The player was <b>placed by poking coordinates</b>: onto the castle-front walk-on tile, then onto a map-door tile so that the game's own warp lands the party in the guard hall, then onto open floor below the guard. From that seat everything is pad input, and nothing the mechanism reads is poked.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Seat</th><th>Pad input</th><th>Rest position, heading</th><th>Result</th></tr></thead>
@@ -248,8 +374,7 @@
 </table></div>
   <p>On every diagonal approach x froze at 3444, inside the computed 3442..3448, and the three outcomes by z bracket the window's edges. After the first run the room loads with the player free, the chest parked off the map and no flag change in 500 vsyncs.</p>
   <p>The chest was opened in one further run with story flags <code>0x33E</code> and <code>0x33F</code> poked set, so that line is <b>captured on a poked state</b>: the chest is at (4992, 2496), talking to it adds one item <code>0x76</code> and sets <code>0x64C</code>, the key count stays 0 and <code>0x64F</code> / <code>0x650</code> stay clear.</p>
-<details class="disclosure">
-<summary>The door script, the probe and the window arithmetic</summary>
+<h4>The door script, the probe and the window arithmetic</h4>
 <p>The door prop's touch script, by record offset. A flag test jumps when the flag is set.</p>
 <pre><code>+0x0E  76 50   test flag 0x650 -&gt; +0x5B    ; already unlocked: open
 +0x12  76 4F   test flag 0x64F -&gt; +0x19    ; guards dismissed: insert the key
@@ -267,8 +392,7 @@
 <p>The window for the left guard at heading <code>0xA00</code>: the guard's box needs <code>x + 64</code> in (3448, 3592) and <code>z + 64</code> in (7224, 7368); the door's box needs <code>x + 64</code> in (3504, 3664) and <code>z + 64</code> in (7344, 7504). Together: x in (3440, 3528), z in (7280, 7304), of which only x up to 3448 is reachable. On the game's even position lattice that is 44 positions, 8 units wide and 22 deep.</p>
 <p>Position bytes decode as <code>(b &amp; 0x7F) * 128 + 64</code>, plus 64 when bit 7 is set: the guards' <code>1B B8</code> and <code>1C B8</code> are (3520, 7296) and (3648, 7296). The bit-4 auto-post is the test at <code>0x801D0800</code> and the post at <code>0x801D0750</code>.</p>
 <p>The chest is <code>jagaroom</code> P1[27]: seated only when flag <code>0x33F</code> is set, it tests its own taken flag <code>0x64C</code> and gives item <code>0x76</code>. <code>0x33F</code> is set by <code>retockin</code> P2[37], the record after the Saryu awakening, and by P1[1]. The room's exit, P2[11], returns to <code>retockin</code> at (3584, 7232).</p>
-</details>
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
 <tbody>
@@ -293,19 +417,56 @@
 <tr><td><code>flags 0x33F, 0x64C</code></td><td>flag bank 0x80085758</td><td>Chest present; chest taken</td><td>disc data</td></tr>
 </tbody>
 </table></div>
-  <h3>Scope</h3>
+  <h4>Scope</h4>
   <p>The trick works in both guarded states and on either side of the door. The ending's copy of the scene, <code>edretoin</code>, carries the same door record and walk-on record. The rule behind it is general: an interact press goes to the last actor in the list whose box the point is in, not to the actor that made it count as a talk, and props are always later in the list than NPCs.</p>
 <p>Related pages: <a href="../../subsystems/field-locomotion.html">field locomotion</a>, <a href="../../reference/scene-names.html">scene names</a>.</p>
-  <h3>Verifying it</h3>
-  <p>In <code>retockin</code> with the guards present, walk the player to <code>(3444, 7288)</code> facing heading <code>0xA00</code> and press the interact button with a breakpoint on <code>0x801D086C</code>. <code>a0</code> is the door actor, not the guard, and the scene changes to <code>jagaroom</code> about 77 vsyncs later. From z 7272 <code>a0</code> is the guard; from z 7308 the breakpoint is not reached. A coordinate poke that skips the map door measures the poke: the guards stay culled against the old region box and the player walks through them.</p>
-  <h3>Open questions</h3>
+  <h4>Verifying it</h4>
+  <p>In <code>retockin</code> with the guards present, walk the player to <code>(3444, 7288)</code> facing heading <code>0xA00</code> and press the interact button with a breakpoint on <code>0x801D086C</code>. <code>a0</code> is the door actor, not the guard, and the scene changes to <code>jagaroom</code> about 77 vsyncs later.</p>
+  <p>From z 7272 <code>a0</code> is the guard; from z 7308 the breakpoint is not reached. A coordinate poke that skips the map door measures the poke: the guards stay culled against the old region box and the player walks through them.</p>
+  <h4>Open questions</h4>
   <ul>
     <li>The chest pickup is captured on poked story flags. The same run from a played save made after the Saryu story would make it a plain capture.</li>
   </ul>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="noa-sigil-door-of-light">
-  <h2>Noa's sigil and the Door of Light in Nivora</h2>
+  <h2>Noa&rsquo;s sigil and the Door of Light in Nivora</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Useful</span> <span><b>Evidence</b> Read from the code and the disc. Not watched in an emulator.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>In Nivora Ravine the Door of Light is grey in the item menu. If you stand on the glowing crest on Noa&rsquo;s route, it can be used.</p>
+</dd>
+<dt>How to make it happen</dt>
+<dd>
+<ol class="seq">
+  <li>Take Noa to the glowing crest, where the paths cross on two levels.</li>
+  <li>Stand on it. If the Door of Light is still grey, take one step to the west.</li>
+  <li>Open the item menu and use it.</li>
+</ol>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>The crest itself does nothing. Each map is divided into rectangles, and each one says whether the Door of Light may be used in it. The tunnels of the ravine say no. One small box over the crossing says yes, and the crest stands on its edge.</p>
+<figure class="diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 312" role="img" aria-label="Tile map of Nivora Ravine drawn two pixels per tile. Twelve tunnel rectangles are marked Door of Light blocked; six rectangles at the edges and one nine by nine box at tiles 46 to 54, 60 to 68 are marked allowed. An enlarged inset shows the crest's three by three test area overlapping the east edge of the allowed box, with its last column outside."><text class="dg-label dg-start" x="20" y="16">Nivora Ravine, 128 x 128 tiles</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="20" y="26" width="256" height="256" rx="0"/><rect class="dg-node-warn" x="112" y="98" width="16" height="100" rx="0"/><rect class="dg-node-warn" x="112" y="98" width="66" height="26" rx="0"/><rect class="dg-node-warn" x="108" y="176" width="72" height="34" rx="0"/><rect class="dg-node-warn" x="54" y="204" width="58" height="78" rx="0"/><rect class="dg-node-warn" x="208" y="62" width="68" height="34" rx="0"/><rect class="dg-node-warn" x="72" y="98" width="108" height="108" rx="0"/><rect class="dg-node-warn" x="180" y="94" width="54" height="116" rx="0"/><rect class="dg-node-warn" x="206" y="26" width="70" height="34" rx="0"/><rect class="dg-node-warn" x="74" y="26" width="58" height="78" rx="0"/><rect class="dg-node-warn" x="178" y="26" width="30" height="42" rx="0"/><rect class="dg-node-warn" x="108" y="206" width="54" height="76" rx="0"/><rect class="dg-node-warn" x="236" y="96" width="2" height="112" rx="0"/><rect class="dg-node-ok" x="170" y="206" width="106" height="76" rx="0"/><rect class="dg-node-ok" x="130" y="26" width="50" height="66" rx="0"/><rect class="dg-node-ok" x="20" y="242" width="34" height="40" rx="0"/><rect class="dg-node-ok" x="20" y="196" width="34" height="86" rx="0"/><rect class="dg-node-ok" x="20" y="134" width="40" height="38" rx="0"/><rect class="dg-node-ok" x="20" y="26" width="54" height="146" rx="0"/><rect class="dg-node-ok" x="112" y="146" width="18" height="18" rx="0"/><rect class="dg-node-ok" x="20" y="292" width="12" height="10" rx="0"/><text class="dg-sub dg-start" x="38" y="301">Door of Light allowed</text><rect class="dg-node-warn" x="200" y="292" width="12" height="10" rx="0"/><text class="dg-sub dg-start" x="218" y="301">blocked</text><text class="dg-label" x="512" y="32">the crossing, enlarged</text><text class="dg-sub" x="512" y="46">tiles x 42..58, z 56..72</text><rect class="dg-node-warn" x="410" y="52" width="204" height="204" rx="0"/><rect class="dg-node-ok" x="458" y="100" width="108" height="108" rx="0"/><rect class="dg-node-accent" x="542" y="124" width="36" height="36" rx="0"/><rect class="dg-node" x="506" y="148" width="12" height="12" rx="0"/><text class="dg-label" x="512" y="80">tunnel: blocked</text><text class="dg-label" x="506" y="192">allowed</text><text class="dg-sub" x="537" y="139" style="text-anchor:end">crest</text><text class="dg-sub" x="486" y="158">road</text><line class="dg-edge-dim" x1="130" y1="146" x2="410" y2="52"/><line class="dg-edge-dim" x1="130" y1="164" x2="410" y2="256"/><text class="dg-sub dg-start" x="410" y="276">box: x 46..54, z 60..68</text><text class="dg-sub dg-start" x="410" y="290">crest test: x 53..55, z 62..64</text><text class="dg-sub dg-start" x="410" y="304">column 55 is outside the box</text></svg>
+<figcaption>Nivora's region rectangles at two pixels per tile (z increases downward in this drawing), with the crossing enlarged. The crest's test area overlaps the east edge of the allowed box.</figcaption>
+</figure>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Useful as a way out. If you leave while the party is split up, the game does not ask to bring the party back together. What happens after that has not been traced. Make a separate save first.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>It works in the same box.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
 <dl class="kv">
   <dt>Reported as</dt><dd>In Nivora Ravine, where the Door of Light is greyed out, standing on the glowing crest on Noa's route makes it usable (community report).</dd>
   <dt>Cause</dt><dd>The crest stands inside a nine-by-nine map rectangle marked Door of Light allowed, listed ahead of the tunnel rectangles that forbid it.</dd>
@@ -315,13 +476,9 @@
 </dl>
   <p>The Door works there because of where the crest stands: inside a small rectangle of the map that is marked <em>Door of Light allowed</em>, surrounded by tunnels that are marked <em>not allowed</em>. The crest itself has no effect on it.</p>
   <p>Every dungeon map is divided into rectangles that set the random encounters for that area. Each rectangle also carries one bit saying whether a Door of Light may be used there. Every time the player steps onto a new tile the game finds the first rectangle that contains it and copies that bit into a flag; the item menu greys the Door when the flag says no.</p>
-<figure class="diagram">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 312" role="img" aria-label="Tile map of Nivora Ravine drawn two pixels per tile. Twelve tunnel rectangles are marked Door of Light blocked; six rectangles at the edges and one nine by nine box at tiles 46 to 54, 60 to 68 are marked allowed. An enlarged inset shows the crest's three by three test area overlapping the east edge of the allowed box, with its last column outside."><text class="dg-label dg-start" x="20" y="16">Nivora Ravine, 128 x 128 tiles</text><rect fill="none" stroke="var(--dg-ink-dim)" stroke-dasharray="4 3" x="20" y="26" width="256" height="256" rx="0"/><rect class="dg-node-warn" x="112" y="98" width="16" height="100" rx="0"/><rect class="dg-node-warn" x="112" y="98" width="66" height="26" rx="0"/><rect class="dg-node-warn" x="108" y="176" width="72" height="34" rx="0"/><rect class="dg-node-warn" x="54" y="204" width="58" height="78" rx="0"/><rect class="dg-node-warn" x="208" y="62" width="68" height="34" rx="0"/><rect class="dg-node-warn" x="72" y="98" width="108" height="108" rx="0"/><rect class="dg-node-warn" x="180" y="94" width="54" height="116" rx="0"/><rect class="dg-node-warn" x="206" y="26" width="70" height="34" rx="0"/><rect class="dg-node-warn" x="74" y="26" width="58" height="78" rx="0"/><rect class="dg-node-warn" x="178" y="26" width="30" height="42" rx="0"/><rect class="dg-node-warn" x="108" y="206" width="54" height="76" rx="0"/><rect class="dg-node-warn" x="236" y="96" width="2" height="112" rx="0"/><rect class="dg-node-ok" x="170" y="206" width="106" height="76" rx="0"/><rect class="dg-node-ok" x="130" y="26" width="50" height="66" rx="0"/><rect class="dg-node-ok" x="20" y="242" width="34" height="40" rx="0"/><rect class="dg-node-ok" x="20" y="196" width="34" height="86" rx="0"/><rect class="dg-node-ok" x="20" y="134" width="40" height="38" rx="0"/><rect class="dg-node-ok" x="20" y="26" width="54" height="146" rx="0"/><rect class="dg-node-ok" x="112" y="146" width="18" height="18" rx="0"/><rect class="dg-node-ok" x="20" y="292" width="12" height="10" rx="0"/><text class="dg-sub dg-start" x="38" y="301">Door of Light allowed</text><rect class="dg-node-warn" x="200" y="292" width="12" height="10" rx="0"/><text class="dg-sub dg-start" x="218" y="301">blocked</text><text class="dg-label" x="512" y="32">the crossing, enlarged</text><text class="dg-sub" x="512" y="46">tiles x 42..58, z 56..72</text><rect class="dg-node-warn" x="410" y="52" width="204" height="204" rx="0"/><rect class="dg-node-ok" x="458" y="100" width="108" height="108" rx="0"/><rect class="dg-node-accent" x="542" y="124" width="36" height="36" rx="0"/><rect class="dg-node" x="506" y="148" width="12" height="12" rx="0"/><text class="dg-label" x="512" y="80">tunnel: +8 = 0x20</text><text class="dg-label" x="506" y="192">+8 = 0x80</text><text class="dg-sub" x="537" y="139" style="text-anchor:end">crest</text><text class="dg-sub" x="486" y="158">road</text><line class="dg-edge-dim" x1="130" y1="146" x2="410" y2="52"/><line class="dg-edge-dim" x1="130" y1="164" x2="410" y2="256"/><text class="dg-sub dg-start" x="410" y="276">box: x 46..54, z 60..68</text><text class="dg-sub dg-start" x="410" y="290">crest test: x 53..55, z 62..64</text><text class="dg-sub dg-start" x="410" y="304">column 55 is outside the box</text></svg>
-<figcaption>Nivora's region rectangles at two pixels per tile (z increases downward in this drawing), with the crossing enlarged. The crest's test area overlaps the east edge of the allowed box.</figcaption>
-</figure>
   <p>In Nivora the tunnel rectangles say no. A nine-by-nine box over the ravine's two-level crossing says yes, and it comes earlier in the list, so it applies wherever the two overlap. The crest sits on the east edge of that box. Step onto it and the flag flips; one tile further east it flips back.</p>
   <p>Any walkable tile of the box has the same effect; the crest is the landmark that happens to be in it. Leaving this way during the party split skips the prompt that regroups the party; what the game does next in that state is not traced.</p>
-  <h3>Mechanism</h3>
+  <h4>Mechanism</h4>
 <ol class="steps steps-vertical">
   <li><b>0x8003093C</b><span>The item menu dims the Door of Light when bit 0x100000 of the transient flag word is set.</span></li>
   <li><b>0x801D9FE8</b><span>On every tile step the region reader takes the first record whose tile box contains the player.</span></li>
@@ -340,8 +497,7 @@
 <tr><td>7..18 / 26..37</td><td>the twelve tunnel boxes</td><td>20</td><td><code>20</code></td><td>blocked</td></tr>
 </tbody>
 </table></div>
-<details class="disclosure">
-<summary>Instruction-level walkthrough</summary>
+<h4>Instruction-level walkthrough</h4>
 <p>The item menu's test:</p>
 <pre><code>80030930  addiu v0,zero,0x88
 8003093c  lui   v0,0x1f80 ; lw v0,0x394(v0)
@@ -355,10 +511,9 @@
 801da0b8  andi v0,v0,0x80           ; bit 7: clear 0x100000, Door of Light allowed
 801da0d8  andi v0,v0,0x40           ; bit 6: clear 0x200000, Door of Wind allowed</code></pre>
 <p>Region record 1 is <code>2E 3C 36 44 00 81 00 01 80 87 5D 42</code>: box 46, 60, 54, 68; rate 0; byte <code>+8 = 0x80</code>; return to <code>map03</code> tile (93, 66). Tunnel record 7 is <code>2E 24 35 55 14 81 07 0D 20 87 5D 42</code>.</p>
-</details>
-  <h3>What the port does</h3>
+<h4>The port</h4>
   <p>The port reproduces it. Every field step (<code>World::on_field_step</code>) re-runs the region match on the live story group and stores the matched record's Door bits (<code>region_battle_setup</code>, <code>World::store_region_battle_setup</code>); the first containing record wins (<code>RegionEncounterTable::region_at_tile</code>). The Use list dims the Door of Light from that same setup (<code>World::region_door_gates</code>), so in <code>nilboa</code> the crossing's box answers before the tunnel boxes, as on the disc.</p>
-  <h3>Addresses</h3>
+  <h4>Addresses</h4>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
 <tbody>
@@ -375,21 +530,56 @@
 <tr><td><code>nilboa P2[4..6], P2[28]</code></td><td>disc</td><td>Tunnel-mouth prompts; regroup record that clears flag 0x00D</td><td>disc data</td></tr>
 </tbody>
 </table></div>
-  <h3>Scope</h3>
-  <p>Across every scene's bundle MAN, <code>nilboa</code> is the only scene where a live story group mixes allowed and blocked records so as to leave a walk-in pocket (7 of 19 allowed, in both groups). The one other mixed group is <code>rikuroa</code>'s default group, with a single blocked record among eleven. The per-scene variant MANs are not part of this scan. No field script changes the Door bits: ops <code>2E</code> / <code>2F</code> appear only with bit numbers 0, 16 to 19, 22 and 24 to 27.</p>
+  <h4>Scope</h4>
+  <p>Across every scene's bundle MAN, <code>nilboa</code> is the only scene where a live story group mixes allowed and blocked records so as to leave a walk-in pocket (7 of 19 allowed, in both groups). The one other mixed group is <code>rikuroa</code>'s default group, with a single blocked record among eleven.</p>
+  <p>The per-scene variant MANs are not part of this scan. No field script changes the Door bits: ops <code>2E</code> / <code>2F</code> appear only with bit numbers 0, 16 to 19, 22 and 24 to 27.</p>
 <p>Related pages: <a href="../../formats/encounter.html">encounter and region tables</a>, <a href="../../subsystems/script-vm.html">the field script VM</a>.</p>
-  <h3>Verifying it</h3>
+  <h4>Verifying it</h4>
   <p>In <code>nilboa</code> during the split, watch bit 20 of <code>0x1F800394</code>. Prediction: it reads 1 in the tunnels and drops to 0 on the step that brings the player's tile to x <code>46..54</code>, z <code>60..68</code>. A breakpoint at <code>0x801DA0C8</code> stops on the clear, with <code>s2</code> pointing at the matched record.</p>
-  <h3>Open questions</h3>
+  <h4>Open questions</h4>
   <ul>
     <li>Whether the box was left allowed on purpose or kept a default byte nobody restricted.</li>
     <li>Which of the three split characters can reach the box; the community report says Noa.</li>
     <li>What the game does after a lone character leaves with flag 0x00D set. Only the ravine's own scripts read or clear that flag, so it rides along unread until the ravine is entered again; the open part is the party roster on the overworld, which a walk from a save made during the split shows.</li>
   </ul>
+</div>
+</details>
 </section>
 
 <section class="doc-section" id="tetsu-spar-before-measuring" data-doc="sparring-with-tetsu-before-the-measuring">
   <h2>Sparring with Tetsu before the measuring</h2>
+  <p class="case-line"><span class="tag tag-done">Explained</span> <span><b>Effect</b> Harmful: the story cannot go on</span> <span><b>Evidence</b> The early fight was watched in an emulator. That nothing repairs it later is read from the scripts of every place in the game. First reported by a player of the port.</span></p>
+<dl class="case">
+<dt>What you see</dt>
+<dd>
+<p>Mei has measured Vahn for his hunting clothes, and nothing further happens in Rim Elm. The hunters do not come back. Tetsu says that there is nothing more you can learn.</p>
+</dd>
+<dt>How it happens</dt>
+<dd>
+<ol class="seq">
+  <li>At the beginning of the game, Mei finds Vahn at the Genesis Tree.</li>
+  <li>You go to Tetsu <strong>before going home</strong>, and ask to practise.</li>
+  <li>You go home, and Mei measures Vahn.</li>
+</ol>
+<p>To <strong>avoid</strong> it, go home to Mei first and fight Tetsu afterwards.</p>
+</dd>
+<dt>Why it happens</dt>
+<dd>
+<p>Two notes are kept about the fight. One says that it was fought. The other says that it counted, and it is written only if the measuring is already done. The hunters come home only if the second note is there. <div class="table-wrap"> <table class="stack"> <thead><tr><th>Order</th><th>Fought?</th><th>Counted?</th><th>Hunters</th></tr></thead> <tbody> <tr><td>Measuring, then fight</td><td>yes</td><td>yes</td><td>come home when you next talk to Tetsu</td></tr> <tr><td>Fight, then measuring</td><td>yes</td><td><strong>no</strong></td><td><strong>never come home</strong></td></tr> </tbody> </table> </div></p>
+<p>Tetsu fights only once, so the second note can never be written afterwards.</p>
+</dd>
+<dt>Useful or harmful</dt>
+<dd>
+<p>Harmful. The game cannot be finished from there. Go back to a save made before the fight.</p>
+</dd>
+<dt>In the port</dt>
+<dd>
+<p>The port fixes it by default: an early fight counts as soon as the measuring is done. Talk to Tetsu and answer &ldquo;Nothing in particular&rdquo;. In retail-faithful mode the original behaviour is kept.</p>
+</dd>
+</dl>
+<details class="disclosure">
+<summary>Evidence, addresses and open questions</summary>
+<div class="disclosure-body">
 <dl class="kv">
   <dt>Reported as</dt><dd>After Mei measures Vahn for his hunting clothes, the hunters never come back and the story cannot go on (a player of the port; the order of events below is what produces it).</dd>
   <dt>Cause</dt><dd>The spar counts towards the hunters&rsquo; return only if Mei has already measured Vahn, and nothing raises its flag later.</dd>
@@ -399,7 +589,7 @@
 </dl>
   <p>On the morning before the hunt, Rim Elm waits on three events in order: Mei finds Vahn at the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters&rsquo; return starts only from Tetsu&rsquo;s talk, when the player answers "Nothing in particular" after a spar that counted, and a spar counts only if the measuring came first.</p>
   <p>Nothing stops the player from finding Tetsu and asking to practise between the first event and the second. A spar fought then never counts, and nothing on the disc lets it count later: the hunters never come home.</p>
-  <h3>Mechanism</h3>
+  <h4>Mechanism</h4>
   <p>Two story flags carry it. Flag <code>0x20B</code> says the spar was fought; flag <code>0x20C</code> says it counted. The return of the hunters is the record <code>P2[6]</code>.</p>
   <ul class="bullets">
     <li>The spar&rsquo;s return raises flag <code>0x20C</code> only while the measuring flag <code>0x227</code> is up (<code>town01</code> <code>P1[10]</code> <code>+0x7FB</code>); the return is spawned on <code>0x20C</code> alone (<code>+0xA43</code>). <code>0x20C</code> has no other writer on the disc (<code>disassembly</code>, <code>disc data</code>).</li>
@@ -416,10 +606,16 @@
 </tbody>
 </table></div>
   <p><code>0x20C</code> has that one setter on the whole disc (the system-flag census of every scene MAN). The <a href="../../subsystems/move-vm-overlay-ext.html">move VM</a>&rsquo;s flag writer cannot reach it either: its operand is one byte, so it writes flags <code>0..0xFF</code> only (<code>2F 1C</code> / <code>2F 1D</code>). A spar fought before the measuring leaves <code>0x20B</code> up and <code>0x20C</code> down for good.</p>
-  <h3>Evidence</h3>
-  <p>The script bytes and the census are <code>disassembly</code> / <code>disc data</code>. The order is one a player takes: <code>s5_tetsu_battle</code> is in the spar with <code>0x226</code> set and <code>0x227</code> clear. Run on to the field from that state under PCSX-Redux (<code>scripts/pcsx-redux/autorun_tetsu_spar_order.lua</code>), the talk resumes with <code>0x20B</code> set and <code>0x20C</code> still clear. That is a <code>capture</code> on a poked state: the battle tutorial&rsquo;s lesson byte <code>ctx[+0x28A]</code> was set to 4 to close the fight, which touches no story flag. The measuring and the later talk were not played on retail; that leg rests on the census.</p>
-  <h3>What the port does</h3>
-  <p>The port (the project&rsquo;s own engine) plays the same script, so it reproduces the softlock in retail-faithful mode. The port&rsquo;s <a href="../../subsystems/gameplay-tweaks.html">Tetsu spar order fix</a>, on by default, lets the early spar count once the measuring is done: it answers the field VM&rsquo;s test of <code>0x20C</code> as set in <code>town01</code> once <code>0x20B</code> and <code>0x227</code> both are, so the next "Nothing in particular" starts the return. Retail-faithful mode keeps the original behaviour, and a game played in retail&rsquo;s order plays the same either way.</p>
-  <h3>Verifying it</h3>
+  <h4>Evidence</h4>
+  <p>The script bytes and the census are <code>disassembly</code> / <code>disc data</code>. The order is one a player takes: <code>s5_tetsu_battle</code> is in the spar with <code>0x226</code> set and <code>0x227</code> clear. Run on to the field from that state under PCSX-Redux (<code>scripts/pcsx-redux/autorun_tetsu_spar_order.lua</code>), the talk resumes with <code>0x20B</code> set and <code>0x20C</code> still clear.</p>
+  <p>That is a <code>capture</code> on a poked state: the battle tutorial&rsquo;s lesson byte <code>ctx[+0x28A]</code> was set to 4 to close the fight, which touches no story flag. The measuring and the later talk were not played on retail; that leg rests on the census.</p>
+<h4>The port</h4>
+  <p>The port (the project&rsquo;s own engine) plays the same script, so it reproduces the softlock in retail-faithful mode.</p>
+  <p>The port&rsquo;s <a href="../../subsystems/gameplay-tweaks.html">Tetsu spar order fix</a>, on by default, lets the early spar count once the measuring is done: it answers the field VM&rsquo;s test of <code>0x20C</code> as set in <code>town01</code> once <code>0x20B</code> and <code>0x227</code> both are, so the next "Nothing in particular" starts the return. Retail-faithful mode keeps the original behaviour, and a game played in retail&rsquo;s order plays the same either way.</p>
+  <h4>Verifying it</h4>
   <p>From <code>s5_tetsu_battle</code>, watch byte <code>0x80085799</code> (bit <code>0x10</code> is <code>0x20B</code>, bit <code>0x08</code> is <code>0x20C</code>) across the fight&rsquo;s end and the resumed talk; <code>0x20C</code> stays clear. The disc-gated test <code>rim_elm_opening_issues::tetsu_spar_before_the_measuring</code> plays the order headless both ways.</p>
+</div>
+</details>
 </section>
+
+<script src="../../js/moved-ids.js"></script>
