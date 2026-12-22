@@ -1,9 +1,11 @@
-/* Filter box over a list of details.knob entries (engine settings pages).
+/* Filter box over a list of details.knob entries (engine settings pages, the
+ * field VM opcode reference).
  *
  * A page includes this script and an empty `.knob-find[hidden]` box. Typing
- * keeps the entries whose text holds every word typed, and hides a group
- * heading (h3) with none left. A link to a heading inside a closed entry
- * opens the entry: browsers do that only for an id in the folded part, and
+ * keeps the entries whose text holds every word typed, and hides a group with
+ * none left: the h3 above the entries, or the whole section when they stand
+ * directly under its h2. The box's data-noun names what is counted ("settings"
+ * by default). A link to a heading inside a closed entry opens the entry: browsers do that only for an id in the folded part, and
  * the heading is in the summary. */
 (function () {
   const knobs = [...document.querySelectorAll('details.knob')];
@@ -14,6 +16,8 @@
     const knob = el && el.closest('details.knob');
     if (!knob) return;
     knob.hidden = false;
+    const section = knob.closest('.doc-section');
+    if (section) section.hidden = false;
     knob.open = true;
     el.scrollIntoView();
   }
@@ -27,11 +31,15 @@
   const count = box.querySelector('output');
   const all = box.querySelector('button');
   const text = new Map(knobs.map((k) => [k, k.textContent.toLowerCase()]));
+  const noun = ' ' + (box.dataset.noun || 'settings');
   const groups = new Map();
+  const sections = new Map();
   for (const k of knobs) {
     let n = k.previousElementSibling;
     while (n && n.tagName !== 'H3') n = n.previousElementSibling;
+    const section = k.closest('.doc-section');
     if (n) groups.set(n, (groups.get(n) || []).concat(k));
+    else if (section) sections.set(section, (sections.get(section) || []).concat(k));
   }
 
   function apply() {
@@ -49,7 +57,8 @@
         n = n.nextElementSibling;
       }
     }
-    count.textContent = words.length ? shown + ' of ' + knobs.length + ' settings' : knobs.length + ' settings';
+    for (const [s, list] of sections) s.hidden = words.length > 0 && list.every((k) => k.hidden);
+    count.textContent = (words.length ? shown + ' of ' : '') + knobs.length + noun;
   }
   input.addEventListener('input', apply);
   all.addEventListener('click', () => {
