@@ -12,7 +12,10 @@
 <li>The menu SM <code>FUN_801D0748</code> runs <code>FUN_801D388C(step)</code> on every <code>ctx[+0x06]</code> edge, and <code>step</code> indexes the sub-draw script table <code>PTR_DAT_801F4D34</code> (overlay 0898 rodata, fifty steps). A step is <code>[count][anim][panel]</code> plus <code>count</code> x <code>(placement record, mode)</code>. With <code>anim = 1</code> the handle list is first hard-reset (<code>FUN_801D99BC</code>), so after the step the live elements are the pairs listed and no others.</li>
 <li>The action SM <code>FUN_801E295C</code> opens the per-action elements in its seed arms and closes every one of them in the <code>0x51</code> band (<code>0x801E6170..0x801E6364</code>).</li>
 </ul>
-<h3 id="one-raiser-serves-both-machines">Element raiser</h3>
+</section>
+
+<section class="doc-section" id="one-raiser-serves-both-machines">
+  <h2>Element raiser</h2>
 <p><code>FUN_801D8DE8(record, mode)</code> raises an element for either machine. The record indexes the placement table directly (<code>0x80076C10 + id * 0x18</code>) and its text actor is <code>FUN_8003541C(id byte, node kind, string, x, y - 2, w, h, frame style)</code>.</p>
 <div class="table-wrap">
 <table class="compact">
@@ -23,7 +26,10 @@
 </tbody>
 </table>
 </div>
-<h3 id="how-a-glide-steps">Glide steps</h3>
+</section>
+
+<section class="doc-section" id="how-a-glide-steps">
+  <h2>Glide steps</h2>
 <p>The glide stepper <code>FUN_801D9BBC</code> walks <code>ctx[+0x11B4 + slot * 0xC]</code> - <code>[total][elapsed] .. [target x][target y][start x][start y]</code>, linear, snapping on arrival.</p>
 <p><code>elapsed</code> grows by the frame step <code>*(0x1F800393)</code> per battle pass and a pass spans that many vsyncs, so <code>total</code> counts vsyncs: the sixteen-frame raise lasts sixteen vsyncs at any cadence.</p>
 <figure class="diagram dg-has-alt">
@@ -72,18 +78,21 @@
   <li>The menu SM dispatches nothing on vsyncs 3 to 18, and parks a press on vsyncs 12 to 18, where the return is under <code>6</code>.</li>
 </ul>
 
-<h4 id="the-port-moves-its-records-on-retails-pass-positions">Glide steps in the port</h4>
+<h3 id="the-port-moves-its-records-on-retails-pass-positions">Glide steps in the port</h3>
 <p>In the port, records that a host draws without a gate on them step as retail's do: by the frame step, on the vsync that opens a battle frame. These are the combo cluster, the multi-row value window and the target-select plaque pair (<code>BattleHud::step_slides</code>, ahead of the tick's opens, so a record draws its spawn pass at <code>elapsed = 0</code>).</p>
 <p>Stepping by one a vsync would draw a slide between retail's pass positions on two vsyncs of every three at step <code>3</code>. With the pass positions every arts film scores higher and none lower. Grade <code>disassembly</code> + <code>capture</code>.</p>
 <p>The menu-side records step the same way: the plates, the round prompt, the ring, the surface hold, the Done band's closing glides and the result windows. They move by the frame step on the tick that opens a battle frame and not between (<code>BattleState::pass_step</code>), and the stepper's return value changes only then too.</p>
 <p>The menu SM's gate is decided on that pass and holds for the whole frame (<code>BattleState::menu_gate_held</code>, <code>World::battle_command_glide_gate</code>). A record that lands on a pass therefore still gates that pass's frame, and the first press a surface reads is on the pass after, as in retail. A per-vsync step would open the surface on the tick the record lands.</p>
 <p>A glide that a surface raises between passes holds the gate at once, as the next pass's stepper would. Grade <code>disassembly</code>.</p>
-<h4 id="a-record-spawns-behind-its-passs-stepper">First pass of a new record</h4>
+<h3 id="a-record-spawns-behind-its-passs-stepper">First pass of a new record</h3>
 <p>A state arm spawns its records behind that pass&rsquo;s stepper, so they draw the spawn pass at <code>elapsed = 0</code>.</p>
 <p>The fight's first round prompt is an example. <code>0x0B</code> stores <code>0x14</code> on the pass its intro timer expires, and the next pass runs <code>0x14</code>, whose sub-draw step <code>0</code> (<code>FUN_801D388C(0, 0)</code> at <code>0x801D0EE4</code>) spawns the prompt after <code>jal 0x801D9BBC</code> at <code>0x801D0B2C</code>. That pass dispatched <code>0x14</code>, not <code>0x1E</code>, so it reads no press (<code>World::open_first_round_on_pass</code>); the sparring fight's round start after its caption drains takes the same pass. Grade <code>disassembly</code>.</p>
-<h4 id="mode-0-is-a-different-motion-per-record">Mode 0</h4>
+<h3 id="mode-0-is-a-different-motion-per-record">Mode 0</h3>
 <p>The on-screen seat differs per record, so mode 0 means <em>appear</em> for the bar and <em>unfold</em> for a chip. The port's <code>SubdrawStep::shows</code> treats seat B as the on-screen one, which is true for every record the battle HUD draws.</p>
-<h3 id="which-surface-each-menu-transition-shows">Menu transitions</h3>
+</section>
+
+<section class="doc-section" id="which-surface-each-menu-transition-shows">
+  <h2>Menu transitions</h2>
 <p>The steps the menu SM runs (<code>engine-battle::battle_hud_state::subdraw_steps</code> / <code>placement_record</code>):</p>
 <div class="table-wrap">
 <table class="compact">
@@ -117,11 +126,20 @@
 </tbody>
 </table>
 </div>
-<h3 id="rule-port">Port modules</h3>
+</section>
+
+<section class="doc-section" id="rule-port">
+  <h2>Port modules</h2>
 <p class="provenance"><code>engine-battle-hud</code> holds the rule as predicates (<code>battle_panels_visible</code>, <code>battle_readout_bar_slot</code>, <code>battle_begin_tab_visible</code>, <code>battle_ring_ap_plate_value</code>, <code>battle_move_name</code>, <code>battle_target_plaque</code>, <code>battle_combo_style</code>, <code>battle_magic_chip</code>) and decodes the table itself (<code>subdraw_step</code>). The disc-gated <code>crates/engine-scene/tests/battle_hud_subdraw_disc.rs</code> holds those constants to the disc's bytes. Both hosts feed the predicates into one <code>engine-ui::BattleHudFrame</code>, and the chip projection (<code>battle_command_chips</code>) is shared too.</p>
-<h3 id="a-retired-record-keeps-its-last-elapsed">Freed glide slots</h3>
+</section>
+
+<section class="doc-section" id="a-retired-record-keeps-its-last-elapsed">
+  <h2>Freed glide slots</h2>
 <p>A freed glide slot keeps the data of the record it last held, and only <code>total</code> reads zero. The stepper snaps a record whose remaining <code>total - elapsed</code> is within the frame step without writing <code>elapsed</code> (<code>0x801D9C20</code> branches to the snap, which jumps to the retire at <code>0x801D9D1C</code> past the <code>sb v0,0x1(a1)</code> at <code>0x801D9C44</code>). The slot therefore still holds its target, its start and the <code>elapsed</code> of its last in-flight pass.</p>
-<h3 id="the-steppers-return-holds-the-pad">Input during a glide</h3>
+</section>
+
+<section class="doc-section" id="the-steppers-return-holds-the-pad">
+  <h2>Input during a glide</h2>
 <p>The menu SM reads no input while a glide is up. It learns this from the return value of <code>FUN_801D9BBC</code>:</p>
 <ul class="bullets">
 <li>it is seeded from the first live record&rsquo;s flag byte <code>+3</code> (<code>0x801D9C00..0x801D9C08</code>), which is <code>ctx[+0x1B]</code> at spawn (<code>lbu a2,0xa(s1)</code> at <code>0x801D93C0</code>) - <code>1</code> from the round reset (<code>0x801D88FC..0x801D8900</code>), cleared only around the arts entry&rsquo;s own spawns (<code>0x801D3D40</code>);</li>
@@ -162,7 +180,10 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 <section class="doc-section" id="command-phase">
 <h2>Command phase</h2>
 <p>A round opens on the round prompt, moves to the ring for each member in turn, passes through whichever windows and cursors the member's choice needs, and ends on the commit confirm. Each of those moves is an edge of the flow byte, and each edge runs one sub-draw step. The entries follow that order, with the full table of fifty steps in the middle.</p>
-<h3 id="the-round-prompt-opens-on-a-glide">Opening the round prompt</h3>
+</section>
+
+<section class="doc-section" id="the-round-prompt-opens-on-a-glide">
+  <h2>Opening the round prompt</h2>
 <p>Step 0 is <code>[5][1][2]</code> with pairs <code>00/0 03/0 06/0 4E/0 4F/0</code>: every record on mode <code>0</code>, so each spawns at seat A and glides to seat B over sixteen vsyncs.</p>
 <div class="table-wrap">
 <table class="compact">
@@ -175,17 +196,20 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 </table>
 </div>
 <p>The two chips unfold from the cluster centre and the panels rise from under the screen.</p>
-<h4 id="begin-is-drawn-over-run">Draw order of <code>Begin</code> and <code>Run</code></h4>
+<h3 id="begin-is-drawn-over-run">Draw order of <code>Begin</code> and <code>Run</code></h3>
 <p>While the two chips overlap, <code>Begin</code>'s plate covers the left of <code>Run</code>'s plate and label. Each chip is a text actor that queues its plate and then its label, and the later chip walks first in the ordering table. <code>gaza2_card_first_menu</code>'s table, taken with the pair still folded together, holds <code>Run</code>'s plate pieces and glyphs ahead of <code>Begin</code>'s.</p>
 <p>The port draws the plates last chip first and cuts each label where an earlier chip&rsquo;s plate lies over it (<code>engine-ui::battle_command_ui::chip_plate_rect</code>).</p>
-<h4 id="no-d-pad-glyph-until-it-lands">D-pad glyph</h4>
+<h3 id="no-d-pad-glyph-until-it-lands">D-pad glyph</h3>
 <p>The D-pad glyph is not drawn while a glide is in flight. The menu SM runs the glide stepper ahead of its state switch and leaves without dispatching while the stepper reports a glide (<code>jal 0x801D9BBC</code> at <code>0x801D0B2C</code>, <code>bne s0,zero</code> at <code>0x801D0B38</code>, the exit at <code>0x801D0BA0</code>).</p>
 <p>The glyph is drawn by the state's own arm (<code>FUN_801DB8F4(0x98, 0x58)</code> at <code>0x801D1030</code> for <code>0x1E</code>), so an unfolding prompt shows none. The older of <code>koru_strip_forced</code>'s two ordering tables holds <code>Begin</code> and <code>Run</code> five pixels short of their seats, the panel nine rows short of its own, and no glyph packet.</p>
 <p>The same holds at every edge between the glyph&rsquo;s states. Each of <code>0x28</code>, <code>0x78</code> and <code>0x50</code> calls the leaf first thing (<code>0x801D118C</code>, <code>0x801D16EC</code>, <code>0x801D1D84</code>), and each edge between them runs a sub-draw step whose records glide: step <code>0x2A</code> slides <code>Auto</code> / <code>Command</code> in from <code>168</code> right of their seats while the ring&rsquo;s other arms leave, step <code>9</code> or <code>0x2C</code> slides the arts entry&rsquo;s four chips in the same way.</p>
 <p>A PCSX-Redux film of <code>battle_menu_rugi_barra_retail</code> (<code>CROSS</code>, <code>LEFT</code>, <code>RIGHT</code>) drops the glyph for eighteen vsyncs at each edge while the chips move and puts it back at the same seat and size once they land.</p>
 <p>The stepper moves the arts chips on the passes the gate holds, so they land as the hold ends.</p>
 <p class="provenance">Port: <code>battle_hud::battle_chip_dpad_visible</code> reads the surface hold beside the prompt and ring glides, <code>ArtsCommandInputSession::step_glides</code> runs on a held battle pass, and <code>battle_chip_offsets</code> slides the attack-mode prompt&rsquo;s chips in over the hold.</p>
-<h3 id="the-ring-opens-on-a-glide">Opening the ring</h3>
+</section>
+
+<section class="doc-section" id="the-ring-opens-on-a-glide">
+  <h2>Opening the ring</h2>
 <p>Step 1 is <code>[12][1][4]</code> with pairs <code>09/0 0A/0 08/0 0B/0 01/0 05/0 06/1 4E/1 4F/1 07/0 1A/0 52/0</code>, run by the round prompt&rsquo;s confirm arm (<code>jal 0x801D388C</code> at <code>0x801D109C</code>):</p>
 <div class="table-wrap">
 <table class="compact">
@@ -201,7 +225,10 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 </tbody>
 </table>
 </div>
-<h3 id="every-steps-glide">Table of steps</h3>
+</section>
+
+<section class="doc-section" id="every-steps-glide">
+  <h2>Table of steps</h2>
 <p>Every pair of every step runs the same way, so this table gives all of the command HUD's motion.</p>
 <p><code>FUN_801D8DE8(record, mode)</code> raises the record&rsquo;s text actor on seat A for mode bit 0 clear and on seat B for bit 0 set, both at <code>y - 2</code> (<code>0x801D92E0..0x801D93DC</code>), and unless bit 1 is set registers a glide to the other seat with <code>FUN_801DB7B0(slot, ctx[+0x1C], ctx[+0x1B], x, y - 2)</code>.</p>
 <p><code>FUN_801D9BBC</code> then moves it <code>start + (target - start) * elapsed / total</code> a pass, <code>elapsed</code> growing by the frame step <code>*(0x1F800393)</code> (<code>0x801D9C14..0x801D9C28</code>), and snaps it onto the target on the pass whose remaining frames are within the step.</p>
@@ -317,13 +344,19 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 <p>The flee confirm's <code>Run</code> tab walking back (<code>04/1</code>, step 4) leaves the tab seat as the round prompt's blue <code>Run</code> chip instead of a gold tab. A PCSX-Redux film of <code>gaza2_card_first_menu</code> (Right, Cross, then Circle under <code>autorun_hud_glide_film.lua</code>) shows the record blue from its first frame at <code>(16, 12)</code> to its landing at <code>(180, 86)</code>, which is what the port draws.</p>
 <p>The round prompt's pair leaves by halves. Step 1 sends <code>Run</code> off the right edge (<code>05/0</code>, <code>(180, 88)</code> to <code>(328, 88)</code>) while <code>Begin</code> walks up to the tab seat, and step 3 sends <code>Begin</code> off the left (<code>02/0</code>, to <code>(-44, 88)</code>) while <code>Run</code> does. The same film shows both on the blue plate, and <code>battle_leaving_command_chips</code> draws them.</p>
 <p>One difference from retail remains: the logged members' rows that steps <code>0x21</code> / <code>0x24</code> raise (<code>0x2E..</code>) are drawn with the commit log's own launch.</p>
-<h3 id="the-leaving-arm-stores-the-flow-byte-on-its-own-pass">Flow byte on leaving a step</h3>
+</section>
+
+<section class="doc-section" id="the-leaving-arm-stores-the-flow-byte-on-its-own-pass">
+  <h2>Flow byte on leaving a step</h2>
 <p>Every arm that leaves a command surface for the ring or the attack-mode prompt stores <code>ctx[+0x06]</code> and runs its sub-draw step on the same pass. These are the target cursor's commit walking on to the next member (step <code>0x0E</code>), the item and magic windows' cancels (<code>6</code> / <code>8</code>), the arts entry's empty cancel (<code>0xA</code> / <code>0x2F</code>).</p>
 <p>The step's records spawn at <code>elapsed = 0</code> on that pass, the stepper moves them from the next, and the menu SM reads no press until they land.</p>
 <p>The empty cancel&rsquo;s target is the option word&rsquo;s: under <code>Select</code> (<code>_DAT_800846C4 == 0</code>) it stores the attack-mode prompt <code>0x78</code> and runs step <code>0x2F</code>, under <code>Automatic</code> / <code>Command</code> the ring <code>0x28</code> and step <code>0xA</code> (<code>0x801D2178..0x801D21AC</code>).</p>
 <p class="provenance">Port: <code>World::return_to_battle_command</code> reopens the surface and records the edge where the arm runs.</p>
 <p>The edge must be recorded on that pass. Left to the ring's next tick, the edge after a commit would fall on the first pass after the commit's own glide landed and run a second step (<code>0x31</code>, the cursor's cancel). The next member's ring would then slide in twice, and the pad would stay held sixteen vsyncs longer. Grade <code>disassembly</code>.</p>
-<h3 id="the-rounds-confirm-leaves-on-a-glide">Closing the confirmation screen</h3>
+</section>
+
+<section class="doc-section" id="the-rounds-confirm-leaves-on-a-glide">
+  <h2>Closing the confirmation screen</h2>
 <p>The confirm's elements slide off screen when it closes, because every pair in the step is the exit's own twin record. <code>Begin</code> on the commit confirm <code>0x6E</code> stores <code>ctx[+0x06] = 0xFE</code> and runs step <code>0x24</code>, or <code>0x29</code> when no member is left to log (<code>0x801D31AC..0x801D31DC</code>). The flee confirm <code>0x32</code> runs step <code>0x25</code> (<code>0x801D1144..0x801D1150</code>):</p>
 <div class="table-wrap">
 <table class="stack">
@@ -340,7 +373,10 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 <p>A capture on that pass reads an empty glide table and a running action while the displayed frame, two passes older, still shows the chips leaving: <code>nilboa_koru_pre_dead_end_crisis</code> (step <code>2</code>) draws them fourteen vsyncs in, <code>taiku_topaz_pre_hyper_heal</code> (step <code>3</code>) fifteen; the older ordering table of each holds them landed at <code>(-56, 88)</code> and <code>(328, 88)</code> and the log <code>320</code> left of its seats.</p>
 <p class="provenance">Port: <code>World::arm_round_execution</code> raises <code>BattleState::commit_exit</code> beside the hold, <code>begin_round_execution</code> drains it, and <code>engine-battle-hud</code>&rsquo;s chip, tab and log projections draw the exit off it (<code>battle_commit_exit</code>), so both hosts slide the confirm off.</p>
 <p>The hold is the surface hold, and the exit does not change when input is read. The retail-compare image child seats it from the older ordering table (<code>hud_glide::commit_exit_pool_seat</code>).</p>
-<h3 id="which-record-stands-on-top">Which record stands on top</h3>
+</section>
+
+<section class="doc-section" id="which-record-stands-on-top">
+  <h2>Which record stands on top</h2>
 <p>Where two records cross, the one with the lower list key is on top, frame and words alike. A placement record carries two keys, at <code>+0x00</code> and <code>+0x01</code> of <code>0x80076C10 + id * 0x18</code>.</p>
 <p><code>FUN_801D8DE8</code> hands <code>FUN_8003541C</code> the first when it raises the record on seat A (<code>0x801D92E8</code>) and the second on seat B (<code>0x801D935C</code>), and that routine links the text actor into a list sorted on the key. <code>FUN_80031D00</code> walks the list from its head and links each actor's glyphs and frame into one ordering-table slot. The slot draws its last link first, so the head of the list is drawn last.</p>
 <p>A step that brings a window in therefore raises it over what it sends off, and the cancel puts it under what comes back:</p>
@@ -358,7 +394,10 @@ ctx[+0x884] = 0                                  ; 0x801D0C58</code></pre>
 <p>The sparring tutorial's box (key <code>1</code>) and the Triangle arts list (key <code>0</code>) lead the list and stand over everything.</p>
 <p class="provenance">Grade: <code>disassembly</code>; the films of <code>gaza2_card_first_menu</code> agree (the list covers the arms as the item and magic windows open, and the arms cross over the list on the cancel).</p>
 <p class="provenance">Port: <code>battle_hud_state::PLACEMENT_KEYS</code> carries the keys, <code>engine-battle-hud::battle_record_keys</code> picks each record's by the step in flight, and <code>engine-ui::hud_stack::stack</code> orders the plates and cuts the words a lower key's plate covers, on the lists as the UI layout placed them, on both hosts. A glyph a plate's edge splits into more than one part keeps its largest.</p>
-<h3 id="a-film-against-retail">Comparison with a retail recording</h3>
+</section>
+
+<section class="doc-section" id="a-film-against-retail">
+  <h2>Comparison with a retail recording</h2>
 <p><code>autorun_hud_glide_film.lua</code> drives a battle state from a pad schedule and writes, each vsync, the flow byte, the frame step and every live glide record (<code>ctx[+0x11B4 + 0xC*k]</code>: total, elapsed, target, start; the actor at <code>ctx[+0x1074 + 4*k]</code> and its drawn seat) beside a screenshot; <code>play-window</code>&rsquo;s sweep writes the engine&rsquo;s step and glide clock beside each frame under <code>LEGAIA_DIAG_HUD_GLIDE=1</code>.</p>
 <p>In a film of <code>gaza2_card_first_menu</code>, every tracked element is in retail's position at each elapsed value both films reach. The film goes through the ring, the item window and back, the attack prompt, the arts entry and its cancel, <code>Auto</code>'s cursor and back, the magic window, its all-allies target and back, and the window back to the ring. Each element is tracked by template in both films and paired by elapsed.</p>
 <p>Two differences come from frame timing and not from the HUD. Retail passes at step <code>3</code> there and the port's frame-cost model at <code>2</code>, so the films share every second or third position.</p>

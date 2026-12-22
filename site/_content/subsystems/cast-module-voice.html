@@ -5,9 +5,12 @@
 </header>
 
 <section class="doc-section" id="voice">
-  <h2>Cast voice (CD-XA)</h2>
-  <p>Each module also plays its cast's spoken line. This section covers how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
-  <h3 id="voice-and-the-drive">Waiting on the CD drive</h3>
+  <h2>From the module to the line</h2>
+  <p>Each module also plays its cast's spoken line. The sections below cover how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
+</section>
+
+<section class="doc-section" id="voice-and-the-drive">
+  <h2>Waiting on the CD drive</h2>
   <p>A cast's spoken line is CD-XA audio streamed from the disc, so a module has to point the drive at the voice's file before it can play it. A summon module does that over two arms.</p>
   <p>A <strong>seek arm</strong> issues the seek (<code>FUN_8003EAE4</code>; Orb's at <code>0x801F6B98</code>). A later <strong>poll arm</strong> asks the drive whether it is done (<code>CdSync(1)</code> through <code>FUN_8003F2B8(1)</code>, <code>0x801F6BB8</code>) and returns busy until it is. The arm then calls the head cue that starts the line.</p>
   <p>The drive is usually busy when the seek arm runs. The battle's seek-ahead selector has just sent it to the caster's fanfare file, and the module's seek command blocks the whole game loop until that earlier seek ends. A summon's voice therefore waits on two seeks, the first with the game frozen and the second with frames running under the poll.</p>
@@ -41,16 +44,19 @@
     </svg>
     <figcaption>Orb's summon, stepped frame by frame from <code>orb_summon_mid_cast</code> with the module phase logged beside mednafen's drive (<code>scripts/mednafen/drive-timeline.py</code>): the seek arm holds <code>27</code> vsyncs behind the selector's seek with the audio level frozen at <code>211</code>, then the voice file's seek runs <code>29</code> vsyncs under the poll arm. Every seek of the five summon states fits one formula: <code>0.3</code> s, plus one second per full-disc traverse, plus two vsyncs of logical seek.</figcaption>
   </figure>
-  <h4 id="the-level-lifts-to-full">CD volume reset</h4>
+  <h3 id="the-level-lifts-to-full">CD volume reset</h3>
   <p>A level change during a sounding clip resets the CD input's serial volume to full scale before the sequence volumes are set again. If a summon's duck is still ramping when its voice starts, the rest of the line plays at full CD volume. This happens to Orb, whose duck is still ramping because of the frozen frames.</p>
-  <h4 id="in-the-port">In the port</h4>
+  <h3 id="in-the-port">In the port</h3>
   <p><code>battle_cd_drive</code> runs the drive with that seek formula, every vsync. The selector's seek starts once the side-band token drops, because retail's selector waits for it. The seek arm also polls the token before its own seek, so it first waits on the token and then freezes behind the selector's seek.</p>
   <p>The module's own seek is issued on its seek arm. Both arms are held while the drive is busy, the head cue is skipped on a busy pass, and the audio frame is not stepped while the seek arm blocks.</p>
   <p>The seek and poll arms are read from each image. The summon images <code>0903..0934</code> carry the pair and no capture module does. Measured against mednafen's audio output (<a href="audio-internals.html#real-pcm">real-PCM cast channel</a>), every summon's voice lands within a quarter second of retail's, at retail's level. Without that order the voices start up to a second early. Gilium's cast, whose state is inside that freeze, scores <code>0.85</code> with the order and <code>0.23</code> without.</p>
-  <h4 id="which-line-a-module-speaks">Voice line selection in the port</h4>
+  <h3 id="which-line-a-module-speaks">Voice line selection in the port</h3>
   <p>The port finds a module's voice by scanning its tick for the first head-cue call in the code.</p>
   <p>Two single-body modules fork their arm 0 on the caster's latch ahead of that call, so the first call is not always the one that runs: PROT 0946 has Big Wave's line first, while Call Wave calls <code>0x150</code> (<code>XA11</code> channel <code>0</code>), and PROT 0953 has Terio Punch's punch first, while the charge calls <code>0x159</code>. The port resolves both forks.</p>
-  <h3 id="the-head-cue"><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</h3>
+</section>
+
+<section class="doc-section" id="the-head-cue">
+  <h2><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</h2>
   <p>Near its head every module calls the cue dispatcher <code>FUN_8004FCC8</code> (a few reach the battle sound funnel <code>FUN_8004FE5C</code>) with a <strong>literal</strong> id in <code>$a0</code>.</p>
   <p>That id selects the <code>XA*.XA</code> file, the sector-filter channel and the read span the CD-XA clip starter <code>FUN_8003D53C</code> runs with.</p>
   <p>The choice does not depend on the caster.</p>
@@ -85,7 +91,10 @@
   <p>The routine <code>FUN_801F3990</code>, named the cast-audio dispatcher, is not used by casts. It emits a different, character-split band (<code>char_kind * 0x10 + 0xF8..0xFC</code>, plus <code>0x20C..0x20E</code> on the enemy leg).</p>
   <p>A cast cannot reach it: its one caller is battle-SM state <code>0x3D</code>, entered only from <code>0x3C</code>, and the Magic arm sets <code>0x3C</code> only when the spell&rsquo;s class byte is <code>&lt; 0x14</code> and its id is <code>&lt; 0x65</code>, which the player Seru block <code>0x81..0x8B</code> fails.</p>
   <p>The Item arm stores <code>0x3C</code> unconditionally. See <a href="battle-action-helpers.html#audio">the battle action helpers page</a>.</p>
-  <h3 id="cue-id-to-file-channel-and-span">Cue id to file, channel and span</h3>
+</section>
+
+<section class="doc-section" id="cue-id-to-file-channel-and-span">
+  <h2>Cue id to file, channel and span</h2>
   <p>The cue dispatcher <code>FUN_8004FCC8</code> (<code>0x8004FCC8..0x8004FD7C</code> in <code>SCUS_942.54</code>) turns an id into a file, a channel and a span in six steps:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -104,7 +113,7 @@
   <p>The table pointer is formed <code>lui v1, 0x8008; addiu v1, v1, -0x7748; sll v0, a1, 1; addu v0, v0, v1</code> with no range check.</p>
   <p>The table&rsquo;s real extent is <code>0x110</code> entries (ASCII text begins at index <code>0x110</code>; cast ids run to <code>0x20F</code>, index <code>0x10F</code>).</p>
   <p>A reader that stops at <code>0x40</code> entries covers the menu / jingle band only.</p>
-  <h4 id="the-two-decline-gates">Decline gates</h4>
+  <h3 id="the-two-decline-gates">Decline gates</h3>
   <p>A cue can resolve and still play nothing, because two gates can decline it. The battle sound funnel <code>FUN_8004FE5C</code> runs the same pair on its voice leg (<code>0x8004FE84..0x8004FEA4</code>).</p>
   <ul class="bullets">
     <li>
@@ -127,12 +136,15 @@
   <p>None is a head cue; every head cue is <code>&gt;= 0x130</code>.</p>
   <p>Measured (<code>capture</code>): the resolved spans match the demuxed per-channel clip lengths of <code>XA7.XA</code> channels 0..6 to within 0.05 s on all seven (<code>extracted/XA_WAV</code>).</p>
   <p>Two live casts confirm the chain: Vera (<code>0905</code>) started <code>FUN_8003D53C(6, 1, 568)</code> and Gimard (<code>0903</code>) <code>FUN_8003D53C(6, 4, 686)</code>.</p>
-  <h4 id="two-modules-pick-their-take-at-random">Random takes</h4>
+  <h3 id="two-modules-pick-their-take-at-random">Random takes</h3>
   <p>Two modules pick between two takes at random. <code>0936</code> and <code>0937</code> call the BIOS RNG (<code>jal 0x80056798</code>), reduce it to <code>v0 % 2</code>, and add it to a base: <code>addiu a0, v0, 0x1b0</code> in <code>0936</code> and <code>addiu a0, v0, 0x1b2</code> in <code>0937</code>.</p>
   <p>Hyper Crush speaks on <code>XA23.XA</code> channel 0 or 1 and Hyper Lightning on channel 2 or</p>
   <p>3.</p>
   <p>A backward scan for <code>addiu a0, zero, imm</code> reports no literal on both.</p>
-  <h3 id="the-side-band-token">Side-band token</h3>
+</section>
+
+<section class="doc-section" id="the-side-band-token">
+  <h2>Side-band token</h2>
   <p>The side-band is the creature and texture data a summon streams from the disc as it opens (<code>summon.dat</code> for a summon, a <code>readef.DAT</code> group each turn). The token is the byte that says such a read is in flight. Both the voice and a summon's opening arms wait on it.</p>
   <p>The summon invoke <code>0x32</code> seeds the applier stage <code>ctx[+0x276] = 1</code> with the base slot <code>ctx[+0x277]</code>, and <code>FUN_801F12D0</code> walks it: odd stages request a slot of <code>summon.dat</code> (<code>FUN_80055B4C</code>), even stages wait for the transfer SM <code>FUN_801F17F8</code> to land it (<code>ctx[+0x26B]</code> back to <code>0</code>) and upload it.</p>
   <p>It stops after two slots for a <code>readef</code> group, three for a summon base below <code>0xCB</code> and four from <code>0xCB</code> up (<code>battle_action::sideband_slot_count</code>).</p>
@@ -145,7 +157,10 @@
   <p>While it is up, a module arm that polls it holds (Horn&rsquo;s arm 2, Mule&rsquo;s arm 1; <code>cast_module_camera::sideband_wait_arm</code>), the <code>0x35</code> band word is clamped at <code>1</code>, and the Done band&rsquo;s <code>0x51</code> exit waits.</p>
   <p>A capture replay stopped on a poll arm holds it there as well (<code>PhaseGate::sideband_wait</code>).</p>
   <p>The per-turn <code>readef</code> seed <code>FUN_801DABA4</code> makes is not modelled: the engine&rsquo;s turn opens with the byte down.</p>
-  <h3 id="per-module-cue-census">Per-module cue census</h3>
+</section>
+
+<section class="doc-section" id="per-module-cue-census">
+  <h2>Per-module cue census</h2>
   <p>This table lists each image's <strong>head</strong> cue: the first dispatcher call inside the image's own <code>content_bytes</code>, excluding its inherited tail.</p>
   <p>Several modules raise further cues later (<code>0955</code> has six sites, <code>0962</code> four, <code>0941</code> seven counting the funnel); those are per-phase beds.</p>
   <p><code>0925</code> and <code>0926</code> share a cue because <code>0926</code> is the null-stager sibling of <code>0925</code>.</p>

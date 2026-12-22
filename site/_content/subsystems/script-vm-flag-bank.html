@@ -1,7 +1,7 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event script VM</a> &middot; story flags</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field VM</a> &middot; story flags</div>
   <h1>Field VM: the story-flag bank</h1>
-  <p class="lede">How the game remembers what has happened. Story progress is one array of 4096 one-bit flags, saved with the game. The scripts of the <a href="script-vm.html">field / event script VM</a> set, clear and test those bits, and a scene looks different on a later visit because its scripts read them.</p>
+  <p class="lede">How the game remembers what has happened. Story progress is one array of 4096 one-bit flags, saved with the game. The scripts of the <a href="script-vm.html">field VM</a> set, clear and test those bits, and a scene looks different on a later visit because its scripts read them.</p>
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
@@ -306,7 +306,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="script-vm.html">Field / event VM (overview)</a>
+    <a href="script-vm.html">Field VM (overview)</a>
     <a href="script-vm-flag-census.html">Flag census</a>
     <a href="script-vm-flag-cases.html">Flag case notes</a>
     <a href="script-vm-opcodes.html">Opcode reference</a>

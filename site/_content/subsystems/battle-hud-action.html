@@ -7,7 +7,10 @@
 <section class="doc-section" id="action-phase">
 <h2>Action phase</h2>
 <p>Once the round is armed the action SM plays each combatant's action. Its seed state <code>0x0C</code> opens the elements the action needs, and the Done band's <code>0x51</code> closes all of them. The entries cover the openers, the records an action shows while it runs (mainly the combo cluster) and the closing glides that carry over into the next round.</p>
-<h3 id="action-phase-openers">Action-phase openers</h3>
+</section>
+
+<section class="doc-section" id="action-phase-openers">
+  <h2>Action-phase openers</h2>
 <p>The action SM raises the bar from three places:</p>
 <div class="table-wrap">
 <table class="stack">
@@ -24,11 +27,17 @@
 <p>The port draws the bar only after an opener ran this action (<code>BattleState::readout_bar_glide</code>).</p>
 <p>A counterattack runs no seed of its own. The strike loop's swap hands the monster's action to the counterer, so the elements the monster's seed opened stay up, including the bar for its party target, who is the counterer. The combo cluster is never opened (<code>battle_vahn_tri_somersault_super</code>'s glide slots hold the bar at <code>(16, 192)</code> and the move name, and no cluster record).</p>
 <p class="provenance">Port: <code>BattleState::counter_hud</code>, read by the bar and combo-style predicates.</p>
-<h3 id="a-spirit-turn-raises-its-gauge-on-a-glide">Spirit gauge</h3>
+</section>
+
+<section class="doc-section" id="a-spirit-turn-raises-its-gauge-on-a-glide">
+  <h2>Spirit gauge</h2>
 <p>The Spirit arm of the action seed sizes the AP bar (record <code>0x0F</code>) off the acting member&rsquo;s AGL less 6 and raises it with the AP plate (record <code>0x52</code>), both with mode <code>0</code> on the seed pass (<code>jal 0x801D8DE8</code> at <code>0x801E2FD4</code> and <code>0x801E2FE0</code>).</p>
 <p>The bar rises <code>y = 234 -&gt; 192</code> and the plate slides <code>x = 328 -&gt; 208</code> over the same sixteen vsyncs as the actor plaque raised beside them.</p>
 <p>The port runs both on one glide (<code>BattleState::spirit_gauge_glide</code>, <code>BattleState::spirit_gauge_glide_offsets</code>), which the arts-entry chrome builder offsets the Spirit view by.</p>
-<h3 id="action-phase-records">Action-phase records</h3>
+</section>
+
+<section class="doc-section" id="action-phase-records">
+  <h2>Action-phase records</h2>
 <div class="table-wrap">
 <table class="stack">
 <thead><tr><th>Record</th><th>Element</th><th>Behaviour</th></tr></thead>
@@ -46,13 +55,16 @@
 <p>The strike loop stages the art&rsquo;s byte as soon as the clip ahead of it commits and raises the <code>+0x1DC</code> bit-1 latch (<code>0x801E3758</code>), so an art behind its starter waits out the starter&rsquo;s whole clip with its byte staged and no name on screen.</p>
 <p>The port names the last art byte the strike cursor has passed, less the byte the latch still holds (<code>battle_move_name</code>): the <code>battle_ropeway_party_vahn_slash_kick_mid</code> film shows <code>Slash Kick</code> from the art's commit on, as in retail, and not during the <code>0x19</code> starter.</p>
 <p>The target plaque&rsquo;s name carries the <code>0xCE</code> badge escape (<code>Gimard</code> at <code>x = 241</code>, <code>Skeleton A</code> at 245, <code>Gobu Gobu</code> at 249). Move-name seats: <code>Somersault</code> 130, <code>Tail Fire</code> 135, <code>Glare</code> 146. The cluster&rsquo;s own seats are in <code>engine-battle-vm::battle_value_readout</code>.</p>
-<h3 id="the-combo-cluster-when-hit--total-opens">Combo display</h3>
+</section>
+
+<section class="doc-section" id="the-combo-cluster-when-hit--total-opens">
+  <h2>Combo display</h2>
 <p>The combo cluster is record 80: the <code>3 HIT</code> / <code>TOTAL 29</code> pair, or a lone <code>DAMAGE</code> and its value, which slides in beside an action's damage numerals. Not every hit opens it. The entries below cover what opens it, what delays it and what it prints.</p>
-<h4 id="the-cluster-counts-the-totals-digits-over-the-whole-word">Cluster layout and digits</h4>
+<h3 id="the-cluster-counts-the-totals-digits-over-the-whole-word">Cluster layout and digits</h3>
 <p>Its draw (<code>FUN_801E805C</code>, <code>0x801E89D8..0x801E91B8</code>) seats every part off record 80&rsquo;s widget: the word at <code>x + 0x50 - 0x10 * digits</code> (<code>DAMAGE</code> eight further left, when the push count <code>ctx[+0x273]</code> reads <code>1</code>), the value&rsquo;s 16-px cells ending at <code>x + 0x88</code>, and on a count above <code>1</code> the <code>HIT</code> word and the count&rsquo;s 24-px cells above.</p>
 <p>The digit loops multiply by ten over the 32-bit total in <code>DAT_8007BD14</code>, so a string's total past <code>65535</code> draws all its digits.</p>
 <p><code>crates/retail-exec/tests/value_readout.rs</code> (<code>the_combo_cluster_draws_as_retail</code>) holds <code>combo_cluster</code> to that draw.</p>
-<h4 id="a-melee-string-opens-the-cluster-when-its-total-lands">Melee combos</h4>
+<h3 id="a-melee-string-opens-the-cluster-when-its-total-lands">Melee combos</h3>
 <p>The cluster opens when a melee string's banked damage is written to live HP. The melee kernel banks each hit's damage in the target's word <code>+0x00</code> and writes the bank to live HP in one arm (<code>FUN_801EC3E4</code>, <code>0x801EEA10..0x801EEA78</code>, selected by the apply mode; see <a href="battle-action-queue.html">battle-action-queue</a>).</p>
 <p>That arm is the kernel&rsquo;s only store to the readout flag: it raises <code>DAT_8007B64C = 0x78</code> and stores the bank in <code>DAT_8007BD14</code> (<code>0x801EEA64..0x801EEA78</code>). A hit the mode leaves banked pushes its numeral and writes neither.</p>
 <p>The readout pass <code>FUN_801E805C</code>, which the action SM&rsquo;s prologue calls on every pass (<code>0x801E2A70</code>), answers a raised flag with a non-zero damage word by calling <code>FUN_801D8DE8(0x50, 0)</code> and clearing the flag (<code>0x801E808C..0x801E80B0</code>). Mode <code>0</code> spawns record 80 at seat A and registers a fresh glide to seat B (<code>0x801D92E8..0x801D93D8</code>).</p>
@@ -60,47 +72,50 @@
 <p><code>minigame_muscle_dome_retail_skeleton_hyper_arts</code> shows the state before that: three swings' <code>430</code> are in the Skeleton's bank at full HP, <code>DAT_8007BD14</code> reads <code>0</code>, and no cluster is up as the Hyper Art commits.</p>
 <p class="provenance">Port: <code>BattleHud::push_popup</code> counts a melee hit hidden and <code>BattleHud::land_combo_total</code> opens (or restarts) the cluster on the next battle frame after the hit event whose <code>applied</code> is set (<code>BattleHud::defer_combo_total</code>). The delay follows retail: the frame driver runs the action SM, and with it the readout pass, ahead of the actor-list walk whose anim tick raised the flag.</p>
 <p>On <code>map03_speed_wolf_strike</code>'s film retail's cluster is at <code>x = 274</code> twelve vsyncs past the bank on the displayed frame. Opening on the same tick would put the engine's there in eight.</p>
-<h4 id="a-casts-hit-opens-it-on-the-next-battle-frame">Casts</h4>
+<h3 id="a-casts-hit-opens-it-on-the-next-battle-frame">Casts</h3>
 <p>A cast hit opens the cluster one pass later. The finisher <code>FUN_801DDB30</code> raises the flag on the hit's own pass (below), and the readout pass answers it at the head of the next (<code>0x801E8068</code>) by placing record 80 at seat A. The record takes its first glide step on the pass after that. A module cluster that was held and released has the same delay.</p>
 <p>On Gigaton Press's film the <code>DAMAGE</code> word is one step in (<code>x = 314</code>) two passes past the hit.</p>
 <p>A later hit leaves a cluster that is already up in place until its own open restarts the slide.</p>
 <p class="provenance">Port: <code>BattleHud::release_cast_open</code>. Grade <code>disassembly</code> for the order, <code>capture</code> for the films.</p>
-<h4 id="a-hit-that-clears-the-flag-counts-without-opening">Hits that clear the flag</h4>
+<h3 id="a-hit-that-clears-the-flag-counts-without-opening">Hits that clear the flag</h3>
 <p>Some modules clear the flag on each hit, so the cluster opens late and already shows the full count. PROT 0959's wrapper hits store <code>0</code> into <code>DAT_8007B64C</code> beside each HP write (<code>0x801F7244</code> / <code>0x801F7AF4</code> / <code>0x801F7F18</code>) and its arm <code>0xF</code> raises it once as it passes. Megaton Press therefore opens the cluster on the barrage's last pass, reading <code>11 HIT</code> / <code>TOTAL 378</code>.</p>
 <p class="provenance">Port: <code>BattleHud::hold_combo</code>, driven by <code>BattleState::combo_cluster_held</code>.</p>
 <p>PROT 0960&rsquo;s Plasma Strike burst does the same (<code>0x801F81BC</code>, raised by arm <code>0xF</code> at <code>0x801F84BC</code>): its one number goes up over the victim and the <code>DAMAGE</code> cluster follows on arm <code>0xF</code>&rsquo;s pass.</p>
 <p>The summon pre-hits also do this (PROT 0908, 0915, 0928, 0929, 0932, 0933, 0934): their popups go up with no cluster, which opens on the band's fold. Mule's fold is the last pass of its arm 18, which strikes the row only when its timer runs out. Its cluster therefore slides in as <code>4 HIT</code> after the arm.</p>
 <p>PROT 0910's party slashes clear the flag on all but the fourth (<code>sb zero,-0x49B4(v1)</code> at <code>0x801F88DC</code>, behind a count of the module's own at <code>0x801F8DAC</code>), and they run past the band's fold. Swordie's cluster therefore first slides in on the lethal slash, as <code>4 HIT</code> / <code>TOTAL</code>. The port must hold the cluster from the cast's start for this module too; without the hold the <code>0x88</code> film shows <code>DAMAGE</code> from the first slash on.</p>
-<h4 id="two-enemy-casts-split-their-hits-the-same-way">Enemy casts with split hits</h4>
+<h3 id="two-enemy-casts-split-their-hits-the-same-way">Enemy casts with split hits</h3>
 <p>Hyper Lightning's arm 7 (PROT 0937) and Spore Gas's arm 4 (PROT 0939) land four wrapper hits each, and the cluster opens only for the fourth. Each of the first three stores <code>0</code> into the flag (<code>0x801F76F8</code> beside the <code>HP - 1</code> cap, <code>0x801F70FC</code> behind a <code>bne</code> on the count the arm bumps ahead of its roll). The cluster slides in two battle frames after the fourth hit, already reading <code>4 HIT</code> / <code>TOTAL</code>.</p>
 <p>The port reads the hold a frame late, so both casts hold the cluster from their arming. If the hold were raised on the first hit alone, that hit's popup would open the cluster, and the <code>retona_songi_hyper_lightning</code> and Spore Gas films would show <code>DAMAGE</code>, then <code>HIT</code> / <code>TOTAL</code>, during hits where retail shows nothing.</p>
 <p class="provenance">Port: <code>SplitHits::holds_cluster_below</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
-<h4 id="the-clusters-word-is-the-hit-counts-not-the-actions">Cluster wording</h4>
+<h3 id="the-clusters-word-is-the-hit-counts-not-the-actions">Cluster wording</h3>
 <p>The cluster reads <code>DAMAGE</code> for one hit and <code>HIT</code> / <code>TOTAL</code> for more. The readout pass tests the action's damage-number push count <code>ctx[+0x273]</code> against <code>1</code> (<code>0x801E8AB0..0x801E8AB8</code>, and again at <code>0x801E8B64</code> ahead of the <code>HIT</code> word). One push draws <code>DAMAGE</code> and its value, and any other count draws <code>HIT</code> / <code>TOTAL</code> with the count.</p>
 <p>A cast that lands more than one hit reads <code>HIT</code> / <code>TOTAL</code> (Megaton Press), a one-hit cast reads <code>DAMAGE</code> (<code>battle_gimard_tail_fire_a</code>). So does any one-hit melee: every one-swing monster strike ends with <code>DAMAGE</code> (the Ogre's on <code>battle_geremi_ogre_strike</code>, Cort's on <code>battle_jou_cort_181_strike</code>).</p>
 <p class="provenance">Port: <code>BattleHud::push_popup</code> sets the cluster&rsquo;s style from its hit count.</p>
-<h4 id="a-monsters-string-on-the-party-opens-it-too">Monster combos</h4>
+<h3 id="a-monsters-string-on-the-party-opens-it-too">Monster combos</h3>
 <p>A monster's combo shows the cluster as well. The retail film of <code>battle_map03_heavy_grude_strike</code> reads <code>6 HIT</code> / <code>TOTAL 1392</code> beside Vahn once the sixth hit lands, the sum of the six banked hits (<code>207 + 251 + 227 + 204 + 209 + 294</code>). That is more than the 180 HP he had, and the cluster stays up as he falls.</p>
 <p>The engine film of the same state draws it on the same frames at the same seat and value. Grade <code>capture</code>.</p>
-<h3 id="a-row-aimed-cast-opens-value-rows-instead">Damage rows for casts on all enemies</h3>
+</section>
+
+<section class="doc-section" id="a-row-aimed-cast-opens-value-rows-instead">
+  <h2>Damage rows for casts on all enemies</h2>
 <p>A cast on every enemy shows a row of name and value per target in place of the cluster. The action seed <code>FUN_801E6D84</code> lists every living monster in <code>0x801F6978</code> when the target is the every-enemy code <code>9</code> and no lone survivor replaced it (<code>ctx[+0x24B]</code>). It always does so for spells <code>0x82</code>, <code>0x86</code> and <code>0x8D</code>, whose single target stays on the plate list.</p>
 <p>The finisher then adds each hit to its target&rsquo;s halfword in the value window <code>0x801F6980</code> (<code>0x801DE3C4..0x801DE43C</code>) with <code>_DAT_8007BD14</code> left at <code>0</code>, so the flag pass finds no cluster to open.</p>
 <p>It opens a pair of records per row instead (<code>0x801E8128..</code>): the row&rsquo;s name plate <code>0x60..=0x63</code>, rising from <code>y = 236</code> to <code>194</code>, and its value record <code>0x5C..=0x5F</code> at the same <code>x</code>, gliding in from <code>160</code> off it; <code>0x801F6834</code> lists the records by row count, so one row rests at <code>x = 244</code> and four at <code>16 / 92 / 168 / 244</code>.</p>
 <p>A plate rises on its own seat pair, and its position is not the value rows' glide scaled down. The HUD glide step <code>FUN_801D9BBC</code> sets <code>y = 236 + (194 - 236) * elapsed / total</code> with a truncating <code>div</code> (<code>0x801D9CB4..0x801D9CC4</code>). The negative quotient truncates up, so a plate between two rows is drawn on the lower one. <code>theeder_summon_value_rows_rising</code> holds its three plates a row below the rows' glide scaled to <code>42</code> units.</p>
 <p>Each value record&rsquo;s seat A is its own: <code>0x5C</code> and <code>0x5D</code> spawn at <code>x = 404</code> / <code>328</code>, right of their rests, and <code>0x5E</code> and <code>0x5F</code> at <code>-68</code> / <code>-144</code>, left of theirs, so a three-row window brings its first row in from the left and the other two from the right.</p>
 <p class="provenance">Port: <code>battle_value_readout::MULTI_ROW_SLIDE_SIGN</code>, held to the placement table by <code>value_readout::the_value_readout_tears_down_and_draws_as_retail</code>.</p>
-<h4 id="a-rows-name-plate-prints-a-cut-down-name-line">Row names</h4>
+<h3 id="a-rows-name-plate-prints-a-cut-down-name-line">Row names</h3>
 <p>A row's name plate prints a shorter name than the plaque. The seed gives each plate the seat's <strong>name line</strong> <code>ctx + 0x292 + (seat - 3) * 0x20</code> (<code>0x801E6EF0..0x801E6F78</code>), which the battle install cuts from the record's name (<code>FUN_80054CB0</code>, <code>0x80054D68..0x80054FF4</code>): past a <code>&gt; </code> lead, past the <code>^X</code> caret escape and its space, up to the <code>$</code> level mark.</p>
 <p>A line measuring <code>0x40</code> or wider whose last space sits at index <code>3</code> or later becomes its first letter, a <code>.</code> and the rest from that space.</p>
 <p>The twin letters (<code>Gimard A</code>) go to the plaque&rsquo;s <code>+0x1BC</code> copy only, so a row carries no instance letter, no level mark and no element badge.</p>
 <p class="provenance">Port: <code>monster_catalog::battle_name_line</code>, which <code>battle_multi_readout_plates</code> prints; <code>monster_install::the_seat_name_line_is_retails</code> holds it to retail.</p>
-<h4 id="how-twins-get-their-instance-letters">Instance letters</h4>
+<h3 id="how-twins-get-their-instance-letters">Instance letters</h3>
 <p>When a formation has several monsters of one kind, the install's tail adds a letter to each name (<code>0x80054FF8..0x80055144</code>).</p>
 <p>A seat past <code>0</code> walks back to the nearest earlier seat whose formation cell (<code>0x8007BD0C</code>) holds the same monster id. If that seat&rsquo;s <code>+0x1BC</code> is still bare (the same length as this one), this seat takes <code> B</code> and, while the action-state byte <code>ctx[+0x7]</code> reads <code>0</code>, that seat <code> A</code>; if it already carries a letter, this seat takes the next one.</p>
 <p>The battle init installs with <code>ctx[+0x7]</code> at <code>0</code> (a retail three-Gilium state reads <code>A</code>, <code>B</code>, <code>C</code>); the summon&rsquo;s seat-<code>4</code> install (<code>0x801F1D1C</code>) runs mid-action.</p>
 <p class="provenance">Port: <code>engine-battle-hud</code>&rsquo;s <code>monster_name</code>, which letters the seated monsters sharing a catalog name in slot order; <code>monster_install::twins_are_lettered_as_retail_letters_them</code> holds it to retail over generated formations at battle init.</p>
 <p>Retail compares the monster id and the port the name, which differ only for two ids sharing one name.</p>
-<h4 id="the-rows-digits-and-modules-that-hold-the-rows-back">Row digits and delayed rows</h4>
+<h3 id="the-rows-digits-and-modules-that-hold-the-rows-back">Row digits and delayed rows</h3>
 <p><code>FUN_801E805C</code> draws a row&rsquo;s digits as <code>16</code> px cells under its value record and the <code>DAMAGE</code> word once, over the last row.</p>
 <p>A module can keep the flag down while it lands hits, so the rows count without opening. PROT 0915's rolls store <code>0</code> there and its arm <code>0xC</code>'s pass raises it (<code>0x801F7DA0</code>), so <code>0x8D</code> holds <code>75</code>, then <code>2574</code>, in the window from arm 8 on and shows the rows only at arm <code>0xD</code>.</p>
 <p>PROT 0904's sweep does the same: each ray hit in arm 12 stores <code>0</code> (<code>0x801F7D58</code>) and the pass that leaves the arm raises it (<code>0x801F7F00</code>). Theeder's rows therefore open with arm 13, in the port as in retail (the <code>0x82</code> film's retail frames show no plate until arm 13).</p>
@@ -110,18 +125,24 @@
 <p class="provenance">Port: <code>BattleHud::hold_combo_at</code>.</p>
 <p>In retail states, <code>0x8D</code> reads count <code>1</code>, window <code>2574</code> and <code>_DAT_8007BD14 = 0</code> in arm <code>0xC</code>; <code>0x82</code> and <code>0x86</code> read the same shape, <code>+0x1DD</code> staying <code>3</code> under <code>0x82</code>.</p>
 <p class="provenance">Port: <code>BattleHud::multi_readout</code>, <code>battle_value_readout::multi_row_cluster</code>, <code>battle_multi_readout_plates</code>.</p>
-<h3 id="a-party-wide-cast-opens-nothing">Party-wide casts</h3>
+</section>
+
+<section class="doc-section" id="a-party-wide-cast-opens-nothing">
+  <h2>Party-wide casts</h2>
 <p>A monster's cast on the whole party opens no cluster. <code>FUN_801DDB30</code> raises the flag for a cast hit: it stores <code>0x78</code> and adds the hit to the damage word <code>_DAT_8007BD14</code> only when the attacker's <code>+0x1DD</code> is a slot (<code>sltiu v0,v1,7</code> at <code>0x801DE370</code>), or the every-enemy code <code>9</code> with a party or creature attacker (<code>0x801DE3B8..0x801DE428</code>).</p>
 <p>The party-wide code <code>8</code> fails both tests. A monster's party sweep (Neo Star Slash, Doomsday) therefore lands every hit without a cluster, and the <code>0x51</code> close finds no damage to re-open it on.</p>
 <p class="provenance">Port: <code>battle_combo_style</code> returns <code>None</code> for a party-wide Magic or Item action.</p>
-<h3 id="how-an-actions-elements-close">Closing an action's elements</h3>
-<h4 id="the-0x51-fade-down-closes-it-in-reverse">Combo display</h4>
+</section>
+
+<section class="doc-section" id="how-an-actions-elements-close">
+  <h2>Closing an action's elements</h2>
+<h3 id="the-0x51-fade-down-closes-it-in-reverse">Combo display</h3>
 <p>The Done band slides the cluster out once per action. Its teardown runs when the countdown is under <code>0xC</code> (<code>0x801E6158..0x801E6214</code>). It wipes the element list (<code>FUN_801D99BC</code> at <code>0x801E6170</code>) and, when the action landed damage (<code>_DAT_8007BD14 != 0</code>), re-spawns record 80 with mode <code>1</code> (<code>FUN_801D8DE8(0x50, 1)</code> at <code>0x801E6360</code>), which places it at seat B and glides it out to seat A.</p>
 <p>A <code>0x51</code> capture taken before the teardown still shows the cluster at rest (<code>noa_levelup_fight_pre</code>); the continuation band <code>0x52</code> shows none (<code>rim_elm_gimard_seru_capture_after</code>).</p>
 <p>The teardown can run on the pass that leaves the band: a level-up banner&rsquo;s pad skip snaps the countdown to <code>-1</code> from above <code>0xC</code>, so one pass stores <code>0x5A</code> and falls into the teardown, and the cluster glides out from there.</p>
 <p class="provenance">Port: <code>BattleHud::close_combo_on_fade_down</code>, keyed on the action SM&rsquo;s teardown latch in <code>0x51</code> and <code>0x5A</code>.</p>
 <p>Testing <code>_DAT_8007BD14</code> is equivalent to testing whether the cluster is up. The action's seed clears the total (<code>0x801E2C4C</code>), and the readout pass opens the cluster only on a non-zero one (<code>0x801E80A0</code>). <code>action_sm.rs</code> checks that the two agree on the same pass.</p>
-<h4 id="every-element-the-teardown-re-spawns-leaves-on-a-glide">Closing glides</h4>
+<h3 id="every-element-the-teardown-re-spawns-leaves-on-a-glide">Closing glides</h3>
 <p>Mode <code>1</code> places a record at seat B and glides it to seat A, so each <code>FUN_801D8DE8(id, 1)</code> of the <code>0x51</code> teardown (<code>0x801E6178..0x801E6204</code>) slides its element out.</p>
 <p>The elements are the action's own <code>ctx[+0x18]</code> (record 7, the readout bar, for the member in <code>ctx[+0x20]</code>; or record 6 with <code>0x4E</code> / <code>0x4F</code>, the roster panels), the level-up banner <code>ctx[+0x26]</code>, the Spirit pair <code>0x0F</code> / <code>0x52</code> under the <code>ctx[+0x19]</code> latch, and the actor plaque <code>0x44</code> for every category but Run.</p>
 <p>All of them start on the same pass and run for the same sixteen vsyncs, which is longer than the rest of the band. The next actor's <code>0x0A</code> still shows them low on the screen.</p>
@@ -130,11 +151,14 @@
 <p><code>ctx[+0x18]</code> is written where a bar or the panels open: <code>7</code> by the seed&rsquo;s Attack arm and the Magic arm&rsquo;s keep-<code>0x28</code> route for a party <strong>target</strong> (<code>sltiu v0,t2,0x3</code> at <code>0x801E2F2C</code>, whoever the actor is) and by the <code>0x3E</code> band (<code>0x801E4044</code>), <code>6</code> by the <code>0x3E</code> band for the party-wide code (<code>0x801E407C</code>) and by <code>FUN_801E6D84</code>&rsquo;s party-wide arm for a monster caster.</p>
 <p class="provenance">Port: <code>BattleState::action_hud_close</code>, read by the plaque, bar, panel and Spirit predicates through <code>battle_hud::action_hud_closing</code>.</p>
 <p>The port's glide stepper does not count the closes in its return value. A round prompt that opens during the last action's closes is therefore not held for them, while retail's menu SM is.</p>
-<h4 id="the-target-plaque-leaves-the-same-way">Target plaque</h4>
+<h3 id="the-target-plaque-leaves-the-same-way">Target plaque</h3>
 <p>The teardown slides the target plaque out only for a monster target under categories <code>1..=3</code> (<code>FUN_801D8DE8(0x51, 1)</code> at <code>0x801E6344</code>). The wipe removes record 81 with the rest of the list, and the re-spawned plaque slides from its row back to <code>y = 236</code> over sixteen vsyncs. A plaque that is not re-spawned disappears at the wipe.</p>
 <p>The same <code>0x52</code> capture shows none.</p>
 <p class="provenance">Port: <code>BattleState::action_hud_wiped</code>, set on the teardown&rsquo;s actor-plaque unload, with the closing launch on <code>target_plaque_glide</code> (<code>battle_hud::battle_target_plaque</code> / <code>battle_target_plaque_dy</code>).</p>
-<h3 id="the-closing-glides-and-the-round-boundary">Closing glides at the round boundary</h3>
+</section>
+
+<section class="doc-section" id="the-closing-glides-and-the-round-boundary">
+  <h2>Closing glides at the round boundary</h2>
 <p>The closing glides of a round's last action can delay the next round's start by a pass. The menu SM runs on every battle pass, ahead of the action SM: the frame driver calls <code>FUN_801D0748</code> at <code>0x80047014</code> and then, while the flow byte reads <code>0xFF</code>, <code>FUN_801E295C</code> at <code>0x80047048</code>.</p>
 <p>The stepper therefore moves the Done band's closing glides through the action phase like any other record, and its gate also holds the flow byte's dispatch there. At a round's end that dispatch is the next round's <code>0x14</code>.</p>
 <p>The teardown launches the closing glides on the first <code>0x51</code> pass that leaves the countdown <code>ctx[+0x6D8]</code> under <code>0xC</code> (<code>0x801E6154</code>), and the band exits on the first pass that leaves it negative (<code>0x801E60F0</code>).</p>

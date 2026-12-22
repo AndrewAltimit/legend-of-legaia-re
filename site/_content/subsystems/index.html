@@ -28,7 +28,7 @@
     <li><a href="../architecture.html">How it stacks</a>: the disc, the archive, the scripts and the engine in one page.</li>
     <li><a href="boot.html">Boot path</a>: power-on to New Game, and the modes the game switches between.</li>
     <li><a href="field-locomotion.html">Field locomotion</a>: how the player walks a town.</li>
-    <li><a href="script-vm.html">Field / event VM</a>: the scripts behind every door, chest and conversation.</li>
+    <li><a href="script-vm.html">Field VM</a>: the scripts behind every door, chest and conversation.</li>
     <li><a href="battle.html">Battle overview</a>, then <a href="battle-round-loop.html">Battle round loop</a>: one fight from start to end.</li>
     <li><a href="renderer.html">Renderer</a>: how a model becomes pixels.</li>
     <li><a href="engine.html">The engine</a>: this project's Rust port of all of it.</li>
@@ -234,7 +234,7 @@
   <table class="data-table">
     <thead><tr><th>VM</th><th>Drives</th><th>Location</th><th>Ops</th></tr></thead>
     <tbody>
-      <tr><td><a href="script-vm.html">Field / event VM</a></td><td>NPC lines, cutscenes, doors, story flags</td><td>Field overlay 0897</td><td>43 (+ <code>0x4C</code> sub-dispatch)</td></tr>
+      <tr><td><a href="script-vm.html">Field VM</a></td><td>NPC lines, cutscenes, doors, story flags</td><td>Field overlay 0897</td><td>43 (+ <code>0x4C</code> sub-dispatch)</td></tr>
       <tr><td><a href="motion-vm.html">Motion VMs</a></td><td>Pursue / patrol / face-target; scripted motion + flag writes</td><td>SCUS</td><td>two small dispatchers</td></tr>
       <tr><td><a href="move-vm.html">Move-table VM</a></td><td>Effect parts of scenes, arts, spells and summons</td><td>SCUS + an overlay extension</td><td>71 + 61</td></tr>
       <tr><td><a href="actor-vm.html">Window-widget VM</a></td><td>Menu window choreography</td><td>Menu overlay 0899</td><td>13</td></tr>
@@ -245,7 +245,7 @@
   <ul class="subject-list">
     <li><a href="vm-inventory.html">Inventory of interpreters</a><p>Every script interpreter and table-driven state machine in the game, with its dispatcher, its opcodes and whether the port runs it.</p>
     </li>
-    <li><a href="script-vm.html">Field / event VM</a><p>The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</p>
+    <li><a href="script-vm.html">Field VM</a><p>The interpreter for NPC dialogue, cutscenes, doors and story flags: 43 opcodes, plus the sub-dispatchers that open shops and menus.</p>
       <ul>
         <li><a href="script-vm-dialogue.html">Dialogue</a> <span class="subject-kind">In depth</span> How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</li>
         <li><a href="script-vm-internals.html">Scheduling</a> <span class="subject-kind">In depth</span> When each script runs and for how long: four frames step by step, waits, the order of the walk, scene load, and how one instruction is decoded.</li>

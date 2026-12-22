@@ -14,7 +14,7 @@
       <rect class="dg-group" x="8" y="24" width="206" height="232" rx="6"/><text class="dg-sub dg-start" x="18" y="41">list 0: records and handlers</text>
       <rect class="dg-group" x="226" y="24" width="206" height="232" rx="6"/><text class="dg-sub dg-start" x="236" y="41">list 1: effect parts</text>
       <rect class="dg-group" x="444" y="24" width="208" height="232" rx="6"/><text class="dg-sub dg-start" x="454" y="41">lists 3, 2: NPCs, doors, props</text>
-      <rect class="dg-node-accent" x="20" y="54" width="182" height="56" rx="4"/><text class="dg-label" x="111" y="78.5">Field / event VM</text><text class="dg-sub" x="111" y="95.5">cutscene and beat scripts</text>
+      <rect class="dg-node-accent" x="20" y="54" width="182" height="56" rx="4"/><text class="dg-label" x="111" y="78.5">Field VM</text><text class="dg-sub" x="111" y="95.5">cutscene and beat scripts</text>
       <rect class="dg-node" x="20" y="140" width="182" height="40" rx="4"/><text class="dg-label" x="111" y="165">op 0x4C: 16 sub-tables</text>
       <rect class="dg-node" x="20" y="196" width="182" height="40" rx="4"/><text class="dg-label" x="111" y="221">op 0x49: sub-screens</text>
       <path class="dg-edge" d="M80 110 V138" marker-end="url(#vmf-ah)"/>
@@ -22,7 +22,7 @@
       <rect class="dg-node-accent" x="238" y="54" width="182" height="56" rx="4"/><text class="dg-label" x="329" y="78.5">Move VM</text><text class="dg-sub" x="329" y="95.5">one program per part</text>
       <rect class="dg-node-accent" x="238" y="140" width="182" height="56" rx="4"/><text class="dg-label" x="329" y="164.5">op 0x2F extension</text><text class="dg-sub" x="329" y="181.5">field scenes only</text>
       <path class="dg-edge" d="M329 110 V138" marker-end="url(#vmf-ah)"/>
-      <rect class="dg-node-accent" x="456" y="54" width="184" height="40" rx="4"/><text class="dg-label" x="548" y="79">Field / event VM</text>
+      <rect class="dg-node-accent" x="456" y="54" width="184" height="40" rx="4"/><text class="dg-label" x="548" y="79">Field VM</text>
       <rect class="dg-node-accent" x="456" y="100" width="184" height="40" rx="4"/><text class="dg-label" x="548" y="125">Pursue motion VM</text>
       <rect class="dg-node-accent" x="456" y="146" width="184" height="40" rx="4"/><text class="dg-label" x="548" y="171">Ambient motion VM</text>
       <rect class="dg-node" x="456" y="192" width="184" height="40" rx="4"/><text class="dg-label" x="548" y="217">clip player (not a VM)</text>
@@ -46,14 +46,14 @@
     <figcaption>Who runs whom. Highlighted boxes are interpreters or state machines; the others are ordinary code. The arrows between groups give the order within a frame. Each NPC runs the four routines in its group from top to bottom, and skips the ones that have nothing to do for it.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
-    <li><strong>Town, dungeon or world map.</strong> The frame walks the actor lists in order: cutscene and beat scripts (field / event VM), then effect parts (move VM, with its field-only <code>0x2F</code> extension), then NPCs, doors and props.</li>
+    <li><strong>Town, dungeon or world map.</strong> The frame walks the actor lists in order: cutscene and beat scripts (field VM), then effect parts (move VM, with its field-only <code>0x2F</code> extension), then NPCs, doors and props.</li>
     <li><strong>Each NPC, door or prop</strong> runs up to four routines: its field-VM slice, the pursue motion VM, the ambient motion VM, and the clip player, which is not a VM.</li>
     <li><strong>Battle.</strong> The update runs the battle-action machine and then the move VM for spell and summon parts. The draw runs the effect VM.</li>
     <li><strong>Menu or shop.</strong> The screen code calls the window-widget VM once when the screen changes; a separate walker then moves the windows every frame.</li>
   </ol>
   <p>For example, suppose a script walks a shopkeeper to the counter and then opens the shop:</p>
   <ol class="seq">
-    <li>The <a href="script-vm.html">field / event VM</a> runs the shopkeeper's talk script. Its walk instruction only sets a target tile and pauses the script.</li>
+    <li>The <a href="script-vm.html">field VM</a> runs the shopkeeper's talk script. Its walk instruction only sets a target tile and pauses the script.</li>
     <li>The <a href="motion-vm.html">pursue motion VM</a> reads that same instruction and moves the shopkeeper a step per frame until the tile is reached. The script then continues.</li>
     <li>Meanwhile the other villagers wander on their own streams, run by the <a href="motion-vm.html#second-vm">ambient motion VM</a>, and the chimney smoke is a set of parts run by the <a href="move-vm.html">move VM</a>.</li>
     <li>The shop screen opens and hands a short program to the <a href="actor-vm.html">window-widget VM</a>, which slides the windows in.</li>
@@ -64,7 +64,7 @@
   <table class="data-table stack">
     <thead><tr><th>What moves on screen</th><th>Interpreter</th><th>Program is a stream of</th><th>Where the program is stored</th></tr></thead>
     <tbody>
-      <tr><td>Story events, talks, doors, cutscene staging</td><td><a href="script-vm.html">Field / event VM</a></td><td>bytes, opcodes <code>0x21</code>..<code>0x7F</code></td><td>the scene&rsquo;s script file, the <a href="../formats/man-relocation.html">MAN</a></td></tr>
+      <tr><td>Story events, talks, doors, cutscene staging</td><td><a href="script-vm.html">Field VM</a></td><td>bytes, opcodes <code>0x21</code>..<code>0x7F</code></td><td>the scene&rsquo;s script file, the <a href="../formats/man-relocation.html">MAN</a></td></tr>
       <tr><td>A character walking or turning because a script said so</td><td><a href="motion-vm.html">Pursue motion VM</a></td><td>the field VM&rsquo;s own walk instruction, read in place</td><td>the same script</td></tr>
       <tr><td>Villagers wandering and idling</td><td><a href="motion-vm.html#second-vm">Ambient motion VM</a></td><td>bytes, opcodes <code>0x01</code>..<code>0x20</code></td><td>a separate section of the MAN</td></tr>
       <tr><td>A flame, a beam, smoke, a summon&rsquo;s parts</td><td><a href="move-vm.html">Move VM</a></td><td>16-bit words, opcodes <code>0x00</code>..<code>0x46</code></td><td>a scene table, or the spell&rsquo;s own code image</td></tr>
@@ -100,7 +100,7 @@
       <tr><td><a href="move-vm-overlay-ext.html">Move-VM <code>0x2F</code> extension</a></td><td><code>FUN_801D362C</code></td><td>61 sub-opcodes <code>0x00..0x3C</code>, table <code>0x801CE868</code></td><td>resolved</td><td><code>move_vm::ext</code></td></tr>
       <tr><td><a href="motion-vm.html">Motion VM</a>, pursue / patrol</td><td><code>FUN_8003774C</code></td><td>22-slot table <code>0x80010EE0</code>, index <code>(op &amp; 0x7F) - 0x37</code></td><td>resolved</td><td><code>motion_vm</code></td></tr>
       <tr><td><a href="motion-vm.html#second-vm">Motion VM</a>, scripted</td><td><code>FUN_80038158</code></td><td>32-slot table <code>0x80010FE8</code>, ops <code>0x01..=0x20</code></td><td>resolved</td><td><code>ambient_motion</code> + <code>ambient_motion_ops</code></td></tr>
-      <tr><td><a href="script-vm.html">Field / event VM</a></td><td><code>FUN_801DE840</code></td><td>43 opcodes <code>0x21..0x4F</code> with gaps</td><td>resolved</td><td><code>field</code></td></tr>
+      <tr><td><a href="script-vm.html">Field VM</a></td><td><code>FUN_801DE840</code></td><td>43 opcodes <code>0x21..0x4F</code> with gaps</td><td>resolved</td><td><code>field</code></td></tr>
       <tr><td><a href="script-vm-menuctrl.html">Field VM <code>0x4C</code> MENU_CTRL</a></td><td>inline in <code>FUN_801DE840</code></td><td>16 outer nibbles; <code>B</code> and <code>F</code> reach retail's error printer, <code>F</code> sub-<code>F</code> excepted</td><td>resolved</td><td><code>field::step::menu_ctrl</code></td></tr>
       <tr><td><a href="effect-vm.html">Effect VM</a></td><td><code>FUN_801E0080</code></td><td><strong>none</strong> - see <a href="#effect-vm">the effect VM</a></td><td>resolved</td><td><code>effect_vm</code></td></tr>
       <tr><td><a href="battle-action.html">Battle-action SM</a></td><td><code>FUN_801E295C</code></td><td>256-slot table <code>0x801CED44</code>, sparse handled bands, no default arm</td><td>partial</td><td><code>battle_action</code></td></tr>
@@ -143,7 +143,7 @@
       <path class="dg-edge" d="M565 45 L608 45" marker-end="url(#vmi-arrow)"/>
       <text class="dg-edge-label" x="570" y="36">0x2F</text>
       <rect class="dg-node-accent" x="20" y="110" width="250" height="50" rx="4"/>
-      <text class="dg-label" x="145" y="132">Field / event VM</text>
+      <text class="dg-label" x="145" y="132">Field VM</text>
       <text class="dg-sub" x="145" y="148">FUN_801DE840, 43 opcodes</text>
       <rect class="dg-node" x="315" y="90" width="250" height="44" rx="4"/>
       <text class="dg-label" x="440" y="109">MENU_CTRL</text>
@@ -179,7 +179,7 @@
   </figure>
   <ul class="dg-alt-narrow">
     <li>The per-actor animation dispatch calls the move VM, whose opcode <code>0x2F</code> reaches the overlay extension while the field overlay is resident.</li>
-    <li>The field / event VM reaches the MENU_CTRL sub-dispatchers through opcode <code>0x4C</code> and the tile-board walk machine through opcode <code>0x49</code>.</li>
+    <li>The field VM reaches the MENU_CTRL sub-dispatchers through opcode <code>0x4C</code> and the tile-board walk machine through opcode <code>0x49</code>.</li>
     <li>The battle-action state machine (SM) re-enters a cast module's phase byte every frame until it is done.</li>
     <li>The two motion VMs and the window-widget VM stand alone.</li>
   </ul>
@@ -303,7 +303,7 @@
     <span class="see-also-label">Reference</span>
     <a href="move-vm.html">Move VM</a>
     <a href="move-vm-overlay-ext.html">Move VM extension</a>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="script-vm-menuctrl.html">Op 0x4C</a>
     <a href="motion-vm.html">Motion VMs</a>
     <a href="actor-vm.html">Window-widget VM</a>

@@ -25,7 +25,10 @@
     </ul>
   </aside>
 
-  <h3 id="crate-diagram">Crate diagram</h3>
+</section>
+
+<section class="doc-section" id="crate-diagram">
+  <h2>Crate diagram</h2>
   <figure class="diagram dg-lg">
     <svg viewBox="0 0 900 950" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crate dependency layers, top to bottom. Hosts: engine-shell (native window and the legaia-engine binary), web-play (the browser play page) over web-minigames (the minigames page), both shipped in the web-viewer WASM bundle, asset-viewer. Host glue: parity (oracles, native only), and engine-session (BootSession and the BGM director) with engine-screens (shop, prize, inn and banner screens), both written once and ticked by both play hosts. Engine: engine-render (wgpu), engine-audio (SPU and sequencer) and engine-core (World, the tick, battle loop) with engine-scene-host (SceneHost) and engine-menu-runtime (the pause menu) directly above it, over engine-scene (scene resolution and loading, no World, also linked by engine-minigame-scenes for the dance and fishing venues). Below them the World-free kernel crates in ranks, each linking only lower-ranked ones: engine-minigame-scenes and engine-battle-loop (the battle loop's state and the steps over it alone) at rank 6, over engine-battle-menus (the battle command picker and the Muscle Dome match session), which with engine-menus sits over engine-minigames, beside engine-fishing (ranks 5 to 4); then engine-ui, engine-field, engine-effects, engine-battle and engine-cast (the slot-B cast module bodies) at rank 3; then render-kernels and engine-battle-vm at rank 2; then engine-camera, engine-motion-vm, engine-mode, engine-dev-menu (the developer-menu bodies) and engine-title (the title front end) at rank 1; then engine-vm, engine-dialog and engine-system at the bottom. Under the kernels sit the format-family crates and under those the per-format parser crates.">
       <defs><marker id="en-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -140,7 +143,10 @@
   </figure>
   <p>The dependencies among the <code>World</code>-free kernel crates are listed in <code>scripts/ci/crate-layering.toml</code>, and a gate fails any <code>Cargo.toml</code> that departs from the table. Each crate&rsquo;s rank is derived from its row: <code>engine-system</code>, <code>engine-dialog</code> and <code>engine-vm</code> at the bottom, then the shared camera <code>engine-camera</code>, <code>engine-mode</code> and the motion VMs, then the battle VM and <code>render-kernels</code>, then the cast modules <code>engine-cast</code> with the battle, effect and field kernels, then the draw-list kernels, fishing, the other minigames and the scene loader <code>engine-scene</code>, then the menus and the minigame scenes. A kernel crate does not reach <code>engine-core</code> or a host. Edges that a crate&rsquo;s role alone does not explain are listed in the table with the items that need them.</p>
 
-  <h3 id="layers">Layers</h3>
+</section>
+
+<section class="doc-section" id="layers">
+  <h2>Layers</h2>
   <p>A crate in one row may depend on rows below it and not on rows above. The kernel ring is itself ranked; its seven ranks are in <a href="#the-layering-gate">the layering gate</a>. Presentation is a separate branch beside the simulation: neither the renderer nor the audio stack depends on <code>engine-core</code>.</p>
   <div class="table-wrap">
   <table class="stack">
@@ -160,7 +166,10 @@
   </div>
   <p>The source document, <code>docs/subsystems/engine.md</code>, draws these crates as a graph whose arrows point from a crate to what it depends on, with transitive edges omitted. Its edges are the <a href="#dependency-table">dependency table</a> below in table form, and the <a href="../crates.html">crate map</a> draws them interactively.</p>
 
-  <h3 id="engine-crates">Engine crates</h3>
+</section>
+
+<section class="doc-section" id="engine-crates">
+  <h2>Engine crates</h2>
   <p>The engine-track crates in the order of the layers above, each with its layer and one line on its contents. A kernel crate&rsquo;s rank is the one <a href="#the-layering-gate">the gate derives</a>. The preservation-track crates (parsers, extraction, the patcher) are in the <a href="#dependency-table">dependency table</a>.</p>
   <div class="table-wrap">
   <table class="stack">
@@ -192,7 +201,7 @@
       <tr><td><code>engine-motion-vm</code></td><td>Kernel, rank 1</td><td>The two per-actor motion VMs: pursue / patrol / face-target, and scripted motion over the scene&rsquo;s motion bytecode.</td></tr>
       <tr><td><code>engine-mode</code></td><td>Kernel, rank 1</td><td>The game-mode seat over <code>engine-system</code>: the 28-entry mode table, its driver and the minigame door-warp ids.</td></tr>
       <tr><td><code>engine-title</code></td><td>Kernel, rank 1</td><td>The <code>World</code>-free boot front end: the publisher-logos phase, the title state machine, the title overlay tick and its SCUS primitive helpers.</td></tr>
-      <tr><td><code>engine-vm</code></td><td>Kernel, rank 0</td><td>The field / event, move and effect VMs and the window-widget VM. Each talks to the game through a <code>Host</code> trait, so the crate has no GPU or audio dependency.</td></tr>
+      <tr><td><code>engine-vm</code></td><td>Kernel, rank 0</td><td>The field, move and effect VMs and the window-widget VM. Each talks to the game through a <code>Host</code> trait, so the crate has no GPU or audio dependency.</td></tr>
       <tr><td><code>engine-system</code></td><td>Kernel, rank 0</td><td>The <code>World</code>-free runtime system at the bottom of the engine stack: pad input and the retail pad pump, the stream chunk installer, MDEC DMA sync, sound state, fades, mode-entry initialisers, the RAM-cell map.</td></tr>
       <tr><td><code>engine-dialog</code></td><td>Kernel, rank 0</td><td>The dialog layer below <code>engine-field</code> and <code>engine-menus</code>: the dialog pager (panel, row window, typewriter pacing, the picker slide) and the text balloon.</td></tr>
       <tr><td><code>engine-render</code></td><td>Presentation</td><td>The wgpu renderer with a software PSX VRAM (1024&times;512, palette decode in the fragment shader).</td></tr>
@@ -202,67 +211,85 @@
   </div>
 
   <p>The next five groups take the stack from the bottom up, one entry per crate or rule.</p>
-  <h3 id="reading-the-stack">Dependency rules</h3>
+</section>
+
+<section class="doc-section" id="reading-the-stack">
+  <h2>Dependency rules</h2>
   <p>Two rules apply to all of the following: how a path names its crate, and where the preservation stack ends.</p>
-  <h4 id="every-crate-names-its-owner">Crate paths</h4>
+  <h3 id="every-crate-names-its-owner">Crate paths</h3>
   <p>The first segment of a path is the crate that holds the code. No crate re-exports another workspace crate.</p>
-  <h4 id="format-family-crates">Format-family crates</h4>
+  <h3 id="format-family-crates">Format-family crates</h3>
   <p>The format-family crates are the top of the preservation stack. <code>container-formats</code>, <code>scene-formats</code>, <code>actor-formats</code>, <code>minigame-formats</code>, <code>ui-formats</code>, <code>game-tables</code> and <code>overlay-images</code> hold the Legaia-specific formats over the per-format parsers.</p>
   <p><code>asset</code> is the <code>asset</code> command-line binary over them and <code>disc-audit</code>; it has no library.</p>
-  <h3 id="bottom-of-the-engine-stack">Bottom of the engine stack</h3>
+</section>
+
+<section class="doc-section" id="bottom-of-the-engine-stack">
+  <h2>Bottom of the engine stack</h2>
   <p>The lowest engine crates hold the interpreters and the pieces several subsystems share. None of them can use a GPU, an audio device or <code>World</code>.</p>
-  <h4 id="bottom-crates-and-the-vms"><code>engine-system</code>, <code>engine-dialog</code>, <code>engine-camera</code> and the VM crates</h4>
+  <h3 id="bottom-crates-and-the-vms"><code>engine-system</code>, <code>engine-dialog</code>, <code>engine-camera</code> and the VM crates</h3>
   <p><code>engine-system</code>, <code>engine-dialog</code>, <code>engine-camera</code> and the VM crates are the bottom of the engine stack. <code>engine-battle-vm</code>, <code>engine-motion-vm</code> and <code>engine-vm</code> hold the bytecode interpreters and state machines. They know nothing about GPU, audio or the <code>World</code>; each reaches the rest of the engine through a <code>Host</code> trait.</p>
   <p>The three VM crates are siblings: <code>engine-vm</code> depends on no engine crate at all, <code>engine-motion-vm</code> only on <code>engine-system</code>, <code>engine-battle-vm</code> on <code>engine-system</code> and <code>engine-camera</code>, and none of them names another.</p>
-  <h4 id="engine-camera"><code>engine-camera</code></h4>
+  <h3 id="engine-camera"><code>engine-camera</code></h3>
   <p><code>engine-camera</code> is the shared GTE camera (build, projection, the op-<code>0x45</code> mover, shake, the camera-relative glide, the follow camera&rsquo;s distance preset) that the battle camera script, the field camera, the Baka Fighter duel and the draw kernels all run on.</p>
-  <h4 id="engine-dev-menu"><code>engine-dev-menu</code></h4>
+  <h3 id="engine-dev-menu"><code>engine-dev-menu</code></h3>
   <p><code>engine-dev-menu</code> is the field overlay&rsquo;s developer-menu bodies, held below both the field kernels and the menu front end: the field&rsquo;s op-<code>0x49</code> submode hub and panel code run its row kernels, and the dev menu screen and the pause menu&rsquo;s equip session run the same kernels and the equip applier.</p>
-  <h4 id="engine-cast"><code>engine-cast</code></h4>
+  <h3 id="engine-cast"><code>engine-cast</code></h3>
   <p><code>engine-cast</code> sits one rank above <code>engine-battle-vm</code>. It holds the slot-B cast / summon module bodies the battle action SM pages in; they call the action SM&rsquo;s helpers, the formulas and the camera script, and nothing below names them.</p>
   <p>A draw packet a module body records for the hosts sits in <code>render-kernels</code>, so the draw-list builders project it without naming a module.</p>
-  <h3 id="the-kernel-ring">The <code>World</code>-free kernel ring</h3>
+</section>
+
+<section class="doc-section" id="the-kernel-ring">
+  <h2>The <code>World</code>-free kernel ring</h2>
   <p>Above the interpreters is a ring of crates that hold rules and state and do not use the <code>World</code> struct, so each can be unit-tested alone.</p>
-  <h4 id="world-free-kernel-crates"><code>World</code>-free crates</h4>
+  <h3 id="world-free-kernel-crates"><code>World</code>-free crates</h3>
   <p>The ring contains <code>engine-mode</code>, <code>engine-battle</code>, <code>engine-effects</code>, <code>engine-field</code>, <code>engine-fishing</code>, <code>engine-minigames</code>, <code>engine-menus</code>, <code>engine-battle-menus</code>, <code>engine-battle-loop</code>, <code>engine-title</code>, <code>engine-scene</code> and <code>engine-minigame-scenes</code>.</p>
   <p>Each holds rules and state that do not touch the <code>World</code> struct.</p>
-  <h4 id="engine-scene"><code>engine-scene</code></h4>
+  <h3 id="engine-scene"><code>engine-scene</code></h3>
   <p><code>engine-scene</code> is the disc-facing half of scene handling. It resolves a CDNAME scene to its PROT entries (<code>Scene</code>, <code>ProtIndex</code>), decodes what the scene is built from (<code>SceneResources</code>, <code>SceneAssets</code>, the model bank, the environment draw resolver and assembly kernel) and holds the virtual filesystem.</p>
   <p>It names no <code>World</code>, so a tool that only reads scenes links it without the simulation, and it is a row of the layering table like the other kernels: <code>engine-minigame-scenes</code> builds the dance and fishing venues on it.</p>
-  <h4 id="engine-battle-loop"><code>engine-battle-loop</code></h4>
+  <h3 id="engine-battle-loop"><code>engine-battle-loop</code></h3>
   <p><code>engine-battle-loop</code> is the battle loop&rsquo;s state, one rank below <code>engine-core</code>.</p>
   <p>It holds the two battle sub-structs of <code>World</code> (<code>BattleState</code>, <code>CastFxState</code>) with the round flow and the frame clock, and every step that reads or writes that state and nothing else: the per-seat stat block and buffs, the status gates, the command-flow byte and the sparring tutorial&rsquo;s boxes, the HUD glides, the clip-tag ladder, the module stagers.</p>
   <p>A step that also needs the actor table, the party, the disc tables or the RNG stays an <code>impl World</code>. An inherent <code>impl</code> has to be in the same crate as its type, so the loop driver, the action SM's host and the cast band's module runs stay in <code>engine-core</code> until the state they share moves down with them.</p>
-  <h3 id="engine-core-and-presentation"><code>engine-core</code> and presentation</h3>
+</section>
+
+<section class="doc-section" id="engine-core-and-presentation">
+  <h2><code>engine-core</code> and presentation</h2>
   <p><code>engine-core</code> is the only crate that holds <code>World</code>. The hosts combine rendering and audio with it, and those crates do not depend on it.</p>
-  <h4 id="engine-core"><code>engine-core</code></h4>
+  <h3 id="engine-core"><code>engine-core</code></h3>
   <p><code>engine-core</code> joins the kernels. It holds <code>World</code> and implements the per-VM <code>Host</code> traits. A module there that shares its name with a kernel module (<code>dance</code>, <code>mode</code>, <code>camera</code>, ...) holds only the functions that read a <code>World</code> or a <code>Scene</code>; the rules are in the kernel crate.</p>
-  <h4 id="presentation-branch">Presentation crates</h4>
+  <h3 id="presentation-branch">Presentation crates</h3>
   <p>Presentation is a separate branch. <code>render-kernels</code> &rarr; <code>engine-ui</code> &rarr; <code>engine-render</code> and <code>engine-audio</code> do not depend on <code>engine-core</code>; the hosts compose them with it. <code>render-kernels</code> is also what the effect, field and minigame kernels link for GTE math.</p>
-  <h3 id="above-engine-core">Crates above <code>engine-core</code></h3>
+</section>
+
+<section class="doc-section" id="above-engine-core">
+  <h2>Crates above <code>engine-core</code></h2>
   <p>Everything that drives, reads or writes a <code>World</code> from outside is a crate of its own above the simulation. Nothing in <code>engine-core</code> names any of them, so a change to one does not rebuild the simulation.</p>
-  <h4 id="engine-scene-host-and-engine-menu-runtime"><code>engine-scene-host</code> and <code>engine-menu-runtime</code></h4>
+  <h3 id="engine-scene-host-and-engine-menu-runtime"><code>engine-scene-host</code> and <code>engine-menu-runtime</code></h3>
   <p>Two layers drive a <code>World</code> from outside, directly above <code>engine-core</code>. <code>engine-scene-host</code> holds <code>SceneHost</code> (scene entry and tick, BGM routing, the FMV hand-off, save resume, the live-scene preview); <code>engine-menu-runtime</code> holds the pause menu over the world (<code>MenuRuntime</code>, the field-menu dispatcher).</p>
   <p>Nothing in <code>engine-core</code> names either, so a <code>World</code> change rebuilds them but a scene-host or menu change does not rebuild the simulation. The <code>World</code> fields the scene entry seeds are <code>pub</code> for that reason.</p>
-  <h4 id="engine-battle-hud"><code>engine-battle-hud</code></h4>
+  <h3 id="engine-battle-hud"><code>engine-battle-hud</code></h3>
   <p>The battle HUD&rsquo;s reads of <code>World</code> are their own crate above <code>engine-core</code>.</p>
   <p><code>engine-battle-hud</code> derives what the in-battle screen shows from the battle state (phase word, command chips, commit log, plaques and their glides, banners, badges, the Magic / Item window models, the spoils and loss windows) and fills the <code>BattleHud</code> model.</p>
   <p>The simulation does not use this crate. The two battle-screen facts that the battle loop decides on, the Ra-Seru refusal and the result windows' raise glide, are <code>BattleState</code> methods in <code>engine-battle-loop</code>, over the glide step <code>LogLaunch::seat_dy</code> in <code>engine-battle-vm</code> that both sides share.</p>
-  <h4 id="engine-world-views"><code>engine-world-views</code></h4>
+  <h3 id="engine-world-views"><code>engine-world-views</code></h3>
   <p>The hosts' other reads of <code>World</code> are in a separate crate at the same level.</p>
   <p><code>engine-world-views</code> holds what a host draws from the live world, except the battle HUD: the per-frame camera resolution (<code>camera_view</code>), the visible-tile crop policy, scene staging (placed-draw liveness, the story-hidden set, <code>assemble_field_scene</code>), the world-map markers and sky, the field party HUD, the battle bodies' draw reads (<code>battle_draws</code>: ghosts, weapon trail, ground shadow, floor clip), and the shop / pause / tile-board / timed-fight / Muscle Dome view models.</p>
   <p>The simulation does not use it.</p>
-  <h4 id="engine-cheats"><code>engine-cheats</code></h4>
+  <h3 id="engine-cheats"><code>engine-cheats</code></h3>
   <p>Cheats are also a crate above <code>engine-core</code>. <code>engine-cheats</code> holds the player cheat list (<code>PlayerCheat</code>, applied through the <code>WorldCheats</code> extension trait on <code>World</code>) and the GameShark code applier. They write the host's <code>World</code>, and nothing in the simulation calls them.</p>
-  <h4 id="engine-save-state"><code>engine-save-state</code></h4>
+  <h3 id="engine-save-state"><code>engine-save-state</code></h3>
   <p>LGSF saves are a crate above <code>engine-core</code>. <code>engine-save-state</code> holds the full save-file round trip (<code>WorldSaveState::save_full</code> / <code>load_full</code>, the story-flag half a card load hydrates first, and the option words a save carries), applied through an extension trait on <code>World</code> the way the cheats are.</p>
   <p>The simulation does not save files. The per-record half that it does run (<code>World::save_party</code> / <code>load_party</code>, which the tick and New Game call) stays in <code>engine-core</code>. The round-trip tests live with the crate.</p>
-  <h4 id="engine-session-and-engine-screens"><code>engine-session</code> and <code>engine-screens</code></h4>
+  <h3 id="engine-session-and-engine-screens"><code>engine-session</code> and <code>engine-screens</code></h3>
   <p><code>engine-session</code> and <code>engine-screens</code> are the host-shared top. <code>BootSession</code> (scene host + per-frame order + BGM director), the boot front end (<code>FrontEnd</code>: logos, title, attract hand-off) and the shop-family screens are written once and ticked by both play hosts.</p>
-  <h4 id="engine-export"><code>engine-export</code></h4>
+  <h3 id="engine-export"><code>engine-export</code></h3>
   <p><code>engine-export</code> is a tool layer above <code>engine-core</code>, not a host layer. The <code>.glb</code> world exporter steps a scratch <code>World</code> to bake animation and traversal data, so it needs the simulation; nothing in the simulation needs it, and only the native binary links it.</p>
 
-  <h3 id="dependency-table">Dependency table</h3>
+</section>
+
+<section class="doc-section" id="dependency-table">
+  <h2>Dependency table</h2>
   <p>Internal dependencies as declared in each crate&rsquo;s <code>Cargo.toml</code>. "Format-family crates" means the seven of the Format families row in the layers table above.</p>
   <p>The rows run from the leaf parsers, through the preservation tools and the patcher, up the engine stack to the hosts, then the expansion, netplay and desktop crates. A dash in <em>Depends on</em> means the crate names no other workspace crate.</p>
   <div class="table-wrap">
@@ -352,7 +379,10 @@
   </table>
   </div>
 
-  <h3 id="the-layering-gate">Layering gate</h3>
+</section>
+
+<section class="doc-section" id="the-layering-gate">
+  <h2>Layering gate</h2>
   <p>The layering is enforced by a script. The allowed edges are data, and the script compares every manifest against them.</p>
   <p>The edges among the <code>World</code>-free kernel crates are a committed table, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/crate-layering.toml"><code>scripts/ci/crate-layering.toml</code></a>, and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/check-crate-layering.py"><code>check-crate-layering.py</code></a> fails a <code>Cargo.toml</code> that departs from it in either direction: an engine-layer dependency the crate&rsquo;s row does not list, or a listed one the manifest no longer declares.</p>
   <p>A crate&rsquo;s rank is derived from its row (one more than the highest rank it depends on), so the table has to stay acyclic; <code>--ranks</code> prints the stack:</p>
@@ -371,14 +401,14 @@
   </table>
   </div>
   <p class="provenance">Table: <code>scripts/ci/crate-layering.toml</code>. Gate: <code>scripts/ci/check-crate-layering.py</code> (<code>--ranks</code> prints the stack above).</p>
-  <h4 id="three-more-rules">Further layering rules</h4>
+  <h3 id="three-more-rules">Further layering rules</h3>
   <p>The same table is used for three more rules:</p>
   <ul class="bullets">
     <li>A kernel crate depends only on kernel crates, so nothing in it can reach <code>engine-core</code>, the session, the renderer or a host.</li>
     <li>A crate outside the engine layer (a format, tool or patcher crate) never depends on an engine-layer crate.</li>
     <li><code>engine-system</code> carries a <code>foreign</code> set: the only workspace crates it names are the two label crates <code>cheats</code> and <code>gamedata</code>.</li>
   </ul>
-  <h4 id="couplings">Listed couplings</h4>
+  <h3 id="couplings">Listed couplings</h3>
   <p>Most rows follow from the crates' roles. The ones that do not are listed in the table as <code>[[coupling]]</code> rows, each naming the items that cause the edge and the reason for keeping it. A coupling is an edge that moving a few items would not remove:</p>
   <ul class="bullets">
     <li><strong><code>engine-battle -&gt; render-kernels</code> is one constant,</strong> the encounter session's default transition length <code>battle_intro_styles::INTRO_DURATION_FRAMES</code>. The battle-intro model is kept with its drawing code.</li>
@@ -387,33 +417,36 @@
     <li><strong><code>engine-minigames -&gt; engine-field</code> is the dance step markers</strong> (<code>dance_marker</code>), tile actors the same floor spawns. Fishing and the other minigames are siblings: the effect parts fishing produces carry their own pool seat, so neither crate names the other.</li>
     <li><p><strong><code>engine-ui -&gt; engine-battle-vm</code> is the battle HUD model</strong> (<code>battle_party_panel</code>, <code>battle_commit_log</code>, the value readout): the draw-list builders project types defined beside the kernels that fill them.</p><p>The model cannot move below the action SM, because the action SM's flash ramp stamps the readout's glyph page and the commit log takes its position from the cursor pose. The edge points down a rank.</p></li>
   </ul>
-  <h4 id="thin-edges">Thin edges</h4>
+  <h3 id="thin-edges">Thin edges</h3>
   <p>Some edges rest on only a few items. They are kept because the crate's role explains them, or because removing them would cost more than the edge:</p>
   <ul class="bullets">
     <li><code>engine-camera</code> and <code>engine-motion-vm</code> reach <code>engine-system</code> only for its BIOS <code>rand</code> (the leaf&rsquo;s role; a rand-only leaf would move every <code>rand</code> call site in the engine).</li>
     <li><code>engine-fishing -&gt; render-kernels</code> is one GTE divide (render-kernels&rsquo; role, and already below it through <code>engine-field</code>).</li>
   </ul>
-  <h4 id="adding-an-edge">Adding an edge</h4>
+  <h3 id="adding-an-edge">Adding an edge</h3>
   <p>Adding an edge means editing the table, and the new row records the reason. A test that exercises another crate's code belongs in that crate's <code>tests/</code>, so a <code>[dev-dependencies]</code> edge needs its own <code>dev</code> entry.</p>
 
-  <h3 id="split-lines">Reasons for the splits</h3>
+</section>
+
+<section class="doc-section" id="split-lines">
+  <h2>Reasons for the splits</h2>
   <p>Six boundaries decide which crate a new piece of code belongs in.</p>
-  <h4 id="format-crates-stay-engine-agnostic">Format crates stay engine-agnostic</h4>
+  <h3 id="format-crates-stay-engine-agnostic">Format crates stay engine-agnostic</h3>
   <p>Format crates produce typed in-memory data; the engine turns that into GPU resources and audio buffers.</p>
-  <h4 id="engine-ui"><code>engine-ui</code></h4>
+  <h3 id="engine-ui"><code>engine-ui</code></h3>
   <p><code>engine-ui</code> is the wgpu-free draw layer under <code>engine-render</code>. It builds renderer-agnostic draw lists (<code>TextDraw</code> / <code>SpriteDraw</code>), so the browser can use them without linking wgpu. It is not a leaf of the graph: it depends on <code>render-kernels</code> and on the battle HUD model in <code>engine-battle-vm</code>.</p>
   <p>It does not name any cast module. A draw packet a module body fills and a builder here projects (PROT 0904's <code>cast_theeder_packet::TheederPacket</code>) is in <code>render-kernels</code>, below both.</p>
-  <h4 id="engine-screens"><code>engine-screens</code></h4>
+  <h3 id="engine-screens"><code>engine-screens</code></h3>
   <p><code>engine-ui</code> does not link <code>engine-core</code>, so a separate layer projects engine state into its builders.</p>
   <p><code>engine-screens</code> is that layer for the shop-family screens (<code>shop_overlay_frame</code>), the battle HUD and its chrome (<code>battle_screens</code>) and the pause menu&rsquo;s sub-screens (<code>pause_screens</code>): both play hosts call the same entries and keep only input assembly, stage scale and upload.</p>
-  <h4 id="battle-splits-four-ways">Battle crates</h4>
+  <h3 id="battle-splits-four-ways">Battle crates</h3>
   <p>The action state machine and the arithmetic kernels it calls are in <code>engine-battle-vm</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-vm/README.md">README</a> gives the boundary), and the slot-B cast module bodies it pages in are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-cast/README.md"><code>engine-cast</code></a>.</p>
   <p>The <code>World</code>-free kernels (monster AI script, catalogs, encounters, level-up, per-frame passes) are in <code>engine-battle</code>.</p>
   <p>The battle state and its own steps are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-loop/README.md"><code>engine-battle-loop</code></a>; the steps that reach the rest of <code>World</code> (round loop, command flow, cast band, monster turn picker) are in <code>engine-core</code>.</p>
-  <h4 id="minigames-split-the-same-way">Minigame crates</h4>
+  <h3 id="minigames-split-the-same-way">Minigame crates</h3>
   <p>Rules engines are in <code>engine-minigames</code> / <code>engine-fishing</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-minigames/README.md">README</a>); <code>World</code> glue and scene assembly stay in <code>engine-core</code>.</p>
   <p>The two 3D surfaces that load through a <code>read_prot</code> closure rather than a <code>Scene</code> (the Baka Fighter duel, the Muscle Dome arena) are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-minigame-scenes/README.md"><code>engine-minigame-scenes</code></a>.</p>
-  <h4 id="sequenced-music">Sequenced music</h4>
+  <h3 id="sequenced-music">Sequenced music</h3>
   <p>Sequenced music is <code>crates/seq</code> (parser) plus the <code>engine-audio</code> <code>Sequencer</code>; the <code>.dpk</code> / <code>.MAP</code> / <code>.PCH</code> family decodes through <code>legaia_container_formats::sound_pack</code>.</p>
 </section>
 

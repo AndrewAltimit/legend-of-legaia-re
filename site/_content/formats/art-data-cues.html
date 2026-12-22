@@ -18,7 +18,10 @@
   </table></div>
   <p>Dumps: <code>ghidra/scripts/funcs/overlay_battle_action_801dea50.txt</code>, <code>…_801e09f8.txt</code>, <code>…_801e22c8.txt</code>, <code>…_801e6d84.txt</code>.</p>
 
-  <h3 id="hit-run">Hit run (<code>FUN_801dea50</code>)</h3>
+</section>
+
+<section class="doc-section" id="hit-run">
+  <h2>Hit run (<code>FUN_801dea50</code>)</h2>
   <p>The hit run is a list of 8-byte entries at <code>art_record + cursor*8 + 0x14</code>, where <code>art_record</code> = <code>actor[+0x4C]</code>, the embedded entry at record <code>+0x24</code>:</p>
   <div class="byte-map" role="img" aria-label="Hit-run entry, 8 bytes: timing at 0, cue code at 1, X, Y and Z offsets at 2, 4 and 6">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">timing (frame)</span><span class="bm-size">1 byte</span></div>
@@ -34,10 +37,16 @@
     <li>On the terminator entry it materializes the move-power record for move id <code>actor[+0x1DF]</code> (<code>0x801F4F5C</code>, 26-byte stride; <a href="move-power.html">move power</a>) and lays down that move's own per-hit cue list plus the multi-target markers.</li>
   </ol>
 
-  <h3 id="impact-cue-emitter">Impact cues (<code>FUN_801e22c8</code>)</h3>
+</section>
+
+<section class="doc-section" id="impact-cue-emitter">
+  <h2>Impact cues (<code>FUN_801e22c8</code>)</h2>
   <p>It indexes a per-art cue table at <code>0x801F6470</code> (5-byte stride: <code>+0</code> entry count, then cue codes). For each entry it spawns either a number (<code>FUN_801dfdf0</code>) or an effect sprite, decorating the sprite with the caller's texture word (<code>+0x74</code>) unless that is the <code>0x808080</code> sentinel.</p>
 
-  <h3 id="target-banners">Target banners (<code>FUN_801e6d84</code>)</h3>
+</section>
+
+<section class="doc-section" id="target-banners">
+  <h2>Target banners (<code>FUN_801e6d84</code>)</h2>
   <p>It keys on the active actor's staged fields: target <code>+0x1DD</code>, action-constant category <code>+0x1DE</code>, move / spell id <code>+0x1DF</code>.</p>
   <ul class="bullets">
     <li>For Run / Defend (<code>+0x1DE == 5</code>) it returns without raising anything.</li>
@@ -46,7 +55,10 @@
   </ul>
   <p><code>FUN_801d8de8</code> is the HUD-element / message raiser (port: <code>BattleActionHost::ui_element</code>), not a camera command; the routine's only camera-adjacent writes are the banner-width words <code>DAT_800773AA</code> / <code>DAT_800773B2</code>. The action state machine raises the plan at the tail of its <code>ActionSeed</code> state - see <a href="../subsystems/battle-action.html">battle action</a>.</p>
 
-  <h3 id="the-cue-tables">The cue tables</h3>
+</section>
+
+<section class="doc-section" id="the-cue-tables">
+  <h2>The cue tables</h2>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Table VA</th><th>Indexed by</th><th>Role</th></tr></thead>
     <tbody>
@@ -83,7 +95,10 @@
     </div>
   </details>
 
-  <h3 id="impact-effect-class">Impact-effect class (entry <code>+0x7A</code>)</h3>
+</section>
+
+<section class="doc-section" id="impact-effect-class">
+  <h2>Impact-effect class (entry <code>+0x7A</code>)</h2>
   <p>Entry <code>+0x7A</code> is a <code>1..=5</code> selector (<code>0</code> = none), bounded by <code>FUN_801ec3e4</code>'s <code>sltiu v0,v0,6</code>. That routine stores the selector at <code>actor[+0x21F]</code> and the row it indexes out of <code>0x801F53D4</code> at <code>actor[+0x04]</code>. Two renderers read those, and neither consults the cue records:</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Reader</th><th>What it draws</th><th>Gate</th></tr></thead>
@@ -95,7 +110,7 @@
   <p>This byte, not the cue script, makes an art read as its owner's element. On the three 50-AP Hyper Arts it is set only on Vahn's Burning Flare (<code>1</code>); Noa's Vulture Blade and Gala's Explosive Fist are <code>0</code>, and Gala's Thunder Punch is <code>2</code>.</p>
   <p>A reskin that rewrites the cue records but leaves <code>+0x7A</code> alone still shows the host character's sparks and ghost trail (<a href="../tooling/randomizer.html">randomizer</a>).</p>
 
-  <h4 id="cue-the-afterimage-table-s-channel-order-r-is-byte-0">Afterimage table channel order</h4>
+  <h3 id="cue-the-afterimage-table-s-channel-order-r-is-byte-0">Afterimage table channel order</h3>
   <p><code>0x80076908</code> is four 4-byte rows: three party rows and a monster row at <code>0x80076914</code>.</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th>Row</th><th>Bytes</th><th>Colour</th></tr></thead>
@@ -127,7 +142,10 @@
     <p>That routine lays down a <code>POLY_G4</code> (vertex colours at <code>+0x04</code> / <code>+0x0C</code> / <code>+0x14</code> / <code>+0x1C</code>) and writes <strong>byte 2</strong> of the word to the <code>r</code> slot (<code>0x800487FC..0x80048814</code>), byte 1 to <code>g</code>, byte 0 to <code>b</code>.</p>
   </aside>
 
-  <h3 id="target-group-encoding">Target-group encoding</h3>
+</section>
+
+<section class="doc-section" id="target-group-encoding">
+  <h2>Target-group encoding</h2>
   <p>Several arts readers share a compact target-group code. <code>FUN_801dea50</code> (staged value) and <code>FUN_801dceac</code> (<code>ghidra/scripts/funcs/overlay_battle_action_801dceac.txt</code>, the centroid / bounding box of a group's actor positions for area-effect aiming) decode it the same way:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th>Code</th><th>Actor slot range <code>[start, end)</code></th><th>Meaning</th></tr></thead>

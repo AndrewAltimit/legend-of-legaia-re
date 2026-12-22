@@ -13,7 +13,10 @@
     <li>That cap is the typewriter. The pager passes its reveal counter <code>_DAT_801F2748</code> for the row being typed (<code>lw a2</code> at <code>0x801D9720</code>) and <code>0</code> - no cap - for finished rows and every other surface.</li>
     <li>A string that opens below <code>0x20</code> draws nothing. The renderer tests the first byte (<code>sltiu v0,v0,0x20</code> at <code>0x800368C4</code>) and returns <code>0</code> before its walk. It skips the glyph-pad clear on the way out, so <code>DAT_800740E8</code> keeps its value. Only the first byte counts; a control byte further in is stepped over. <code>Font::layout</code> refuses the same strings.</li>
   </ul>
-  <h3 id="text-budgets">Pixel room per surface</h3>
+</section>
+
+<section class="doc-section" id="text-budgets">
+  <h2>Pixel room per surface</h2>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Surface</th><th>Pad</th><th>Room</th><th>Notes</th></tr></thead>
@@ -31,7 +34,10 @@
   </div>
   <p>The pinned budgets are the table <code>legaia_font::limits::TEXT_LIMITS</code>, one <code>TextLimit</code> per context with its pad and provenance. The sections below derive each row.</p>
 
-  <h3 id="what-a-line-measures">Measuring a line</h3>
+</section>
+
+<section class="doc-section" id="what-a-line-measures">
+  <h2>Measuring a line</h2>
   <p>A line's width is its pen advance, computed on the <strong>expanded</strong> string. <code>FUN_80036888</code> first runs the source through <code>FUN_80036514</code> into the buffer at <code>0x800740EC</code>, and the walk then sees:</p>
   <ul class="bullets">
     <li>Glyph bytes advance <code>widths[c] + DAT_800740E8 + 1</code>, spaces included.</li>
@@ -50,16 +56,19 @@
       <tr><td><code>0xC7</code></td><td>one of the 8-byte SCUS names</td><td><code>0x80073F24</code></td></tr>
     </tbody>
   </table></div>
-  <h4 id="count-vs-measure">Glyph count and width</h4>
+  <h3 id="count-vs-measure">Glyph count and width</h3>
   <p><code>FUN_80036044</code> returns the string's <strong>glyph count</strong>: one per glyph, <code>0x7C</code> or <code>0xCE</code>, zero per <code>0xCF</code>, the spliced length per substitution. That is what a typewriter reveal steps through. It is ported as <code>legaia_font::typewriter_glyph_count</code>.</p>
   <p>Its consumer is the pager's row gate at <code>0x801D8A6C</code>, which compares the count against the reveal counter <code>_DAT_801F2748</code> and holds a short row for <code>(0x22 - count) * 4</code> units of <code>_DAT_801F275C</code> (<a href="#typewriter-pacing">typewriter pacing</a>).</p>
   <p>Retail's pixel measurer is <code>FUN_80035F04</code>: the same expansion into a 256-byte stack buffer, then the widest <code>0x7C</code>-separated line.</p>
-  <h4 id="measure-vs-layout">Width measurement in the port</h4>
+  <h3 id="measure-vs-layout">Width measurement in the port</h3>
   <p>The port's measurer is <code>legaia_font::Font::measure</code> (<code>crates/font/src/measure.rs</code>). It takes the surface's <code>DAT_800740E8</code> and a resolver for the runtime substitutions, and reports any token it could not resolve, so a caller knows when a width is only a lower bound.</p>
   <p><code>Font::layout</code> places glyphs for drawing. It draws an author escape (<code>0x5E X</code>, <code>0xFF X</code>) as glyphs and gives a <code>0xCE</code> escape its sprite's advance or none, so on most strings carrying an escape the two disagree.</p>
   <p>Run off the disc in the R3000 interpreter (<code>retail-exec</code> <code>text_width</code>), <code>FUN_80035F04</code> with its expander matches <code>Font::measure</code> at both glyph pads. The text balloon spawner and the world-map place-name labels size themselves through the measure (<a href="../tooling/retail-kernel-differential.html">retail-kernel differential</a>).</p>
 
-  <h3 id="typewriter-pacing">Typewriter pacing</h3>
+</section>
+
+<section class="doc-section" id="typewriter-pacing">
+  <h2>Typewriter pacing</h2>
   <p>Dialogue text appears one unit at a time. The pager keeps a reveal counter per row, and the draw shows only that many units. A unit is a glyph, a <code>0x7C</code> or a whole <code>0xCE</code> escape; a colour change does not count, and a substitution counts as the length of the inserted text.</p>
   <p>The counter gains one unit per vsync. A row shorter than <code>0x22</code> units then holds for a moment before the next starts, so short lines do not flash past; the last row of a page never holds. Confirm while a row types completes the page.</p>
   <p>The pager <code>FUN_801D84D0</code> runs once per game tick, every <code>DAT_1F800393</code> vsyncs (<code>2</code> in field and town scenes). It keeps three words for the row it is typing:</p>
@@ -87,17 +96,17 @@
     <p>The pager is a list-0 actor, ticked ahead of the actor tick that runs the dialog state machine <code>FUN_80039B7C</code>. So the frame whose state machine reaches a <code>0x1F</code> line leaves the pager in state <code>2</code> with no box drawn, and the opening call is the next frame's.</p>
     <p>That call reads no press, and the call after it sees no fresh edge, so the page types on at the typing pace. A per-vsync capture of <code>chapter2_garmel_pre_zeto</code> reads state <code>2</code> on the record's text frame and counter <code>1</code> one frame later at every box.</p>
   </aside>
-  <h4 id="typewriter-trace">Trace</h4>
+  <h3 id="typewriter-trace">Trace</h3>
   <p>A PCSX-Redux trace of <code>town01</code> placement <code>P1[16]</code>'s conversation (<code>scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua</code>, one CSV row per vsync of those words) shows this:</p>
   <ul class="bullets">
     <li>The counter runs <code>1, 3, 5, ...</code> on a box's first row and <code>2, 4, 6, ...</code> after a finish.</li>
     <li>A count-25 row finishes on the call whose counter would be 27 and holds <code>36</code> for one call.</li>
     <li>A count-11 row holds <code>92</code>, then <code>28</code>, then <code>0</code>.</li>
   </ul>
-  <h4 id="typewriter-port">In the port</h4>
+  <h3 id="typewriter-port">In the port</h3>
   <p>The engine types every pager page this way (<code>crates/engine-dialog</code>). <code>legaia_engine_dialog::dialog::OwnedDialogPanel</code> counts each row with <code>legaia_font::typewriter_glyph_count</code>, and <code>legaia_engine_dialog::dialog_pacing</code> runs the gate, one pager call every <code>frame_step</code> ticks, on the path both play hosts drive.</p>
   <p><code>crates/engine-scene-host/tests/dialog_typewriter_pacing_disc.rs</code> pins the traced row counts and the first box's per-vsync counter and hold against the engine.</p>
-  <h4 id="scrolling-window">Row window</h4>
+  <h3 id="scrolling-window">Row window</h3>
   <p>The rows belong to a scrolling window:</p>
   <ul class="bullets">
     <li>A page turn keeps the previous page's rows and types beneath them.</li>
@@ -106,7 +115,10 @@
   </ul>
   <p>The states and the trace that pins them are on <a href="mes.html#row-window">MES dialog &sect; row window</a>. The engine's port is <code>legaia_engine_dialog::dialog_window</code>, and both hosts draw its rows through <code>legaia_engine_ui::dialog_reading_box_text_draws_for</code>, offset by the scroll and clipped to the box's rows band.</p>
 
-  <h3 id="the-field-dialog-box">The field dialog box</h3>
+</section>
+
+<section class="doc-section" id="the-field-dialog-box">
+  <h2>The field dialog box</h2>
   <ul class="bullets">
     <li>Pad 1: the pager draws each row with <code>FUN_80036888</code> at the box's own <code>x</code> (<code>ctx+0x12</code>) and stores <code>DAT_800740E8 = 1</code> before every row (<code>0x801D96F0</code>, <code>0x801D9750</code>, <code>0x801D97D8</code>). A dialogue glyph therefore advances <code>widths[c] + 2</code>. The <code>v0_1_tetsu_dialogue_accept</code> save state's display list confirms it: the CLUT-7 glyph sprites of the box's first row step exactly <code>widths[c] + 2</code> apart.</li>
     <li>244 px: the box's centre rect is <code>0xF4</code> = 244 px wide (<code>li a2,0xf4</code> at <code>0x801D99CC</code> into <code>FUN_8002C69C</code>), and rows start at its left edge, so a row fits when it measures at most 244 px at pad <code>1</code>.</li>
@@ -115,13 +127,16 @@
     <li>The page-advance hand: while a full page waits for confirm, the hand sits at absolute <code>x = 0x10A</code> (<code>0x801D9834</code>), <code>y = box_y + rows*0xF - 0x13</code>, 16 px square. In the standard box at <code>x = 0x26</code> it covers the right end of the page's last two rows from 228 px in.</li>
     <li>Picker labels: Option labels in a picker box draw at <code>box_x + 0x10</code> (<code>0x801D9B6C</code>), also at pad <code>1</code>, so they have 228 px.</li>
   </ul>
-  <h4 id="player-names">Party name length</h4>
+  <h3 id="player-names">Party name length</h3>
   <p>The name-entry screen <code>FUN_801F03F0</code> keeps a typed glyph only while two tests hold: the name before it holds fewer than nine glyphs (<code>slti v0,s1,0x9</code> at <code>0x801F05F8</code>), and <code>FUN_80035F04</code> of the name with it stays below <code>0x39</code> (<code>0x801F064C..0x801F0654</code>).</p>
   <p>So a player-chosen name is at most <strong>nine glyphs</strong> and measures at most <strong>56 px</strong> at pad <code>0</code> - up to one more pixel per glyph inside dialogue. The pad is <code>0</code> there because <code>FUN_80036888</code> clears <code>DAT_800740E8</code> on every exit (<code>0x80036C18</code>).</p>
   <p>The narrowest grid glyphs (<code>I</code>, <code>i</code>, <code>l</code>, <code>.</code>, <code>,</code>, <code>'</code>) advance 4 px, so nine of them fit in 36 px and the glyph bound decides. The widest (<code>W</code>, <code>~</code>) advance 10 px, so five of them are the most that fit.</p>
   <p>The port applies both bounds (<code>legaia_engine_menus::name_entry</code>, the width table read by <code>legaia_font::scus_width_table</code>). The default names are whatever the new-game template and the translation pack carry, and nothing re-checks them.</p>
 
-  <h3 id="menu-shop-and-battle-columns">Menu, shop and battle columns</h3>
+</section>
+
+<section class="doc-section" id="menu-shop-and-battle-columns">
+  <h2>Menu, shop and battle columns</h2>
   <p>The list surfaces draw at pad <code>0</code> and stop at the next column, not at a box edge. The pens are relative to the window's content origin <code>WX</code>:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Surface</th><th>Name pen</th><th>Next column</th><th>Room</th></tr></thead>
@@ -142,7 +157,10 @@
     <li>Pad: Battle text draws at pad <code>0</code>: the plaque's measured interior is exactly <code>widths[c] + 1</code> per glyph, 27 px for a four-letter party name in the captured states.</li>
   </ul>
 
-  <h3 id="item-and-spell-descriptions">Item and spell descriptions</h3>
+</section>
+
+<section class="doc-section" id="item-and-spell-descriptions">
+  <h2>Item and spell descriptions</h2>
   <p>A description line is drawn in full from the info window's left edge, like every other surface: no routine on its path tests a width.</p>
   <ul class="bullets">
     <li>Item info (window 17). <code>FUN_801D0F1C</code> hands the item-table <code>+8</code> string to <code>FUN_800337B0</code> at <code>(WX, WY+0x10)</code> (<code>0x801D0F94..0x801D0FB8</code>). <code>FUN_800337B0</code> draws a non-empty description through <code>FUN_8003CD00</code> (<code>0x80033818</code>, and <code>0x8003388C</code> on the equipment arm, which then prints its stat block).</li>
@@ -157,10 +175,16 @@
     <p>No retail item or spell description starts below <code>0x20</code>, so every description is one draw. Breaks inside it are the author's <code>0x7C</code> (<code>0xE</code> lower, in <code>FUN_80036888</code>).</p>
   </aside>
 
-  <h3 id="limits-of-the-measurement">Scope</h3>
+</section>
+
+<section class="doc-section" id="limits-of-the-measurement">
+  <h2>Scope</h2>
   <p>Speaker names, the world-map place-name labels, the title and save screens and the minigame HUDs are outside what this page measures.</p>
 
-  <h3 id="the-expansion-buffer">The expansion buffer</h3>
+</section>
+
+<section class="doc-section" id="the-expansion-buffer">
+  <h2>The expansion buffer</h2>
   <p><code>FUN_80036888</code> expands every string it draws into the buffer at <code>0x800740EC</code> before walking it, and the expander <code>FUN_80036514</code> carries no destination bound. Its only compares are the token-class tests, the <code>0x40</code> arts-index divide at <code>0x80036734..0x80036748</code> and the arts-table walk at <code>0x8003675C..0x80036798</code>.</p>
   <p>The zero-initialised run after the buffer reaches the next initialised data at <code>0x800742F2</code>, <code>0x206</code> bytes on. The retail strings fill at most <code>0xB3</code> bytes of that run.</p>
   <ul class="bullets">

@@ -8,7 +8,10 @@
   <h2>Accented Latin cells</h2>
   <p>The sheet indexes every byte <code>0x20..=0xFF</code>, so the cells above <code>0x7E</code> are ordinary glyph cells. Their contents differ per build. A cell is usable only if it has ink and a non-zero entry in the width table.</p>
 
-  <h3 id="the-retail-usa-page">The retail USA page</h3>
+</section>
+
+<section class="doc-section" id="the-retail-usa-page">
+  <h2>The retail USA page</h2>
   <p>The USA font TIM (<code>PROT.DAT</code> <code>0x7F40</code>) has ink in 32 of the 128 high cells.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Cells</th><th>Glyphs</th><th>Position</th></tr></thead>
@@ -26,7 +29,10 @@
   <p>Retail text hardly reaches either half. In the USA text export, high cell bytes occur only in spell-table entries past the named spells (<code>0x81</code>, <code>0xA8..=0xAB</code>) and in three scene-dialog lines. And <code>0xC0..=0xCF</code> are two-byte dialog opcodes, never glyphs, so those cells are unreachable from text.</p>
   <p>The page is the same byte-for-byte in VRAM <code>(896, 0)</code> across five captured mednafen states from different phases, and the in-RAM width table matches <code>SCUS_942.54</code>, so the game draws the glyphs stored on the disc. The counts are pinned by <code>crates/patcher/tests/translation_accent_font_real.rs</code>.</p>
 
-  <h3 id="the-pal-page">The PAL page</h3>
+</section>
+
+<section class="doc-section" id="the-pal-page">
+  <h2>The PAL page</h2>
   <p>The official French, German and Italian discs carry the font TIM at the same <code>PROT.DAT</code> offset (member 3 of the same boot pack). It is a different, smaller drawing of every glyph, ASCII included.</p>
   <ul class="bullets">
     <li>One cell differs between them. The three PAL pages differ from each other only in <code>0x24</code>. That cell is the level mark the monster archive's <code>$N</code> variant suffix draws (<code>Gimard $2</code>): &ldquo;Lv&rdquo; on the USA, German and Italian pages, &ldquo;Nv&rdquo; on the French one.</li>
@@ -39,7 +45,10 @@
     <p>PAL text writes <code>&Icirc;</code> as <code>0xD7</code> and <code>&deg;</code> as <code>0xF8</code>. Both are cells the PAL page leaves as a placeholder box labelled with the cell's own hex, and retail PAL draws that box: no PAL executable remaps either byte.</p>
   </aside>
 
-  <h3 id="the-pal-renderer">The PAL renderer</h3>
+</section>
+
+<section class="doc-section" id="the-pal-renderer">
+  <h2>The PAL renderer</h2>
   <p>The four PAL executables (<code>SCES_019.44</code> French, <code>.45</code> German, <code>.46</code> Italian, <code>.47</code> Spanish) share one text renderer, the sibling of <code>FUN_80036888</code>. The code is the same in each and differs only in data addresses (French entry <code>0x80037088</code>; German / Italian / Spanish glyph emits at <code>0x80037688</code> / <code>0x800378BC</code> / <code>0x800378EC</code>).</p>
   <p>Every dialog, menu and crawl string reaches it: the French field overlay (PROT 0897) calls it from 41 sites, the menu overlay (0899) from 151.</p>
   <p>It addresses each glyph cell straight from the byte, <code>u = (b &amp; 0xF) &lt;&lt; 4</code>, <code>v = (b &amp; 0xF0) - 0x20</code> (French <code>0x800373B4..0x800373E0</code>), after one pass through the string preprocessor (French <code>0x80036BB4</code>, the <code>FUN_80036514</code> sibling) into the line buffer <code>0x800749CC</code>.</p>
@@ -59,14 +68,20 @@
     </ul>
   </div></details>
 
-  <h3 id="the-layout">Shared tool layout</h3>
+</section>
+
+<section class="doc-section" id="the-layout">
+  <h2>Shared tool layout</h2>
   <p><code>legaia_font::latin::LATIN_CELLS</code> is the one byte-to-character table the <a href="../tooling/translation.html">translation tools</a> share: the importer's accent fold, the lift's <code>--fold-accents</code>, the accent font below, and the translation workbench's palette and fixes all read it.</p>
   <p>It follows the byte values the PAL discs write - CP437 for the lowercase block and the capitals CP437 has, CP850 for the rest - so text lifted from a <a href="../tooling/pal-localizations.html">PAL disc</a> and text typed by hand land on the same cells.</p>
   <p>Three cells are chosen by the tools, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
   <code>&atilde;</code> is <code>0x9B</code>, <code>&Atilde;</code> is <code>0xD0</code>, <code>&OElig;</code> is <code>0x9E</code>.</p>
   <p><code>&oelig;</code> and <code>&Yuml;</code> stay where the USA page already draws them. The PAL page's own <code>&OElig;</code> is at <code>0x9D</code>, but no PAL text writes that byte - only the French ligature fold produces it, at draw time. The layout's <code>0x9E</code> therefore conflicts with no lifted text; a lifted French line keeps <code>oe</code> as two letters.</p>
 
-  <h3 id="the-accent-font">The accent font</h3>
+</section>
+
+<section class="doc-section" id="the-accent-font">
+  <h2>The accent font</h2>
   <p>The <strong>accent font</strong> is a patch-time rebuild of every layout cell on the user's own disc, so accented text draws. For each cell with a recipe it does three things:</p>
   <ol class="bullets">
     <li>It copies the base letter out of the same page (<code>e</code> for <code>&eacute;</code>, <code>A</code> for <code>&Aacute;</code>, a dotless <code>i</code> for <code>&iacute;</code>).</li>

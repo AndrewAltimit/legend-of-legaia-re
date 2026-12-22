@@ -160,7 +160,7 @@ A2 F8 &lt;clip&gt;  AC F8 08  AD F8 08    ; play a player clip, clear its end la
   <h2>Reference sheet</h2>
   <dl class="kv">
     <dt>Where</dt><dd>Inside each scene's <strong>MAN</strong> (the scene's script-and-data bundle, asset type <code>0x03</code>) - the innkeeper's own dialogue record.</dd>
-    <dt>Runs on</dt><dd>The <a href="script-vm.html">field / event script VM</a>, in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (a code image streamed into RAM on demand), entry <code>0897</code> of the disc's main archive PROT. No inn overlay, no menu sub-screen.</dd>
+    <dt>Runs on</dt><dd>The <a href="script-vm.html">field VM</a>, in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (a code image streamed into RAM on demand), entry <code>0897</code> of the disc's main archive PROT. No inn overlay, no menu sub-screen.</dd>
     <dt>Price</dt><dd>A u16 literal in a gold-compare instruction, repeated as the magnitude of a debit a few bytes later.</dd>
     <dt>Restore</dt><dd>One heal instruction per party slot (<code>4C 82 &lt;slot&gt;</code>) - the only inn-specific opcode in the game.</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::inn_costs</code> (price scan); engine path <code>engine-field::inline_dialogue</code> over <code>engine-vm::field</code>.</dd>
@@ -202,7 +202,7 @@ A2 F8 &lt;clip&gt;  AC F8 08  AD F8 08    ; play a player clip, clear its end la
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="script-vm.html">Field/event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="shop.html">Shop</a>
     <a href="save-screen.html">Save screen</a>
     <a href="level-up.html">Level-up</a>

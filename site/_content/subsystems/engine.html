@@ -326,7 +326,7 @@
   <p>The <a href="../tooling/host-drift.html">host-drift</a> gates check for features wired into one host and not another.</p>
 
   <h3 id="browser-host" data-doc-sub="the-browser-host">The browser host</h3>
-  <p>The WASM target runs the engine itself. <code>legaia_web_play::runtime::LegaiaRuntime</code> holds a <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field / event VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host that it assembles in memory from the disc image.</p>
+  <p>The WASM target runs the engine itself. <code>legaia_web_play::runtime::LegaiaRuntime</code> holds a <code>SceneHost</code> (<code>crates/engine-scene-host/src/scene_host.rs</code>), so the browser executes the same field VM, free-movement controller, floor sampler, NPC motion VMs, interaction probe and inline-dialogue runner as the native window. The play page holds a <code>BootSession</code> over its WebAudio output, built over a scene host that it assembles in memory from the disc image.</p>
   <p>Each frame, the page passes the engine a pad word and the camera azimuth (so that the d-pad is camera-relative), ticks it, and draws the result through the site's shared WebGL TMD renderer instead of <code>engine-render</code>'s wgpu path.</p>
   <p>It runs:</p>
   <ul class="bullets">
@@ -439,7 +439,7 @@
   <table class="data-table stack">
     <thead><tr><th>VM</th><th>Retail entry</th><th>Port</th><th>Scope</th></tr></thead>
     <tbody>
-      <tr><td><a href="script-vm.html">Field / event VM</a></td><td><code>FUN_801DE840</code>, 43 opcodes</td><td><code>engine-vm/src/field.rs</code>, <code>FieldHost</code></td><td>Cross-context dispatch, the op-<code>0x49</code> tristate, the <code>0x4C</code> sub-dispatchers</td></tr>
+      <tr><td><a href="script-vm.html">Field VM</a></td><td><code>FUN_801DE840</code>, 43 opcodes</td><td><code>engine-vm/src/field.rs</code>, <code>FieldHost</code></td><td>Cross-context dispatch, the op-<code>0x49</code> tristate, the <code>0x4C</code> sub-dispatchers</td></tr>
       <tr><td><a href="move-vm.html">Move VM</a></td><td><code>FUN_80023070</code>, 71 opcodes + 61 <code>0x2F</code> sub-opcodes (<code>FUN_801D362C</code>)</td><td><code>engine-vm/src/move_vm.rs</code></td><td>The 61-sub-opcode overlay extension included</td></tr>
       <tr><td><a href="motion-vm.html">Motion VMs</a></td><td><code>FUN_8003774C</code>, <code>FUN_80038158</code></td><td><code>engine-motion-vm/src/motion_vm.rs</code></td><td>Pursue / patrol / face-target; scripted motion and story-flag writes</td></tr>
       <tr><td><a href="effect-vm.html">Effect VM</a></td><td><code>FUN_801DE914</code> / <code>FUN_801DFDF0</code> / <code>FUN_801E0080</code></td><td><code>engine-vm/src/effect_vm.rs</code></td><td>Slot pool, init / spawn / tick</td></tr>
@@ -628,7 +628,7 @@
     <a href="boot.html">Boot sequence</a>
     <a href="renderer.html">Renderer</a>
     <a href="shading.html">Shading</a>
-    <a href="script-vm.html">Field / event VM</a>
+    <a href="script-vm.html">Field VM</a>
     <a href="vm-inventory.html">VM inventory</a>
     <a href="audio.html">Audio</a>
     <a href="../play.html">Play the port</a>
