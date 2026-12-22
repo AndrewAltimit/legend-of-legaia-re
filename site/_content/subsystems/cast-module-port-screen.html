@@ -1,0 +1,272 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; fades and washes in the port</div>
+  <h1>Cast modules: fades and washes in the port <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">A module changes the whole picture by calling a few shared helpers: a screen fade, a colour wash, a caption. The port reads those calls off the module&rsquo;s code on the user&rsquo;s disc and makes each one on the arm that made it. This page covers the helpers, how the calls are found, when each one runs, and the ones the port leaves out.</p>
+</header>
+
+<section class="doc-section" id="presentation-calls">
+  <h2>Presentation calls</h2>
+  <p>A module spawns its fades, colour washes, HUD elements and captions by calling a few shared helpers. The port reads those calls off the module's code on the user's disc and fires each one on the arm that makes it. This section covers the helpers, how the calls are decoded, when each fires, and the calls the port does not fire.</p>
+
+  <h3 id="helpers">Helpers</h3>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Helper</th><th>Arm's argument</th><th>Modules</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_80024E80</code> screen fade</td><td>a 13-halfword template written into <code>0x801C9070</code>, id in <code>a1</code></td><td>52</td></tr>
+      <tr><td><code>FUN_8004695C</code> armed wash</td><td>a 24-bit colour, armed for one frame (<code>gp+0x9D0</code>)</td><td>9</td></tr>
+      <tr><td><code>FUN_80058490</code> <code>MoveImage</code></td><td>the effect-CLUT copy <code>(0xD0, 0x1DC)</code> -&gt; <code>(0xE0, 0x1DC)</code>, 16x1, rect at <code>*(0x1F8003A0)</code></td><td>7</td></tr>
+      <tr><td>PROT 0898 <code>FUN_801F2410</code> colour wash</td><td>stores into <code>ctx[+0x27A..+0x286]</code>, <code>ctx[+0x32A]</code>, <code>ctx[+0x32C]</code></td><td>14</td></tr>
+      <tr><td><code>FUN_801E1D98</code> streak ribbon</td><td>a stack trio anchor and a trail id</td><td>6</td></tr>
+      <tr><td>stage byte <code>ctx[+0x278]</code> (no call: a <code>sb</code> the battle frame's ambient pass <code>FUN_80050120</code> reads)</td><td>a literal</td><td>45</td></tr>
+      <tr><td>PROT 0898 <code>FUN_801D8DE8</code> HUD element spawn</td><td>the element and mode; for the message bar <code>0x5B</code>, the line pointer stored into <code>0x800774AC</code></td><td>16</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="decoder">Decoder</h3>
+  <span id="presentation-decoder"></span><span id="hud-phase-exit"></span>
+  <p><code>legaia_overlay_images::cast_presentation::decode</code> recovers the calls as data, in three steps:</p>
+  <ol>
+    <li>It finds the arms. Each tick body opens on a switch over <code>ctx[+0x279]</code>, either a jump table bounded by <code>sltiu</code> or a <code>beq</code> / <code>slti</code> chain. The decoder walks the switch with the phase's value set and so reaches each arm's entry.</li>
+    <li>It walks each arm's control flow, without entering the other arms, to the helper calls it reaches. A call in a routine that an arm calls belongs to that arm.</li>
+    <li>It folds each call's arguments with a straight-line constant tracker. The tracker starts from the prologue's stack stores (the fade kind is often the busy word <code>sp+0x38 = 1</code>).</li>
+  </ol>
+  <p>The same walk gives each call site its timing. A site on the path that writes the phase is a <code>Pass</code> site, one on the paths that return without writing it is a <code>Hold</code> site, and one on both is an <code>Every</code> site.</p>
+  <p>The decode reproduces the three hand ports: Vera's arm 2 and arm 4 fades, Evil Seru Magic's arm 2 / 4 / 10 / 26 / 27 fades (all three of arm 26's), and Gimard's arm 8 CLUT copy (<code>crates/overlay-images/tests/cast_presentation_real.rs</code>). Of the band's 258 <code>FUN_80024E80</code> sites, 241 sit on a phase arm and 239 of those resolve whole.</p>
+  <p>A HUD element site also carries the phase that the straight-line code after the call stores (<code>PhaseExit</code>), because an arm with two ways out can raise its bar on one of them only.</p>
+  <p>Call Wave's arm 0 raises the message bar and advances the phase to <code>1</code>; Big Wave leaves the same arm for <code>4</code> without it. The engine raises the bar (<code>World::raise_module_message_bar</code>) on the pass whose phase change matches, for a line the image holds. PROT 0940, 0941 and 0954 keep their hand ports (<a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">battle HUD</a>).</p>
+
+  <h3 id="firing-order">Firing order</h3>
+  <span id="once-a-pass"></span><span id="presentation-firing"></span>
+  <p><code>World::fire_cast_presentation</code> fires the calls after <code>World::run_cast_module_code</code> has run the tick, keyed by <code>(module, tick body, phase)</code>.</p>
+  <ul>
+    <li><strong>One-off calls</strong> leave something behind: a fade actor, a VRAM copy, a stored parameter. A <code>Pass</code> site fires on the tick that leaves the arm, and any other on the arm's first tick.</li>
+    <li><strong>Per-frame calls</strong>, such as the armed wash or an alpha ramp, fire on every tick their timing covers.</li>
+  </ul>
+  <p>PROT 0905, 0954 and 0966 keep their hand-ported fades and PROT 0903 its director's CLUT copy, so nothing is spawned twice.</p>
+  <p><strong>Ramps.</strong> A ramp stops at the literal the arm stores behind its bound test (<code>if (alpha &gt; 0x80) alpha = 0x80</code>). The alpha ramps add the frame step <code>*(0x1F800393)</code> (Kemaro's add <code>scalar * step &gt;&gt; 3</code>), and the decoder folds that at one vsync, which is an engine tick's share. A ramp on an arm's way out runs on a single tick that stands for retail's whole pass, so it adds the battle frame step.</p>
+  <p>Big Wave shows the difference. It enters arm 6 on <code>alpha += step</code> (<code>0x801F70EC..0x801F7100</code>). Folded at one vsync, its wash would run three short of retail's at step <code>4</code> for the rest of the ramp: <code>battle_noaru_slippery_v2_big_wave_mid_cast</code> holds <code>28</code>, a multiple of the step, and the displayed frame would read <code>17</code> for retail's <code>20</code>.</p>
+  <p><strong>Wash scroll.</strong> The dispatchers' tail draws the wash on the pass that arms it and steps its scroll by <code>step * rate</code> (<code>0x801F2444..0x801F24DC</code>). A wash armed by such a pass therefore takes the whole step's scroll on its first tick too (<code>CastFxState::finish_cast_wash_tick</code>).</p>
+  <p>Folded at one vsync, Big Wave's bands would run <code>(4 - 1) * 2</code> lines under retail's for the rest of the cast (the state holds scroll <code>8</code>, seven passes of <code>8</code> wrapped into the <code>0x18</code>-line band).</p>
+
+  <h4 id="shared-fade-template">Shared fade template</h4>
+  <span id="a-word-an-arm-does-not-store-is-the-last-writers"></span>
+  <p>A template word that an arm does not store keeps the value of the last writer, because every battle fade writes its template into the one block at <code>0x801C9070</code> and nothing clears it.</p>
+  <p>PROT 0914 (Gola Gola) depends on this. Its arm 13 kills arm 11's held fade and spawns a red and a white flash (<code>0x801F7670..0x801F76D4</code>) that store end red and green <code>1</code> and no end blue, so both end on the <code>64</code> arm 11 left there, and the white flash fades through red to a dark purple.</p>
+  <p>The engine keeps the block (<code>CastFxState::fade_block</code>, written by the action SM's flash templates and every presentation fade) and fills any word the decoder found no store for from it. Arm 14 then opens on the flash (<code>.884</code> on the <code>party_basic_attack_vs_gobu_gobu</code> film, against <code>.588</code> with the two fades unresolved).</p>
+
+  <h3 id="held-fades-and-kills">Held fades and kills</h3>
+  <span id="waits"></span><span id="held-fades-and-their-kills"></span>
+  <p>A fade whose hold word is <code>-1</code> stays on its end colour until something kills it, and a module kills its own. It parks the actor pointer that <code>FUN_80024E80</code> returned (<code>sw v0, 0x102C(ctx)</code>, or a word of its image), and a later arm sets the done bit on it (<code>lw; lw +0x10; ori 0x8; sw</code>).</p>
+  <p>The decoder tracks both (<code>FadeStore</code>, <code>ActorKill</code>). For example, PROT 0906's arm 12 parks its held <code>(0xA0, 0xA0, 0xE0)</code> fade, and arm 13 kills it before spawning the fade back out.</p>
+  <p>A held fade that the module never kills is dropped once no cast module is resident, so its tint does not stay over the rest of the battle.</p>
+  <p><strong>Parts in the same slots.</strong> A <code>sw v0</code> after a <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> call parks the part it seated (<code>PartStore</code>, the spawn record read off <code>a2</code>), and a kill of that slot halts the engine's parts of that record.</p>
+  <p><strong>Kills in a loop.</strong> A kill inside a counted loop over a handle array (<code>sltiu</code> on a counter, <code>bne</code> back to the loop head, the slot pointer stepped in the delay slot) reaches every slot the loop walks.</p>
+  <p>PROT 0923's arm 11 halts twelve slots from <code>0x801FA478</code> and eight from <code>0x801FA4B4</code>, among them the blue and yellow held fades its arm 10 parked at <code>0x801FA4C8</code> / <code>0x801FA4CC</code>. Read as one slot, those two fades would stay up as a white screen from arm 12 to the end of the turn.</p>
+
+  <h4 id="arms-reached-through-a-chain-of-tests">Arms reached through a chain of tests</h4>
+  <span id="a-switch-that-narrows-onto-a-test-is-not-at-the-arm-yet"></span>
+  <p>The decoder first marks an arm where its walk of the switch narrows to one value. On a <code>beq</code> chain that can be the chain's last test and not the arm's own code (PROT 0929 narrows to <code>0x11</code> on <code>beq v1,v0,0x801F8488</code> at <code>0x801F6B88</code>). Each site's straight-line run starts from that mark and so crosses the other arms' code first.</p>
+  <p>A site that this run leaves unresolved is decoded again from the arm's own first instruction (<code>PhaseDispatch::exact_arms</code>). Mule's arm 17 kill of <code>ctx[+0x102C]</code>, the held white its arm 15 parks, needs the second run: the first reads the context register after arm 16's loop has zeroed it.</p>
+
+  <h4 id="pool-flushes">Pool flushes</h4>
+  <span id="the-pool-flush-is-a-kill-too"></span>
+  <p>A pool flush ends held fades as well as parts. <code>FUN_80050E74</code> walks all <code>0x80</code> words of the part pool at <code>0x801C90F0</code>, sets the done bit on every actor it finds and zeroes the word (<code>0x80050E80..0x80050EC8</code>).</p>
+  <p>The pool wrapper <code>FUN_80050ED4</code> only fills the first <code>0x60</code>, but modules park actors of their own in the top words. A module that parks a held fade at <code>0x801C92EC</code> ends it with its next flush, not with a kill of the slot.</p>
+  <p>PROT 0930 (Horn) does this three times:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Parked</th><th>Flushed</th></tr></thead>
+    <tbody>
+      <tr><td>arm 3: a held white (delay <code>0x100</code>, ramp <code>0x80</code>) that lands as arm 4's countdown runs out</td><td>arm 4's pass (<code>0x801F6EE8</code>), before it spawns its own <code>0x20</code>-frame fade back out</td></tr>
+      <tr><td>arm 9: another held fade</td><td>arm 10's pass</td></tr>
+      <tr><td>arm 10: two more (<code>0x801C92E8</code>, <code>0x801C92EC</code>)</td><td>the last arm's pass (<code>0x801F7CBC</code>), under its <code>0x40</code>-frame fade-out</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Without the flushes Horn's cast would be a white screen from arm 4 to the end of the Done band.</p>
+  <p>The decoder places each flush (<code>PoolFlush</code>) and each pool-wrapper spawn (<code>PoolSpawn</code>, the record off <code>a2</code>). On a flush the hook drops the fades parked in the pool's words and halts the engine's parts of every record the image seats through the wrapper, with whatever burst an effect script has running.</p>
+  <p>A part seated straight through <code>FUN_80021B04</code> is in no pool word and keeps running. The decoder sorts the records by walking from each <code>a2</code> load to the first seat call behind it (<code>CastPresentation::pooled</code> / <code>direct</code>).</p>
+  <p><strong>Modules staged whole.</strong> A module whose record set the engine seats at once (<code>World::spawn_cast_module_fx</code>, and the stager-only records of <code>World::spawn_cast_module_stager_records</code>) stands in for seats its stager makes through <code>FUN_80050ED4</code>. Those parts carry their record's address too (<code>SummonScene::spawn_parts_tagged</code>), so the flush reaches them.</p>
+  <p>PROT 0956's Paralyzing Wave flushes at the end of arm 1 (<code>jal 0x80050E74</code> at <code>0x801F6D0C</code>): a retail recording holds every live part halted (<code>+0x10 |= 0x8</code>) on that pass, its rings' radius word <code>+0xB6</code> stopped at <code>255</code>, <code>510</code> and <code>765</code>. Untagged parts would keep growing one unit a tick and white out the screen through the Done band.</p>
+  <p>A whole-set placement still seats every record ahead of the arm that spawns it, so a flush could halt a record its own arm has yet to seat. Paralyzing Wave's arm-1 pass both flushes and seats, so its director seats its records per arm (<code>paralyzing_wave_camera</code>).</p>
+  <p><strong>Flush in the last arm.</strong> The last arm has no phase write, so its sites read as <code>Every</code>. The decoder marks the flush behind its countdown gate (<code>0x801F7CAC</code>) as conditional, which keeps it on the pass that ends the module (<a href="#sites-on-the-way-out-of-an-arm">sites on an arm's way out</a>).</p>
+
+  <h3 id="arms-the-port-does-not-pace">Arms the port does not pace</h3>
+  <span id="only-where-the-port-paces-the-arm"></span>
+  <p>A call is timed by its arm, so the hook fires only on arms whose length the port reproduces. Some tick ports walk their arms one per tick where retail holds each on a countdown or a poll. PROT 0913's body, for example, runs its 21 arms in 21 ticks, while <code>nova_summon_mid_cast</code> holds retail's arm 2 through the band's whole flash-out. Firing every call there would stack seconds of ramps into a few frames.</p>
+  <p>The decoder marks the arms that <strong>can hold</strong>: those with a phase write on one path and a return without one on another, walked from the arm's own code. (Walked from a chain's last <code>beq</code>, Glare's arm 0 would also take the switch's default exit, which no pass of that phase value reaches. It would then read as able to hold and lose its two fades.) The hook treats the arms as follows:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Arm</th><th>What fires</th></tr></thead>
+    <tbody>
+      <tr><td>cannot hold</td><td>its calls, as it runs</td></tr>
+      <tr><td>can hold, and the engine has held it a tick</td><td>its <code>Every</code> / <code>Hold</code> calls on the first holding tick, its <code>Pass</code> calls on the pass after a hold</td></tr>
+      <tr><td>can hold, but the engine passes it on its first tick</td><td>nothing; the arm is counted in <code>ModulePresentation::unpaced_arms</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Two groups are exempt from the last row. The bodies of PROT 0910..0913 hold every arm retail holds, so an arm they pass at once is a stream or CD poll that the resident stream answers, and its calls fire.</p>
+  <p>The same applies to every module's CD poll arm (<code>module_drive_arms</code>): the engine paces that wait on its drive model, and a poll answered at once is one that retail's drive also answers inside the arm's own pass. PROT 0904's arm 3 raises its blue rise there, behind the stream poll.</p>
+
+  <h4 id="register-aliases-and-delay-slots">Register aliases and delay slots</h4>
+  <span id="presentation-decode-details"></span>
+  <p>An arm's walk starts with the register the switch loaded the phase byte into, holding that arm's phase. Barra's arm 3 stores that register as the stage byte (<code>sb s1,0x278(a1)</code> at <code>0x801F6E90</code>: <code>3</code>). Two more decode details matter for these modules:</p>
+  <ul>
+    <li>PROT 0911 spills <code>ctx + 0x279</code> to <code>0x3C(sp)</code>, and its advance tail writes the phase through the reloaded pointer (<code>lw t6,0x3C(sp)</code> / <code>sb v0,0(t6)</code>). A register reloaded from a spilled alias's slot is therefore an alias too.</li>
+    <li>A site in a <code>j</code>'s delay slot (PROT 0912 parks its arm-13 fade as <code>j &lt;advance&gt;; sw v0,0x102C(v1)</code>) is timed from the jump's target, not from the next arm's code below it.</li>
+  </ul>
+
+  <h4 id="the-bands-flash-out">The band's flash-out</h4>
+  <p>The band's own flash-out uses the same slot. State <code>0x34</code> parks its flash-out at <code>ctx[+0x102C]</code> (<code>0x801E4BC0</code>), so a module arm that kills the slot before parking a fade of its own ends the band's flash. The hook clears the world's fade seat on that kill.</p>
+
+  <h4 id="diagnostics">Diagnostics</h4>
+  <span id="the-bands-flash-out-lives-in-the-same-slot"></span>
+  <p>The sites an unpaced arm skips depend on which held arms the cast's port passes on their first tick, so they vary by run. <code>LEGAIA_DIAG_CAST_PRES=1</code> prints, per module tick with sites, the arm, whether the decoder marks it holdable and how long the engine has held it.</p>
+  <p>A one-pass arm (Glare's arm 0, Nova's <code>0x12</code>) is not holdable and fires as it runs. The sites that are still not fired are those on arms that retail holds and the port walks in one tick.</p>
+  <p>The six modules whose countdowns are ported (<a href="cast-module-notes-later.html#summon-countdown-holds">summon countdown holds</a>) are paced like retail. The hook fires every arm of theirs, including the ones that pass on their first tick, such as PROT 0918's ungated arm 17, whose kill of arm 15's held white fade clears the screen.</p>
+
+  <h4 id="timing-of-a-fades-park">Timing of a fade's park</h4>
+  <span id="a-fades-park-follows-its-fade"></span>
+  <p>The hook parks a fade on the tick where the call that spawns it runs, whatever timing the decoder gave the store. A <code>FadeStore</code> is the <code>sw v0</code> after the spawn, and a store in the delay slot of an arm's exit jump reads as running on every pass (PROT 0922 arm 11's <code>0x801F746C</code>, PROT 0918 arm 15's <code>0x801F8120</code>).</p>
+  <p>On a held arm that would put it on the first hold, before the pass that spawns the fade, and nothing could then kill the held fade.</p>
+  <p>A site past a countdown gate fires on the leaving pass alone, as in retail. PROT 0919 arm 7's three fades would otherwise flash white a countdown early.</p>
+  <p>Cort's Mystic Circle (PROT 0938) has the same shape in its terminal arm 4: the flush <code>0x801F7220</code> is past the countdown's <code>bgtz</code> at <code>0x801F7210</code>, and retail draws the floor circle and light columns that arm 3's pass seated through the arm's <code>192</code> vsyncs. Mystic Shield's arm 7 (PROT 0940, flush <code>0x801F7870</code> past <code>0x801F7868</code>) is the same.</p>
+
+  <h4 id="sites-on-the-way-out-of-an-arm">Sites on the way out of an arm</h4>
+  <span id="sites-on-an-arms-way-out"></span>
+  <p>An arm can return, or run out of its own code, without reaching one of its sites. The decoder marks such a site <code>conditional</code> (<code>PresentationSite::conditional</code>). It walks the arm taking every branch both ways except the phase reloads, and counts a wash ramp's add and its clamp as one site.</p>
+  <p>A conditional <code>Every</code> site that leaves state behind (a fade, a pool flush, a parked part, a CLUT copy, a wash field set, the stage byte) fires on the pass that leaves the arm, not on its first tick, unless it is behind a word the engine carries. In the band these are the countdown and settle blocks ahead of an arm's way out:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>What waits for the way out</th><th>Sites</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0932 <code>0x16</code></td><td>a pool flush, a fade to white and the clear of the stage byte, once its word has run out and the party has settled</td><td><code>0x801F8208..0x801F8374</code></td></tr>
+      <tr><td>PROT 0924 <code>0xB</code></td><td>the clear of the stage byte</td><td><code>0x801F77C8..0x801F77E0</code></td></tr>
+      <tr><td>PROT 0930 <code>0xB</code>, PROT 0964 1</td><td>a flush and a fade-out</td><td><code>0x801F7CAC</code>, <code>0x801F6E2C</code></td></tr>
+      <tr><td>PROT 0934 <code>0x19</code>, PROT 0942 6</td><td>a flush</td><td><code>0x801F91D0</code>, <code>0x801F7C20</code></td></tr>
+      <tr><td>PROT 0938 4, PROT 0940 7</td><td>the two terminal flushes above</td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three kinds of site keep their per-pass timing: a ramp's add, an actor kill (a walk over handles the arm tests one by one) and an armed wash, which is re-armed every pass.</p>
+  <p>The two arms whose kill loops are past a countdown carry the gate's <code>bgtz</code> address instead (<code>summon_holds::gate_va</code>), and a site past it fires on the leaving pass alone: PROT 0932's arm <code>0x16</code> (<code>0x801F8218</code>) and PROT 0942's arm 6 (<code>0x801F7C20</code>). Grade <code>disassembly</code>.</p>
+  <p><strong>Arms that share code.</strong> Such arms branch on a reload of the phase byte, and the walk takes that branch the way the arm's own phase decides it.</p>
+  <p>PROT 0918's arms 18 and 19 both enter at <code>0x801F8698</code>, and only arm 19 gets past <code>lbu v1,0x0(s6)</code> / <code>li v0,0x12</code> / <code>bne</code> (<code>0x801F878C..0x801F8794</code>) to the fade kills and the wash clear <code>sb zero,0x27a</code> (<code>0x801F8994</code>). Walked both ways, arm 18's pass would take arm 16's pink wash down a whole arm early and leave Kemaro's arm 19 on black.</p>
+
+  <h3 id="colour-wash">Colour wash</h3>
+  <span id="the-colour-wash"></span>
+  <p>The colour wash is the moving coloured backdrop behind some casts. Both cast dispatchers end by calling <code>FUN_801F2410</code> when <code>ctx[+0x27A]</code> (the alpha) is non-zero, so the wash draws on every frame the resident module ticks with it armed. It has two modes.</p>
+  <p><strong>Band mode</strong> (<code>ctx[+0x27D] == 0</code>), set by seven modules (0909, 0918, 0922, 0930, 0931, 0946, 0950), is ported whole as <code>legaia_render_kernels::cast_colour_wash</code>. From <code>y = -scroll</code> down to line <code>0xE0</code> it draws bands of <code>ctx[+0x27C]</code> lines. Each band is two opaque <code>POLY_G4</code> across the screen, shading colour A to colour B and back, every colour scaled <code>c * alpha / 255</code>.</p>
+  <p>The bands are linked at <code>ot + 0x3FFC</code>, the farthest bucket, so the whole scene covers them, blended parts included. Both hosts composite screen primitives after their 3D pass, so they draw a far-plane primitive (<code>ScreenPrim::is_backdrop</code>) ahead of the scene instead (<a href="renderer-port.html#overlay">renderer port</a>).</p>
+  <p>Drawn after it, the wash would cover every additive part over the sky, such as PROT 0909's vortex (the textured cones <code>0x801F7E18</code> / <code>0x801F7EA0</code>, the spiral at tpage <code>0x88</code>).</p>
+  <p><strong>Scanline mode</strong> (mode <code>1</code>), set by six modules (0917, 0923, 0928, 0929, 0963, 0965), draws a textured backdrop (<code>0x801F2958..0x801F2D20</code>, <code>legaia_render_kernels::cast_colour_wash::scanline_prims</code>). Each screen line <code>y</code> in <code>0..0xE0</code> is drawn as one-line opaque <code>POLY_FT4</code> strips coloured <code>(alpha, alpha, alpha)</code>, which resample 8bpp page <code>0xA8</code> (VRAM <code>(512, 0)</code>) through CLUT <code>0x7A00</code> (<code>(0, 488)</code>):</p>
+  <ul>
+    <li>The row is <code>v_base + y</code>.</li>
+    <li>The start <code>u</code> is <code>u_base</code> plus a sine wobble over the band height (<code>ctx[+0x27C]</code>, amplitude <code>ctx[+0x27B]</code>, scrolled by <code>ctx[+0x32A]</code>).</li>
+    <li>The 256-texel row wraps across the 320-pixel line in two or three strips. Mode <code>2</code> mirrors the second strip.</li>
+  </ul>
+  <p>The two per-line offset arrays the emitter also adds (<code>ctx[+0x32E]</code> / <code>ctx[+0x4EE]</code>, signed high bytes) have no writer on the disc, so the port reads them as zero.</p>
+  <p>Mule's underwater backdrop uses this mode. Its colours cycle from Mule's arm 15 on because the CLUT belongs to a part.</p>
+  <p>Arm 14 seats <code>0x801F95A8</code>, a <code>0x4000</code> (render mode <code>3</code>) node whose program captures row 488 (<code>2C [0, 488, 256, 1]</code>), waits <code>287</code>, then swings its hue rate <code>+0x96</code> between <code>+64</code> and <code>-64</code> every <code>31</code> waits, and the part tick's <code>FUN_80019D50</code> recolours the captured row each frame. Its sibling <code>0x801F9468</code> cycles the 16-entry row 491 the same way.</p>
+  <p>The port's battle part lists run that render tail as the field's ambient parts do (<code>World::queue_battle_part_scrolls</code> queues the recolour, <code>apply_battle_vram_moves</code> writes it into the battle VRAM).</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The two colour wash modes. Band mode: horizontal bands of a fixed line height, each two opaque gouraud quads shading colour A to colour B and back, every colour scaled by the alpha. Scanline mode: every screen line is one or more one-line textured strips that resample a row of an 8-bit texture page through a fixed palette, offset by a sine wobble, so the backdrop ripples. Mule's underwater backdrop is the scanline mode.">
+      <rect class="dg-group" x="10" y="10" width="420" height="200" rx="6"/>
+      <text class="dg-label" x="220" y="34">mode 0: bands</text>
+      <rect class="dg-node-accent" x="40" y="50" width="360" height="22"/>
+      <rect class="dg-node" x="40" y="72" width="360" height="22"/>
+      <rect class="dg-node-accent" x="40" y="94" width="360" height="22"/>
+      <rect class="dg-node" x="40" y="116" width="360" height="22"/>
+      <rect class="dg-node-accent" x="40" y="138" width="360" height="22"/>
+      <text class="dg-sub" x="220" y="184">two opaque POLY_G4 per band, A to B and back</text>
+      <text class="dg-sub" x="220" y="200">0909, 0918, 0922, 0930, 0931, 0946, 0950</text>
+      <rect class="dg-group" x="450" y="10" width="420" height="200" rx="6"/>
+      <text class="dg-label" x="660" y="34">modes 1 and 2: scanlines</text>
+      <path class="dg-edge" d="M480 54 L840 54 M486 62 L846 62 M490 70 L850 70 M492 78 L852 78 M490 86 L850 86 M486 94 L846 94 M480 102 L840 102 M474 110 L834 110 M470 118 L830 118 M468 126 L828 126 M470 134 L830 134 M474 142 L834 142 M480 150 L840 150 M486 158 L846 158"/>
+      <text class="dg-sub" x="660" y="184">one-line POLY_FT4 strips, sine-offset per line</text>
+      <text class="dg-sub" x="660" y="200">0917, 0923, 0928, 0929 (Mule), 0963, 0965</text>
+      <text class="dg-sub" x="440" y="238">both: alpha-scaled, opaque, drawn behind the whole scene</text>
+    </svg>
+    <figcaption>The two modes of the colour wash. Band mode shades colour bands; the scanline modes resample texture page <code>0xA8</code> through CLUT <code>(0, 488)</code>, one 256-texel row per screen line wrapped across the 320-pixel line.</figcaption>
+  </figure>
+
+  <h4 id="doomsdays-starfield">Doomsday's starfield</h4>
+  <p>The starfield moves by a whole pass's step, including on the pass that leaves an arm. PROT 0965's arms 4 to 6 take the frame step off the wash's <code>v</code> base <code>ctx[+0x286]</code> on every pass, ahead of their gates (<code>0x801F6ED8..0x801F6EE8</code>, <code>0x801F6F54..0x801F6F64</code>, <code>0x801F6FE8..0x801F6FF8</code>), and arm 7 takes twice the step (<code>0x801F70B4..0x801F70C4</code>), while the page under it scrolls up a row a vsync.</p>
+  <p>The engine's tick that leaves the arm adds the vsyncs of its pass it does not tick.</p>
+  <p>Arm 7 reads the step through a register the dispatch tree loads; the decoder starts each arm with the registers its phase value leaves the switch with, so the store decodes with the rest. The <code>0xB6</code> film reads <code>exact</code> <code>.9995</code>. Without the rule, a RAM image of arm 5 drawn by <code>ot-soft</code> has its backdrop strips on rows three off the port's and every other packet equal. Port: <code>World::fire_cast_presentation</code>, both hosts. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h4 id="jedos-wash-pulse">Jedo's wash pulse</h4>
+  <p>The sky behind Jedo pulses. PROT 0931's tick epilogue (<code>0x801F89F4..0x801F8AA8</code>) moves the band wash's alpha by the frame step on every pass whose phase is in <code>6..=0x16</code>, down from <code>0x80</code> to <code>0x60</code> and back, the direction in the module word <code>0x801F9604</code> that arm 5's pass clears. It then keeps the value the last of those passes left: a retail RAM image of each of arms 23 to 25 holds <code>0x68</code>.</p>
+  <p>Without the turn at each end the sky would be up to two 5-bit steps too bright. The <code>0x9D</code> film reads <code>exact</code> <code>.992</code> against <code>.772</code>, with <code>within</code> at <code>.9999</code> on both. Port: <code>jedo_wash_pulse</code>, <code>World::pulse_jedo_wash</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h4 id="modules-that-remove-the-backdrop">Modules that remove the backdrop</h4>
+  <p>Some modules remove the sky in one frame. Raising the stage byte <code>ctx[+0x278]</code> to <code>2</code> or <code>3</code> only lifts the ceiling the ambient pass ramps the backdrop's cue weight to (<a href="battle-stage-camera.html">the ambient pass</a>).</p>
+  <p>PROT 0909, 0911, 0912, 0927, 0931, 0933, 0934, 0951, 0960, 0965 and 0966 store the full weight <code>0x1000</code> into both records' <code>+0x78</code> beside it, so the sky is gone on that frame (0911's at <code>0x801F7774..0x801F7778</code>). Port: <code>STAGE_DROPPING_MODULES</code> and the modules' own writes. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="sites-guarded-by-a-module-word">Sites guarded by a module word</h3>
+  <span id="sites-behind-a-module-word"></span>
+  <p>Some sites are on the fall-through of a branch on one of the module's own words. The decoder folds such a compare (<code>cast_presentation::WordGuard</code>, the nearest word-compare branch before the site whose target lies past it), and the hook runs the site only on the passes the word admits. This applies to modules whose countdown the engine carries (<code>summon_holds::countdown_word</code>, read as the pass opened on it).</p>
+  <p>PROT 0918's arm 8 ramps the wash down only once its countdown <code>0x801F92E4</code> (before the drain) is at or under <code>scalar &lt;&lt; 7</code> (<code>lw</code> / <code>slt v0, v0, v1</code> / <code>bne v0, zero, 0x801F76AC</code> at <code>0x801F75C4..0x801F75D0</code>). That is the last eighth of the arm's <code>scalar * 0x1C0</code>, so Kemaro's dive plays over the full blue wash.</p>
+  <p>The <code>0x90</code> cast-sequence oracle's arm-8 segment scores <code>0.922</code> with the guard. Fired on every held pass, the ramp would take the wash off a few frames into the arm (<code>0.507</code>), and the sky would be dark and warm where retail's is lavender.</p>
+  <p>The fold runs back over straight-line code and on past a forward branch that lands inside the run (an <code>if</code> with no <code>else</code>), forgetting the registers and memory the skipped code writes.</p>
+  <p>PROT 0928's arm 3 needs this. It arms its starfield wash (alpha ramp, mode <code>1</code>, band <code>0xE0</code>, rate <code>1</code>) only once its word <code>0x801FA0D0</code>, after the pass's own add, reaches <code>scalar * 160</code> (<code>slt</code> / <code>bne</code> at <code>0x801F6F34..0x801F6F38</code>), and the bases it uses are loaded ahead of two such branches.</p>
+  <p>The hook reads that word as the whole pass reaches it, and a guarded <code>Set</code> store runs on every pass the word admits. Armed on the arm's first tick, the wash would show about 80 vsyncs early with its scroll 65 lines off retail's for the rest of the cast.</p>
+  <p>These and the two Kemaro sites are the only guarded ones the decoder finds in <code>0903..=0966</code>.</p>
+
+  <h3 id="stage-byte">Stage byte</h3>
+  <span id="the-stage-byte"></span>
+  <p><code>ctx[+0x278]</code> darkens the stage under a cast: the ambient pass drives the backdrop pair's depth cue to black once the byte is <code>2</code> or more with the close-up latch <code>ctx[+0x243]</code> up, and with bit 0 set it freezes the ambient on its floor and takes the ground grid off the screen (<a href="battle-stage-camera.html#near-colour-and-depth-cue">battle stage camera</a>).</p>
+  <p>The decoder reads each arm's <code>sb &lt;literal&gt;,0x278(ctx)</code> (<code>StageByte</code>) and the hook stores it on the arm's own timing, paced or not: it is state, not a draw. Mystic Circle's arm 0 stores <code>3</code> (<code>0x801F6BA0</code>) and Horn's arm 0 <code>2</code> (<code>0x801F6B54</code>), the values <code>cort_mystic_circle_mid_cast</code> and <code>horn_summon_mid_cast</code> hold, where retail's stage is black. Two exceptions:</p>
+  <ul>
+    <li>the modules whose tick ports store the byte themselves (<code>STAGE_BYTES_PORTED_BY_HAND</code>): the hook fires after the tick, behind a stager write the port orders after the arm's own (PROT 0923's stager stores <code>3</code> once its arm 0 has stored <code>0</code>);</li>
+    <li>a store on a choreography branch the action does not take: PROT 0946's <code>2</code> at <code>0x801F6BF8</code> sits on arm 0's Big Wave branch (the per-seat word set), so Call Wave skips it (<code>cast_module_camera::stage_store_runs</code>).</li>
+  </ul>
+  <p>Many bodies never clear the byte. The capture band's <code>0x71</code> exit does (<code>sb zero,0x278(v0)</code> at <code>0x801E5238</code>, beside <code>ctx[+0x243]</code>), as the summon band's <code>0x37</code> exit does (<code>0x801E4E98</code>); the engine clears its module copy at both (<code>BattleActionHost::capture_band_exit</code> / <code>summon_band_exit</code>).</p>
+
+  <h3 id="armed-wash">Armed wash</h3>
+  <p>The armed wash darkens what earlier frames left on the screen, so a cast's additive layers build up from frame to frame. <code>FUN_8004695C</code> stores the colour and a flag, and the frame's drain <code>FUN_80046978</code> draws the wash and clears the flag, so an arm that wants it held re-arms it every pass.</p>
+  <p>The drain draws it subtractive (ABR <code>2</code>) in the farthest bucket, under the whole scene. It darkens what the buffer still holds from an earlier frame, and everything the frame draws lands on top at full strength. It also replaces the frame's clear: the same bucket otherwise holds an opaque black rect, as Ozma's arm 25 does in a retail ordering table where its arm 18 holds the <code>(64, 64, 64)</code> quad.</p>
+  <p>The arms that use it draw additive layers with no opaque stage under them, and those layers accumulate. A retail ordering table of Ozma's arm 16, rasterised on black, matches a cleared engine frame: dark teal with thin red rays. The displayed frame is white, because the same packets lie over the earlier frames. The first frame that no arm arms is cleared, and arm 25's rays fade on black.</p>
+
+  <h4 id="port-of-the-armed-wash">Port of the armed wash</h4>
+  <span id="the-armed-wash"></span>
+  <p>The engine reproduces this where its target keeps the previous frame, which is PSX rasterisation on both hosts (<a href="renderer-port.html#frame-persist">renderer port</a>). <code>World::cast_armed_wash_prim</code> is the drain, drawn as a backdrop. A cleared target gets no quad, since it could only darken the frame's own pixels: Horn's arm-9 wash (<code>0x202020</code> a pass) would take that much off every additive layer of the arm.</p>
+  <p>The quad is the bucket's first packet, ahead of the colour wash that shares it. The frame driver calls the drain after the battle pass (<code>jal 0x80046978</code> at <code>0x80016748</code> in <code>FUN_80016444</code>), so its <code>POLY_F4</code> links at <code>otlen - 1</code> after the dispatchers' tail linked the wash there (<code>FUN_80024EE4</code>, <code>0x80024FA4</code>), and a bucket draws its last link first.</p>
+  <p>A scanline wash's strips therefore land whole on the drained page, and their texel <code>0</code> leaves it showing. A retail ordering table of Genocidal Cannon's arm 3 holds the quad as packet <code>0</code> of bucket <code>4095</code> and the <code>560</code> strips behind it.</p>
+  <p>Drawn after the strips, the drain would take the frame step's <code>0x80</code> off every wash texel and remove the cannon's starfield, whose stars are no brighter than <code>(16, 15, 13)</code>. The mid-cast film reads <code>exact</code> <code>.9975</code> against <code>.9839</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="registers-set-by-the-phase-switch">Registers set by the phase switch</h3>
+  <span id="an-arms-first-register-can-be-the-switchs"></span>
+  <p>A conditional branch's delay slot runs on the way into the arm it selects, so a value that the arm only finishes can start there. The decoder therefore runs the switch for each phase value and starts the arm's walk with the registers that path leaves.</p>
+  <ul>
+    <li>Thunder Storm enters arm 4 through <code>bne v0,zero,0x801F7048</code> with <code>lui a0,0x20</code> in its slot (<code>0x801F6AD4</code>), and the arm ORs <code>0x2020</code> into <code>a0</code> (<code>0x801F7050</code>) before arming the wash at <code>0x801F70A0</code>: <code>0x202020</code>. Read from the arm alone, the colour would be unknown and nothing would be armed. Arm 4 would then draw each frame on a cleared target where retail's ribbons and scatter build to white (<a href="cast-module-camera.html#0957-thunder-storm-0x77">Thunder Storm</a>).</li>
+    <li>The constants a test compared against count too. PROT 0928's arm 3 stores one as its wash amplitude, and PROT 0923's arm 3 and PROT 0960's arm 4 store one as the stage byte.</li>
+  </ul>
+  <p>A switch can also narrow to one phase a test short of its arm, and name that test as the entry. The walk then starts at the arm the test branches to, and the test's slot is the one chain branch there. PROT 0923's arms <code>0xD</code> and <code>0x10</code> load <code>lui a2,0x1f80</code> in the slots of <code>0x801F6B2C</code> / <code>0x801F6B48</code>.</p>
+  <p>Each arm ORs in <code>0x314</code> and reads the frame step <code>0x1F800393</code>, which it takes off the wash's <code>u</code> / <code>v</code> bases <code>ctx[+0x285]</code> / <code>+0x286</code> each pass (arm <code>0xD</code> takes twice the step off <code>v</code>). This is the scroll of Space Cannon's starfield.</p>
+  <p>Walked from the test, the code of the other arms in between would run first and the scroll would decode off the wrong registers. Walked from the arm, Gilium's film (<code>s95</code>) reads <code>exact</code> <code>.9820</code>, <code>step</code> <code>.9994</code>.</p>
+
+  <h3 id="sites-not-fired">Sites not fired</h3>
+  <span id="not-fired"></span>
+  <p>The decoder does not place 17 fade sites. They are in spawn stagers, the routines the move VM's op <code>0x20</code> calls with an arm of its own and not off <code>ctx[+0x279]</code> (PROT 0906, 0909, 0912, 0916, 0923, 0927, 0929, 0948, 0959, 0963, 0966). PROT 0906's flash pair fires from its record's own call, and PROT 0912's blue fade and PROT 0929's arm-3 pair from their stager ports (<a href="cast-module-port.html#spawn-reports">spawn reports</a>).</p>
+  <p>Two other kinds of call are not decoded. The streak ribbon's anchor is a trio the arm builds from a seat or the camera plus a random spread, which the constant tracker does not fold. The party CLUT reload on a status cure (<code>LoadImage</code> of a 240x1 row at <code>y = 0x1E1 + seat</code> out of a RAM copy) has no source the data names.</p>
+  <p>The summon-creature directors pace every arm of PROT 0914..0934 the way retail holds it, so the hook fires their sites as it fires the countdown modules' (<code>ModuleProfile::director_body</code> counts as engine-paced).</p>
+</section>
+
+<section class="doc-section" id="module-fades">
+  <h2>Module fades</h2>
+  <span id="a-modules-fades-run-beside-the-bands"></span>
+  <p>The fade spawner <code>FUN_80024E80</code> takes a fresh pool actor per call, so a module's fades run at the same time as the summon band's flash. PROT 0905 (Vera) spawns a white rise in arm 2 (<code>0x20</code> vsyncs, additive, held) and in arm 4 kills it and spawns a warm <code>(0xFF, 0xE0, 0x80)</code> and a blue <code>(0, 0x1F, 0x7F)</code> flash decaying to black.</p>
+  <p><code>vera_summon_mid_cast</code> holds the rise eight vsyncs in beside the band's flash-out, and the frame is their sum. The engine keeps such fades in <code>presentation.module_fades</code> (<code>ArmDirection::fades</code>), and both hosts composite every live fade through <code>World::screen_fade_draws</code>. Vera's are carried by its director; every other module's come through the <a href="cast-module-port.html">presentation calls</a>.</p>
+</section>
+
+<section class="doc-section" id="first-step-of-a-fade">
+  <h2>First step of a fade</h2>
+  <span id="a-fade-takes-its-spawning-frames-step"></span>
+  <p>A fade that a pass spawns is already one frame step along its ramp when that frame is drawn. Recordings show it, and it is what <code>FUN_80024E80</code> handing a new actor to a list the frame is still walking would do (<code>capture</code>; the walk order is an inference). On a step-<code>4</code> arm that is four vsyncs; without it Slippery's arm-7 wash would read a step behind through arm 8.</p>
+  <p>The presentation hook's exit-pass sites step at once, and so do the fades PROT 0966's tick body spawns on its passes (arms 2, 4, 10, 26 and 27, its arm-26 side fades included): unstepped, arm 2's <code>0x10</code>-frame red flash would open arm 3 on the template's own <code>(0xFF, 0x40, 0x40)</code>, a level retail never displays. The cast's film reads arm 3 <code>.960</code> stepped against <code>.857</code>, and arm 27 <code>.837</code> against <code>.831</code>.</p>
+  <p>Fades that a part's stager calls spawn do not step at once: Juggernaut's match unstepped, and a part tick can fall after the fade's in the walk. Theeder's arm 11 flash follows the rule when the film's pairs are counted in wait ends (<a href="../tooling/cast-sequence-oracle.html#pairing">cast-sequence oracle</a>).</p>
+</section>
+

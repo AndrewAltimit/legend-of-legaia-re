@@ -278,7 +278,7 @@
 
   <h3 id="curse-and-curse-all-0x40-0x53">Curse and Curse All (<code>0x40</code>, <code>0x53</code>)</h3>
   <p>These two are cast by the monster AI's switch, not from a monster record. No record's <code>+0x21..+0x23</code> magic slots name them; the AI picker's per-id switch queues Curse for Skull Knight (<code>0x0E</code>) and Curse All for Dead Bone (<code>0x0F</code>) (<a href="../formats/spell-table.html">spell table</a>). Both halves are disc-gated assertions in <code>crates/engine-cast/tests/cast_arm_retail_gating.rs</code>, and <code>battle_kor_dead_bone_curse_all_mid_cast</code> is a retail Curse All.</p>
-  <p>Arm 0 of both stages clip <code>0x0B</code> on the caster (<code>sb 0x0B, 0x1DA(s1)</code> at <code>0x801F6FBC</code>; Curse All's at <code>0x801F758C</code>). Only a monster record with twelve or more spell entries can resolve that clip, and both casters carry twelve (<a href="cast-module-port.html#capture-class-walks">measured arm timing</a>).</p>
+  <p>Arm 0 of both stages clip <code>0x0B</code> on the caster (<code>sb 0x0B, 0x1DA(s1)</code> at <code>0x801F6FBC</code>; Curse All's at <code>0x801F758C</code>). Only a monster record with twelve or more spell entries can resolve that clip, and both casters carry twelve (<a href="cast-module-port-timing.html#capture-class-walks">measured arm timing</a>).</p>
 
   <h3 id="other-arms">Other arms</h3>
   <ul>

@@ -104,7 +104,7 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
     <li>The power can be set in the call's delay slot. PROT 0951's <code>0x5B</code> body sets <code>a0</code> after the call word: <code>jal 0x801DD4B0</code> at <code>0x801F7F88</code> with <code>addiu a0, zero, 0x80</code> in its delay slot.</li>
     <li>The power can come from a register used for something else. PROT 0918's arm gate <code>addiu v0, zero, 0x12; bne v1, v0</code> compares the phase byte against <code>0x12</code> and the call reuses the register (<code>move a0, v0</code> at <code>0x801F8798</code>), so the phase number and the baked power are one constant.</li>
   </ul>
-  <p>Measured rolls (<code>capture</code>, one driven cast each; see <a href="cast-module-port.html#measured-arm-timing">measured arm timing</a>):</p>
+  <p>Measured rolls (<code>capture</code>, one driven cast each; see <a href="cast-module-port-timing.html#measured-arm-timing">measured arm timing</a>):</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>PROT</th><th>Call site</th><th><code>a0</code></th><th>Wrapper return</th><th>HP lost</th></tr></thead>
@@ -249,6 +249,6 @@ victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></
 </section>
 <span class="moved-ids" data-moved="cast-module-effects.html"><span id="a-bare-stage-byte-waits-for-the-clips-end"></span><span id="a-cut-bit-over-the-playing-clip-re-commits-it"></span><span id="a-selector-outlives-its-colour-only-under-a-full-blend"></span><span id="a-staged-caster-clip-between-its-stage-and-its-idle"></span><span id="clip-commits"></span><span id="cutting-to-the-clip-already-playing"></span><span id="draws-by-module"></span><span id="hit-effects"></span><span id="hit-tint"></span><span id="how-long-a-body-burns"></span><span id="order-within-a-frame"></span><span id="pool-effects-spawned-by-a-tick"></span><span id="random-draws-during-a-cast"></span><span id="rates-in-the-done-band"></span><span id="staged-clips-and-the-cut-bit"></span><span id="the-casters-clip-in-a-capture-cast"></span><span id="the-close-decides-the-done-bands-rates"></span><span id="the-creatures-hp-word"></span><span id="the-draws-a-recording-names"></span><span id="the-hit-tint-colour-blend-and-impact-selector"></span></span>
 <span class="moved-ids" data-moved="cast-module-enemy-casts.html"><span id="astral-slash"></span><span id="astral-slash-black-stage"></span><span id="astral-slash-camera"></span><span id="astral-slash-port"></span><span id="astral-slash-rolls-no-wrapper"></span><span id="both-stores-read-the-drained-word"></span><span id="cross-beams-caster"></span><span id="rolling-flares-burn"></span><span id="the-selector-burns-only-a-red-body"></span><span id="what-the-films-still-list"></span></span>
-<span class="moved-ids" data-moved="cast-module-notes-zenoir.html"><span id="prot-0910-run-time-cap"></span><span id="swordies-four-slashes"></span></span>
+<span class="moved-ids" data-moved="cast-module-notes-swordie.html"><span id="prot-0910-run-time-cap"></span><span id="swordies-four-slashes"></span></span>
 <span class="moved-ids" data-moved="cast-module-enemy-casts-last.html"><span id="element-strikes-burn"></span><span id="prot-0964-element-strike-tint"></span></span>
 <script src="../js/moved-ids.js"></script>
