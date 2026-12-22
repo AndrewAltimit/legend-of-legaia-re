@@ -229,7 +229,7 @@ The slot indices holding each frame live in [`scripts/scenarios.toml`](../../scr
 ### Per-character semantic findings
 
 - **Noa's `+0x10E` moves by `+40`** across her triplet; **Gala's by `0`**. The cell is the live Spirit gauge, written by the battle-end settle above, so the change is not a per-level grant.
-- **`+0x120` (u16 LE) is a per-stat cap constant `100`**, not SP_max. It holds across every captured save and character. `legaia_save::character::CharacterRecord::stat_cap` reads and writes `+0x120`, the same field as `RecordStats::cap_constant` (pinned by `character::tests::stat_cap_aliases_record_cap_constant`). `+0x11A` is the live INT stat (`LiveStats::int`), which a level-up mutates. The runtime `999` clamp in `FUN_80042558` is a code constant (`legaia_save::STAT_CAP`), not this field.
+- **`+0x120` (u16 LE) is the base maximum of AP**, `100` across every captured save and character: `FUN_80042558` copies it to the live maximum `+0x10C`. The level-up applier does not write it. `legaia_save::character::CharacterRecord::stat_cap` reads and writes `+0x120`, the same field as `RecordStats::cap_constant` (pinned by `character::tests::stat_cap_aliases_record_cap_constant`). `+0x11A` is the live INT stat (`LiveStats::int`), which a level-up mutates. The runtime `999` clamp in `FUN_80042558` is a code constant (`legaia_save::STAT_CAP`), not this field.
 - **`+0x130` is the displayed character level**, read directly and not re-derived from XP. Details below.
 
 ### The level byte `+0x130`

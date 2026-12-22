@@ -371,6 +371,7 @@ const NAV = [
       { href: 'formats/spell-table.html', text: 'Spell table', key: 'formats/spell-table' },
       { href: 'formats/steal-table.html', text: 'Steal table', key: 'formats/steal-table' },
       { href: 'formats/move-power.html', text: 'Move-power table', key: 'formats/move-power' },
+      { href: 'formats/move-power-effects.html', text: 'Move effects', key: 'formats/move-power-effects', indent: true, kind: 'more' },
       { href: 'formats/battle-attack-camera-table.html', text: 'Attack-camera table', key: 'formats/battle-attack-camera-table' },
       { href: 'formats/new-game-table.html', text: 'New-game party', key: 'formats/new-game-table' },
       { href: 'formats/save-record.html', text: 'Character save record', key: 'formats/save-record' },

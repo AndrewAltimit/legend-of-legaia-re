@@ -4,6 +4,28 @@
   <p class="lede">Each party member has a record of <code>0x414</code> bytes in RAM holding level, HP, stats, learned magic and equipment. The four records are stored one after another. The status screen reads them, level-ups and equipment changes write to them, and saving copies them unchanged to the memory card. This page lists the known fields.</p>
 </header>
 
+<section class="doc-section" id="vahn-level-6">
+  <h2>Example: Vahn at level 6</h2>
+  <p>The numbers on the status screen are plain values in the record, low byte first:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 304" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Eight fields of Vahn's record in a save file. Experience 2588 and next level at 3407. HP 426 of 426. MP 49 of 56. Base HP 388. Level 6. Two spells, Vera and Gimard. The equipment bytes. The name.">
+      <text class="dg-sub dg-start dg-code" x="14" y="28">+0x000</text><rect class="dg-node" x="76" y="8" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="28">1c 0a 00 00  4f 0d 00 00</text><text class="dg-label dg-start" x="396" y="28">2588 experience; the next level comes at 3407</text><text class="dg-sub dg-start dg-code" x="14" y="65">+0x104</text><rect class="dg-node-accent" x="76" y="45" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="65">aa 01  aa 01</text><text class="dg-label dg-start" x="396" y="65">426 HP at most, 426 left</text><text class="dg-sub dg-start dg-code" x="14" y="102">+0x108</text><rect class="dg-node" x="76" y="82" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="102">38 00  31 00</text><text class="dg-label dg-start" x="396" y="102">56 MP at most, 49 left</text><text class="dg-sub dg-start dg-code" x="14" y="139">+0x11C</text><rect class="dg-node-accent" x="76" y="119" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="139">84 01</text><text class="dg-label dg-start" x="396" y="139">388 HP at most, before accessories</text><text class="dg-sub dg-start dg-code" x="14" y="176">+0x130</text><rect class="dg-node" x="76" y="156" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="176">06</text><text class="dg-label dg-start" x="396" y="176">level 6</text><text class="dg-sub dg-start dg-code" x="14" y="213">+0x13C</text><rect class="dg-node" x="76" y="193" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="213">02 83 81</text><text class="dg-label dg-start" x="396" y="213">two spells: Vera and Gimard</text><text class="dg-sub dg-start dg-code" x="14" y="250">+0x196</text><rect class="dg-node" x="76" y="230" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="250">43 34 1a 01 59 00 d6 ac</text><text class="dg-label dg-start" x="396" y="250">the eight things he wears</text><text class="dg-sub dg-start dg-code" x="14" y="287">+0x2A7</text><rect class="dg-node" x="76" y="267" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="287">56 61 68 6e 00</text><text class="dg-label dg-start" x="396" y="287">&ldquo;Vahn&rdquo;</text>
+    </svg>
+    <figcaption>Fields of Vahn&rsquo;s record in a save from an early point of the game. Equipment, in order: Hunter Clothes, Warrior Seal, Vahn Fist, Ra-Seru Meta, Warrior Boots, nothing, Cure Amulet, Mei&rsquo;s Pendant.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li><code>+0x000</code>: 2588 experience, next level at 3407.</li>
+    <li><code>+0x104</code>: 426 HP at most, 426 left.</li>
+    <li><code>+0x108</code>: 56 MP at most, 49 left.</li>
+    <li><code>+0x11C</code>: 388 HP at most, before accessories.</li>
+    <li><code>+0x130</code>: level 6.</li>
+    <li><code>+0x13C</code>: two spells, <code>0x83</code> Vera and <code>0x81</code> Gimard.</li>
+    <li><code>+0x196</code>: the eight things he wears: Hunter Clothes, Warrior Seal, Vahn Fist, Ra-Seru Meta, Warrior Boots, nothing, Cure Amulet, Mei&rsquo;s Pendant.</li>
+    <li><code>+0x2A7</code>: the name.</li>
+  </ul>
+  <p>There are two values for the highest HP. 388 is what his levels have earned him. Mei&rsquo;s Pendant raises HP by a tenth, 38 points, and the game keeps the sum, 426, in a second place. The attack and defence of his clothes and weapon are in neither copy: the game adds them from the <a href="equipment-table.html">equipment table</a> when it needs them.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <p>Many of the record's field offsets are known from published GameShark cheats: a cheat labelled "Max ATK" that writes one address names the field at that address.</p>
@@ -93,10 +115,8 @@
   <h2>Layout</h2>
   <p>Stats come in pairs:</p>
   <ul class="bullets">
-    <li>the <code>_live</code> copies are the effective values the stat aggregator <code>FUN_80042558</code> rebuilds whenever equipment or a base stat changes (it is event-driven, not per-frame)
-  (equipment and buffs applied);</li>
-    <li>the <code>_record</code> copies are the base stats the level-up system
-  maintains.</li>
+    <li>the <code>_live</code> copies are the effective values, with the percentage boosts of the worn <a href="accessory-passive-table.html">accessories</a> applied. The stat aggregator <code>FUN_80042558</code> rebuilds them whenever equipment or a base stat changes (it is event-driven, not per-frame);</li>
+    <li>the <code>_record</code> copies are the base stats the level-up system maintains.</li>
   </ul>
   <p>The stat band at <code>+0x104</code>, where most cheats and screens land, holds the live block and then the record block:</p>
   <div class="byte-map">
@@ -107,7 +127,7 @@
   </div>
   <div class="byte-map">
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x11C</span><span class="bm-name">HP / MP max</span><span class="bm-size">record</span></div>
-    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x120</span><span class="bm-name">cap = 100</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x120</span><span class="bm-name">AP max = 100</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:12"><span class="bm-off">+0x122</span><span class="bm-name">AGL ATK UDF LDF SPD INT</span><span class="bm-size">record</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x12E</span><span class="bm-name">status</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x130</span><span class="bm-name">LV</span><span class="bm-size">u8</span></div>
@@ -133,7 +153,7 @@
       <tr><td><code>+0x118</code></td><td>2</td><td><code>spd_live</code></td><td>"Max SPD"</td></tr>
       <tr><td><code>+0x11A</code></td><td>2</td><td><code>int_live</code></td><td>"Max INT"; clamped at <code>0x3E7</code></td></tr>
       <tr><td><code>+0x11C</code> / <code>+0x11E</code></td><td>2+2</td><td><code>hp_max_record</code> / <code>mp_max_record</code></td><td>"Max HP" / "Max MP" record copies</td></tr>
-      <tr><td><code>+0x120</code></td><td>2</td><td><code>stat_cap_constant</code></td><td>always <code>100</code> in captured saves (<a href="#cap-constant">note</a>)</td></tr>
+      <tr><td><code>+0x120</code></td><td>2</td><td><code>stat_cap_constant</code></td><td>the base maximum of AP, always <code>100</code> (<a href="#cap-constant">note</a>)</td></tr>
       <tr><td><code>+0x122</code> .. <code>+0x12C</code></td><td>6&times;2</td><td><code>agl/atk/udf/ldf/spd/int_record</code></td><td>record copies, same order as the live block</td></tr>
       <tr><td><code>+0x12E</code></td><td>2</td><td><code>battle_status_flags</code></td><td>the packed ailment word, mirrored from the battle actor (<a href="#status-word">note</a>)</td></tr>
       <tr><td><code>+0x130</code></td><td>1</td><td><code>level_displayed</code></td><td>the displayed character level - "Level 99" target (<a href="#level-byte">note</a>)</td></tr>
@@ -183,7 +203,7 @@
   <p>Three neighbouring cells are easy to take for a level or a magic rank, and none of them is:</p>
   <ul class="bullets">
     <li><code>+0x131</code> is not a magic-rank byte. It is written once on the whole disc - the new-game seed's <code>sb $v0, 0x6f9($s0)</code> at <code>0x800561C8</code>, sharing its <code>li $v0, 0x1</code> with the <code>+0x130</code> store two instructions later - and read nowhere.</li>
-    <li> It is the Monsters Defeated word (<a href="#battle-records">below</a>).</li>
+    <li><code>+0x9C</code> is not a magic-rank counter. It is the Monsters Defeated word (<a href="#battle-records">below</a>).</li>
     <li><code>+0x100</code> is not a level cell. It is word 3 of the ability bitfield <code>+0xF4..+0x103</code>, which the stat aggregator zeroes and rebuilds from equipment (<a href="accessory-passive-table.html">accessory passives</a>), so a level kept there reads back as <code>0</code> after the next stat refresh.</li>
   </ul>
 
@@ -245,10 +265,9 @@
     <p>Both routines take the slot as an unchecked byte, and the only callers found are the aggregator's two scans, which pass the constants 0..4. So five slots (<code>+0x2B0..+0x313</code>) is the extent retail touches, and the crate accessor <code>summon_stash_slot()</code> takes the same five.</p>
   </aside>
 
-  <h3 id="cap-constant"><code>+0x120</code>: stat cap</h3>
-  <p>Always <code>100</code>: the hard ceiling record-side stats clamp against, rewritten by the level-up
-  overlay on every level-up. The live copies then clamp at <code>0x3E7</code>, so equipment and buffs can push
-  past it up to 999 in battle. Accessors <code>stat_cap()</code> / <code>set_stat_cap()</code>.</p>
+  <h3 id="cap-constant"><code>+0x120</code>: base maximum of AP</h3>
+  <p>Always <code>100</code>. The new-game seed writes the literal for every character (<code>0x800561C0</code>), and <code>FUN_80042558</code> copies it to the live maximum <code>+0x10C</code> (<code>0x800425CC</code>, <code>0x80042604</code>) and clamps that at 100. It follows the base maxima of HP and MP as <code>+0x10C</code> follows the live ones.</p>
+  <p>The other stats have their own limits, written in the code: 9999 for HP, 999 (<code>0x3E7</code>) for MP and the battle stats, 280 for AGL. The accessors keep an older name, <code>stat_cap()</code> / <code>set_stat_cap()</code>.</p>
 
   <h3 id="art-list"><code>+0x186</code>: learned-art list</h3>
   <p>Item-use learn does an <strong>ordered</strong> insert, keeping the list sorted ascending by id (the applier arm at <code>0x80041FB4</code>, not a head insert).</p>
@@ -323,7 +342,7 @@
       <tr><td>Stat aggregator (event-driven)</td><td><code>FUN_80042558</code></td><td>live-stat block layout, the <code>0x3E7</code> live clamp</td></tr>
       <tr><td>Ability-bitmap reader</td><td><code>FUN_800431D0</code></td><td><code>+0x0F4</code> ability bits OR'd into <code>0x80074358</code></td></tr>
       <tr><td>Spell-list pop</td><td><code>FUN_80042DBC</code></td><td>the <code>+0x13C</code> count / <code>+0x13D</code> id-list pairing</td></tr>
-      <tr><td>Level-up applier</td><td><code>FUN_801E9504</code> (overlay)</td><td>record-stat writes, threshold rewrite, level byte tick, <code>+0x120</code> constant</td></tr>
+      <tr><td>Level-up applier</td><td><code>FUN_801E9504</code> (overlay)</td><td>record-stat writes, threshold rewrite, level byte tick</td></tr>
       <tr><td>Ailment mirror</td><td><code>FUN_80047430</code>, HUD selector <code>FUN_8002C2E4</code></td><td><code>+0x12E</code> status word and the second HUD base</td></tr>
       <tr><td>Save-state captures</td><td><code>parity::capture_observations::char_level_up</code> and the <code>levelup::observations::{noa,gala}_4_level_jump</code> triplets</td><td>which bytes move on a level-up event</td></tr>
       <tr><td>GameShark database</td><td><a href="../reference/cheats.html"><code>data/cheats/</code></a></td><td>a labelled <code>(addr, value)</code> write per named field</td></tr>

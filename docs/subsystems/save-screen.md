@@ -1993,7 +1993,7 @@ to the XP word. Confirm on row 10 (`_DAT_8007B874 & _DAT_800846D0`) zeroes the
 Every tick a trailing pass clamps all four records
 (`0x801D72F4..0x801D7518`): first a sanity stage (level outside `1..0xC7`, or
 a stat halfword outside `1..0x4E1F`, resets to `1`), then per-field ceilings -
-max HP `9999`, max MP `999`, the `+0x120` cap constant `100`, the six battle
+max HP `9999`, max MP `999`, max AP (`+0x120`) `100`, the six battle
 stats `999`, level `99`. These are the game's own stat caps stated in code.
 
 Port: the input and clamp halves are `engine-menus::debug_char_editor`

@@ -147,7 +147,7 @@ then cap: HP &le; 9999, MP &le; 999, AGL &le; 280, others &le; 999</code></pre>
       <tr><td><code>+0x000</code></td><td>Cumulative XP</td><td>The value the threshold loop compares against; the Status menu draws it as Experience.</td></tr>
       <tr><td><code>+0x004</code></td><td>Next threshold</td><td>The total at which the next level lands, not the difference still missing; drawn as Next Level.</td></tr>
       <tr><td><code>+0x11C..+0x12D</code></td><td>Record-side stat window</td><td>9 u16: HP max, MP max, a constant 100 at <code>+0x120</code>, six stats. Grown first, then mirrored to the live window <code>+0x104..+0x11B</code>.</td></tr>
-      <tr><td><code>+0x120</code></td><td>Per-stat cap constant 100</td><td>Constant across every captured save; not Spirit max. The runtime 999 clamp is a code constant.</td></tr>
+      <tr><td><code>+0x120</code></td><td>Base maximum of AP, 100</td><td>Constant across every captured save. The stat aggregator copies it to the live maximum <code>+0x10C</code>. The 999 clamp of the battle stats is a code constant.</td></tr>
       <tr><td><code>+0x130</code></td><td>Displayed level</td><td>The byte the Status screen reads as LV and the "Level 99" cheat targets. Incremented once per level-up event, never re-derived from XP.</td></tr>
     </tbody>
   </table>
