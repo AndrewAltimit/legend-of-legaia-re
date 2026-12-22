@@ -1,0 +1,156 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="porting-by-reimplementation.html">porting by reimplementation</a> &middot; checks</div>
+  <h1>Porting by reimplementation: the checks</h1>
+  <p class="lede">Every check this project runs on the port, sorted by the question it answers. Each row names the problem the check finds, what it compares with, and what it does not cover. How the five questions fit together is on <a href="porting-by-reimplementation.html#coverage">the page on the method</a>.</p>
+</header>
+
+<section class="doc-section" id="main-checks">
+  <h2>The checks against retail</h2>
+  <p>These six carry most of the evidence that the port behaves like the original.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>What</th><th>Check</th><th>Compares</th></tr></thead>
+    <tbody>
+      <tr><td>Stills</td><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>The engine, put in the situation of each catalogued save state (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml" target="_blank" rel="noopener"><code>scripts/scenarios.toml</code></a>): frame, camera, player, placements, music, flags, party and enemies. Scores are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/retail-compare-baseline.json" target="_blank" rel="noopener"><code>scripts/ci/retail-compare-baseline.json</code></a></td></tr>
+      <tr><td>Films</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a>, <a href="walk-film.html">walk film</a></td><td>A spell, summon or monster attack, or a field walk on fixed button presses, recorded on both sides and compared frame by frame on the game's own clock. The recordings contain retail pixels and are never committed, only numbers read from them</td></tr>
+      <tr><td>Sound</td><td><a href="../subsystems/audio.html#state-sweep">Audio-state sweep and real retail PCM</a>, <a href="cast-sequence-oracle.html#cue-ratchet">cue ratchet</a></td><td>Music and cues against what the emulator played (<code>scripts/ci/audio-sweep-baseline.json</code>, <code>scripts/ci/audio-pcm-baseline.json</code>); a film's sound cues</td></tr>
+      <tr><td>Routines</td><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>A retail routine, run from the user's disc in the <code>crates/retail-exec</code> R3000 interpreter, with the Rust function that ports it, on generated inputs. The count of covered routines is in <code>scripts/ci/differential-coverage-baseline.json</code></td></tr>
+      <tr><td>Modules</td><td><a href="porting-by-reimplementation.html#step-6">Shadow walks</a></td><td>A whole retail module in the same interpreter with the engine's own state, after every pass from a cast's first to its last</td></tr>
+      <tr><td>The whole game</td><td><a href="full-game-ladder.html">Full-game ladder</a></td><td>Nothing in retail. It plays New Game to the credits on pad input, segment by segment and as one continuous run</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The differential is the only check that can use inputs that appear in no recording. It does not show when the engine calls the function, or with what. The shadow walks cover that inside one module, including what the engine carries between passes.</p>
+</section>
+
+<section class="doc-section" id="all-checks">
+  <h2>All checks</h2>
+  <p>The last column says how a check fails. A <em>ratchet</em> is a committed baseline that may only improve, a <em>test</em> is a hard assertion, and a <em>report</em> is read by a person and fails nothing. <em>Review</em> marks a rule that a person applies, with no script behind it.</p>
+  <div class="knob-find" data-rows data-noun="checks" hidden>
+    <input type="search" placeholder="Filter: a problem, a tool, ratchet, report" aria-label="Filter the checks" autocomplete="off" spellcheck="false">
+    <output aria-live="polite"></output>
+  </div>
+  <h3 id="read-ported-wired">Is everything read, ported and wired?</h3>
+  <div class="table-wrap">
+  <table class="pr-cover stack">
+    <thead><tr><th>Problem</th><th>Check</th><th>Compared with</th><th>Does not cover</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>Bytes no parser reads, code nobody dumped</td><td><a href="disc-coverage.html">Disc coverage</a>, <a href="byte-accounting.html">byte accounting</a></td><td>The disc's code images and archive entries</td><td>What the code does with the data</td><td>Ratchet</td></tr>
+      <tr><td>A writer that disagrees with its reader</td><td>The patcher's <a href="randomizer-internals.html#tests">round-trip and runtime oracles</a></td><td>The patched image re-decoded; the engine's grant kernels</td><td>Retail running the patched disc</td><td>Test</td></tr>
+      <tr><td>A routine nobody has ported</td><td><a href="port-catalog.html">Port catalog</a>, worklist classification</td><td>Function entries in the dumped images</td><td>Code no dump has cut into functions</td><td>Ratchet</td></tr>
+      <tr><td>A port nothing calls</td><td><a href="port-catalog.html#reachability"><code>port-catalog.py --live</code></a>, live-audit triage</td><td>A call graph from the hosts' entry points</td><td>Whether a reachable port ever runs</td><td>Ratchet</td></tr>
+      <tr><td>A port no run enters</td><td><a href="port-catalog.html#runtime-denominator">Runtime denominator</a>, reach triage</td><td>What the replays executed</td><td>Paths no replay walks</td><td>Report</td></tr>
+      <tr><td>Code retail runs that no page explains</td><td><a href="playthrough-coverage.html">Playthrough coverage</a></td><td>Retail under breakpoints on a scripted segment</td><td>Anything off the segment</td><td>Report</td></tr>
+      <tr><td>An opcode arm that looks untested</td><td><a href="field-op-census.html">Field-op census</a></td><td>Every script carrier on the disc</td><td>Whether the port's arm is right</td><td>Report</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="right-routine">Is each routine the right one, computing the right thing?</h3>
+  <div class="table-wrap">
+  <table class="pr-cover stack">
+    <thead><tr><th>Problem</th><th>Check</th><th>Compared with</th><th>Does not cover</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>A tag naming the wrong routine</td><td><a href="port-provenance.html">Port provenance</a></td><td>The bytes at the tagged address</td><td>The arithmetic under a correct tag</td><td>Ratchet</td></tr>
+      <tr><td>A routine that computes something else</td><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>The routine itself, run off the disc in an R3000 interpreter</td><td>When, and with what, the engine calls it</td><td>Test, ratchet</td></tr>
+      <tr><td>An arm of a routine that no test drives</td><td><a href="retail-kernel-differential.html#branch-coverage">Branch coverage</a> and its scope rows</td><td>The directions retail's branches take as the suite runs</td><td>Whether the test compares the arm; whether a scope row's reason is true</td><td>Report</td></tr>
+      <tr><td>A defect in the engine's call order, or in state carried between passes</td><td><a href="porting-by-reimplementation.html#step-6">Shadow walks</a>: the band shadow, the summon walk, the tick-body walk</td><td>A whole retail module run beside the engine's <code>World</code>, pass by pass</td><td>What the walk stubs or does not stage</td><td>Test</td></tr>
+      <tr><td>A reference GTE that shares the port's defect</td><td>The interpreter's <a href="retail-kernel-differential.html#what-it-can-run">own GTE</a></td><td>The hardware documentation, not the port</td><td>Hardware the documentation gets wrong</td><td>Test</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="like-retail">Does it look, move and sound like retail?</h3>
+  <div class="table-wrap">
+  <table class="pr-cover stack">
+    <thead><tr><th>Problem</th><th>Check</th><th>Compared with</th><th>Does not cover</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>A wrong frame, camera, placement or facing</td><td><a href="retail-compare.html#channels">Retail-compare</a> state and <a href="retail-compare.html#image">image</a> channels</td><td>A save state's RAM and displayed VRAM</td><td>Time; whatever the seed installed</td><td>Ratchet</td></tr>
+      <tr><td>A moment no capture shows</td><td><a href="capture-coverage.html">Capture coverage</a></td><td>Every scene, monster, cast and screen the disc defines</td><td>Whether a covered moment matches</td><td>Report</td></tr>
+      <tr><td>A cast in the wrong order, length or timing</td><td><a href="cast-sequence-oracle.html">Cast-sequence oracle</a></td><td>An emulator recording, a row a vsync, paired on the game's clock</td><td>The rest of the fight; differences smaller than retail's own variation</td><td>Report</td></tr>
+      <tr><td>A pixel a film draws differently</td><td><a href="cast-sequence-oracle.html#strict-score">Strict film score</a></td><td>The Seru, enemy, party-arts, monster-strike and item films on retail's random words, pixel for pixel</td><td>Films outside the five sets</td><td>Ratchet</td></tr>
+      <tr><td>A missed pixel with no known cause</td><td><a href="pixel-reasons.html">Register of pixel reasons</a></td><td>The pixels each claimed cause corrects or masks, on the stills and the strict films</td><td>A cause nobody has measured</td><td>Ratchet</td></tr>
+      <tr><td>A battle's end that differs from retail</td><td><a href="cast-sequence-oracle.html#battle-end-ratchet">Battle-end ratchet</a></td><td>The battle-end set's recordings: cues, reach, length, <code>rand()</code> at open</td><td>Fights outside the set</td><td>Ratchet</td></tr>
+      <tr><td>A random draw taken in another order</td><td>The film's <a href="cast-sequence-oracle.html#rand">rand stream</a> seat, the walk films' <a href="walk-film.html#the-rand-ratchet">rand ratchet</a>; the differential's scripted <code>rand()</code></td><td>Retail's seed word, logged every vsync</td><td>Draws outside a recorded stretch</td><td>Ratchet</td></tr>
+      <tr><td>A walk or camera ease that unfolds differently</td><td><a href="walk-film.html">Walk film</a></td><td>Retail on the same state and pad schedule</td><td>Any other state or schedule</td><td>Report</td></tr>
+      <tr><td>A cutscene or field sound at the wrong time</td><td><a href="walk-film.html#cutscene-films">Cutscene films</a>, <a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a></td><td>Retail's record program counter, camera and sound edges, vsync by vsync</td><td>Beats and scenes outside the sets</td><td>Ratchet</td></tr>
+      <tr><td>A run that differs from retail between two states</td><td><a href="gate-replay.html">Gate replay</a></td><td>The engine's pad replayed on retail, beat by beat</td><td>What retail would have pressed instead</td><td>Report</td></tr>
+      <tr><td>A divergence on a continuous run</td><td><a href="recomp-differential.html">Recomp differential</a></td><td>A static recompilation's state trace</td><td>The recomp's own hardware model</td><td>Report</td></tr>
+      <tr><td>A cue that stops playing or plays at the wrong time</td><td><a href="cast-sequence-oracle.html#cue-ratchet">Film cue ratchet</a>, cue differential</td><td>Retail's cue ring, sampled every vsync; its drainer run off a state</td><td>Cues outside the committed film sets</td><td>Ratchet</td></tr>
+      <tr><td>The wrong track, tempo or volume</td><td><a href="../subsystems/audio.html#state-sweep">Audio state sweep</a></td><td>libsnd's records in every state's RAM</td><td>The waveform</td><td>Ratchet</td></tr>
+      <tr><td>Wrong notes or voices</td><td><a href="../subsystems/audio-internals.html#audio-trace-oracle">Audio trace</a>, keying differential</td><td>SPU registers; retail's sequencer run in the interpreter</td><td>The mixed sound</td><td>Test</td></tr>
+      <tr><td>Audio output that sounds different</td><td><a href="../subsystems/audio-internals.html#real-pcm">Real retail PCM</a></td><td>The emulator's recorded output</td><td>States with no recording</td><td>Ratchet</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="as-a-program">Does it work as a program?</h3>
+  <div class="table-wrap">
+  <table class="pr-cover stack">
+    <thead><tr><th>Problem</th><th>Check</th><th>Compared with</th><th>Does not cover</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>A game that cannot be finished</td><td><a href="full-game-ladder.html">Full-game ladder</a>: segments, <a href="full-game-ladder.html#continuous">continuous run</a></td><td>Retail saves at each story milestone</td><td>Fidelity: it compares nothing with retail; whatever its scripted player writes past the pad</td><td>Ratchet</td></tr>
+      <tr><td>A state the harness reached that a player cannot</td><td>The hosts' pad gate under the hand; the <a href="full-game-ladder.html#shortcuts">shortcut census</a></td><td>The hosts' own pad path (<code>BootSession::claim_tick</code>)</td><td>A world write nobody has named as a shortcut</td><td>Report</td></tr>
+      <tr><td>A run won by luck on one random stream</td><td>The ladder's <a href="full-game-ladder.html#continuous">seed set</a></td><td>The same run on other random streams</td><td>Streams outside the set</td><td>Ratchet</td></tr>
+      <tr><td>A panic, softlock or endless battle</td><td><a href="soak-harness.html">Soak harness</a></td><td>Its own detectors; nothing in retail</td><td>Retail divergence, a wrong picture or sound</td><td>Test</td></tr>
+      <tr><td>A run that does not repeat</td><td><a href="determinism-replay.html#gate">Determinism replay</a></td><td>The same input, run twice</td><td>Whether the repeated result is right</td><td>Test</td></tr>
+      <tr><td>A feature wired into one host</td><td><a href="host-drift.html">Host drift</a> gates, the <code>wasm32</code> type-check</td><td>The other host's source</td><td>What the page draws</td><td>Test</td></tr>
+      <tr><td>A page that draws differently from the window</td><td><a href="host-drift.html#host-pair">Host pair run</a></td><td>The native window on the same pad script</td><td>Retail: both hosts can be wrong together</td><td>Report</td></tr>
+      <tr><td>A speedup that changed the picture</td><td><a href="frame-hash.html">Frame hash</a>, stripped ladder trace</td><td>The same run on the previous build</td><td>Fidelity; hashes differ between drivers</td><td>Report</td></tr>
+      <tr><td>A frame that got more expensive</td><td><a href="frame-bench.html#cost-ratchet">Cost ratchet</a>, <a href="frame-bench.html">frame bench</a></td><td>Committed counts of draws, allocations and bundle bytes</td><td>Time itself; the bench asserts nothing</td><td>Ratchet</td></tr>
+      <tr><td>A kernel crate reaching a host</td><td>The <a href="../subsystems/engine.html#crate-layout">layering gate</a></td><td>A committed table of crate edges</td><td>Behaviour</td><td>Test</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="measurements-sound">Are the measurements sound?</h3>
+  <div class="table-wrap">
+  <table class="pr-cover stack">
+    <thead><tr><th>Problem</th><th>Check</th><th>Compared with</th><th>Does not cover</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>A baseline lowered without a reason</td><td><a href="ratchet-integrity.html#loosening">Loosening ledger</a></td><td>Every baseline at the base revision</td><td>A value that was wrong when it was accepted</td><td>Test</td></tr>
+      <tr><td>A measurement that never ran</td><td><a href="ratchet-integrity.html#skips">Skip tally</a>, the full gate's preflight</td><td>Skips counted by reason where the data is</td><td>A test that returns early without a skip line</td><td>Test</td></tr>
+      <tr><td>A tool that updates its own baseline</td><td><code>--propose</code>, <a href="build-and-test-speed.html#full-gate">the full gate</a></td><td>A candidate file beside the committed baseline</td><td>Whether the reviewer read it</td><td>Test</td></tr>
+      <tr><td>A fix undone by a later merge</td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/revert-scan.py" target="_blank" rel="noopener"><code>revert-scan.py</code></a>, in the full gate</td><td>Each removed line's blame within the branch</td><td>Whether the removal was meant</td><td>Report</td></tr>
+      <tr><td>A claim based only on decompiled C</td><td><a href="porting-by-reimplementation.html#grades">Evidence grades</a>, the <a href="../reference/re-do-not-re-walk.html">falsified register</a></td><td>The instructions at stated addresses</td><td>A grade nobody checks again</td><td>Review</td></tr>
+      <tr><td>A test that could not have failed</td><td><a href="porting-by-reimplementation-mistakes.html#could-have-failed">The fix reverted, the test watched to fail</a></td><td>The defect the test guards</td><td>Defects nobody has seen yet</td><td>Review</td></tr>
+      <tr><td>An arm left out of the count without cause</td><td>The scope row's verdict and reason, <code>--check-scope</code></td><td>The disassembly the reason cites</td><td>A false reason in the right form</td><td>Review</td></tr>
+    
+    </tbody>
+  </table>
+  </div>
+  <a id="coverage-patterns"></a>
+  <p>Three general points about the table:</p>
+  <ul class="bullets">
+    <li>Checks that run retail's own code (the differential and its shadow walks, a film, real PCM) can disagree with the port in ways their author did not expect. Checks that compare the port with itself (the soak harness, determinism, the host pair) say nothing about retail.</li>
+    <li>A check that only reports can still give important findings. A film is report-only because its recordings are Sony-derived and its block score moves with every change.</li>
+    <li>The third group measures the game only where a capture exists. Capture coverage is in that group because it says how much of the game the captures reach.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="arms">
+  <h2>Branch coverage</h2>
+  <p>A test that takes one path through a routine counts as running the routine. Once nearly every tagged routine is run by some test, that count stops being useful, and <a href="retail-kernel-differential.html#branch-coverage">branch coverage</a> measures the rest. The interpreter lists each entered routine's conditional branches and records which way each one went during the suite. <code>branch-coverage.py</code> then reports how many directions were taken, over the <em>ported arms</em>: the branches that no scope row leaves out.</p>
+  <p>A direction that was not taken is handled in one of two ways:</p>
+  <ul class="bullets">
+    <li>A test makes retail take it and compares the Rust that ports it.</li>
+    <li>A <em>scope row</em> in <code>scripts/ci/branch-coverage-scope/</code> leaves it out, with a verdict (<code>unported</code>, <code>unreachable</code> or <code>cannot-drive</code>) and a reason read from the disassembly: the callers, the value range that never occurs, or what the interpreter would need to run it.</li>
+  </ul>
+  <p>A scope row is a claim about the game and needs the same evidence as any other claim. It must not leave out an arm that could be tested. <code>--check-scope</code> checks only its form (a verdict, a reason, a range that contains a recorded branch, no range claimed twice). Whether the reason is true is checked in review, and the row is deleted when a test later reaches its arm.</p>
+  <p>Branch coverage is a measurement and not a ratchet, and it has limits:</p>
+  <ul class="bullets">
+    <li>A branch counts once retail takes it, whether or not the test compares that arm's output with the port.</li>
+    <li>The count does not follow calls, so a routine's figure says nothing about the routines it calls.</li>
+    <li>A routine that no differential enters has no branches to count.</li>
+    <li>Some arms have their effect in the engine's host code instead of the ported kernel. These show as covered on retail's side whatever the host does with them (<a href="retail-kernel-differential-cast-walks.html#host-owned-summon-arms">host-owned arms</a>). The <a href="porting-by-reimplementation.html#step-6">shadow walks</a> check that part.</li>
+  </ul>
+  <h3 id="differential-rules">How a differential counts</h3>
+  <p>Each differential test declares the routines it runs, and fails unless the run entered exactly those bytes. <code>differential-coverage.py --check</code> holds the number of tagged routines that a differential runs to a ratchet. A differential also confirms the tag of every address it runs; the rest stay on the provenance checker's list (<a href="verification-ladder.html">the verification ladder</a>).</p>
+  <p>The interpreter runs every GTE command the hardware defines, and COP0's register moves and <code>rfe</code>. In a differential test, a <code>syscall</code>, an undefined GTE command or any other COP0 operation stops the run (<a href="retail-kernel-differential.html#what-it-can-run">what it can run</a>). A test that runs no retail routine is marked <code>not_a_differential!</code> with a reason, so it is not counted as coverage.</p>
+</section>
+<script src="../js/table-filter.js"></script>
+<style>
+  table.pr-cover td:first-child { color: var(--text-bright); }
+  table.pr-cover { width: 100%; }
+  table.pr-cover th:last-child, table.pr-cover td:last-child { width: 1%; }
+  table.pr-cover td:last-child { font-family: var(--font-mono); font-size: 0.82rem; }
+  table.pr-cover td:nth-child(1) { width: 22%; }
+  table.pr-cover td:nth-child(2) { width: 24%; }
+</style>
+<script src="../js/knob-filter.js"></script>

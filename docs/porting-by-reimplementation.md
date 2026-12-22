@@ -69,45 +69,33 @@ retail states." src="../site/assets/porting-routes-light.svg" width="900">
 **Decompilation** turns the executable back into source code. In a *matching*
 decompilation the source must compile to the retail bytes, function by function,
 so the byte match proves that the source says what the game does. No other
-method on this page gives that. The work is in reproducing the original compiler
-and its flags, and in matching each function. A *non-matching* decompilation
-gives up the proof to go faster, and has to test equivalence some other way.
-Names and types are added by people in both. Decompiled source can then be moved
-to another platform, which is a separate project with its own platform layer,
-and the whole game can be changed at the source level.
+method on this page gives that. Its work is in reproducing the original compiler
+and its flags and in matching each function; a *non-matching* decompilation has
+to test equivalence some other way. People add the names and types in both.
+Moving the source to another platform is a separate project. It is the right
+choice when the goal is to understand the original exactly, or to mod it at
+source level, and the original compiler can be identified.
 
-Decompilation is the right choice when the goal is to understand the original
-exactly, or to mod it at source level, and the original compiler can be
-identified.
+**Static recompilation** translates the machine code into host code over a
+runtime for the hardware it used, so the whole game can run early. The difficult
+parts are indirect jumps, overlays and an accurate hardware model. In this game,
+overlays share virtual addresses, so an address alone does not identify a
+function ([VA aliasing](reference/re-do-not-re-walk.md)). The output has the
+shape of machine code, behaviour is changed with hooks over it, and the original
+executable stays part of the build or the run. It is the right choice when the
+goal is retail behaviour on modern machines and the game's code can be
+translated.
 
-**Static recompilation** translates the machine code into host code, and
-supplies a runtime for the hardware that the code used. The whole game can run
-early, with most of its retail behaviour, quirks and timing included. The
-difficult parts are indirect jumps, overlays and an accurate hardware model. In
-this game, overlays share virtual addresses, so an address alone does not
-identify a function ([VA aliasing](reference/re-do-not-re-walk.md)). The output
-has the shape of machine code, so behaviour is changed with hooks over
-translated code, and the original executable stays part of the build or the run.
+**Engine reimplementation** writes a new engine that loads the original's data.
+It has the reverse difficulties: nothing works until it is built, and if a
+routine is misread the game still runs but behaves slightly differently. It is
+the right choice when the goal goes beyond the original's behaviour, when the
+target cannot carry the original's code, and when much of the game is data that
+the engine can load.
 
-Recompilation is the right choice when the goal is retail behaviour on modern
-machines and the game's code can be translated without too much trouble.
-
-**Engine reimplementation** writes a new engine that loads the original's data
-and behaves like the original. Its structure, language and platforms are free
-choices, and new rendering, audio and mechanics are ordinary features. The
-difficulties are the reverse of a recompilation's: nothing works until it is
-built, it takes a long time to reach a playable game, and every behaviour that
-matches retail has to be found, written and measured. If a routine is misread,
-the game still runs but behaves slightly differently.
-
-Reimplementation is the right choice when the goal goes beyond the original's
-behaviour, when the target cannot carry the original's code, and when much of
-the game is data that the engine can load.
-
-None of the three is best in general. A recompilation reaches retail behaviour
-on a new machine sooner, and a matching decompilation is the only one that
-proves what the code says. A reimplementation gives up both for an engine with
-its own structure, and has to establish its accuracy by measurement.
+None of the three is best in general. A reimplementation gives up the early
+start of a recompilation and the proof of a decompilation for an engine with its
+own structure, and has to establish its accuracy by measurement.
 
 ## Why this project reimplements
 

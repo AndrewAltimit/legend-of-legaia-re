@@ -126,6 +126,9 @@ const NAV = [
     items: [
       { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
       { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: one routine, end to end', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
+      { href: 'tooling/porting-by-reimplementation-checks.html', text: 'Porting by reimplementation: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
+      { href: 'tooling/porting-by-reimplementation-mistakes.html', text: 'Porting by reimplementation: common mistakes', key: 'tooling/porting-by-reimplementation-mistakes', indent: true, kind: 'notes' },
       { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
       { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
     ],
