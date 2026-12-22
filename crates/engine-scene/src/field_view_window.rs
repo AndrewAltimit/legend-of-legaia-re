@@ -45,6 +45,18 @@ use legaia_engine_camera::camera_distance::CameraDistance;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_field::camera::FieldCullView;
 
+/// The most a ground cell's corners may part in height, in world units, to
+/// count as level floor and not a cliff face ([`ViewCells::ground_quad_visible`]).
+const LEVEL_CELL: i32 = 32;
+
+/// Whether a ground cell with these corners is level floor ([`LEVEL_CELL`]).
+pub fn level_cell(corners: &[[f32; 3]]) -> bool {
+    let (lo, hi) = corners.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| {
+        (lo.min(p[1]), hi.max(p[1]))
+    });
+    hi - lo <= LEVEL_CELL as f32
+}
+
 /// The cell rectangle one frame of `FUN_801F7088` walks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ViewCells {
@@ -145,6 +157,39 @@ impl EyeProjection {
         } else {
             xe.signum()
         }
+    }
+
+    /// The world cell point `(x, z)` moved sideways across the shot, at its own
+    /// height and depth, to the nearer edge of the 4:3 column. `None` for a
+    /// point inside the column or too near the eye to tell.
+    ///
+    /// The point says how far off the 4:3 window reaches where the wide view
+    /// carries on: a window grown by whole tiles along the map's axes
+    /// ([`wide_window`]) falls short of that under a camera turned off them,
+    /// and `bubu1` `P2[2]`'s village had holes in its margins.
+    pub fn at_column_edge(&self, x: i32, y: i32, z: i32) -> Option<(i32, i32)> {
+        let side = self.side(x, y, z);
+        let p = [i64::from(x), i64::from(y), i64::from(z), 1];
+        let [xe, ze] = self
+            .rows
+            .map(|r| r.iter().zip(p).map(|(c, v)| c * v).sum::<i64>() as f64);
+        if side == 0 || ze <= 8.0 * 65536.0 || self.h <= 0 {
+            return None;
+        }
+        let back = side as f64 * 160.0 / self.h as f64 * ze - xe;
+        // The level step that moves eye `x` by `back` and leaves eye `z`.
+        let [a, b] = self.rows.map(|r| [r[0] as f64, r[2] as f64]);
+        let det = a[0] * b[1] - a[1] * b[0];
+        if det.abs() < 1.0 {
+            return None;
+        }
+        let (dx, dz) = (back * b[1] / det, -back * b[0] / det);
+        Some((x + dx.round() as i32, z + dz.round() as i32))
+    }
+
+    /// The height the column tests sample about.
+    pub fn focus_y(&self) -> i32 {
+        self.focus_y
     }
 
     /// Whether every world point of `points` lies to one side of the 4:3
@@ -474,7 +519,7 @@ impl ViewCells {
     /// growth reaches passes only when it and its radius lie beside the 4:3
     /// column.
     pub fn decoration_visible(&self, col: i32, row: i32, radius: u8) -> bool {
-        self.decoration_reaching_visible(col, row, radius, 0)
+        self.decoration_reaching_visible(col, row, radius, MeshReach::default())
     }
 
     /// [`Self::decoration_visible`] for a draw whose mesh reaches `reach`
@@ -482,7 +527,13 @@ impl ViewCells {
     /// the cell passes on the growth alone only when the mesh's reach lies
     /// beside the 4:3 column as well. Retail's window test reads the radius
     /// alone.
-    pub fn decoration_reaching_visible(&self, col: i32, row: i32, radius: u8, reach: u8) -> bool {
+    pub fn decoration_reaching_visible(
+        &self,
+        col: i32,
+        row: i32,
+        radius: u8,
+        reach: MeshReach,
+    ) -> bool {
         let Some(column) = self.column else {
             return self.decoration_visible_in_window(col, row, radius);
         };
@@ -497,16 +548,35 @@ impl ViewCells {
         if inner.decoration_visible_in_window(col, row, radius) {
             return true;
         }
-        if !self.decoration_visible_in_window(col, row, radius) {
+        if !self.decoration_visible_in_window(col, row, radius)
+            && !self
+                .cell_at_column_edge(column, col, row, column.eye.focus_y)
+                .is_some_and(|(c, r)| inner.decoration_visible_in_window(c, r, radius))
+        {
             return false;
         }
-        let r = i32::from(radius.max(reach));
-        column.eye.beside_column(
-            (col - r) << 7,
-            (row - r) << 7,
-            (col + 1 + r) << 7,
-            (row + 1 + r) << 7,
-        )
+        let [x0, z0, x1, z1] = reach.world_box(col, row, i32::from(radius));
+        column.eye.beside_column(x0, z0, x1, z1)
+    }
+
+    /// The cell level with `(col, row)` at the edge of the 4:3 column
+    /// ([`EyeProjection::at_column_edge`]), for a cell of the walk region:
+    /// where the 4:3 window holds that one, a wider view carries on to this.
+    fn cell_at_column_edge(
+        &self,
+        column: WideColumn,
+        col: i32,
+        row: i32,
+        y: i32,
+    ) -> Option<(i32, i32)> {
+        let [r0, r1, r2, r3] = self.region.map(i32::from);
+        if col < r0 || col >= r2 || row < r1 || row >= r3 {
+            return None;
+        }
+        let (x, z) = column
+            .eye
+            .at_column_edge((col << 7) + 64, y, (row << 7) + 64)?;
+        Some((x >> 7, z >> 7))
     }
 
     /// [`Self::decoration_visible`] on the window alone.
@@ -566,7 +636,10 @@ impl ViewCells {
             ..*self
         };
         inner.ground_visible_in_window(col, row)
-            || (self.ground_visible_in_window(col, row)
+            || ((self.ground_visible_in_window(col, row)
+                || self
+                    .cell_at_column_edge(column, col, row, column.eye.focus_y)
+                    .is_some_and(|(c, r)| inner.ground_visible_in_window(c, r)))
                 && column
                     .eye
                     .beside_column(col << 7, row << 7, (col + 1) << 7, (row + 1) << 7))
@@ -589,11 +662,34 @@ impl ViewCells {
             column: None,
             ..*self
         };
-        inner.ground_visible_in_window(col, row)
-            || (self.ground_visible_in_window(col, row)
-                && column
-                    .eye
-                    .points_beside_column(corners.iter().map(|p| p.map(|c| c.round() as i32))))
+        if inner.ground_visible_in_window(col, row) {
+            return true;
+        }
+        let points = || corners.iter().map(|p| p.map(|c| c.round() as i32));
+        let (lo, hi) = points().fold((i32::MAX, i32::MIN), |(lo, hi), p| {
+            (lo.min(p[1]), hi.max(p[1]))
+        });
+        if lo > hi {
+            return false;
+        }
+        if column.eye.points_beside_column(points()) {
+            return self.ground_visible_in_window(col, row)
+                || self
+                    .cell_at_column_edge(column, col, row, lo + (hi - lo) / 2)
+                    .is_some_and(|(c, r)| inner.ground_visible_in_window(c, r));
+        }
+        // A level cell across the column's edge, next to the window: floor
+        // no higher than the focus hides nothing, and left out it is a hole
+        // that the wide view shows whole (`bubu1` `P2[2]`'s water). A raised
+        // one stands before what is behind it (`retona` `P2[17]`'s chest).
+        hi - lo <= LEVEL_CELL
+            && lo >= column.eye.focus_y - LEVEL_CELL
+            && points().any(|[x, y, z]| column.eye.side(x, y, z) != 0)
+            && self
+                .ground_toward_window(col, row)
+                .into_iter()
+                .flatten()
+                .any(|(c, r)| inner.ground_visible_in_window(c, r))
     }
 
     /// Under a widescreen guard, the cells next to ground cell `(col, row)`
@@ -709,24 +805,51 @@ pub struct CellKey {
     /// only the view's growth lets in passed the guard while the hedge it
     /// anchors reached back into the 4:3 column. `0` tests the cell and its
     /// radius alone.
-    pub reach: u8,
+    pub reach: MeshReach,
 }
 
-/// The tiles a mesh whose world `x` / `z` extent is `lo..hi` reaches past the
-/// cell `(col, row)` on its farthest side, rounded up: the margin
-/// [`CellKey::reach`] carries.
-pub fn reach_of_extent(cell: (u8, u8), lo: [f32; 2], hi: [f32; 2]) -> u8 {
-    let centre = [
-        f32::from(cell.0) * 128.0 + 64.0,
-        f32::from(cell.1) * 128.0 + 64.0,
-    ];
-    let far = (0..2)
-        .map(|k| (centre[k] - lo[k]).max(hi[k] - centre[k]))
-        .fold(0.0f32, f32::max);
-    if !far.is_finite() {
-        return 0;
+/// How far a draw's mesh stands from its own cell, in whole tiles on each
+/// side ([`reach_of_extent`]); read only by a widescreen guard
+/// ([`ViewCells::column`]). The default is a mesh nobody measured, which the
+/// guard takes at its cull radius.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct MeshReach {
+    /// `[x0, z0, x1, z1]`: the first and the last tile the mesh stands on,
+    /// from its cell.
+    tiles: Option<[i8; 4]>,
+}
+
+impl MeshReach {
+    /// The world box a mesh of cell `(col, row)` covers: its own tiles where
+    /// they were measured, else the cell and `radius` tiles about it.
+    pub fn world_box(self, col: i32, row: i32, radius: i32) -> [i32; 4] {
+        let [x0, z0, x1, z1] = self
+            .tiles
+            .map_or([-radius, -radius, radius, radius], |t| t.map(i32::from));
+        [
+            (col + x0) << 7,
+            (row + z0) << 7,
+            (col + x1 + 1) << 7,
+            (row + z1 + 1) << 7,
+        ]
     }
-    ((far - 64.0) / 128.0).ceil().clamp(0.0, 255.0) as u8
+}
+
+/// The [`MeshReach`] of a mesh anchored at `cell` whose placed vertices span
+/// `lo..=hi` in world `x` / `z`. A mesh with no vertices has none.
+pub fn reach_of_extent(cell: (u8, u8), lo: [f32; 2], hi: [f32; 2]) -> MeshReach {
+    if lo[0] > hi[0] || lo[1] > hi[1] {
+        return MeshReach::default();
+    }
+    let tile = |v: f32, c: u8| ((v / 128.0).floor() - f32::from(c)).clamp(-127.0, 127.0) as i8;
+    MeshReach {
+        tiles: Some([
+            tile(lo[0], cell.0),
+            tile(lo[1], cell.1),
+            tile(hi[0], cell.0),
+            tile(hi[1], cell.1),
+        ]),
+    }
 }
 
 impl CellKey {
@@ -739,12 +862,12 @@ impl CellKey {
             near_reject_exempt: d.near_reject_exempt,
             view_skip: d.view_skip,
             angles: [d.rot_x, d.rot_y, d.rot_z],
-            reach: 0,
+            reach: MeshReach::default(),
         }
     }
 
     /// [`Self::of_draw`] with the draw's mesh `reach` ([`Self::reach`]).
-    pub fn of_draw_reaching(d: &crate::field_env::EnvDraw, reach: u8) -> Self {
+    pub fn of_draw_reaching(d: &crate::field_env::EnvDraw, reach: MeshReach) -> Self {
         CellKey {
             reach,
             ..Self::of_draw(d)
@@ -802,25 +925,63 @@ mod tests {
         assert!(over.ground_visible(c + 15, r) && !over.ground_visible(c + 16, r));
     }
 
-    /// A mesh inside its own cell reaches nothing past it; one running three
-    /// and a half tiles out of the cell's centre on one side reaches four.
+    /// A mesh stands on the tiles its vertices span, on each side of its own
+    /// cell apart; one nobody measured stands on its cull radius.
     #[test]
-    fn a_mesh_reach_counts_whole_tiles_past_its_cell() {
-        let c = (10u8, 20u8);
-        let (cx, cz) = (10.0 * 128.0 + 64.0, 20.0 * 128.0 + 64.0);
+    fn a_mesh_reach_is_the_tiles_it_stands_on() {
+        let cell = (10u8, 20u8);
+        let (x, z) = (10.0 * 128.0, 20.0 * 128.0);
+        let on = |lo, hi| reach_of_extent(cell, lo, hi).world_box(10, 20, 5);
         assert_eq!(
-            reach_of_extent(c, [cx - 64.0, cz - 64.0], [cx + 64.0, cz + 64.0]),
-            0
-        );
-        assert_eq!(reach_of_extent(c, [cx - 65.0, cz], [cx, cz]), 1);
-        assert_eq!(
-            reach_of_extent(c, [cx, cz], [cx, cz + 64.0 + 3.5 * 128.0]),
-            4
+            on([x, z], [x + 127.0, z + 127.0]),
+            [1280, 2560, 1408, 2688],
+            "its own cell"
         );
         assert_eq!(
-            reach_of_extent(c, [f32::INFINITY; 2], [f32::NEG_INFINITY; 2]),
-            0
+            on([x - 1.0, z], [x + 64.0, z + 4.5 * 128.0]),
+            [1152, 2560, 1408, 3200],
+            "one tile left, four on"
         );
+        assert_eq!(
+            on([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]),
+            [640, 1920, 2048, 3328],
+            "unmeasured: the radius"
+        );
+    }
+
+    /// Past a window grown by whole tiles, the guard admits what stands level
+    /// with a cell the 4:3 window holds at the column's edge, and nothing
+    /// level with a cell it does not hold.
+    #[test]
+    fn the_window_carries_on_sideways_from_the_column_edge() {
+        use legaia_engine_camera::psx_camera::FieldCameraView;
+        let eye = EyeProjection::of_view(&FieldCameraView {
+            focus: [8256.0, 0.0, 8256.0],
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 256.0,
+            tr_eye: [0.0, 0.0, 1000.0],
+        });
+        // At the focus's depth the column's edge is 625 units off.
+        assert_eq!(eye.at_column_edge(8256, 0, 8256), None, "inside");
+        let (x, z) = eye.at_column_edge(8256 + 2000, 0, 8256).unwrap();
+        assert!((x - 8256 - 625).abs() <= 2 && (z - 8256).abs() <= 1);
+        let view = FieldCullView {
+            focus_stored: [-8256, -8256],
+            attr_box: [0, 0, 127, 127],
+            window: [-6, -2, 6, 3],
+        };
+        let inner = view_cells(&view);
+        // No growth at all: what passes past the window passes on the edge.
+        let wide = ViewCells {
+            column: Some(WideColumn::new(&inner, eye)),
+            ..inner
+        };
+        assert!(!inner.decoration_visible(76, 64, 0) && wide.decoration_visible(76, 64, 0));
+        assert!(!inner.ground_visible(76, 64) && wide.ground_visible(76, 64));
+        assert!(!wide.decoration_visible(76, 72, 0), "past the far edge");
+        assert!(!wide.ground_visible(76, 72));
     }
 
     #[test]
@@ -1256,8 +1417,9 @@ mod tests {
                 ..view
             })
         };
-        // One flat quad a cell, but for the hole `missing` names.
-        let drawn = |cells: &ViewCells, missing: Option<(i32, i32)>| {
+        // One quad a cell, rising `rise` across it, but for the hole
+        // `missing` names.
+        let drawn_on = |rise: f32, cells: &ViewCells, missing: Option<(i32, i32)>| {
             let (mut positions, mut indices) = (Vec::new(), Vec::new());
             for (c, r) in (40..90).flat_map(|c| (40..90).map(move |r| (c, r))) {
                 if missing == Some((c, r)) {
@@ -1265,7 +1427,8 @@ mod tests {
                 }
                 let base = positions.len() as u32;
                 for (x, z) in [(c, r), (c + 1, r), (c, r + 1), (c + 1, r + 1)] {
-                    positions.push([x as f32 * 128.0, 0.0, z as f32 * 128.0]);
+                    let y = if x == c { 0.0 } else { rise };
+                    positions.push([x as f32 * 128.0, y, z as f32 * 128.0]);
                 }
                 indices.extend([0, 1, 2, 2, 1, 3].map(|i| base + i));
             }
@@ -1288,6 +1451,7 @@ mod tests {
                 .collect();
             (alone, kept)
         };
+        let drawn = |cells: &ViewCells, missing| drawn_on(48.0, cells, missing);
         let (alone, kept) = drawn(&wide, None);
         assert!(kept.is_subset(&alone) && kept.len() < alone.len());
         for &(c, r) in &kept {
@@ -1309,6 +1473,9 @@ mod tests {
         let hole = wide.ground_toward_window(past.0, past.1)[0]
             .or(wide.ground_toward_window(past.0, past.1)[1]);
         assert!(drawn(&wide, hole).1.contains(&past));
+        // Level floor needs no run.
+        let (alone, kept) = drawn_on(0.0, &wide, None);
+        assert_eq!(alone, kept);
         // No guard, no second look.
         let (alone, kept) = drawn(&inner, None);
         assert_eq!(alone, kept);

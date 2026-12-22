@@ -494,7 +494,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     app.field_placement_cell_keys
                         .get(di)
                         .map_or(0, |k| k.cull_radius),
-                    app.field_placement_cell_keys.get(di).map_or(0, |k| k.reach),
+                    app.field_placement_cell_keys
+                        .get(di)
+                        .map_or(Default::default(), |k| k.reach),
                 ) {
                     continue;
                 }
@@ -675,7 +677,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         .map_or(0, |k| k.cull_radius),
                     app.field_placement_color_cell_keys
                         .get(di)
-                        .map_or(0, |k| k.reach),
+                        .map_or(Default::default(), |k| k.reach),
                 ) {
                     continue;
                 }

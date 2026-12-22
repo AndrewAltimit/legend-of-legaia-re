@@ -127,9 +127,9 @@ pub struct FieldRender {
     /// Per-draw mesh reach past its cell (`field_env::draw_reach`), parallel
     /// to [`Self::placements`] and [`Self::terrain`]: the widescreen column
     /// guard's margin (`CellKey::reach`), the native window's `cell_keys`.
-    pub placement_reach: Vec<u8>,
+    pub placement_reach: Vec<legaia_engine_scene::field_view_window::MeshReach>,
     /// See [`Self::placement_reach`].
-    pub terrain_reach: Vec<u8>,
+    pub terrain_reach: Vec<legaia_engine_scene::field_view_window::MeshReach>,
 }
 
 /// The lead party member's field-form actor: the object-local mesh, its

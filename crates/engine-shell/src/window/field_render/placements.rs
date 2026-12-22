@@ -136,9 +136,9 @@ impl PlayWindowApp {
                 anchor: d.anchor,
                 key: legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
                     d,
-                    res.tmds
-                        .get(d.res_tmd)
-                        .map_or(0, |t| legaia_engine_scene::field_env::draw_reach(d, &t.tmd)),
+                    res.tmds.get(d.res_tmd).map_or(Default::default(), |t| {
+                        legaia_engine_scene::field_env::draw_reach(d, &t.tmd)
+                    }),
                 ),
                 anim_id: d.anim_id,
                 model: t * rot,
@@ -639,9 +639,9 @@ impl PlayWindowApp {
             cell_keys.push(
                 legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
                     d,
-                    res.tmds
-                        .get(d.res_tmd)
-                        .map_or(0, |t| legaia_engine_scene::field_env::draw_reach(d, &t.tmd)),
+                    res.tmds.get(d.res_tmd).map_or(Default::default(), |t| {
+                        legaia_engine_scene::field_env::draw_reach(d, &t.tmd)
+                    }),
                 ),
             );
             records.push(record);

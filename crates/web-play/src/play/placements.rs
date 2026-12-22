@@ -473,14 +473,14 @@ impl LegaiaRuntime {
                         d.world_x + m[0],
                         d.world_z + m[2],
                         d.cull_radius,
-                        f.placement_reach.get(i).copied().unwrap_or(0),
+                        f.placement_reach.get(i).copied().unwrap_or_default(),
                     )
                 } else {
                     !legaia_engine_scene::field_view_window::terrain_draw_visible(
                         Some(&cells),
                         legaia_engine_scene::field_view_window::CellKey::of_draw_reaching(
                             d,
-                            f.placement_reach.get(i).copied().unwrap_or(0),
+                            f.placement_reach.get(i).copied().unwrap_or_default(),
                         ),
                     )
                 })

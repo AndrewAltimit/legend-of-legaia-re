@@ -11,7 +11,7 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    EyeProjection, ViewCells, WideColumn, framing_is_retail, overworld_view_cells,
+    EyeProjection, MeshReach, ViewCells, WideColumn, framing_is_retail, overworld_view_cells,
     preset_only_scale, view_cells, wide_ground_window, wide_window, widened_ground_window,
     widened_window,
 };
@@ -543,7 +543,7 @@ pub fn placed_actor_visible(
     z: i32,
     cull_radius: u8,
 ) -> bool {
-    placed_actor_reaching_visible(world, cells, x, z, cull_radius, 0)
+    placed_actor_reaching_visible(world, cells, x, z, cull_radius, MeshReach::default())
 }
 
 /// [`placed_actor_visible`] for a draw whose mesh reaches `reach` tiles past
@@ -558,7 +558,7 @@ pub fn placed_actor_reaching_visible(
     x: i32,
     z: i32,
     cull_radius: u8,
-    reach: u8,
+    reach: MeshReach,
 ) -> bool {
     cells.is_none_or(|c| {
         actor_visible_in(
@@ -585,20 +585,36 @@ fn actor_visible_in(
     x: i16,
     z: i16,
     radius: i16,
-    reach: u8,
+    reach: MeshReach,
 ) -> bool {
-    if world.field_actor_culled_in_window(x, z, radius, cells.window_in) {
-        return false;
-    }
+    let culled = world.field_actor_culled_in_window(x, z, radius, cells.window_in);
     let Some(column) = cells.column else {
-        return true;
+        return !culled;
     };
     if !world.field_actor_culled_in_window(x, z, radius, column.window_in) {
         return true;
     }
-    let tiles = i32::from(radius).max(i32::from(reach));
-    let (x, z, r) = (i32::from(x), i32::from(z), (tiles << 7) + 64);
-    column.eye.beside_column(x - r, z - r, x + r, z + r)
+    // Past the grown window, but level with what the 4:3 window holds at the
+    // column's edge.
+    let carries_on = || {
+        let eye = column.eye;
+        !world.field_actor_culled_in_window(x, z, radius, REGION_ONLY_WINDOW)
+            && eye
+                .at_column_edge(i32::from(x), eye.focus_y(), i32::from(z))
+                .is_some_and(|(x, z)| {
+                    !world.field_actor_culled_in_window(
+                        x as i16,
+                        z as i16,
+                        radius,
+                        column.window_in,
+                    )
+                })
+    };
+    if culled && !carries_on() {
+        return false;
+    }
+    let [x0, z0, x1, z1] = reach.world_box(i32::from(x) >> 7, i32::from(z) >> 7, i32::from(radius));
+    column.eye.beside_column(x0, z0, x1, z1)
 }
 
 /// The occlusion fade's draw gate
@@ -677,7 +693,7 @@ pub fn npc_actor_visible(
     };
     let (x, z) = world.npcs.positions.get(&slot).copied().unwrap_or(spawn);
     // Placement radius: `+0x58` read 0 on every captured placement.
-    actor_visible_in(world, cells, x, z, 0, 0)
+    actor_visible_in(world, cells, x, z, 0, MeshReach::default())
 }
 
 /// The field-NPC near reject a host applies per draw: `true` = drop

@@ -205,13 +205,21 @@ draws only when its box, from two tiles below the focus to six above, lies
 wholly to one side of the 4:3 column (`EyeProjection::beside_column`); a
 ground quad is tested on its own corners (`ViewCells::ground_quad_visible`),
 since a heightfield cell whose corner heights part is a cliff face. A
-decoration or placed object is tested over its whole mesh, not its cell and
-cull radius alone (`CellKey::reach`, `field_env::draw_reach`: the tiles its
-placed vertices reach past the cell): `edbalden`'s hedge runs are placed
-objects whose radius-3 box stood beside the column while the hedge reached
-into it, and the credits' wide frame drew a hedge the 4:3 frame does not. The
+decoration or placed object is tested over the tiles its placed vertices stand
+on, not its cell and cull radius (`CellKey::reach`, `field_env::draw_reach`):
+`edbalden`'s hedge runs are placed objects whose radius-3 box stood beside the
+column while the hedge reached into it, and the credits' wide frame drew a hedge
+the 4:3 frame does not. The
 margins fill and the column is the 4:3 frame; a cell that straddles the
 column's edge stays out, as it does at 4:3.
+
+Growth by whole tiles along two axes falls short of a wide view's corners when
+the camera is turned off them. `bubu1` `P2[2]` had holes in its margins: a cliff,
+a wedge of grass and a cell of water. So the guard also admits a cell or actor
+past the grown window that is level with the picture's edge: moved sideways across
+the shot, at its own depth, to the column's edge (`EyeProjection::at_column_edge`),
+it stands on a cell the 4:3 window holds. A window that ends short of the column's
+edge, as the ones that hide do, admits nothing this way.
 
 The floor runs on past an edge the window holds
 (`wide_ground_window`), under the same guard. A grown ground cell draws only
@@ -219,7 +227,10 @@ where every cell from it to the 4:3 window draws
 (`field_ground::crop_indices`, `ViewCells::ground_toward_window`). The guard
 leaves out a cell that straddles the column's edge, and a cliff behind such a
 cell hung in `retona` `P2[10]`'s sky as a slab with a strip of sky under it.
-A cell the map has no quad for breaks no run. The overworld keeps the even
+A cell the map has no quad for breaks no run, and level floor needs none.
+A level cell across the column's edge draws too where it adjoins the 4:3 window
+and stands no higher than the focus: left out, it is a hole at the 4:3 edge that a
+wide view shows whole. The overworld keeps the even
 growth with retail's far edge.
 
 ## Other passes
