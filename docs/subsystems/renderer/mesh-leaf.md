@@ -196,7 +196,14 @@ writes new corners: each crossing is the inside end moved toward the outside
 one by the q12 fraction `((y_other - bound) << 12) / (y_other - y_here)`
 (`div`, toward zero), its object-local vertex halfwords, texel bytes and
 colour bytes each stepped by `((here - other) * t) >> 12` (`FUN_80029724`),
-and the corner is then projected as a vertex of the object. The GPU maps each
+and the corner is then projected as a vertex of the object. The colours it
+steps are already cued: `FUN_8002735C` runs `DPCS` on every corner
+(`0x80027654..0x800277D0`) before it calls the clip (`0x80027878`). Stepped
+first and cued after, a crossing floors to another unit (`122` where
+retail's packet holds `121`), which on Dark Eclipse's half-raised creature is one 5-bit
+step over much of the body. The port steps between the cued corners and hands
+the draw the packet colour its cue takes there (`BattleTableClip::cued_by`).
+The GPU maps each
 kept triangle by its own corners, so on a clipped primitive the texels move
 by the rounding of the new corner, and the clip edge stands where the
 whole-unit vertex projects, not on the plane. Under PSX mode both hosts

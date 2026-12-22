@@ -165,6 +165,8 @@ Port: the screen composer wraps every packet whose coordinate leaves the 11-bit 
 
 Vera appears over the hidden target, hovers through its cast and rises out of the shot.
 
+**The target's return.** Arm 1 shows the target again and stores `0x20080200` in its colour word (`sw v0,0x4(s3)` at `0x801F6DA0`), so it stands in its own colours at once under the flash and does not ease up from black. Port: `seru_magic_ticks::vera`. Grade `disassembly` + `capture`.
+
 **Effect parts.** Arms 4, 5 and 8 kill the parts that earlier arms spawned, through the handle block `0x801F8828`. Port: `cast_module_camera::vera_arm_kills`; the host tags each part a module arm seats with its record and marks the named ones done on the arm's pass.
 
 | Arm | Kills | Site |

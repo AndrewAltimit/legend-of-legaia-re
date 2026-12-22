@@ -288,7 +288,8 @@ corners (a split quad's two triangles share one record; a vertex two
 primitives weld is never rejected); the stage computes the same integer
 `OTZ` from the draw's matrix and parks a rejected primitive's corners outside
 the clip volume. `camera_frame::prim_near_cut` picks the shift per pass -
-field and battle only, never under the debug orbit. The native renderer
+field and battle only, never under the debug orbit. The battle floor takes no such cut
+([a tile behind the eye](../battle-stage-camera/background.md#a-tile-behind-the-eye)). The native renderer
 stages it with `Renderer::set_prim_near_reject`, the play page with
 `TmdRenderer.setPrimNear`.
 

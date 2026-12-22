@@ -153,6 +153,23 @@ the grid then fails the clear test on whole frames.
 Engine geometry that a depth-tested floor would cover therefore shows, as it does on retail. The
 captures where this matters are in the [case notes](case-notes.md#geometry-below-the-floor).
 
+<a id="a-tile-behind-the-eye"></a>
+
+**A tile behind the eye.** The emitter runs no `OTZ` test on a tile: past the two culls below it
+projects, cues and links (`0x801D05F0..0x801D0700`). A kept cell's tiles can stand wholly behind
+the eye. `RTPT` then divides by `SZ = 0` under its cap, and the GPU draws whatever the limited
+corners span. Such a tile overlaps the others, so the link order shows: each tile is prepended to
+the one entry, and the first tile linked draws on top.
+
+The port exempts the grid from the [per-primitive near reject](../renderer/culling.md#the-per-primitive-near-reject)
+and, in PSX mode, seats all four corners by the GTE's limits (`draw_far_pinned` in the WGSL,
+`u_far_slice` in the GLSL). The native shader steps the grid's depth by each tile's link ordinal;
+the page sends the index list last tile first. In Koru's Blade Breath close-up
+(`nilboa_koru_pre_blade_breath`, Capture 3) one tile stands at `(1023, 34)`, `(1023, 567)`,
+`(201, 14)`, `(126, 547)`. Both its halves span more than `511` rows, so a console skips it;
+PCSX-Redux, which measures only from a negative corner, draws it as a dark panel over the sky, and
+the port's capture rule does the same. Grade `disassembly` + `capture`.
+
 <a id="the-two-culls"></a>
 ### Culls
 

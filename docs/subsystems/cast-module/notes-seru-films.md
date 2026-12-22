@@ -95,6 +95,9 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 | Film | What differed | Cause |
 |---|---|---|
 | `s85`, `s84` | Raised parts' texels | The table renderer's clip runs in integers |
+| `s83` | Vera's victim dark under the flash | [Arm 1 gives it its own colours at once](notes-seru.md#prot-0905-vera) |
+| `s86` | One step of colour on Zenoir's shards | [The shatter renderer has no flat bank](../battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68) |
+| `s99` | One step of colour on the raised body's cut edges | [The clip steps between cued colours](../renderer/mesh-leaf.md) |
 | `s87`, `sA0` | Bolt and ribbon segments | [The emulator walks a screen quad whole](../renderer-port/native-target.md) |
 | `s8B` | The whirlwind's texture on its first frame | Nova's rings are spawned on a random yaw (`0x801F7BBC..0x801F7C5C`), not given it a pass later |
 | `s88`, `s89` | The creature's colour as it lands | [The arm's colour word behind the installer](notes-seru-late.md#the-creatures-first-colour) |
@@ -120,4 +123,4 @@ Each of these was found by pairing the film's lowest frame with a RAM image of t
 
 ## Next step
 
-The seated films hold no missing element. What differs is scattered: at most about `100` pixels a frame on texel and polygon edges, most of it in `s99`, `s86`, `s9C` and `s95`, and one 5-bit step of colour under the white flash of `s83`. Pair one such frame's ordering table with the port's packets corner for corner. If every corner agrees, the difference is in the rasteriser; if not, in the pose.
+The seated films hold no missing element. What differs is scattered: at most about `120` pixels a frame on texel and polygon edges, most of it in `s9C`, `s95`, `s9F` and `s9B`. Pair one such frame's ordering table with the port's packets corner for corner. If every corner agrees, the difference is in the rasteriser; if not, in the pose.
