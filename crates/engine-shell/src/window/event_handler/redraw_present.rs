@@ -1771,6 +1771,7 @@ impl PlayWindowApp {
                     match write_recorder_png(&rec.dir.join(&name), &img) {
                         Ok(()) => {
                             rec.shots += 1;
+                            crate::window::film_host::note_shot(tick, &rec.dir.join(&name));
                             shot = name;
                         }
                         Err(e) => eprintln!("cast sequence: write {name}: {e:#}"),
@@ -2797,6 +2798,10 @@ impl PlayWindowApp {
                 rec.shots,
                 rec.dir.display()
             );
+            #[cfg(feature = "oracles")]
+            if crate::window::film_host::end_after_hook() {
+                return;
+            }
             crate::window::exit_process(0);
         }
     }

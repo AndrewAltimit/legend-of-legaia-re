@@ -983,6 +983,15 @@ impl LegaiaRuntime {
         ) else {
             return;
         };
+        self.bind_summon_mesh(seat);
+    }
+
+    /// The draw half of a seated creature: its texture into the fight's VRAM
+    /// and its mesh on the seat.
+    pub(crate) fn bind_summon_mesh(
+        &mut self,
+        seat: legaia_engine_session::battle_stage::SummonSeat,
+    ) {
         self.summon_actor_slot = Some(seat.slot);
         let legaia_engine_session::battle_stage::SummonSeat {
             slot,

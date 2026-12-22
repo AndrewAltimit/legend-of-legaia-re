@@ -47,6 +47,9 @@ mod entry_bench;
 mod event_handler;
 #[path = "window/field_render.rs"]
 mod field_render;
+#[cfg(feature = "oracles")]
+#[path = "window/film_host.rs"]
+pub mod film_host;
 #[cfg(test)]
 #[path = "window/fog_texture_tests.rs"]
 mod fog_texture_tests;

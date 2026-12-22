@@ -237,6 +237,32 @@ impl LegaiaRuntime {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl LegaiaRuntime {
+    /// Take the window's battle VRAM for a filmed frame
+    /// ([`crate::film_draw`]): both hosts run the same re-stamps, and the
+    /// window's tick has already drained their queues. The rows that differ
+    /// go to the page as a re-stamp's do.
+    pub(crate) fn film_adopt_vram(&mut self, vram: &psx_tim::Vram) {
+        const ROW: usize = psx_tim::VRAM_WIDTH * 2;
+        let Some(br) = self.battle_render.as_mut() else {
+            return;
+        };
+        let differs = |y: &usize| {
+            let row = y * ROW..(y + 1) * ROW;
+            br.vram.as_bytes()[row.clone()] != vram.as_bytes()[row]
+        };
+        let rows = 0..vram.as_bytes().len() / ROW;
+        let Some(lo) = rows.clone().find(differs) else {
+            return;
+        };
+        let hi = rows.rev().find(differs).unwrap_or(lo) + 1;
+        br.vram = vram.clone();
+        self.battle_vram.mark_dirty();
+        self.battle_vram.widen_rows(Some((lo, hi)));
+    }
+}
+
 /// Test-facing hooks (native builds only; nothing here reaches the bundle).
 #[cfg(not(target_arch = "wasm32"))]
 impl LegaiaRuntime {

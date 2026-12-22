@@ -478,6 +478,8 @@ impl PlayWindowApp {
         if self.win.renderer.is_some() && self.uploaded_vram.is_some() && self.font_atlas.is_some()
         {
             self.render_scene_frame(prep, &mut battle_intro, view_cells, cutscene_cam);
+            #[cfg(feature = "oracles")]
+            self.run_film_hook();
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| legaia_engine_render::profile::startup("game: first frame"));
             crate::launcher::announce_window_up(self.from_launcher);

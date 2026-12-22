@@ -49,9 +49,11 @@ MAX_GATE_FILM_SKIP = 8
 # The action states a recording begins on: a cast's 0x28, or the item / heal
 # flow's 0x3C (`--spirit` sets the Spirit band's 0x46).
 CAST_BEGIN = (0x28, 0x3C)
-EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE / "legaia-engine")
+# `--page` runs on `legaia-page-film`, the same program able to lend its frames to the page.
+EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE /
+           ("legaia-page-film" if "--page" in sys.argv else "legaia-engine"))
 # The caller's own environment that names files and steers nothing.
-DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY"}
+DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_DIAG_PAGE_FILM_INSPECT"}
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
 HIT_FRAME_DRAWS = 20
@@ -2899,6 +2901,97 @@ def score(a, out: Path) -> int:
     return r.returncode
 
 
+# The recorder's files that name the game a film played, frame by frame.
+PAGE_SAME_GAME = ("meta.csv", "cam.csv", "body.csv")
+
+
+def page_film(a, out: Path) -> int:
+    """The film just scored once more, with the browser play page drawing each tick beside
+    the window (`legaia-page-film`), into `<out>/page/`.
+
+    Both hosts draw with the console's arithmetic here: the window's PCSX-Redux instrument
+    (`LEGAIA_PSX_CAPTURE_RASTER`) has no twin in the page's shaders. So the page is held to
+    the window drawing the same tick (`pair.json`), which its own films hold to retail, and
+    both console pictures are scored against retail besides (`report.json` and
+    `window/report.json`).
+    """
+    toks = shlex.split((out / "engine-cmd.txt").read_text())
+    first = next(i for i, t in enumerate(toks) if "=" not in t.split("/", 1)[0])
+    env = dict(os.environ) | dict(t.split("=", 1) for t in toks[:first])
+    env.pop("LEGAIA_PSX_CAPTURE_RASTER", None)
+    page = out / "page"
+    if page.exists():
+        shutil.rmtree(page)
+    window, drawn = page / "window" / "engine", page / "engine"
+    window.mkdir(parents=True)
+    drawn.mkdir()
+    env |= {"LEGAIA_DIAG_CAST_SEQ": str(window), "LEGAIA_DIAG_PAGE_FILM": str(drawn)}
+    args = toks[first + 1:]
+    with open(page / "browser.log", "w") as log, open(page / "engine.log", "w") as elog:
+        driver = subprocess.Popen(["node", str(REPO / "scripts" / "ci" / "page-film.mjs"), "--port-file",
+                                   str(drawn / "port"), "--scene", args[args.index("--scene") + 1]],
+                                  stdout=log, stderr=subprocess.STDOUT)
+        try:
+            rc = subprocess.run([str(EXE), *args], cwd=REPO, env=env, stdout=elog, stderr=subprocess.STDOUT,
+                                timeout=a.engine_timeout * 3).returncode
+            driver.wait(30)
+        finally:
+            driver.terminate()
+    print("[page] " + (page / "browser.log").read_text().strip().replace("\n", "\n[page] "))
+    if rc or not (window / "meta.csv").exists():
+        print(f"[page] FAILED: status {rc}; see {page / 'engine.log'}")
+        return 1
+    other = [n for n in PAGE_SAME_GAME if (window / n).read_bytes() != (out / "engine" / n).read_bytes()]
+    shots = {p.name for p in (out / "engine").glob("e_*.png")}
+    missing = shots - {p.name for p in drawn.glob("e_*.png")}
+    if other or missing:
+        print(f"[page] FAILED: not the film that was scored: {', '.join(other) or 'no file'} differs, "
+              f"{len(missing)} of {len(shots)} frames missing")
+        return 1
+    for f in window.iterdir():
+        if f.is_file() and not f.name.startswith("e_"):
+            shutil.copy2(f, drawn / f.name)
+    for d in (page, page / "window"):
+        (d / "retail").symlink_to((out / "retail").resolve())
+    with open(drawn / "pair.csv") as f:
+        rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
+    mean = lambda k: sum(r[k] for r in rows) / len(rows)  # noqa: E731
+    worst: list[dict] = []
+    for r in sorted(rows, key=lambda r: r["step"]):
+        if len(worst) < 6 and r["step"] < 1 and all(abs(r["tick"] - w["tick"]) > 12 for w in worst):
+            worst.append(r)
+    pair = {"frames": len(rows), "exact": mean("exact"), "step": mean("step"),
+            "identical": sum(r["exact"] == 1 for r in rows),
+            "worst": [{"tick": int(r["tick"]), "exact": r["exact"], "step": r["step"]} for r in worst]}
+    (page / "pair.json").write_text(json.dumps(pair, indent=1) + "\n")
+    page_worst_strip(page, pair["worst"])
+    print(f"[page] against the window: exact {pair['exact']:.4f} step {pair['step']:.4f}, identical "
+          f"{pair['identical']}/{len(rows)}; worst "
+          + ", ".join(f"tick {w['tick']} {w['step']:.4f}" for w in pair["worst"][:3]))
+    return score(a, page / "window") or score(a, page)
+
+
+def page_worst_strip(page: Path, worst: list[dict]) -> None:
+    """`worst.png`: window, page and their difference (x4) at each of the worst ticks."""
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return
+    if not worst:
+        return
+    rows = []
+    for w in worst:
+        both = [Image.open(d / f"e_{w['tick']:05}.png").convert("RGB")
+                for d in (page / "window" / "engine", page / "engine")]
+        rows.append([*both, ImageChops.difference(*both).point(lambda v: min(255, v * 4))])
+    fw, fh = rows[0][0].size
+    strip = Image.new("RGB", (fw * 3, fh * len(rows)))
+    for y, row in enumerate(rows):
+        for x, im in enumerate(row):
+            strip.paste(im, (x * fw, y * fh))
+    strip.save(page / "worst.png")
+
+
 def resident_patch_of(label: str) -> str | None:
     """The scenario's `resident_patch` in scripts/scenarios.toml, if any."""
     import tomllib
@@ -3145,6 +3238,9 @@ def main() -> int:
                     help="both sides: every standing party member's HP from the cast begin (1 lets a monster's "
                          "strike wipe a lone member, for an end film of a loss)")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--page", action="store_true",
+                    help="film the browser play page beside the window and score it into <out>/page "
+                         "(needs target/<profile>/legaia-page-film and a built play bundle)")
     ap.add_argument("--camera-only", action="store_true",
                     help="score only the camera channel (camera.csv); frames are read only until the "
                          "recording's drive seat is settled (drive-seek.txt)")
@@ -3176,8 +3272,8 @@ def main() -> int:
     if not a.no_build and not a.retail_only:
         lane_guards.warn_foreign_target_dir("cast-sequence")
         subprocess.run(["cargo", "build", "-p", "legaia-engine-shell", "-p", "psx-pcsx-redux", "--profile", PROFILE,
-                        "--features", "legaia-engine-shell/oracles", "--bin", "legaia-engine",
-                        "--bin", "pcsxr-state"], cwd=REPO, check=True)
+                        "--features", "legaia-engine-shell/oracles", "--bin", "legaia-engine", *(["-p", "legaia-page-film", "--bin",
+                        "legaia-page-film"] if a.page else []), "--bin", "pcsxr-state"], cwd=REPO, check=True)
     if not a.score_only and not a.engine_only:
         if not run_retail(a, out):
             return 0 if not os.environ.get("LEGAIA_DISC_BIN") else 1
@@ -3207,6 +3303,8 @@ def main() -> int:
         if not run_engine(a, out):
             return 1
         rc = score(a, out)
+    if rc == 0 and a.page:
+        rc = page_film(a, out)
     return rc
 
 

@@ -100,6 +100,7 @@ members = [
     "crates/web-patcher",
     "crates/web-play",
     "crates/web-play-bundle",
+    "crates/page-film",
     "crates/web-save-editor",
     "crates/web-viewer",
 ]
@@ -138,6 +139,7 @@ jni = "0.22"
 libc = "0.2"
 log = "0.4"
 png = "0.18"
+quote = "1"
 pollster = "0.4"
 rayon = "1"
 # JSON Schema for the expansion-pack source files (`legaia-expansion-format`'s
@@ -148,6 +150,8 @@ arboard = { version = "3", default-features = false }
 rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Reads the play page's export signatures (`crates/page-film/build.rs`).
+syn = { version = "2", features = ["full"] }
 # The maintained fork of serde_yaml 0.9 (same libyaml parser, same API):
 # serde_yaml itself is archived and its unsafe-libyaml backend is
 # unmaintained (RUSTSEC-2024-0449).

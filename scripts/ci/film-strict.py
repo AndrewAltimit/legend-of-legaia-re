@@ -39,7 +39,13 @@ films some of the gate's films the same way; `--engine-env` films them with a ca
 corrected, the run `pixel-reasons.py --corrected-films` measures a claim on. Such a film
 is strict but for the setting it names, which `load(root, corrected=True)` lets through,
 and it is checked against no baseline. `--sets strike,item` films other sets of
-`film-sets/` the same way; a film without a baseline row is scored and not held. See `docs/tooling/cast-sequence-oracle.md` ("The strict film score").
+`film-sets/` the same way; a film without a baseline row is scored and not held.
+
+    scripts/ci/film-strict.py --gate --page --only FILM,FILM --out DIR
+
+films the browser play page over the same games (`cast-sequence.py --page`) and lists how far
+its frames stand from the window's, worst film first, with both hosts' scores against retail;
+the films are held to `PAGE_BASELINE` where that exists. See `docs/tooling/cast-sequence-oracle.md` ("The strict film score").
 """
 
 from __future__ import annotations
@@ -59,6 +65,7 @@ from pathlib import Path
 # change that moves one film's rounding through and stops one that moves its picture.
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
+PAGE_BASELINE = REPO / "scripts" / "ci" / "film-page-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
 GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction")
 # Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read
@@ -217,7 +224,7 @@ def recording(name: str, args: list[str]) -> Path | None:
     return None
 
 
-def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str, ...] = ()) -> str | None:
+def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str, ...] = (), page: bool = False) -> str | None:
     """Film one cast on retail's steps and words. The failure, or `None`."""
     d = out / name
     d.mkdir(parents=True, exist_ok=True)
@@ -233,17 +240,17 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
     env.setdefault("XMODIFIERS", "@im=none")
     with open(d / "film.log", "w") as log:
         rc = subprocess.run([sys.executable, str(DRIVER), *args, "--retail-steps", "--rand-force", "--no-build",
-                             "--engine-only", *(x for kv in engine_env for x in ("--engine-env", kv)),
+                             "--engine-only", *(["--page"] if page else []), *(x for kv in engine_env for x in ("--engine-env", kv)),
                              "--out", str(d)], cwd=REPO, env=env, stdout=log,
                             stderr=subprocess.STDOUT).returncode
     # The report holds the scores, `moments.png` the pictures worth a look; a set's frames are tens of gigabytes.
-    for f in (d / "engine").glob("e_*.png"):
+    for f in [*(d / "engine").glob("e_*.png"), *(d / "page").glob("**/e_*.png")]:
         f.unlink()
     return None if rc == 0 and (d / "report.json").is_file() else f"{name}: exit {rc}, see {d / 'film.log'}"
 
 
 def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
-              engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS) -> tuple[list[Path], list[str]] | None:
+              engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS, page: bool = False) -> tuple[list[Path], list[str]] | None:
     """Film the gate's sets (or `sets`), or the films `only` names. `None` when no recording
     of them is on this machine."""
     todo, bad = [], []
@@ -260,13 +267,57 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
     if len(bad) == len(todo):
         return None
     # Built once here: the films run at once on `--no-build`, and each reads its state through `pcsxr-state`.
-    engine = [] if os.environ.get("LEGAIA_CAST_SEQ_EXE") else ["-p", "legaia-engine-shell", "--features",
-        "legaia-engine-shell/oracles", "--bin", "legaia-engine"]
+    engine = ["-p", "legaia-page-film", "--bin", "legaia-page-film"] if page else ["-p", "legaia-engine-shell",
+        "--features", "legaia-engine-shell/oracles", "--bin", "legaia-engine"]
+    if os.environ.get("LEGAIA_CAST_SEQ_EXE"):
+        engine = []
     subprocess.run(["cargo", "build", "--profile", "release-test", "-p", "psx-pcsx-redux", "--bin", "pcsxr-state",
                     *engine], cwd=REPO, check=True)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        bad += [b for b in pool.map(lambda t: film(*t, engine_env), [t for t in todo if t[2]]) if b]
+        bad += [b for b in pool.map(lambda t: film(*t, engine_env, page), [t for t in todo if t[2]]) if b]
     return [out / name for name in sets if (out / name).is_dir()], bad
+
+
+def page_check(base: dict, films: dict[str, dict]) -> list[str]:
+    """The falls of the page's films: `exact` and `step` against the window's frames."""
+    bad = []
+    for f, b in sorted(base.items()):
+        if f not in films:
+            bad.append(f"{f}: not filmed on the page")
+            continue
+        for k in ("exact", "step", "worst"):
+            if films[f][k] < b[k] - MARGIN - 1e-9:
+                bad.append(f"{f}: page {k} {b[k]:.4f} -> {films[f][k]:.4f}")
+    return bad
+
+
+def page_report(dirs: list[Path], bad: list[str], only: set[str], propose: Path | None, top: int) -> int:
+    """List the page's films, worst first, and hold them to `PAGE_BASELINE`."""
+    films, retail = {}, {}
+    for d in sorted(p for root in dirs for p in root.iterdir() if p.is_dir()):
+        try:
+            pair = json.loads((d / "page" / "pair.json").read_text())
+            sides = [json.loads((d / "page" / s / "report.json").read_text())["strict"] for s in ("", "window")]
+        except (OSError, ValueError):
+            continue
+        films[d.name] = {"exact": round(pair["exact"], 4), "step": round(pair["step"], 4), "frames": pair["frames"],
+                         "identical": pair["identical"],
+                         "worst": round(min((w["step"] for w in pair["worst"]), default=1.0), 4)}
+        retail[d.name] = [s["mean_step"] for s in sides] + [[w["tick"] for w in pair["worst"][:3]]]
+    print(f"\n{len(films)} films of the page: exact / step against the window, the worst frame's step, frames identical; "
+          "step against retail, page and window:")
+    for f, r in sorted(films.items(), key=lambda x: x[1]["step"])[:max(top, len(only))]:
+        p, w, ticks = retail[f]
+        print(f"  {f}: {r['exact']:.4f} / {r['step']:.4f}  worst {r['worst']:.4f} at {ticks}  {r['identical']}/{r['frames']}"
+              f"; retail {p:.4f} {w:.4f}")
+    if propose:
+        propose.write_text(json.dumps(films, indent=1, sort_keys=True) + "\n")
+        print(f"[write] {propose}: {len(films)} films")
+    if PAGE_BASELINE.is_file():
+        held = json.loads(PAGE_BASELINE.read_text())
+        bad = bad + page_check({f: b for f, b in held.items() if not only or f in only}, films)
+    print("\n".join(f"  [fall] {b}" for b in bad) or "[film-strict] no film of the page fell")
+    return 1 if bad else 0
 
 
 def self_test() -> int:
@@ -279,7 +330,11 @@ def self_test() -> int:
                            "rand": {"opened_apart": False, "splits": [{"n": 1}, {"n": 2}]},
                            "moments": [{"rank": rank}]}}
     base = baseline_of({"a": film(0.9, 0.5)})
-    ok = (check(base, {"a": film(0.8985, 0.54)}) == []
+    held = {"a": {"exact": 0.99, "step": 0.995, "worst": 0.98}}
+    ok = (page_check(held, {"a": {"exact": 0.9885, "step": 0.996, "worst": 0.98}}) == []
+          and len(page_check(held, {"a": {"exact": 0.99, "step": 0.99, "worst": 0.9}})) == 2
+          and len(page_check(held, {})) == 1
+          and check(base, {"a": film(0.8985, 0.54)}) == []
           and len(check(base, {"a": film(0.89, 0.5)})) == 2
           and len(check(base, {"a": film(0.9, 0.6)})) == 1
           and len(check(base, {"a": film(0.9, 0.5, "free")})) == 1
@@ -313,6 +368,8 @@ def main() -> int:
                     help="with --gate: film these film-sets/*.txt sets instead of the gate's; a film with no baseline row is only scored")
     ap.add_argument("--engine-env", action="append", default=[], metavar="K=V",
                     help="with --gate: film with this setting, a correction run (checked against no baseline)")
+    ap.add_argument("--page", action="store_true",
+                    help="with --gate: film the browser play page too, and rank and hold its scores")
     ap.add_argument("--propose", type=Path, metavar="JSON", help="with --gate: write a candidate baseline")
     ap.add_argument("--bless", type=Path, metavar="JSON", help="write the films as a baseline")
     ap.add_argument("--check", type=Path, metavar="JSON", help="hold the films to a baseline; exit 1 on a loss")
@@ -326,10 +383,12 @@ def main() -> int:
             sys.exit("--gate needs --out")
         only = {f for f in a.only.split(",") if f}
         sets = tuple(s for s in a.sets.split(",") if s) or GATE_SETS
-        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets)) is None:
+        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets, a.page)) is None:
             print("[skip] none of the gate's recordings is on this machine")
             return 0
         a.dirs, unfilmed = filmed
+        if a.page:
+            return page_report(a.dirs, unfilmed, only, a.propose, a.top)
         a.check = BASELINE if BASELINE.is_file() and not a.engine_env else None
         a.bless, a.out = a.propose, a.out / "moments.tsv"
     every: dict[str, dict] = {}

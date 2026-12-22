@@ -3103,6 +3103,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "legaia-page-film"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "legaia-engine-shell",
+ "legaia-parity",
+ "legaia-web-play",
+ "png",
+ "psx-tim",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "legaia-parity"
 version = "0.1.0"
 dependencies = [

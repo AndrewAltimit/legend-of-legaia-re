@@ -438,6 +438,21 @@ impl HostQueueMarks {
 }
 
 impl<S: AudioSink> BootSession<S> {
+    /// Trade the game with `other`, a session over any audio output: the
+    /// scene host with its world, the camera, and the screen state the frame
+    /// is drawn from. The audio output, the director and the menus stay. The
+    /// browser film (`legaia-page-film`) puts a window's game under the play
+    /// page's runtime for the length of one drawn frame this way.
+    pub fn swap_game<T: AudioSink>(&mut self, other: &mut BootSession<T>) {
+        use std::mem::swap;
+        swap(&mut self.host, &mut other.host);
+        swap(&mut self.camera, &mut other.camera);
+        swap(&mut self.mode_seat, &mut other.mode_seat);
+        swap(&mut self.cast_pace, &mut other.cast_pace);
+        swap(&mut self.pause_wipe, &mut other.pause_wipe);
+        swap(&mut self.field_fog_shot, &mut other.field_fog_shot);
+    }
+
     /// Shut down the audio stream and clear the scene. Idempotent.
     pub fn shutdown(&mut self) {
         if let Some(audio) = self.audio.take() {

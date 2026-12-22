@@ -233,6 +233,7 @@ const SUMMON_RECORD_SIZE_CLASS: usize = 0x1F;
 const SUMMON_RECORD_HP: usize = 0x0C;
 
 /// A cast's summon creature, seated on the world ([`seat_summon_creature`]).
+#[derive(Clone)]
 pub struct SummonSeat {
     /// The high actor slot the creature holds.
     pub slot: usize,
