@@ -1,22 +1,78 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; browser host</div>
   <h1>The browser host</h1>
-  <p class="lede">What the WebAssembly bundle exports to this site: the play runtime behind the <a href="../play.html">play page</a>, the standalone <a href="../minigames.html">minigames page</a>, the viewer pages and the ROM patcher. Nothing is uploaded - the disc image a visitor supplies is read in their browser.</p>
+  <p class="lede">The <a href="../play.html">play page</a> runs the same engine as the desktop app, compiled to WebAssembly. A visitor picks their own disc image; the browser reads it, runs the game and draws it, and nothing is uploaded. This page describes what happens between a key press and a picture, how the disc is read in pieces, and how the project keeps the browser from drifting away from the desktop.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Crates</dt><dd><code>legaia-web-play</code> (the play runtime, over <code>legaia-web-minigames</code>, the minigames runtime) and <code>legaia-web-patcher</code> (the ROM patcher) under <code>legaia-web-viewer</code> (the inspectors and the tool bundle&rsquo;s <code>cdylib</code>); <code>legaia-web-play-bundle</code> is the play bundle&rsquo;s, which the play, minigames and modes pages load: two wasm bundles</dd>
-    <dt>Session</dt><dd><code>legaia_engine_session::BootSession</code> over the page&rsquo;s audio output - the type the native window runs</dd>
-    <dt>Frame</dt><dd><code>tick_frame()</code> calls the session&rsquo;s tick in the native frame order and returns the scene a door just walked into</dd>
-    <dt>Draw side</dt><dd>Resolved against the <em>same</em> scene resources the host built at scene entry; nothing is decoded twice</dd>
-    <dt>Parity</dt><dd><a href="../reference/glossary.html#t-disc-gated-test">Disc-gated</a> tests pair this host against the native window; a source-derived gate fails when a screen reaches one host only</dd>
-  </dl>
+<section class="doc-section" id="one-frame">
+  <h2>One frame, from key press to picture</h2>
+  <p>The player holds Up in a town. The display asks the page for a new picture, usually sixty times a second, and this is what the page does about it:</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One display frame on the play page, in two lanes. In the browser&#x27;s JavaScript: the display asks for a frame, the page counts how many sixtieths of a second have passed, say one, and reads the keys. It calls play_frame_ticks in the engine. In the engine: claim_tick names who takes the tick, here the field, and the world advances: the field script, the player&#x27;s step, the villagers, the sound. The engine returns a report. Then the page asks for the draw lists and the changed rows of video memory, sends the meshes to WebGL, and paints the text over it.">
+      <defs><marker id="bh-frame" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-group" x="10" y="10" width="860" height="146" rx="6"/>
+      <text class="dg-sub dg-start" x="22" y="31">The page: JavaScript</text>
+      <rect class="dg-group" x="10" y="254" width="860" height="146" rx="6"/>
+      <text class="dg-sub dg-start" x="22" y="275">The engine: WebAssembly</text>
+      <rect class="dg-node" x="24" y="64" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="116" y="91.5">The display asks</text>
+      <text class="dg-sub" x="116" y="111.5">requestAnimationFrame</text>
+      <rect class="dg-node" x="240" y="64" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="332" y="91.5">Read clock and keys</text>
+      <text class="dg-sub" x="332" y="111.5">ticks due: 1</text>
+      <rect class="dg-node" x="672" y="64" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="764" y="91.5">Draw the picture</text>
+      <text class="dg-sub" x="764" y="111.5">WebGL, then the text</text>
+      <rect class="dg-node-accent" x="240" y="308" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="332" y="335.5">Whose tick is it?</text>
+      <text class="dg-sub" x="332" y="355.5">claim_tick: the field</text>
+      <rect class="dg-node-accent" x="456" y="308" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="548" y="335.5">The world steps</text>
+      <text class="dg-sub" x="548" y="355.5">script, player, sound</text>
+      <rect class="dg-node-accent" x="672" y="308" width="184" height="64" rx="5"/>
+      <text class="dg-label" x="764" y="335.5">Resolve the draws</text>
+      <text class="dg-sub" x="764" y="355.5">meshes, VRAM rows</text>
+      <path class="dg-edge" d="M208 96 H238" marker-end="url(#bh-frame)"/>
+      <path class="dg-edge" d="M332 128 V306" marker-end="url(#bh-frame)"/>
+      <path class="dg-edge" d="M424 340 H454" marker-end="url(#bh-frame)"/>
+      <path class="dg-edge" d="M640 340 H670" marker-end="url(#bh-frame)"/>
+      <path class="dg-edge" d="M764 308 V130" marker-end="url(#bh-frame)"/>
+      <text class="dg-sub dg-code dg-start" x="346" y="200">play_frame_ticks(1, pressed, held)</text>
+      <text class="dg-sub dg-start" x="346" y="222">the key press goes in</text>
+      <text class="dg-sub" x="752" y="212" style="text-anchor:end">the picture</text>
+    </svg>
+    <figcaption>One frame on the play page while the player walks through a town. The page decides when, the engine decides what. The desktop window makes the same calls from its own loop.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><ol class="steps steps-vertical"><li><b>The display asks for a frame</b><span><code>requestAnimationFrame</code></span></li><li><b>The page reads the clock and the keys</b><span>one sixtieth of a second has passed: one tick is due</span></li><li><b>The engine steps</b><span><code>play_frame_ticks</code>: <code>claim_tick</code> gives the tick to the field, and the script, the player and the sound advance</span></li><li><b>The engine resolves the draws</b><span>meshes, and the rows of video memory that changed</span></li><li><b>The page draws</b><span>WebGL for the 3D view, a 2D canvas for the text on top</span></li></ol></div>
+  <p>The game&rsquo;s own clock is separate from the display&rsquo;s. The page works out how many sixtieths of a second have passed and asks for that many ticks. A 144 Hz display therefore gets some frames with no tick, and a slow computer gets some with two. The page asks for at most four at once; past that the game runs slow rather than skipping ahead.</p>
+</section>
+
+<section class="doc-section" id="runtime">
+  <h2>Simulation and drawing are separate</h2>
+  <p>Two modules divide the engine&rsquo;s side of that frame:</p>
+  <ul class="bullets">
+    <li><strong><code>runtime</code></strong> is the simulation: load a disc, enter a field scene, set the pad word, set the camera azimuth so the D-pad remaps camera-relative, tick a frame, read state. It runs the ported field VM, free movement against the walkability grid, the NPC motion VMs and the dialogue runner.</li>
+    <li><strong><code>play</code></strong> is what the page draws: the assembled map, the lead&rsquo;s mesh posed from the world&rsquo;s live pose frame, and the scene&rsquo;s placed NPCs at their live positions.</li>
+  </ul>
+  <p>The page hands each animation frame&rsquo;s sim ticks to <code>play_frame_ticks</code> (<code>runtime/frame_ticks.rs</code>), which gives each tick to the owner <code>BootSession::claim_tick</code> names - the field, the pause menu, a shop or name entry - in the order the native window&rsquo;s <code>sim_tick</code> uses. Menus, shops and name entry therefore step on the sim tick, not the display frame, and the whole frame body is compared state by state against the native window in <code>engine-shell/tests/host_frame_parity.rs</code>.</p>
+  <h3 id="work-left-out">Work the page leaves out</h3>
+  <p>Much of a frame&rsquo;s work has an answer nothing reads, since at a town&rsquo;s camera most bodies are off screen. The page leaves that work out. The picture stays the one the unconditional work gives, which the frame-hash oracle pins.</p>
+  <ul class="bullets">
+    <li><strong>Draws off the side of the view.</strong> The page leaves out a draw wholly past the side of the clip volume, keeping the others in their order. Under <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> it does so only where the GTE&rsquo;s register limits cannot bring a corner back.</li>
+    <li><strong>Copies of one mesh.</strong> Placements of one mesh that differ only in where they stand and their depth cue go in one instanced draw, in their order.</li>
+    <li><strong>Runs of effect parts.</strong> In PSX mode a run of field-effect parts of one shape (the overworld&rsquo;s river mist) goes in one draw that reads each part&rsquo;s GTE registers off a texture.</li>
+    <li><strong>Reads back from the GPU.</strong> The write masks and the viewport are answered from a copy the renderer keeps, since Chromium reads them back from the GPU process and waits for it.</li>
+    <li><strong>Meshes nobody can see yet.</strong> Outside PSX mode the page holds a posed actor or a morph&rsquo;s mesh build until the camera or a light can reach it.</li>
+    <li><strong>Unchanged uploads.</strong> A VRAM effect re-sends only the rows a write touched. A placed body whose camera, pose and root have not moved keeps the corners it was sent.</li>
+    <li><strong>Unchanged text.</strong> The overlay canvas and the HUD&rsquo;s text repaint only when what they show has changed.</li>
+  </ul>
+  <h3 id="npc-clips">Animation runs on the game&rsquo;s clock</h3>
+  <p>The map and NPC layers make the native window&rsquo;s exact resolver calls. NPC clip playback runs in <strong>simulation-tick time</strong> - one clip player per placed slot, held by the world both hosts share and advanced once per tick - so cadence does not depend on the display&rsquo;s refresh rate and scripted actors perform their cued beats.</p>
 </section>
 
 <section class="doc-section" id="modules">
-  <h2>Module map</h2>
+  <h2>What the bundle holds</h2>
+  <p>The play page is one of several pages the WebAssembly code serves. The minigames page, the viewers and the disc patcher share its libraries and run no game session.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Module map of the browser host. One engine session, BootSession, sits at the centre, shared with the native window. The play runtime modules wrap it for the play page: runtime, play, dialog, cutscene and FMV, camera, menu, battle, shop, sound. The minigames page, the viewer pages and the ROM patcher are three more product surfaces in the same wasm bundle that do not go through the session. The play runtime lives in the web-play crate, the minigames page in web-minigames, the ROM patcher in web-patcher, and the viewer pages in web-viewer, which links the others and builds the bundle.">
       <defs><marker id="bh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -86,19 +142,8 @@
   <p><code>web-viewer</code> depends on <code>web-play</code> and <code>web-patcher</code>, and <code>web-play</code> on <code>web-minigames</code>, never the reverse. wasm-bindgen (the tool that generates the JavaScript bindings) collects the exports of every crate the bundle links, so which crate an export lives in is invisible to the site&rsquo;s JavaScript.</p>
 </section>
 
-<section class="doc-section" id="runtime">
-  <h2>Simulation and draw are split on purpose</h2>
-  <ul class="bullets">
-    <li><strong><code>runtime</code></strong> is the simulation: load a disc, enter a field scene, set the pad word, set the camera azimuth so the D-pad remaps camera-relative, tick a frame, read state. It runs the ported field VM, free movement against the walkability grid, the NPC motion VMs and the dialogue runner.</li>
-    <li><strong><code>play</code></strong> is what the page draws: the assembled map, the lead&rsquo;s mesh posed from the world&rsquo;s live pose frame, and the scene&rsquo;s placed NPCs at their live positions.</li>
-  </ul>
-  <p>The page hands each animation frame&rsquo;s sim ticks to <code>play_frame_ticks</code> (<code>runtime/frame_ticks.rs</code>), which gives each tick to the owner <code>BootSession::claim_tick</code> names - the field, the pause menu, a shop or name entry - in the order the native window&rsquo;s <code>sim_tick</code> uses. Menus, shops and name entry therefore step on the sim tick, not the display frame, and the whole frame body is compared state by state against the native window in <code>engine-shell/tests/host_frame_parity.rs</code>.</p>
-  <p>Much of a frame&rsquo;s work has an answer nothing reads, since at a town&rsquo;s camera most bodies are off screen. The page leaves out a draw wholly past the side of the clip volume, keeping the others in their order; under <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> only where the GTE&rsquo;s register limits cannot bring a corner back. Placements of one mesh that differ only in where they stand and their depth cue go in one instanced draw, in their order, and in PSX mode a run of field-effect parts of one shape (the overworld&rsquo;s river mist) goes in one draw that reads each part&rsquo;s GTE registers off a texture. The write masks and the viewport are answered from a copy the renderer keeps, since Chromium reads them back from the GPU process and waits for it. Outside PSX mode it holds a posed actor or a morph&rsquo;s mesh build until the camera or a light can reach it. A VRAM effect re-sends only the rows a write touched, and a placed body whose camera, pose and root have not moved keeps the corners it was sent. The overlay canvas and the HUD&rsquo;s text repaint only when what they show has changed. The picture stays the one the unconditional work gives, which the frame-hash oracle pins.</p>
-  <p>The map and NPC layers make the native window&rsquo;s exact resolver calls. NPC clip playback runs in <strong>simulation-tick time</strong> - one clip player per placed slot, held by the world both hosts share and advanced once per tick - so cadence does not depend on the display&rsquo;s refresh rate and scripted actors perform their cued beats.</p>
-</section>
-
 <section class="doc-section" id="surfaces">
-  <h2>What each play module carries</h2>
+  <h2>What each play module covers</h2>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Module</th><th>Covers</th></tr></thead>
@@ -122,7 +167,7 @@
 
 <section class="doc-section" id="quality-step-down">
   <h2>The quality step-down</h2>
-  <p>No code on the page looks at the device, so on a GPU short of the defaults the page steps its own picture down. The decision is <code>site/js/play-quality-ladder.js</code>, with no GL, DOM or engine in it.</p>
+  <p>The default picture is too much for some phones and older laptops. No code on the page looks at the device. Instead the page watches its own frame rate, and turns costly effects off one at a time when it falls short. The decision is <code>site/js/play-quality-ladder.js</code>, with no GL, DOM or engine in it.</p>
   <ul>
     <li><strong>When.</strong> Two 4-second windows in a row whose median frame gap is over 40 ms. A median means one stall cannot cause a step; a gap over a second, a paused view or a movie restarts the count; a window whose frame function already takes half the gap is left alone, because no rung relieves the main thread.</li>
     <li><strong>What, in order.</strong> Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp shadows off: by what each pays under SwiftShader, where ambient occlusion and the 50% canvas are each worth about half the GPU&rsquo;s frame, 75% about a fifth, lamp shadows a few percent. SwiftShader is a proxy; a tiled phone GPU may rank them otherwise.</li>
@@ -137,10 +182,14 @@
 </section>
 
 <section class="doc-section" id="drift">
-  <h2>Keeping two hosts in step</h2>
-  <p>The play page and the native window are two framebuffers over one engine, and the failure that costs most is quiet: a screen is wired natively and the web host drifts behind with nothing in any diff to say so.</p>
+  <h2>Keeping the browser and the desktop in step</h2>
+  <p>The play page and the native window are two programs over one engine. A screen can be added to one and forgotten in the other, and nothing in a code change says so.</p>
   <p>Every screen&rsquo;s geometry is a draw-list builder in <code>engine-ui</code>, and a host <em>has</em> that screen exactly when it calls the builder. So the feature surface can be derived from source, and a gate fails when a builder reaches the native window but not this crate. One-host cases live in a waiver file, each with a reason, validated in both directions so it cannot decay into a stale list.</p>
   <p><strong>A screen can be fully wired and connected to nothing.</strong> The gate answers &ldquo;does this host call the builder&rdquo;; it cannot answer &ldquo;does this host feed it the same model&rdquo;. The options screen was drawn on <a href="../reference/glossary.html#t-host">both hosts</a> with the gate green while one of them rebuilt its session from defaults on every open and dropped the result on close.</p>
+  <p>Every difference found so far between the two is closed, except that DLSS is native-only and the native window has no <a href="#quality-step-down">quality step-down</a>. The table lists each area that once differed and how it was settled.</p>
+  <details class="disclosure">
+    <summary>Areas that differed, and how each was closed</summary>
+    <div class="disclosure-body">
   <div class="table-wrap">
   <table>
     <thead><tr><th>Area</th><th>State against the native window</th></tr></thead>
@@ -165,6 +214,8 @@
     </tbody>
   </table>
   </div>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="disc-image">
@@ -191,17 +242,21 @@
     </svg>
     <figcaption>Anything that is not a Mode 2/2352 image with a <code>PROT.DAT</code> in its root (a bare <code>PROT.DAT</code>, say) is read whole and goes to <code>load_disc_image</code>, as is a source with no <code>Blob</code> behind it.</figcaption>
   </figure>
+  <h3 id="disc-spans">Asking for a piece of the disc</h3>
   <p>A consumer that polls every frame asks <code>span(lba, sectors)</code>, which answers from what is resident or null, and <code>prefetch</code> on null; it installs on the first frame after the read lands. A window asked through <code>prefetch</code> is held until its consumer calls <code>release</code>, so eviction cannot take it between the read and the install. <code>read</code> is the form for a consumer that uses the bytes once and right away (the voice banks): it answers with the bytes themselves and keeps nothing.</p>
   <p><code>span</code> answers only from one block that covers the whole window. Neighbours are not stitched: a window across two blocks is read again, and the wider block replaces any it covers. What is left once released stays under <code>RESIDENT_CAP</code>, oldest use out first. The cap (32 MiB) holds the largest XA file beside the largest set of clips one scene reads ahead. A read landing with nobody waiting is dropped.</p>
-  <p><strong>Movies.</strong> The window is read when the beat asks and dropped at the install, which copies it and demuxes once. The engine holds the world until then, bounded by <code>INSTALL_TIMEOUT_FRAMES</code> (600 ticks, wall time unless the page runs below about 15 fps), which is about 3 MB/s for <code>MV1.STR</code>. A read past it finishes the beat unplayed and the hand-off runs, as a page with no disc does.</p>
-  <p><strong>Voice clips.</strong> A voice line is a CD-XA clip that has to be read from the disc image before it can play, so the page reads ahead.</p>
+  <h3 id="disc-movies">Movies</h3>
+  <p>The window is read when the beat asks and dropped at the install, which copies it and demuxes once. The engine holds the world until then, bounded by <code>INSTALL_TIMEOUT_FRAMES</code> (600 ticks, wall time unless the page runs below about 15 fps), which is about 3 MB/s for <code>MV1.STR</code>. A read past it finishes the beat unplayed and the hand-off runs, as a page with no disc does.</p>
+  <h3 id="disc-voice">Voice clips</h3>
+  <p>A voice line is a CD-XA clip that has to be read from the disc image before it can play, so the page reads ahead.</p>
   <ul class="bullets">
     <li><strong>A listed line plays on time.</strong> A scene&rsquo;s and a round&rsquo;s likely lines are on <code>play_xa_stage_requests_json</code> before they are raised (<code>prestage_xa_clip</code>). <code>_serveXaStage</code> reads every listed file ahead, widest span per file, and installs one row per frame, oldest first. A line whose row was served plays on the call that raises it.</li>
     <li><strong>An unlisted line is deferred.</strong> It plays when its row is served, a read and at least a frame after the request.</li>
     <li><strong>Neither path reaches the simulation,</strong> which never reads the XA lane back.</li>
   </ul>
   <p>The listed lines are a scene&rsquo;s op-<code>0x36</code> clips and its minigame door&rsquo;s announcer lines at scene load, a round&rsquo;s at battle entry, and the scripted-scene voice line at its program&rsquo;s seek-ahead, the <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> before that program starts it.</p>
-  <p><strong>Failures.</strong> A read that fails is tried three times, a quarter of a second and half a second apart. Then the window is reported failed until its release: the movie finishes unplayed, the clip&rsquo;s row is installed empty and dropped. The next ask reads again. Since the bytes are not in memory, a file moved or changed on disk during a session costs every movie and clip not yet read.</p>
+  <h3 id="disc-failures">When a read fails</h3>
+  <p>A read that fails is tried three times, a quarter of a second and half a second apart. Then the window is reported failed until its release: the movie finishes unplayed, the clip&rsquo;s row is installed empty and dropped. The next ask reads again. Since the bytes are not in memory, a file moved or changed on disk during a session costs every movie and clip not yet read.</p>
   <p><strong>A trapped engine</strong> is rebuilt by reading the head again (<code>recoverRuntime</code>), which goes to the <code>Blob</code> and not through the cap, and the voice banks are read again the same way.</p>
   <p>While a movie is up its <a href="../reference/glossary.html#t-overlay">overlay</a> covers the GL view, and the frame skips its GL draws: the world is held, and every pass that reads the frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn earlier in the same frame. The sync with the engine still runs each frame, and the 2D overlay is still drawn.</p>
 </section>
@@ -214,7 +269,16 @@
 
 <section class="doc-section" id="loading-in-steps">
   <h2>Loading in steps</h2>
-  <p>The engine, its audio mix and the page&rsquo;s picture share the main thread, so an entry made in one call stops the picture and runs the sound out. A load that gets the <a href="boot-internals.html#loading-window">loading window</a> runs as a list of steps with a painted frame between them (<code>play-loading.js</code>): the WebGL context and the first frame&rsquo;s programs, begun without waiting and polled for, then the scene program&rsquo;s first draw, polled for as well; the view; the scene entry; the render state, built by a second call; the upload; and one frame drawn under the window.</p>
+  <p>The engine, its audio mix and the page&rsquo;s picture share the main thread, so an entry made in one call stops the picture and runs the sound out. A load that gets the <a href="boot-internals.html#loading-window">loading window</a> runs as a list of steps with a painted frame between them (<code>play-loading.js</code>):</p>
+  <ol class="bullets">
+    <li>the WebGL context and the first frame&rsquo;s programs, begun without waiting and polled for;</li>
+    <li>the scene program&rsquo;s first draw, polled for as well;</li>
+    <li>the view;</li>
+    <li>the scene entry;</li>
+    <li>the render state, built by a second call;</li>
+    <li>the upload;</li>
+    <li>one frame drawn under the window.</li>
+  </ol>
   <p>The page fills the audio queue to half a second before the first step, and to twice the longest step so far before each later one. After the last one it lets the queue play down before the music fades, so the fade is heard when the window goes.</p>
   <p>The first entry of a visit also builds the renderer, which is most of its time. The page starts that work while a title screen reads no input: the first second of the New Game rules, the card check and the card load. A later entry that takes under half a second is made in one call, with no window. So is every entry in an automated browser, unless the page is opened with <code>?load-window=1</code>.</p>
 </section>
@@ -232,7 +296,15 @@
   <p>It shows by default where the only pointer is coarse (a phone or tablet), and elsewhere on the first touch of the picture. The <em>Touch pad</em> button toggles it on any device and remembers the choice, and hiding it releases whatever it held. An upright phone has it under the picture, one on its side in the columns beside it. Once it is pressed, prompts name its buttons instead of keys.</p>
   <p><strong>The key hint.</strong> The page lays one line over the picture&rsquo;s foot: the title&rsquo;s keys, how to skip the opening while the skip would work, and the walking keys for the first seconds a visit walks free. It is hidden while the on-screen pad is up.</p>
   <p><strong>A hidden tab</strong> gets no display frames, so the game stands still, and the page holds the sound with it. The music picks up on the same sample.</p>
-  <p><strong>Checked headless.</strong> The <code>controls</code> step of <code>scripts/ci/check-pages.mjs</code> drives what only a browser has, on the built bundle: a file that is not the game is refused in words and the picker still takes the next one; on a touch-only device the pad is up, its D-pad walks the lead and lets go, START opens the pause menu and the first touch has brought sound up; a controller on the standard mapping walks by D-pad and by stick and opens and closes the menu on Start; Fullscreen presents the 4:3 picture at the screen&rsquo;s height with the keyboard still on the canvas.</p>
+  <h3 id="controls-check">How the controls are checked</h3>
+  <p>The <code>controls</code> step of <code>scripts/ci/check-pages.mjs</code> drives what only a browser has, headless, on the built bundle:</p>
+  <ul class="bullets">
+    <li>a file that is not the game is refused in words, and the picker still takes the next one;</li>
+    <li>on a touch-only device the pad is up, its D-pad walks the lead and lets go, START opens the pause menu, and the first touch has brought sound up;</li>
+    <li>a controller on the standard mapping walks by D-pad and by stick, and opens and closes the menu on Start;</li>
+    <li>Fullscreen presents the 4:3 picture at the screen&rsquo;s height with the keyboard still on the canvas.</li>
+  </ul>
+  <h3 id="copy-report">The bug report</h3>
   <p><strong>Copy report</strong> beside the disc picker puts on the clipboard what a bug report needs: the bundle&rsquo;s version, the browser and GL renderer, the window, the input devices (pointer kind, touch points, whether the touch pad shows, each connected controller and its mapping), the disc file&rsquo;s name and size, the engine&rsquo;s state, the stored options and the page&rsquo;s last warnings and errors. It holds no disc bytes.</p>
 </section>
 
@@ -248,6 +320,17 @@
     <li><strong>The ROM patcher</strong> runs the randomizer and mod pipeline client-side over the visitor&rsquo;s disc and hands back a patch file. See <a href="../tooling/rom-patcher.html">ROM patcher</a>.</li>
     <li><strong>The translation workbench</strong> is the in-browser language-pack editor.</li>
   </ul>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>In the code</h2>
+  <dl class="kv">
+    <dt>Crates</dt><dd><code>legaia-web-play</code> (the play runtime, over <code>legaia-web-minigames</code>, the minigames runtime) and <code>legaia-web-patcher</code> (the ROM patcher) under <code>legaia-web-viewer</code> (the inspectors and the tool bundle&rsquo;s <code>cdylib</code>); <code>legaia-web-play-bundle</code> is the play bundle&rsquo;s, which the play, minigames and modes pages load: two wasm bundles</dd>
+    <dt>Session</dt><dd><code>legaia_engine_session::BootSession</code> over the page&rsquo;s audio output - the type the native window runs</dd>
+    <dt>Frame</dt><dd><code>tick_frame()</code> calls the session&rsquo;s tick in the native frame order and returns the scene a door just walked into</dd>
+    <dt>Draw side</dt><dd>Resolved against the <em>same</em> scene resources the host built at scene entry; nothing is decoded twice</dd>
+    <dt>Parity</dt><dd><a href="../reference/glossary.html#t-disc-gated-test">Disc-gated</a> tests pair this host against the native window; a source-derived gate fails when a screen reaches one host only</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
