@@ -84,6 +84,7 @@ fn the_stage_model_lands_where_retail_draws_it() {
             }
         };
         cam.tick(0);
+        cam.latch();
         let g = cam.globals().0;
         for k in 0..3u32 {
             cpu.mem.wr16(ANGLES + 2 * k, g[k as usize] as u16);

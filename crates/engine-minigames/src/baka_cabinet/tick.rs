@@ -51,6 +51,7 @@ impl BakaCabinet {
         f.draw_hud = draws_hud(self.state);
 
         let entry = self.state;
+        self.ran = entry;
         match self.state {
             ST_BOOT => {
                 // `0x801CF694..0x801CF6D0`: the all-clear flag, the scene
@@ -120,7 +121,7 @@ impl BakaCabinet {
                 self.stage = 2;
                 self.stage_display = 0;
                 self.state = ST_SELECT;
-                f.widgets.push(player_select_banner());
+                f.banners.push(player_select_banner());
             }
             ST_SELECT => {
                 let mask = edge | input.pad_edge_alt;
@@ -135,7 +136,6 @@ impl BakaCabinet {
                 if moved {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CURSOR);
                 }
-                f.widgets.push(player_select_banner());
                 if edge & CABINET_CONFIRM != 0 {
                     f.cues.push(crate::baka_fighter::BAKA_CUE_CONFIRM);
                     self.state = ST_SELECT_DONE;

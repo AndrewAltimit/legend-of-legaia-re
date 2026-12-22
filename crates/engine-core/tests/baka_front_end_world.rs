@@ -107,7 +107,16 @@ fn the_pick_seats_the_cursor_fighter_and_starts_the_first_rung() {
         step(&mut w, 0);
     }
     assert_eq!(fight(&w).select_lineup().map(|l| l.0), Some(0));
-    assert!(has_cell(&w, WIDGET_PLAYER_SELECT));
+    // The banner fades up over the lineup.
+    let banner = |w: &World| {
+        let mut draws = fight(w).chrome_frame().draws.iter();
+        draws
+            .find(|d| d.widget == WIDGET_PLAYER_SELECT)
+            .map(|d| d.brightness)
+    };
+    let dim = banner(&w).expect("the select banner");
+    step(&mut w, 0);
+    assert!(banner(&w).expect("still up") > dim);
 
     // Right steps Vahn -> Noa; Left twice wraps Noa -> Vahn -> Gala.
     press(&mut w, PadButton::Right);

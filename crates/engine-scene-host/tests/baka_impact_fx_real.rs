@@ -62,7 +62,7 @@ fn the_impact_templates_run_and_draw_on_the_duel_surface() {
     );
 
     for tpl in t.a.iter().chain(t.b.iter()) {
-        let mut p = ImpactPart::spawn(tpl, [0, 0, 0], [0, 0x400, 0], 0x1000);
+        let mut p = ImpactPart::spawn(tpl, [0, 0, 0], [0, 0x400, 0], 0x1000, 8);
         let mut ticks = 0;
         let mut sprite_cells = std::collections::BTreeSet::new();
         while !p.halted && ticks < 400 {
@@ -78,7 +78,7 @@ fn the_impact_templates_run_and_draw_on_the_duel_surface() {
                 }
                 None => panic!("template {:#X} draws nothing", tpl.va),
             }
-            p.tick(8);
+            p.tick(1, 8);
             ticks += 1;
         }
         assert!(p.halted, "template {:#X} halts", tpl.va);

@@ -37,7 +37,7 @@ impl BakaFight {
             facing,
             self.special_latch,
         );
-        self.impact.spawn_pair(&spawns);
+        self.impact.spawn_pair(&spawns, self.rate_byte());
     }
 
     /// The duel's effect actors, one frame: the special's afterimages and
@@ -51,8 +51,13 @@ impl BakaFight {
         self.tick_afterimages(frame_step);
         // The impact parts ride the actor-pool walk at the same
         // `frame step x DAT_1F80037D` factor as every part tick.
-        let delta = (frame_step.max(0) * self.rate_divisor.max(0)).min(i32::from(u16::MAX));
-        self.impact.tick(delta as u16);
+        self.impact
+            .tick(frame_step.clamp(0, 0xFF) as u8, self.rate_byte());
+    }
+
+    /// `DAT_1F80037D`, the byte the rate divisor is kept in.
+    fn rate_byte(&self) -> u8 {
+        self.rate_divisor.clamp(0, 0xFF) as u8
     }
 
     /// Step every live afterimage one frame (retail's actor pool runs the
@@ -105,6 +110,14 @@ impl BakaFight {
         self.cabinet_hold.pump_packed(u32::from(held), 1);
         if let Some(p) = self.retail_pad.as_mut() {
             p.push(held);
+        }
+        if let Some(seated) = self.seated_frame.take() {
+            let Some(f) = seated else {
+                self.chrome_frame.xa = None;
+                return BakaFrameOutcome::default();
+            };
+            self.frame_span = f.span;
+            return self.frame_tick(f.edge, f.held, pot, f.step.max(1));
         }
         // The opponent install loads its fighter synchronously: under
         // retail's load holds the state word stands at `0x1E` for the read
@@ -295,36 +308,14 @@ impl BakaFight {
     /// glide ([`crate::baka_duel::DuelCamera`]). Nothing here feeds the
     /// rules - the exchange books off the [`StrikeClock`].
     fn tick_presentation(&mut self, frame_step: i32) {
-        use crate::baka_cabinet::{ST_CHOICE, ST_CHOICE_SECRET, ST_TALLY_OUT};
-        use crate::baka_duel::MOTION_WIN;
         let st = self.cabinet.state();
         if crate::baka_cabinet::front_end(st) {
-            // State `0x0A` writes the select camera (`0x801CF8F4..0x801CF924`)
-            // as it spawns the lineup; the attract arms draw no 3D at all.
-            if crate::baka_cabinet::lineup_live(st) {
-                if self.select_clock == 0 {
-                    self.camera.select_screen();
-                }
+            if crate::baka_cabinet::lineup_live(self.cabinet.ran()) {
                 self.select_clock += frame_step;
             } else {
                 self.select_clock = 0;
             }
             return;
-        }
-        if matches!(self.phase, MatchPhase::MatchOver(0))
-            && matches!(st, ST_TALLY_OUT | ST_CHOICE | ST_CHOICE_SECRET)
-            && !self.motion[0].pinned
-        {
-            // The tally's end (state `0x66` leaving, `0x801D0A38..0x801D0AB0`,
-            // and the secret variant `0x6D` at `0x801D0FBC..0x801D1024`): the
-            // result close-up, the player's win flourish held, and Noa one
-            // step toward the camera.
-            self.camera.result_close_up(st == ST_CHOICE_SECRET);
-            self.motion[0].play(MOTION_WIN, true);
-            self.motion[0].pinned = true;
-            if self.cfg[0].roster_id == crate::baka_duel::RESULT_STEP_FIGHTER {
-                self.stand_z[0] += crate::baka_duel::RESULT_STEP_Z;
-            }
         }
         if std::mem::take(&mut self.setup_pending)
             && crate::baka_fighter_chrome::cameo_spawns(self.held_pad)
@@ -341,25 +332,103 @@ impl BakaFight {
         if let Some(a) = self.clear_fighter.as_mut() {
             crate::baka_fighter_chrome::clear_fighter_tick(a, frame_step);
         }
+        // The combat tick returns at once on match phase `1` (`0x801D3FA4`).
         if !std::mem::take(&mut self.clips_stepped)
+            && self.cabinet.match_phase() != 1
             && let Some(st) = self.strike.as_ref()
         {
-            // Off the duel state the combat tick runs only the clip
-            // selector, so no idle reset (`0x801D4098..0x801D40BC`).
+            // Off the duel state, and on a knocked-down seat, the combat tick
+            // runs only the clip selector, so no idle reset and no new rate
+            // `+0x6A` (`0x801D4088..0x801D40BC`): the clip runs at what the
+            // last full tick left, or the spawn's.
             let duel = self.cabinet.state() == crate::baka_cabinet::ST_DUEL;
-            for (m, t) in self.motion.iter_mut().zip(st.iter()) {
-                let r = m
-                    .record
-                    .min(legaia_minigame_formats::baka_opponents::ACTIONS_PER_FIGHTER - 1);
-                if duel {
-                    m.step(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+            for ((m, t), rate) in self
+                .motion
+                .iter_mut()
+                .zip(st.iter())
+                .zip(self.clip_rate.iter_mut())
+            {
+                let clip = |m: &crate::baka_duel::FighterMotion| {
+                    m.record
+                        .min(legaia_minigame_formats::baka_opponents::ACTIONS_PER_FIGHTER - 1)
+                };
+                if duel && !m.down {
+                    let r = clip(m);
+                    *rate = t.speed[r].wrapping_mul(self.rate_divisor);
+                    m.step(*rate, 1, t.clips[r], frame_step);
                 } else {
-                    m.step_selector(t.speed[r], self.rate_divisor, t.clips[r], frame_step);
+                    m.step_selector(*rate, 1, t.clips[clip(m)], frame_step);
                 }
             }
         }
-        self.ease_push(frame_step);
         self.camera.tick(frame_step);
+    }
+
+    /// What the cabinet does to the stage ahead of the pool walk: the camera
+    /// writes of the arm it ran, the round setup, and the epilogue's push
+    /// ease and view.
+    ///
+    /// REF: FUN_801CF388 (`0x801D1F78..0x801D2074`)
+    fn cabinet_epilogue(&mut self, frame_step: i32) {
+        use crate::baka_cabinet::{
+            ST_CHOICE, ST_CHOICE_SECRET, ST_ROUND_SETUP, ST_SELECT_SETUP, ST_TALLY_OUT,
+        };
+        use crate::baka_duel::MOTION_WIN;
+        let (ran, st) = (self.cabinet.ran(), self.cabinet.state());
+        if ran == ST_SELECT_SETUP {
+            // State `0x0A` writes the select camera (`0x801CF8F4..0x801CF924`)
+            // as it spawns the lineup; the attract arms draw no 3D at all.
+            self.camera.select_screen();
+        }
+        if ran == ST_ROUND_SETUP {
+            self.round_setup();
+        }
+        if matches!(self.phase, MatchPhase::MatchOver(0))
+            && matches!(st, ST_TALLY_OUT | ST_CHOICE | ST_CHOICE_SECRET)
+            && !self.motion[0].pinned
+        {
+            // The tally's end (state `0x66` leaving, `0x801D0A38..0x801D0AB0`,
+            // and the secret variant `0x6D` at `0x801D0FBC..0x801D1024`): the
+            // result close-up, the player's win flourish held, and Noa one
+            // step toward the camera.
+            self.camera.result_close_up(st == ST_CHOICE_SECRET);
+            self.motion[0].play(MOTION_WIN, true);
+            self.motion[0].pinned = true;
+            if self.cfg[0].roster_id == crate::baka_duel::RESULT_STEP_FIGHTER {
+                self.stand_z[0] += crate::baka_duel::RESULT_STEP_Z;
+            }
+        }
+        self.ease_push(frame_step);
+        self.camera.latch();
+    }
+
+    /// State `0x32`: HP and the exchange words back to a round's start, the
+    /// clip rate a special lowered restored (`0x801D01A4`), both clips seeded
+    /// back to the idle (`0x801CFFB0` / `0x801CFFC0`) and the camera snapped
+    /// to the spin's start.
+    ///
+    /// REF: FUN_801CF388 (state `0x32`)
+    fn round_setup(&mut self) {
+        if matches!(self.phase, MatchPhase::RoundOver(_)) {
+            self.round += 1;
+        }
+        self.f[0].reset_round();
+        self.f[1].reset_round();
+        self.rate_divisor = STRIKE_RATE_DIVISOR;
+        self.special_latch = false;
+        // The banner sub-state and the untouched flag re-arm with the round
+        // (`DAT_801DBF84`, `DAT_801DBF24`).
+        self.result_latch = false;
+        self.player_untouched = true;
+        self.motion = Default::default();
+        self.player_commit = -1;
+        self.pad_attack = [None; 2];
+        self.push_x = 0;
+        self.push_ease = 0;
+        self.facing = super::ROUND_SETUP_FACING;
+        self.camera.round_setup();
+        self.setup_pending = true;
+        self.phase = MatchPhase::Fighting;
     }
 
     /// The camera focus following the kernel's push: `|ease| * dt / 6 + 1` a
@@ -412,6 +481,36 @@ impl BakaFight {
     fn tick_rules(&mut self, frame_step: i32, face_button: bool) {
         self.tick_rules_body(frame_step, face_button);
         self.tick_result_banner();
+        self.step_chrome(frame_step);
+    }
+
+    /// The chrome's frame. Its banners are pool actors, run after the
+    /// cabinet's arms and appended at the tail of the list the walk is on, so
+    /// one spawned this frame takes its first step and draws in it.
+    ///
+    /// REF: FUN_8002519C
+    fn step_chrome(&mut self, frame_step: i32) {
+        self.chrome_frame = self.chrome.step(&crate::baka_fighter_chrome::ChromeTick {
+            frame_step,
+            pool_delta: frame_step.max(0) * self.rate_divisor.max(0),
+            match_phase: self.cabinet.match_phase(),
+        });
+        // The round banner is the cabinet's banner arms' (`0x33..0x36`, one
+        // `FUN_801D5C7C(DAT_801DC128)` each), drawn the same frame they run,
+        // with the round index the setup advanced: its line names the round
+        // about to start. It draws ahead of the rest of the chrome.
+        if let Some(t) = self.cabinet_frame.round_banner {
+            let banner = self.chrome.round_banner_step(t, self.cabinet.round());
+            self.chrome_frame.draws.splice(0..0, banner.draws);
+            self.chrome_frame.xa = banner.xa.or(self.chrome_frame.xa);
+        }
+        // A cabinet arm's announcer line (the FIGHT flash, NEXT GAME, GAME
+        // OVER) rides the chrome frame's one XA slot, which every host
+        // already plays; the chrome's own line keeps the slot on a frame
+        // that has both, as `merge_frame` keeps the first.
+        if self.chrome_frame.xa.is_none() {
+            self.chrome_frame.xa = self.cabinet_frame.xa;
+        }
     }
 
     /// The round-result banners (`FUN_801D3468`'s tail, `0x801D3864..`):
@@ -452,7 +551,12 @@ impl BakaFight {
 
     /// Put on stage what the cabinet's arms spawned this frame and step the
     /// fades. A fade is a step along its ramp on the frame that spawns it:
-    /// its actor joins the tail of the list the frame is still walking.
+    /// its actor joins the tail of the list the frame is still walking. The
+    /// walk reads each node's link ahead of the node's tick (`0x800251D8`),
+    /// so a fade the cabinet spawns while it is the list's last node waits
+    /// for the next frame: the attract card's, which no other actor shares.
+    ///
+    /// REF: FUN_8002519C
     fn run_cabinet_spawns(&mut self, frame_step: i32) {
         let f = &self.cabinet_frame;
         for &b in &f.banners {
@@ -464,13 +568,18 @@ impl BakaFight {
         if f.fade_retired {
             self.fades.clear();
         }
-        self.fades.extend(
-            f.fade
-                .as_ref()
-                .map(legaia_engine_system::fade::FadeState::load),
-        );
+        let spawned = f
+            .fade
+            .as_ref()
+            .map(legaia_engine_system::fade::FadeState::load);
         let dt = frame_step.clamp(0, 0xFF) as u8;
-        self.fades.retain_mut(|fade| fade.step_vsyncs(dt));
+        if self.cabinet.ran() == crate::baka_cabinet::ST_ATTRACT {
+            self.fades.retain_mut(|fade| fade.step_vsyncs(dt));
+            self.fades.extend(spawned);
+        } else {
+            self.fades.extend(spawned);
+            self.fades.retain_mut(|fade| fade.step_vsyncs(dt));
+        }
     }
 
     fn tick_rules_body(&mut self, frame_step: i32, face_button: bool) {
@@ -479,30 +588,9 @@ impl BakaFight {
         if self.max_combo <= self.f[1].combo {
             self.max_combo = self.f[1].combo;
         }
-        let chrome_tick = crate::baka_fighter_chrome::ChromeTick {
-            frame_step,
-            pool_delta: frame_step.max(0) * self.rate_divisor.max(0),
-            match_phase: i32::from(matches!(self.phase, MatchPhase::MatchOver(_))),
-        };
-        self.chrome_frame = self.chrome.step(&chrome_tick);
         self.tick_cabinet(frame_step, face_button);
+        self.cabinet_epilogue(frame_step);
         self.run_cabinet_spawns(frame_step);
-        // The round banner is the cabinet's banner arms' (`0x33..0x36`, one
-        // `FUN_801D5C7C(DAT_801DC128)` each), drawn the same frame they run,
-        // with the round index the setup advanced: its line names the round
-        // about to start. It draws ahead of the rest of the chrome.
-        if let Some(t) = self.cabinet_frame.round_banner {
-            let banner = self.chrome.round_banner_step(t, self.cabinet.round());
-            self.chrome_frame.draws.splice(0..0, banner.draws);
-            self.chrome_frame.xa = banner.xa.or(self.chrome_frame.xa);
-        }
-        // A cabinet arm's announcer line (the FIGHT flash, NEXT GAME, GAME
-        // OVER) rides the chrome frame's one XA slot, which every host
-        // already plays; the chrome's own line keeps the slot on a frame
-        // that has both, as `merge_frame` keeps the first.
-        if self.chrome_frame.xa.is_none() {
-            self.chrome_frame.xa = self.cabinet_frame.xa;
-        }
         if self.cabinet.front_end() {
             // Attract and player select: retail spawns the round SM only at
             // `0x0E`, so nothing of the fight runs yet.
@@ -563,27 +651,10 @@ impl BakaFight {
                     }
                     return;
                 }
-                self.round += 1;
-                self.f[0].reset_round();
-                self.f[1].reset_round();
-                // The round setup (`0x32`) restores the clip rate the
-                // special lowered (`0x801D01A4`), seeds both clips back to
-                // the idle (`0x801CFFB0` / `0x801CFFC0`) and snaps the camera.
-                self.rate_divisor = STRIKE_RATE_DIVISOR;
-                self.special_latch = false;
-                // The banner sub-state and the untouched flag re-arm with the
-                // round (`DAT_801DBF84`, `DAT_801DBF24`).
-                self.result_latch = false;
-                self.player_untouched = true;
-                self.motion = Default::default();
-                self.player_commit = -1;
-                self.pad_attack = [None; 2];
-                self.push_x = 0;
-                self.push_ease = 0;
-                self.facing = super::ROUND_SETUP_FACING;
-                self.camera.round_setup();
-                self.setup_pending = true;
-                self.phase = MatchPhase::Fighting;
+                // The frame that leaves the duel state: the combat ticks run
+                // only their selectors, and the round setup is the next
+                // frame's arm ([`Self::round_setup`]).
+                self.round_sm_prologue(frame_step);
                 return;
             }
             MatchPhase::Fighting => {}

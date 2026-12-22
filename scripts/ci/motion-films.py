@@ -156,6 +156,8 @@ def run_engine(film, retail, out, extra):
         if film["kind"] == "fishing":
             # The pond on retail's own frames, steps and pad words.
             env["LEGAIA_SEAT_POND_FRAMES"] = str(film_rows(retail))
+        if film["kind"] == "baka":
+            env["LEGAIA_SEAT_BAKA_FRAMES"] = str(film_rows(retail))
     env.update(extra)
     cmd = [str(exe), "play-window", "--no-audio", "--retail", "--psx-render", "--scene", scene,
            "--extracted-root", str((REPO / "extracted").resolve()), "--screenshot", str(out / "unused.png"),
@@ -222,8 +224,8 @@ def word_pairs(film, retail, engine, r_rows, e_rows):
     and its first row stands the set's lead ahead of retail's. A frame's first pass is its picture."""
     spec = minigame().SETS[film["kind"]]
     lead = spec.get("lead", 0)
-    if film["kind"] == "fishing":
-        # The pond runs on retail's own frames (`LEGAIA_SEAT_POND_FRAMES`), so the driver's frame counter
+    if film["kind"] in ("fishing", "baka"):
+        # The game runs on retail's own frames (`LEGAIA_SEAT_POND_FRAMES`), so the driver's frame counter
         # pairs them: a pass drawn under count `n` is frame `n - 1`'s, and the engine's tick opens `n`.
         count = {r["vsync"]: r["gframe"] for r in r_rows}
         r_keys = {v: n - 1 for v, n in count.items()}

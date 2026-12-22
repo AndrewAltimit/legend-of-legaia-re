@@ -32,6 +32,9 @@ pub(super) struct MinigameFilm {
     /// `LEGAIA_SEAT_POND_FRAMES=<film csv>`: retail's own pad word, frame
     /// counter and frame step, vsync by vsync ([`Self::seat_pond`]).
     pond: [Vec<u32>; 5],
+    /// `LEGAIA_SEAT_BAKA_FRAMES=<film csv>`: the same for the cabinet
+    /// ([`Self::seat_baka`]).
+    baka: [Vec<u32>; 5],
 }
 
 /// Child ticks from the tick that made a film row to the frame that shows
@@ -119,6 +122,8 @@ impl MinigameFilm {
             shots,
             pond: ["held", "gframe", "dt", "rng", "repcd"]
                 .map(|c| super::walk_film::retail_column("LEGAIA_SEAT_POND_FRAMES", c, 10)),
+            baka: ["held", "edge", "gframe", "dt", "intro"]
+                .map(|c| super::walk_film::retail_column("LEGAIA_SEAT_BAKA_FRAMES", c, 10)),
         })
     }
 
@@ -263,6 +268,36 @@ impl MinigameFilm {
         }
         pond.seat_frame(opens.then(|| dt.get(i + 1).or(dt.get(i)).map_or(2, |&s| s as u8)));
         Some((*held.get(i)? as u16).swap_bytes())
+    }
+
+    /// [`Self::seat_pond`] for the Baka Fighter cabinet.
+    pub(super) fn seat_baka(&self, session: &mut NativeSession, t: u64) -> Option<u16> {
+        let [held, edge, gframe, dt, intro] = &self.baka;
+        let i = usize::try_from(t).ok()?.checked_sub(1)?;
+        let now = *gframe.get(i)?;
+        let fight = session.host.world.minigames.baka_fighter.as_mut()?;
+        if i == 0 {
+            // The state's own RAM is the vsync before the first row.
+            for _ in 0..4 {
+                if fight.cabinet().state() != 1 || fight.cabinet().intro_clock() >= intro[0] as i32
+                {
+                    break;
+                }
+                fight.frame_on_step(0, 0, 0, 1);
+            }
+        }
+        let opens = i == 0 || gframe[i - 1] != now;
+        let span = gframe[i..].iter().take_while(|&&g| g == now).count();
+        fight.seat_frame(
+            opens.then(|| legaia_engine_minigames::baka_fighter::SeatedFrame {
+                // The driver stores the step on the vsync behind the counter.
+                step: dt.get(i + 1).or(dt.get(i)).map_or(1, |&s| s as i32),
+                span: span as i32,
+                held: held[i] as u16,
+                edge: edge[i] as u16,
+            }),
+        );
+        Some((held[i] as u16).swap_bytes())
     }
 
     pub(super) fn pad_at(&self, t: u64) -> u16 {

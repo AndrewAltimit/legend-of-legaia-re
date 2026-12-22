@@ -21,10 +21,10 @@ pub const BANNER_CENTRE_X: i16 = 0x90;
 /// - `t == 0` fires the round-announce voice line - clip `XA32`, and the
 ///   **channel is the round index itself**, duration `0x48`.
 /// - `t < 30`: offset `0xB4 - 6t`, level held at `0x80`, halves drawn at
-///   half brightness (the "parted" pose, both sprite flags set).
+///   half brightness, blended (the "parted" pose).
 /// - `30 <= t < 90`: offset `0`, level `0x80 + (t - 30) * 127 / 30` (so it
-///   reaches `0xFF` at `t = 60`), halves drawn at full level with the flags
-///   cleared (the "joined" pose).
+///   reaches `0xFF` at `t = 60`), halves drawn at full level and opaque
+///   (the "joined" pose).
 /// - `t >= 90`: offset `6 * (t - 90)`, level `0xC8 - (t - 90) * 127 / 30`,
 ///   back to the parted pose.
 ///
@@ -80,11 +80,16 @@ pub fn round_banner_frame(t: i32, round: i32) -> ChromeFrame {
         out.draws
             .push(glyph_draw(mirror + 0x58, 0x78, round + 1, level, 0x1000));
     }
+    let opaque = !round_banner_semi(t);
+    out.draws.iter_mut().for_each(|d| d.opaque = opaque);
     out
 }
 
-/// Whether the banner's two sprite-actor visibility flags are set this frame
-/// (`DAT_801D71AB` / `DAT_801D71D3`, byte `+0x0F` of widget records 2 and 4).
-pub fn round_banner_flags(t: i32) -> bool {
+/// Whether the banner's two widgets draw semi-transparent this frame: the
+/// routine writes byte `+0x0F` of the caption's record `3` and the glyph
+/// strip's record `5` (`DAT_801D71AB` / `DAT_801D71D3`) with one on the
+/// parted arm (`0x801D5DC0`) and zero on the joined one (`0x801D5E34`), and
+/// the emitter shifts it into the packet code's blend bit (`0x801D5F20`).
+pub fn round_banner_semi(t: i32) -> bool {
     !(BANNER_SLIDE_IN..BANNER_SLIDE_OUT).contains(&t)
 }

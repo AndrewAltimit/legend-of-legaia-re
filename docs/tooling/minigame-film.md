@@ -163,6 +163,7 @@ words this page's films pair on.
 Fishing pairs on the frame counter instead. The port's pond runs on retail's own frames, pad word,
 `rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames open where the
 recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
+Baka Fighter's films do the same with the pad's held and edge words (`LEGAIA_SEAT_BAKA_FRAMES`).
 
 <a id="what-the-hub-film-pins"></a>
 

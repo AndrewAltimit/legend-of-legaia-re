@@ -15,12 +15,20 @@
   <p>In the port, one 3D surface (<code>engine-minigame-scenes::baka_duel_scene</code>) draws the duel on all three hosts: fighters, ghosts, walls, floor, impact parts and the round-start cameo, plus the cabinet&rsquo;s front-end lineup. The floor carries the epilogue&rsquo;s warm pool of light and, in the duel alone, each fighter&rsquo;s subtractive drop shadow: the combat tick is the only caller that draws one, so the title card and the lineup show none.</p>
 </section>
 
+<section class="doc-section" id="two-views-a-frame">
+  <h2>Two views a frame</h2>
+  <p>While the camera glides, retail draws the arena and the actors under two different views. The cabinet builds the frame&rsquo;s view and draws the floor, the walls and the HUD under it, and the shadows and ghosts follow under the same one. Then the glide moves the camera, and the frame driver builds the view again before it draws the fighters, the lineup and the impact parts. The actors therefore stand one glide step ahead of the arena.</p>
+  <p>The port draws the duel through one camera, the arena&rsquo;s. It places each actor where that camera shows the points the moved view gives them.</p>
+  <p class="provenance">Cabinet view <code>0x801D2074</code>, frame driver&rsquo;s rebuild <code>0x80016670</code>; port <code>DuelCamera::latch</code>, <code>DuelCamera::actor_view</code>.</p>
+</section>
+
 <section class="doc-section" id="effects">
   <h2>Effects</h2>
   <h3>Impacts</h3>
-  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. A draw spawns both fighters&rsquo; pairs.</p>
+  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. The mesh&rsquo;s spikes start inside the flash and grow out of it through a vertex morph. A draw spawns both fighters&rsquo; pairs.</p>
   <h3>Afterimage of the special</h3>
-  <p>The special draws two ghosts of its thrower, three and six frames behind the body. They are translucent: the colour word&rsquo;s mode byte raises the semi-transparency bit with additive blending, so each ghost is the fighter&rsquo;s texture at half, then a quarter, of its weight added over the frame. The ghost farther from the body is the fainter one.</p>
+  <p>The special draws two ghosts of its thrower, three and six frames behind the body. They are translucent: the colour word&rsquo;s mode byte raises the semi-transparency bit with additive blending, so each ghost is the fighter&rsquo;s texture at half, then a quarter, of its weight added over the frame. The ghost farther from the body is the fainter one. Both sort sixteen ordering-table entries deeper than they stand, so the body covers them wherever they overlap.</p>
+  <p>A textured pixel blends only if bit 15 of its palette colour is set. The files store the hair and jacket colours with the bit clear, and the duel&rsquo;s loader sets it on every palette it uploads. Without that step those parts of a ghost draw as a dark solid copy.</p>
   <ul class="bullets">
     <li>The afterimage is a separate actor that runs every frame, whatever the state of the round. The special&rsquo;s last strike decides the round while the ghosts are still in the middle of the clip. They keep playing through the round-over hold until each passes the end of the clip, the nearer one first, and the actor is removed on the next frame. The impact effects finish the same way.</li>
     <li>The port steps them in the same way and draws them additively on every host: the native window blends the untextured prims through the same colour-mesh blend word it uses for the other minigame surfaces, and the minigames page&rsquo;s fallback builds its ghosts from the same colour word.</li>
@@ -52,7 +60,7 @@
     </tbody>
   </table>
   </div>
-  <p>Each banner comes with an announcer line. The two halves of the round banner move together, hold, and move apart again; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced.</p>
+  <p>Each banner comes with an announcer line. The two halves of the round banner move together, hold, and move apart again, blended while they move and opaque while they hold; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced.</p>
   <p>The cabinet's banner states <code>0x33..0x36</code> run the banner on their own clock. The title card and the round banner depend only on frame counters.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">All-clear announcer</p>
@@ -95,7 +103,6 @@
   <p>The play hosts run the full ladder in one visit. NEXT GAME loads the next opponent by the same rule as retail, the tally moves the prize into the same accumulator, and the return warp on exit pays it into the coin bank. Leaving the duel before the tally finishes also pays the remainder.</p>
   <h3>Known differences from retail</h3>
   <ul class="bullets">
-    <li>The result banners last as long as the round-over hold. Retail takes their duration from a spawn template, which no available capture shows.</li>
     <li>The play hosts draw the tally&rsquo;s digit strips as font glyphs, and the VITAL bars untextured with the system texel&rsquo;s grey folded into their colour.</li>
     <li>The minigames page has its own code to draw the duel HUD.</li>
     <li>The keyframe editor&rsquo;s tick, its slot helpers, the developer menu and the action-table dump are ported, but the editor cannot be opened in normal play.</li>

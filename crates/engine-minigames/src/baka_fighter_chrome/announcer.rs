@@ -166,6 +166,20 @@ pub enum BannerScript {
     /// `0x801DBB14`: a secret challenger's line, shrinking in from eight
     /// times its size.
     Phrase,
+    /// `0x801DBA6C`: "PLAYER SELECT", climbing at half a word's rate and
+    /// held until the match phase is set.
+    Select,
+}
+
+impl BannerScript {
+    /// The mode op `0x20` hands the sprite-actor hook `FUN_801D67F0`.
+    pub fn draw_mode(self) -> i32 {
+        match self {
+            BannerScript::Glyph => 2,
+            BannerScript::Select => 1,
+            _ => 0,
+        }
+    }
 }
 
 /// A banner actor's clock, brightness and size over its life.
@@ -180,6 +194,7 @@ pub enum BannerScript {
 /// |---|---|---|---|
 /// | [`BannerScript::Word`] | rate `0x88`, 31 ticks | to tick 71 | falls 21 ticks, halts ahead of draw 93 |
 /// | [`BannerScript::GameOver`] | rate `0x100`, 17 ticks | until retired | - |
+/// | [`BannerScript::Select`] | rate `0x44`, 61 ticks | until the pick sets the match phase | - |
 /// | [`BannerScript::Phrase`] | rate `0x200`, the size from `0x1000` to `0x200` over 8 ticks | 25 ticks at `0x200` | halts |
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BannerLife {
@@ -204,6 +219,7 @@ impl BannerLife {
                 _ => return None,
             },
             (BannerScript::GameOver, t) => (if t <= 17 { 0x100 } else { 0 }, 0x1000),
+            (BannerScript::Select, t) => (if t <= 61 { 0x44 } else { 0 }, 0x1000),
             (BannerScript::Phrase, t) => match t {
                 0..=8 => {
                     self.shrunk += 0x70 * pool_delta / 8;

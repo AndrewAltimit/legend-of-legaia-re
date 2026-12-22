@@ -229,6 +229,8 @@ pub struct CabinetInput {
 #[derive(Debug, Clone)]
 pub struct BakaCabinet {
     pub(super) state: u32,
+    /// The state whose arm the last frame ran ([`Self::ran`]).
+    pub(super) ran: u32,
     /// `DAT_801DC128` - the general per-state frame timer.
     pub(super) scene_timer: i32,
     /// `DAT_801DBF88` - the second per-state timer (round bracket, tally).
@@ -326,6 +328,7 @@ impl BakaCabinet {
     pub fn new() -> Self {
         Self {
             state: ST_BOOT,
+            ran: ST_BOOT,
             scene_timer: 0,
             state_timer: 0,
             intro_timer: 0,
@@ -428,6 +431,13 @@ impl BakaCabinet {
     /// retail spawns the round SM only at `0x0E`.
     pub fn front_end(&self) -> bool {
         front_end(self.state)
+    }
+
+    /// The state whose arm the last frame ran. [`Self::state`] is the one that
+    /// arm stored: what an arm spawns or drops is on stage from its own frame
+    /// on, so a frame is drawn by this one.
+    pub fn ran(&self) -> u32 {
+        self.ran
     }
 
     /// `DAT_801DBF70` - the player-select cursor (the roster id the pick

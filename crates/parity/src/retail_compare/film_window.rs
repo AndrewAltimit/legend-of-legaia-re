@@ -223,9 +223,11 @@ impl FilmWindow {
                         write_words(self.words.as_mut(), 1, mg, session);
                     }
                 }
-                film.seat_pond(session, mg, self.t).unwrap_or_else(|| {
-                    film.pad_at(self.t + 1) | self.policy.answer(&session.host.world)
-                })
+                film.seat_pond(session, mg, self.t)
+                    .or_else(|| film.seat_baka(session, self.t))
+                    .unwrap_or_else(|| {
+                        film.pad_at(self.t + 1) | self.policy.answer(&session.host.world)
+                    })
             }
         }
     }
@@ -355,7 +357,21 @@ fn write_words(
 /// The words a pass was drawn with, in the retail recorder's columns.
 fn pass_words(session: &NativeSession) -> [i64; 17] {
     let world = &session.host.world;
-    let g = &session.camera.globals.0;
+    // A minigame's scene stands under its own camera, in the same globals.
+    let m = &world.minigames;
+    let g = &match (
+        &m.baka_fighter,
+        m.dance.as_ref().and_then(|d| d.camera_pose()),
+    ) {
+        (Some(f), _) => f.duel_camera().globals().0,
+        (_, Some(p)) => {
+            let mut g = session.camera.globals.0;
+            g[..3].copy_from_slice(&p.angles.map(i32::from));
+            g[3..6].copy_from_slice(&p.eye);
+            g
+        }
+        _ => session.camera.globals.0,
+    };
     let ms = world
         .player_actor_slot
         .and_then(|s| world.actors.get(usize::from(s)))

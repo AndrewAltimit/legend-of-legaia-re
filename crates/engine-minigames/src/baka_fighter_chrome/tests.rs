@@ -480,11 +480,15 @@ fn banner_digit_is_round_plus_one() {
 }
 
 #[test]
-fn banner_flags_track_the_parted_pose() {
-    assert!(round_banner_flags(0));
-    assert!(!round_banner_flags(30));
-    assert!(!round_banner_flags(89));
-    assert!(round_banner_flags(90));
+fn banner_blends_while_parted() {
+    assert!(round_banner_semi(0));
+    assert!(!round_banner_semi(30));
+    assert!(!round_banner_semi(89));
+    assert!(round_banner_semi(90));
+    for t in [0, 30, 89, 90] {
+        let f = round_banner_frame(t, 0);
+        assert!(f.draws.iter().all(|d| d.opaque != round_banner_semi(t)));
+    }
 }
 
 #[test]

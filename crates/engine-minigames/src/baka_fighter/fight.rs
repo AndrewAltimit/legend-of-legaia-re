@@ -139,6 +139,8 @@ pub struct BakaFight {
     pub(super) step_floor: i32,
     /// Vsyncs since [`Self::frame`]'s last game tick.
     pub(super) vsync_phase: i32,
+    /// A harness's word on the next vsync ([`Self::seat_frame`]).
+    pub(super) seated_frame: Option<Option<super::SeatedFrame>>,
     /// Vsyncs the last game frame spans ([`super::pacing::BakaPacer::end_frame`]).
     pub(super) frame_span: i32,
     /// The step the running game frame was ticked with.
@@ -324,6 +326,7 @@ impl BakaFight {
             cabinet_hold: Default::default(),
             step_floor: 1,
             vsync_phase: 0,
+            seated_frame: None,
             frame_span: 1,
             running_step: 1,
             pacer: super::pacing::BakaPacer::default(),
@@ -363,7 +366,7 @@ impl BakaFight {
             push_ease: 0,
             facing: super::ROUND_SETUP_FACING,
             push_x: 0,
-            clip_rate: [0; 2],
+            clip_rate: [super::SPAWN_CLIP_RATE; 2],
             clips_stepped: false,
         }
     }
@@ -683,6 +686,15 @@ impl BakaFight {
     /// (`DAT_1F800393`).
     pub fn frame_span_vsyncs(&self) -> u64 {
         self.frame_span.max(1) as u64
+    }
+
+    /// Say for the next vsync whether a game frame opens on it, on which step
+    /// and under which pad words, in place of the pacer, the pad pipeline and
+    /// the install's load hold: a film of retail's cabinet runs the port's on
+    /// retail's own frames. A harness seat; unset, the pacer's law stands.
+    #[doc(hidden)]
+    pub fn seat_frame(&mut self, opens: Option<super::SeatedFrame>) {
+        self.seated_frame = Some(opens);
     }
 
     pub fn running_step(&self) -> u32 {
