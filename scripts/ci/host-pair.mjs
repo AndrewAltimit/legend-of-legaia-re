@@ -407,6 +407,11 @@ SCENES.ed_walkaway = { scene: 'map01', viaTown: true, record: [2, 40], ticks: 90
 SCENES.ed_doman = { scene: 'eddoman', viaTown: true, ticks: 900, every: 30 };
 /* Sol Tower's rooms E, whose placed objects turn to the camera too; up and along, since the door
  * is a step down from the arrival. */
+/* Down Sol Tower's stairwell, where the Far distance preset holds its eye out of the flight behind
+ * retail's lens; and juui1's tunnel, whose long wall panels a widened view keeps (`--mode wide219`). */
+const loop = [[130, 210, 'Down'], [215, 295, 'Left'], [300, 380, 'Up'], [385, 465, 'Right']];
+SCENES.koin6_stairs = { scene: 'koin6', viaTown: true, ticks: 480, every: 20, hold: loop };
+SCENES.juui1_tunnel = { scene: 'juui1', seat: [4768, 672], ticks: 480, every: 20, hold: loop };
 SCENES.koin6_walk = { scene: 'koin6', viaTown: true, ticks: 300, every: 10, hold: [[30, 130, 'Up'], [140, 210, 'Left'], [220, 290, 'Right']] };
 /* East Voz Forest's Genesis Tree: the trunk before its revival, and with the revival's flags up
  * the grown tree, whose crown turns to the camera. */
@@ -761,8 +766,9 @@ async function pageRun(cfg) {
       pc.drawImage(canvas, 0, 0, page.width, page.height);
       /* Every layer stacked over it, in stacking order: the menu overlay and a minigame's hub layer. */
       for (const c of canvas.parentNode.querySelectorAll('canvas')) {
-        /* A frame that composites its layers into GL hides their canvases by visibility. */
-        if (c !== canvas && !c.hidden && c.style.visibility !== 'hidden') pc.drawImage(c, 0, 0, page.width, page.height);
+        /* A frame that composites its layers into GL hides their canvases by visibility, and the
+         * display filter's canvas goes by `display`, keeping the last frame it drew. */
+        if (c !== canvas && !c.hidden && c.style.visibility !== 'hidden' && c.style.display !== 'none') pc.drawImage(c, 0, 0, page.width, page.height);
       }
       const trace = rt.debug_host_trace_text();
       const nativeB64 = await window.__pairNative(at + 1);

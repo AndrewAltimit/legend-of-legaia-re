@@ -111,6 +111,15 @@ After a party wipe (`wipe`) the page hands its screen to its own title loop, whi
 tick and lets one animation frame through, and the trace's `pad_pump` line is not compared,
 because the page pumps no world pad under its title. The summary counts those frames.
 
+A scene that lands a save (`flute`, `badge`, `art_noa`, `late_*`) reports trace differences on its
+field ticks while the pictures agree. The lead's first idle pick can fall on either side of tick 1,
+since the page arrives from a running scene. The `cost_parts` player terms also differ: a card
+load prices the scene before the party's mesh swap lands, and the window's run has the swapped
+mesh from the start.
+
+A New Game begun off the title after a wipe starts its opening about ninety ticks sooner on the
+page, whose loading window skips the launch's wait. A scripted window opens no loading window.
+
 The score of a pair is the share of pixels that differ by more than the threshold in any channel,
 with both reduced to 320x240. The two trace texts are compared as well. The trace writes
 `bindings_parts` and `audio_recent` in full beside their digests, so a difference names the actor
@@ -147,6 +156,7 @@ Sony-derived and belongs in a scratch directory only.
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
 | `ed_walkaway`, `ed_doman` | the credits' walk out of Rim Elm (`map01` `P2[40]`: the Gate Bridge and its golden second deck) and the Usha laboratory, whose tube turns to the camera |
 | `koin6_walk`, `vozz_tree`, `vozz_tree_grown` | Sol Tower's rooms E, and East Voz Forest's Genesis Tree before and after its revival (flags `0x2AC`, `0x193`): placed objects that turn to the camera |
+| `koin6_stairs`, `juui1_tunnel` | Sol Tower's stairwell, where the Far distance preset keeps its eye out of the flight behind the lens, and `juui1`'s long wall panels, also for the widened modes |
 | `conc3_ceremony` | Conkram's ceremony (`conc3` `P2[10]`), whose placed objects a script re-stages on other models |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
 | `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
