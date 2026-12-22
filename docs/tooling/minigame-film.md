@@ -160,6 +160,10 @@ To compare every frame of a minigame, of any of the five, use the [picture
 films](walk-film.md#picture-films): one play window runs the whole film, and its passes pair on the
 words this page's films pair on.
 
+Fishing pairs on the frame counter instead. The port's pond runs on retail's own frames, pad word,
+`rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames open where the
+recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
+
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film
