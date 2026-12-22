@@ -102,6 +102,13 @@ reported beside each cast channel:
 tone's correlation repeats every period, so its shift can be found on another lobe (Megaton
 Press's `cast_core` reads `3.14` vsyncs at `.026` and `.9995` on its own row).
 
+A low `piece_cast_corr` beside a `piece_cast_core_corr` near one is the score's residue and not a
+cue. The `cast` windows are what the port's render of the music leaves of the recording, about
+`-30` dB of the mix, and a cue's tail is no louder. With two windows the median is the lower one:
+`battle_gimard_tail_fire_b`'s second window holds its cue `28.8` dB under the mix, and reads `.50`
+where the same windows without the score read `.9997`. `battle_gimard_tail_fire_a` (`.68` against
+`1.0000`) and `battle_melee_hit_spark` (`.72` against `.9996`) are the same case.
+
 | State, `cast_core` | `at_offset` | `corr` | `shift` |
 |---|---:|---:|---:|
 | `evil_medallion_rage_battle` | `.0840` | `.9953` | `1.40` |
