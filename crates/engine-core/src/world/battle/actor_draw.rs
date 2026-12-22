@@ -383,15 +383,22 @@ impl World {
         LimbDimPlan::resolve(lanes, actor_idx as i16, status, row, object_count)?;
         let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
             .then(|| self.battle_draw_pose());
-        let colour = self
-            .battle_actor_draw_plan(
-                actor_idx,
-                pose.as_ref(),
-                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
-                self.battle.stage_outdoor,
-            )
-            .map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
-        LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)
+        let draw = self.battle_actor_draw_plan(
+            actor_idx,
+            pose.as_ref(),
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+            self.battle.stage_outdoor,
+        );
+        let colour = draw.as_ref().map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
+        let mut dim = LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)?;
+        // The dimmed word keeps the body's mode byte, so the dispatcher raises
+        // this weight's low bit too (`0x800433C0..0x800433CC`): one unit off
+        // every channel the cue takes down.
+        if let Some(p) = draw.filter(|p| !p.table_rendered && p.shatter.is_none()) {
+            dim.ir0 =
+                legaia_engine_battle::battle_body_blend::draw_word_ir0(p.draw_colour, dim.ir0);
+        }
+        Some(dim)
     }
 
     /// The Rot palette window row of each party CLUT slot (`481 + slot`),
@@ -866,6 +873,24 @@ mod tests {
     use legaia_engine_battle_vm::battle_actor_draw::RotLimbTable;
     use legaia_engine_battle_vm::status_effects::StatusKind;
     use legaia_engine_mode::mode::SceneMode;
+
+    /// A dimmed limb is cued through the dispatcher too, which raises the
+    /// weight's low bit under a word with a mode byte.
+    #[test]
+    fn a_dimmed_limbs_weight_takes_the_dispatchers_low_bit() {
+        let mut world = world_with_table();
+        world.battle.status_effects.apply(0, StatusKind::Rot);
+        world.actors[0].battle.field_flags |= 0x80;
+        let ir0 = |w: &World| w.battle_limb_dim_plan(0, 12).unwrap().ir0;
+        world.actors[0].battle.flag_word = 0;
+        let word = world
+            .battle_actor_draw_plan(0, None, 1.0, false)
+            .unwrap()
+            .draw_colour;
+        assert_eq!(ir0(&world), 0xC00 | u16::from(word >> 24 != 0));
+        world.actors[0].battle.flag_word = 0x8300_0000;
+        assert_eq!(ir0(&world), 0xC01);
+    }
 
     /// The dying fade's word `0x85......` picks handler bank 2, and the shatter
     /// renderer has none: its shards stay Gouraud in their own corner colours.
