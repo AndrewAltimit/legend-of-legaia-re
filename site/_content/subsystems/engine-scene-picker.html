@@ -1,0 +1,210 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; scene picker</div>
+  <h1>Scene picker</h1>
+  <p class="lede">The port can start the player in any scene of the game: from the scene list of the browser play page, with the <code>--scene</code> flag, or from the Scenes page of the desktop window's <code>F12</code> panel. In the original a scene is always entered through a door, and the door's script says where the player lands and what is about to happen. This page explains how the port makes those decisions without a door.</p>
+</header>
+
+<section class="doc-section" id="overview">
+  <h2>Overview</h2>
+  <p>The main decision is where to put the party. The picker asks the questions below in order, and the first <em>yes</em> decides:</p>
+  <figure class="diagram dg-lg">
+    <svg viewBox="0 0 880 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a picked scene gets its starting position. The questions are asked in order: does the scene have a listed opening cutscene, does it have a reviewed position, does a door arrival pass the position checks, does the scene place the player in its own scripts. The first yes decides. If all are no, the cold-boot position is used.">
+      <defs><marker id="sp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="16" y="14" width="396" height="56" rx="5"/>
+      <text class="dg-label" x="214" y="47.5">Is an opening cutscene listed?</text>
+      <rect class="dg-node-ok" x="520" y="14" width="344" height="56" rx="5"/>
+      <text class="dg-sub" x="692" y="47.5">start where the door's cutscene begins</text>
+      <path class="dg-edge" d="M412 42 H518" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="452" y="34">yes</text>
+      <path class="dg-edge" d="M214 70 V100" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="226" y="90">no</text>
+      <rect class="dg-node" x="16" y="102" width="396" height="56" rx="5"/>
+      <text class="dg-label" x="214" y="135.5">Is there a reviewed position?</text>
+      <rect class="dg-node-ok" x="520" y="102" width="344" height="56" rx="5"/>
+      <text class="dg-sub" x="692" y="135.5">use the position set by hand</text>
+      <path class="dg-edge" d="M412 130 H518" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="452" y="122">yes</text>
+      <path class="dg-edge" d="M214 158 V188" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="226" y="178">no</text>
+      <rect class="dg-node" x="16" y="190" width="396" height="56" rx="5"/>
+      <text class="dg-label" x="214" y="223.5">Does a door's arrival pass the checks?</text>
+      <rect class="dg-node-ok" x="520" y="190" width="344" height="56" rx="5"/>
+      <text class="dg-sub" x="692" y="223.5">use the best-ranked arrival</text>
+      <path class="dg-edge" d="M412 218 H518" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="452" y="210">yes</text>
+      <path class="dg-edge" d="M214 246 V276" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="226" y="266">no</text>
+      <rect class="dg-node" x="16" y="278" width="396" height="56" rx="5"/>
+      <text class="dg-label" x="214" y="311.5">Do its own scripts seat the player?</text>
+      <rect class="dg-node-ok" x="520" y="278" width="344" height="56" rx="5"/>
+      <text class="dg-sub" x="692" y="311.5">use the position from the script</text>
+      <path class="dg-edge" d="M412 306 H518" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="452" y="298">yes</text>
+      <path class="dg-edge" d="M214 334 V364" marker-end="url(#sp-arrow)"/>
+      <text class="dg-edge-label" x="226" y="354">no</text>
+      <rect class="dg-node-warn" x="16" y="366" width="396" height="56" rx="5"/>
+      <text class="dg-label" x="214" y="399.5">Cold-boot position</text>
+      <text class="dg-sub dg-start" x="520" y="390">the New Game position, moved to open</text>
+      <text class="dg-sub dg-start" x="520" y="410">floor when that spot is blocked</text>
+    </svg>
+    <figcaption>Choosing the starting position of a picked scene. Rim Elm always takes the last row, because the original itself starts a new game there without a door.</figcaption>
+  </figure>
+  <p>The picker also sets the story flags that a player at that point would carry, chooses the camera framing, and keeps the party the original has there. The browser's scene list, <code>--scene</code> and the <code>F12</code> Scenes page share all of this code.</p>
+</section>
+
+<section class="doc-section" id="scene-entry-without-a-door">
+  <h2>Host responsibilities</h2>
+  <h3 id="picker-seating">Arrival position</h3>
+  <p>A picker entry places the party where the disc's doors would. Both hosts' scene selectors call <code>SceneHost::arm_picker_story_entry</code> before entering a picked scene (the page's <code>enter_field</code>, the native <code>--scene</code> entry and the <code>F12</code> Scenes page):</p>
+  <ul class="bullets">
+    <li>a scene with an <a href="#selector-entry-beats">entry beat</a> seats on that arrival;</li>
+    <li>every other scene takes the first ranked door arrival its walkability grid accepts (<code>SceneHost::arm_picker_entry_seat</code>, which the viewer's live preview calls directly) - see <a href="#picker-door-arrivals">picker door arrivals</a> for the rule;</li>
+    <li>a scene no door leads into, or whose every arrival is rejected, uses the cold-boot position below.</li>
+  </ul>
+  <h3 id="picker-story-state">Story state</h3>
+  <p>A pick has no playthrough behind it, so both hosts' selectors stage it through <code>World::stage_picker_entry</code>. A field scene takes the free-roam baseline (<code>seed_free_roam_story_baseline</code>: the entry-window BGM pause dropped, the story-twin flags of <code>FREE_ROAM_TWIN_SEEDS</code>), and an overworld pick takes the flag half alone (<code>seed_picker_story_flags</code>).</p>
+  <p>Every pick except the pre-departure ones (<code>PRE_DEPARTURE_PICKS</code>: the opening, <code>town01</code>, <code>town0b</code>) also raises Rim Elm's departure flags <code>0x147</code> (the Mist attack) and <code>0x141</code> (the village tree revived), which retail carries on every visit past the village.</p>
+  <p>The flags matter when the player returns to the village. The overworld's door into the village, <code>map01</code> <code>P2[0]</code>, enters <code>town0c</code> with no flag test, and <code>town0c</code>'s Genesis Tree (<code>P1[41]</code>) runs out of the hide box into the plaza only while <code>0x141</code> is set, beside the south gate's <code>0x147</code> + <code>0x141</code> test. If a pick left the flag clear, the party would later walk into a village with no tree.</p>
+  <p class="provenance">Disc pin: <code>crates/engine-scene-host/tests/rim_elm_tree_picker_routes_disc.rs</code>.</p>
+  <h3 id="cold-seat">Cold-boot position</h3>
+  <p><code>enter_field_scene</code> seeds the player at the retail cold-boot spawn (<code>FIELD_COLD_SPAWN_XZ</code>), which is authored for <code>town01</code>, the one scene retail cold-boots into. Every other scene expects a door warp to override X/Z. <code>World::resolve_cold_field_spawn</code> then resolves a cold entry:</p>
+  <ul class="bullets">
+    <li>The retail seat is kept only when it is standable, inside the scene's <strong>largest</strong> connected walkable component, and not a <code>.MAP</code> kind-0 teleport tile. The component is a 4-connected flood fill over the 64-unit sub-cell lattice: walk-visible floor, clear of the wall bits.</li>
+    <li>Otherwise the spawn relocates to a kind-0 door-arrival destination inside that component, or to the component's centroid. A warp arrival still overrides X/Z afterwards.</li>
+    <li>Hosts that place a player by hand should also avoid gate-1 walk-on trigger tiles (<code>SceneHost::tile_has_walk_on_trigger</code>): the first tick would fire it and warp the scene away.</li>
+    <li>If an entry-spawned record ends with the player parked inside a wall (a first-visit record's <code>MoveTo</code> choreography, for example izumi's spring), the helper-context teardown re-seats them at the resolved spawn (<code>World::step_helper_contexts</code>).</li>
+  </ul>
+  <h3 id="picker-framing">Framing</h3>
+  <p>Both hosts run the engine's retail follow camera (<code>crates/engine-world-views/src/camera_view.rs</code>) and neither adds a cull of its own. A frame leaves out only what retail leaves out, through the <a href="renderer.html#no-culling">visible-tile crop and the actor cull</a> at retail framing, which also apply under a cutscene's own shot, as in retail. A wall or roof between the lens and the player is handled by the camera-occlusion fade, which the browser stages through <code>play_occlusion_fade</code>.</p>
+</section>
+
+<section class="doc-section" id="picker-door-arrivals">
+  <h2>Choosing the arrival position</h2>
+  <p>Every retail scene change contains its arrival. The field VM's <code>0x3F</code> op names the destination scene, the entry tile and a facing sector. <code>legaia_engine_scene::scene_arrivals::ArrivalCatalog</code> walks every scene's <a href="../reference/glossary.html#t-man">MAN</a> (its script-and-placement file) for those ops (<code>man_edit::scene_change_sites</code>, the enumeration the door randomizer edits) and keys them by destination. The catalog is built once per <code>SceneHost</code>, on the first picker entry.</p>
+  <h3 id="arrival-classes">Arrival classes</h3>
+  <dl class="kv stack terms">
+    <dt>Entrance</dt><dd>An overworld (<code>map01..03</code>) entrance into the scene, the town or dungeon gate: a walk-on tile, or an object-bound mouth whose partition-0 record a gate-0 trigger binds (<code>man_edit::site_record_slots</code>; <code>map01</code> <code>P0[6]</code> is the Garmel mouth, <a href="world-map.html#entrances">world map: scenes and entrances</a>).</dd>
+    <dt>Walk door</dt><dd>A field-scene door whose carrying partition-2 record a <code>.MAP</code> gate-1 walk-on trigger spawns (<code>man_edit::site_p2_slots</code> joined to the source scene's trigger table).</dd>
+    <dt>Scripted</dt><dd>Any other <code>0x3F</code>, a scene change a script or cutscene runs.</dd>
+  </dl>
+  <h3 id="arrival-ranking">Ranking of arrivals</h3>
+  <p><code>ArrivalCatalog::ranked</code> orders them:</p>
+  <ol class="seq">
+    <li>First by class: entrance, then walk door, then scripted.</li>
+    <li>Then by the number of inbound sites that share the arrival tile, most first.</li>
+    <li>Then by disc order: source scene in CDNAME order, then the op's offset. Arrivals that share a tile collapse onto the first.</li>
+  </ol>
+  <h3 id="arrival-seat-tests">Position checks</h3>
+  <p>The entry seat is the first ranked arrival that <code>World::picker_arrival_seat</code> accepts once the scene's grids are loaded. A seat must be clear of the wall bits, off a kind-0 teleport pad and a gate-1 walk-on trigger, and one the player can walk off. It must also be in a room, which means an open region reaching fewer than three map edges, of at least <code>PICKER_ARRIVAL_MIN_REGION_SUBCELLS</code>. That rejects sealed pockets and the open space around a map, where cutscene hops park the party at tile <code>(0x7F, 0x7F)</code>.</p>
+  <p>The arrival is used when either of two rules accepts it:</p>
+  <ol class="seq">
+    <li>Retail's standing rule, the collision grid's wall bits alone (the wall-bit regions <code>World::picker_arrival_seat</code> builds). This accepts the arrivals that the port's walk-visible floor filter leaves outside its authored area, Rim Elm's gate among them.</li>
+    <li>The authored-floor rule the cold seat uses (<code>field_spawn_is_valid</code>). This covers the towns whose wall grid leaves the land beyond their gates open to the map edges.</li>
+  </ol>
+  <h3 id="arrival-rescue">Fallback for rejected arrivals</h3>
+  <p>A door tile is often a wall cell (a door is a gap in a wall) or a trigger, so an arrival that neither rule accepts is moved to a nearby position within the seat-rescue radius. The candidates are tried strictest first:</p>
+  <ol class="seq">
+    <li>the nearest whole tile whose four sub-cells pass both rules, seated at its centre <code>(tile &lt;&lt; 7) + 0x40</code> as retail seats;</li>
+    <li>then the nearest sub-cell passing both;</li>
+    <li>then the wall rule alone;</li>
+    <li>then the floor rule alone.</li>
+  </ol>
+  <p>The whole-tile step keeps the new position off the door frame. <code>garmel</code>'s entrance tile <code>(0x14, 0x09)</code> is the gate-1 trigger of its arrival beat <code>P2[10]</code>, with the exit-to-<code>map01</code> row one tile north; a sub-cell of the jamb beside it passes the wall rule, but the whole-tile step places the party one tile into the hall.</p>
+  <p>Unlike the cold seat, an arrival need not be in the scene's largest region: a dungeon whose floors are disconnected rooms is entered through a door into one of them. The party faces along the arrival's sector, as through the door itself.</p>
+  <h3 id="own-seats">Scenes without a usable arrival</h3>
+  <p>When every arrival is rejected, or nothing lands in the scene, the next candidates come from the scene's own scripts: a <code>MOVE_TO</code> aimed at the player (<code>A3 F8 xb zb</code>) or a <code>4C 51</code> run-to-tile poke on it (<code>CC F8 51 xb zb ..</code>), in disc order (<code>ArrivalCatalog::own_seats</code>, class <code>OwnSeat</code>). They are tried the same way, but only when retail's cold-boot position <code>FIELD_COLD_SPAWN_XZ</code> is not usable there. Where it is (<code>town0b</code>, a Rim Elm variant) the cold seat is kept.</p>
+  <p>This case applies to <code>town0e</code>, the ending's Rim Elm. Retail enters it only from FMV 8's hand-off, which writes no entry tile, and its epilogue <code>P2[5]</code> stands the hero at <code>(0x20, 0x5A)</code> with <code>CC F8 51 20 DA</code>, the seat a picker visit takes. The cold resolver would relocate it to a corner one tile above the walk-out trigger row of <code>P2[6]</code>, whose record selects <code>2001</code> and leaves for <code>map01</code>. A position from the scene's own scripts inherits no home track, because it is not a door.</p>
+  <h3 id="arrival-exceptions">Exceptions and reported outcome</h3>
+  <p>Rim Elm (<code>town01</code>) is an exception. It is the only scene retail enters without a door, at the New Game seat in Vahn's yard, so a picked Rim Elm keeps the cold seat. The picker does not set a position when an entry operand is already armed (a door, a card load's saved seat), and while the opening chain or a cutscene timeline controls the entry.</p>
+  <p><code>SceneHost::picker_seat</code> reports the outcome: the arrival used (an own seat included), an override row, or the cold fallback. The browser's page-side relocation (<code>LegaiaRuntime::seat_player</code>) runs only on a fallback.</p>
+  <p>A picked position is moved onto its floor after the scene's floor-height ladder is installed. If it were sampled earlier, the grid's tier nibbles would have no ladder, and a position on a raised tier would start at the wrong height and glide onto the floor over its first frames.</p>
+  <h3 id="arrival-sweep">Test coverage</h3>
+  <p>The disc-gated sweep <code>crates/engine-scene-host/tests/picker_door_arrival_disc.rs</code> enters every scene the play page lists and checks every position, however it was chosen:</p>
+  <ul class="bullets">
+    <li>off the wall bits, and not walled in;</li>
+    <li>off every gate-1 trigger and kind-0 pad (<code>taiku2</code> and <code>rugi</code> are placed on their cutscene's trigger by design; the selectors' <a href="#selector-entry-beats">entry beats</a> are a separate path that the sweep does not cover);</li>
+    <li>still in the scene after the first ticks;</li>
+    <li>for a seat away from its arrival's tile, not boxed into a pocket by walls and trigger rows.</li>
+  </ul>
+  <p>The last check rejects places such as the two tiles of walled path north of <code>garmel</code>'s exit row. The sweep prints the scenes that fall back to the cold seat.</p>
+</section>
+
+<section class="doc-section" id="reviewed-picker-seats">
+  <h2>Reviewed arrival positions</h2>
+  <p>The ranked rule gives a bad position for a few scenes, and <code>PICKER_SEAT_OVERRIDES</code> (<code>engine-scene-host</code>, <code>scene_entry::entry_seat</code>) sets those explicitly. Each row is one scene, a <code>PickerSeatRule</code> and a comment saying why the default fails and where the position comes from:</p>
+  <dl class="kv stack terms">
+    <dt><code>Arrival { from, tile, step }</code></dt><dd>A named <code>0x3F</code> arrival from the catalog, stepped whole tiles, taken without the enclosure and trigger tests. The party faces the arrival's sector and inherits the home track, as on a ranked arrival. A row whose arrival the disc does not carry falls through to the ranked rule.</dd>
+    <dt><code>ManMoveTo { tile }</code></dt><dd>A tile the scene's own MAN moves the player to (<code>A3 F8 xb zb</code>), for the dream scenes, whose only arrival is the map-centre placeholder <code>(0x40, 0x40)</code>.</dd>
+    <dt><code>Tile { tile }</code></dt><dd>A tile read off the walkability grid, for a scene whose only arrival is the <code>(0x7F, 0x7F)</code> hide box and whose own scripts seat the player nowhere usable.</dd>
+  </dl>
+  <p>The rows cover four kinds of failure:</p>
+  <ul class="bullets">
+    <li>A door that lands behind a closed grille (<code>conc</code>) passes the grid's tests, because the grille is a prop body, not a wall bit.</li>
+    <li>An arrival on its own gate-1 trigger is stepped off by the ranked rule, sometimes across a warp or exit row (<code>geremi</code>), sometimes skipping the arrival beat the door plays (<code>rugi</code>, which the override seats on the door so the first tick fires it).</li>
+    <li>A room whose doorway opens onto the unwalled map edge fails the enclosure test (<code>koin1b</code>).</li>
+    <li>A placeholder arrival is accepted by the grid but lands somewhere unplayable (<code>urudre2</code>, <code>urudre3</code>).</li>
+  </ul>
+  <p>The sweep checks every row seats its scene on a standable tile that is not walled in, at its floor height, and stays there.</p>
+</section>
+
+<section class="doc-section" id="selector-entry-beats">
+  <h2>Opening a scene on its cutscene</h2>
+  <p>The ranked rule steps off every gate-1 trigger and raises no door's flags, so a picked scene would not open on the cutscene that a door plays there. The play hosts' selectors therefore stage it: walking into Garmel, the Rogue's Tower or Noaru through the story entrance opens on a beat (a short scripted scene). Retail starts a scene's opening beat in one of three ways, and the selector supports each:</p>
+  <div class="table-wrap">
+  <table class="data-table stack">
+    <thead><tr><th><code>BeatTrigger</code></th><th>How retail starts it</th><th>How the selector stages it</th></tr></thead>
+    <tbody>
+      <tr><td><code>ArrivalTile</code></td><td>The door's entry tile is a gate-1 trigger; the first post-arrival frame's stale-tile compare spawns its record</td><td>Seats the party on the tile, faced along the arrival</td></tr>
+      <tr><td><code>EntryScript</code></td><td>The entry script tests a flag the door's record raised before its <code>0x3F</code> and spawns a record with <code>0x44</code></td><td>Raises the door's flags; the party takes the default seat</td></tr>
+      <tr><td><code>NearArrival</code></td><td>A gate-1 trigger a step or two past the entry tile, on the party's first steps</td><td>Seats the party on that trigger</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The walk-on path is <code>FUN_801D1EC4</code> &rarr; <code>FUN_801D5630</code> &rarr; <code>FUN_8003BDE0</code>, and <code>FUN_8003BDE0</code> gates every spawned record on its C1 (any set blocks) and C2 (all must be set) flag lists.</p>
+  <p>The entry-script path is how the Uru Mais dreams and the Bio Castle's last room open. <code>uru</code> <code>P2[33]</code> raises <code>0x3F7</code> and changes scene to <code>urudre2</code>, whose entry script tests <code>0x3F7</code>, clears it and spawns <code>P2[9]</code> (<code>44 37</code>), King Nebular naming his daughter. <code>jouind</code>'s door raises <code>0x512</code>, and <code>jouine</code>'s entry script spawns <code>P2[5]</code> behind it.</p>
+  <h3 id="beat-staging">Starting the cutscene</h3>
+  <p><code>SceneHost::arm_picker_story_entry</code> stages a scene listed in <code>PICKER_ENTRY_BEATS</code> (<code>engine-scene-host</code>, <code>scene_entry::entry_beats</code>) by its row (<code>SceneHost::arm_picker_beat</code>). It takes the seat the row's trigger names, reported as <code>PickerSeat::EntryBeat</code>, and raises the row's flags through <code>World::seed_picker_beat_flags</code>. Those flags are the arriving door's hand-off flags (the <code>0x5x</code> sets its record makes before the <code>0x3F</code>) and the record's C2 flags the staging does not hold.</p>
+  <p>Only flags that were clear are raised, and the next picker staging clears them again, so one pick does not affect the next. Whether the beat plays is still the record's own gate against the live flags: in a session past it nothing plays, as in retail.</p>
+  <p>Both hosts make the same two calls (<code>World::stage_picker_entry</code>, then the arm), and <code>crates/web-play/tests/scene_select_cutscene_page.rs</code> checks that the page and the window have the same position, flags and first-tick beat.</p>
+  <h3 id="beat-table-generated">Generating the table</h3>
+  <p>The disc-gated <code>crates/engine-scene-host/tests/picker_entry_beats_disc.rs</code> walks every selector scene's ranked arrivals and builds candidates of the three kinds, every <code>ArrivalTile</code> candidate before any <code>EntryScript</code> candidate and those before any <code>NearArrival</code> one. A trigger record that carries a <code>0x3F</code> is a door, not a beat. The test stages a fresh picker visit on each candidate in turn and takes the first that passes four tests:</p>
+  <ul class="bullets">
+    <li><strong>It engages the player on the first ticks.</strong> The test is <code>World::script_context_engages_player</code>: a walk-on trigger installs the modal timeline, an entry-script spawn a helper context that holds the player.</li>
+    <li><strong>It runs its own record.</strong> The running context's body is matched against the partition-2 records.</li>
+    <li><strong>It is a story beat.</strong> It runs at least 20 ticks, and it speaks or runs 300. A silent record shorter than that is a door or lift animation (<code>kor3</code>'s lift, <code>jouinc</code>'s door).</li>
+    <li><strong>It hands control back in the scene.</strong> The exceptions are the scenes in <code>PICKER_BEATS_THAT_LEAVE</code>, a list kept by hand of cutscene scenes in which retail does not give the player control. <code>urudre2</code>'s <code>P2[9]</code> ends in an unconditional <code>0x3F</code> to <code>map01</code>, and every arm of <code>dream</code>'s return record <code>P2[5]</code> ends in a <code>0x3F</code> back to the inn its <code>0x58x</code> flag names.</li>
+  </ul>
+  <p>An <code>EntryScript</code> candidate is only built for a scene the overworld does not enter. A scene with an overworld entrance has its story entrance there, and a beat its entry script plays behind another door's hand-off is a later return: <code>rikuroa</code> from <code>noaru</code>, <code>bylon</code> from <code>garmel</code>.</p>
+  <p>The test fails when the committed block and the disc disagree, and <code>LEGAIA_PICKER_BEATS_WRITE=1</code> rewrites it. A second test stages every row through the hosts' arm and checks its record engages the player on the first ticks, and <code>crates/engine-scene-host/tests/scene_selector_cutscenes_disc.rs</code> follows one scene of each kind (<code>bubu1</code>, <code>bubu2</code>, <code>jouine</code>, <code>urudre2</code>, <code>juui2</code>) through its whole beat.</p>
+  <h3 id="beat-party">Party during the cutscene</h3>
+  <p>A beat runs with the selector's own party (Vahn, Noa and Gala, Vahn leading), which is retail's party for every row. No record on the way into a row's scene changes the party: the disc's party ops (<code>0x3C</code> add, <code>0x3D</code> remove, <code>4C 0x</code> leader) are in a handful of story records. The last of them before these scenes leaves the three together, Vahn first: <code>uru</code> <code>P2[30]</code> / <code>P2[32]</code> / <code>P2[34]</code> after each Uru Mais dream and <code>nilboa</code> <code>P2[28]</code> after the Nivora split. Each op keeps its presence flag in step (<code>0x10..0x12</code>).</p>
+  <p>Retail memory-card saves loaded in <code>noaru</code>, <code>rugi</code>, <code>jouind</code>, <code>deene</code> and <code>conc2</code> read the same three members, Vahn leading, in the party word at <code>0x80084594</code>. A line addressed to Noa (Terra's in <code>juui2</code>) speaks to a member of that party, since the field draws only the leader. A row whose own scripts change the lead keeps that change: Noa's Dreams' entry script hands Noa the lead (<code>4C 01</code>). The two tests above assert the leader and party list at each beat on both hosts.</p>
+  <h3 id="beats-held">Excluded candidates</h3>
+  <p>Candidates that are not used are listed in <code>PICKER_ENTRY_BEATS_HELD</code> with a <code>HeldReason</code>, and their scenes keep the ranked position:</p>
+  <dl class="kv stack terms">
+    <dt>Blocked by flag <code>7</code></dt><dd>The MAN loader's always-set flag, which marks developer leftovers: <code>rayman2</code>'s <code>tunnela</code> door, <code>rikuroa</code>'s <code>rikuroa2</code> door and the triggers beside it, <code>izumi</code>'s near trigger.</dd>
+    <dt>Leaves the scene</dt><dd>The beat ends in a scene change that carries the party on: <code>korout</code>'s <code>kor</code> door, the hand-offs into <code>taiku2</code>, <code>koin1b</code> and <code>juui1</code>.</dd>
+    <dt>Does not end</dt><dd><code>town01</code>'s gate record <code>P2[3]</code> is the New Game opening, which runs on into name entry; a picked Rim Elm keeps Vahn's yard. <code>urudre3</code>'s dream waits on the player.</dd>
+    <dt>Does not play</dt><dd>The trigger's record installs nothing, ends at once, or is no story beat from a fresh state (<code>bylon</code>, <code>balden2</code>, <code>stone</code>, <code>jagaroom</code>, <code>ropeway2</code>, <code>retockin</code>'s <code>jagaroom</code> door, <code>rikuroa</code>'s <code>noaru</code> door).</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="pass-through-scenes">
+  <h2>Pass-through scenes</h2>
+  <p>A pass-through scene plays a cutscene and leaves, without giving the player control. Every arrival lands on a gate-1 walk-on trigger whose partition-2 record carries a <code>0x3F</code> out of the scene. The first post-arrival frame's stale-tile compare (<code>FUN_801D1EC4</code> → <code>FUN_8003BDE0</code>) spawns the beat, and the beat ends in the scene change. <code>SceneHost::picker_pass_through</code> recognises the shape from the disc, and a picker visit to such a scene starts on the first arrival where the door would put it, on its trigger, so the first tick plays the beat.</p>
+  <p><code>taiku2</code> (Zora's Floating Castle, second form) is the only pass-through on the disc. Its only inbound <code>0x3F</code> is Sol Tower's door (<code>korout</code> <code>P2[2]</code>, entry tile <code>(0x2F, 0x15)</code>), which is the trigger for <code>P2[0]</code>: the castle banner, the throne-room scene with Songi and Zora, then <code>0x3F</code> to <code>MAP03</code>. The retail <code>taiku2_field_door_hop</code> state runs that sequence from the arrival.</p>
+  <p>The scene reuses <code>taiku</code>'s map, but its pack replaces every room mesh that the cutscene does not show with a three-vertex stub (<a href="renderer.html">renderer: a cutscene scene's stub meshes</a>), so the ranked rule's step off the trigger would leave a picked <code>taiku2</code> walking floors with no walls. The version of the castle that can be explored is <code>taiku</code>.</p>
+  <p class="provenance">Pinned by <code>crates/engine-scene-host/tests/picker_pass_through_disc.rs</code>: the seat is the arrival, <code>P2[0]</code> installs on the first tick, and the paged beat leaves for <code>MAP03</code>.</p>
+</section>
+
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="engine-knobs.html">Settings reference</a>
+    <a href="engine.html">Engine overview</a>
+    <a href="cutscene.html">Cutscenes</a>
+    <a href="script-vm.html">Field / event VM</a>
+  </div>
+</section>

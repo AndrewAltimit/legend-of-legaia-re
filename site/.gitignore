@@ -176,9 +176,15 @@
 /subsystems/cutscene-internals.html
 /subsystems/cutscene.html
 /subsystems/effect-vm.html
+/subsystems/engine-derived-frame-cost.html
+/subsystems/engine-field-frame-cost.html
+/subsystems/engine-frame-cost-terms.html
+/subsystems/engine-frame-pacing.html
 /subsystems/engine-internals.html
 /subsystems/engine-knobs.html
 /subsystems/engine-runtime.html
+/subsystems/engine-scene-picker.html
+/subsystems/engine-view-window.html
 /subsystems/engine.html
 /subsystems/expansion-modes.html
 /subsystems/field-ambient-fx.html

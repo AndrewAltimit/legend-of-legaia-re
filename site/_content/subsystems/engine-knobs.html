@@ -1,56 +1,176 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; settings reference</div>
   <h1>Engine settings reference</h1>
-  <p class="lede">This page is the reference for the <a href="engine.html#fidelity-and-enhancements">settings and enhancements</a> section of the <a href="engine.html">engine overview</a>. The overview defines retail-faithful mode and lists every knob in short tables with its default, key and flag. This page has the full entry for each knob: what it changes, what retail does, and where it is in the code. It also covers how the crop and cull behave under a scripted shot, and the scene picker, which enters a scene without a door.</p>
+  <p class="lede">The port draws, moves and plays differently from the PlayStation game in many small ways, and nearly every one of them is a setting. This page lists each setting with what it changes, its default, the key or launch flag that changes it, and what the retail-faithful mode does with it. Open an entry for the full description and the names used in the code.</p>
 </header>
+
+<section class="doc-section" id="changing-settings">
+  <h2>Changing a setting</h2>
+  <p>A setting can be changed in four places. The first three are remembered; a launch flag applies to one session.</p>
+  <ul class="bullets">
+    <li><strong>The launcher</strong>, which <code>legaia-engine</code> opens when it is started without a command.</li>
+    <li><strong>In the game:</strong> <code>F12</code> opens the settings panel of the desktop window. The browser play page has the same rows in its settings.</li>
+    <li><strong>A key</strong> from the <a href="#host-hotkeys">hotkey list</a>, on either version.</li>
+    <li><strong>A launch flag</strong> of <code>legaia-engine play-window</code>, such as <code>--no-ssao</code>.</li>
+  </ul>
+  <p>The defaults are the same on the desktop and in the browser unless an entry says otherwise.</p>
+  <h3 id="presets">Presets</h3>
+  <p>Three rows set many settings at once.</p>
+  <h4 id="retail-switch"><code>--retail</code> and <em>No enhancements</em></h4>
+  <p><code>play-window --retail</code>, the <em>No enhancements</em> row of the <code>F12</code> panel and the play page's <em>No enhancements</em> box switch off everything that departs from the original game. The entries below state what this does to each setting: <em>unchanged</em> means that the setting does not affect fidelity, because it belongs to the player's machine or because it is a timing model that measures the original in both positions. Leaving the mode restores the earlier values.</p>
+  <h4 id="look-and-feel">The <em>Look and feel</em> preset</h4>
+  <p>Both hosts also offer one setting over everything that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it covers is at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are not part of it.</p>
+  <h4 id="picture-preset">The <em>Picture</em> preset</h4>
+  <p>A second row covers the picture filters alone (texture filter, temporal AA, anti-aliasing, sharpening, colour grade, display filter): the launcher's and the <code>F12</code> panel's <em>Picture</em> row and the play page's selector (<code>legaia_engine_session::picture_preset</code>). It reads <strong>Crisp</strong> (every filter off, the first-start picture), <strong>Smooth</strong> (temporal AA, xBR textures, 20% sharpening), <strong>Scanlines</strong>, <strong>CRT</strong> (the CRT filter with CRT gamma), <strong>LCD</strong>, or <strong>Custom</strong> for any other mix. Temporal AA is read as on or off, so a stored DLSS reads as Smooth, and the upscale quality is not part of the preset.</p>
+  <h3 id="host-hotkeys">Hotkeys</h3>
+  <p>The key table is shared by both hosts (<code>HOST_HOTKEYS</code> in <code>crates/engine-session/src/hotkeys.rs</code>). No key in it can be bound to a pad button. The native window adds <code>F11</code> or <code>Alt+Enter</code> for fullscreen and <code>F12</code> for its settings panel.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>F1</code></td><td>Diagnostics readout</td></tr>
+      <tr><td><code>F2</code></td><td>Sound mute</td></tr>
+      <tr><td><code>F3</code></td><td>Debug camera (only while walking around)</td></tr>
+      <tr><td><code>F4</code></td><td>See-through walls</td></tr>
+      <tr><td><code>F6</code></td><td>Cheat: fill the party's AP gauge</td></tr>
+      <tr><td><code>F7</code></td><td>Cheat: random encounters on / off</td></tr>
+      <tr><td><code>F8</code></td><td>Time of day (cycles)</td></tr>
+      <tr><td><code>F9</code></td><td>Ground fog</td></tr>
+      <tr><td><code>F10</code></td><td>Bloom</td></tr>
+      <tr><td><code>I</code></td><td>Enhanced lighting</td></tr>
+      <tr><td><code>Y</code></td><td>Lamp shadows</td></tr>
+      <tr><td><code>T</code></td><td>Camera distance (cycles Retail, Far, Farther; only while walking around)</td></tr>
+      <tr><td><code>R</code></td><td>Free-angle movement (only while walking around)</td></tr>
+      <tr><td><code>Home</code></td><td>Ambient occlusion</td></tr>
+      <tr><td><code>End</code></td><td>Reload the active expansion pack (only while walking around)</td></tr>
+      <tr><td><code>Print Screen</code></td><td>Save the frame on screen as a PNG</td></tr>
+      <tr><td><code>Page Up</code> / <code>Page Down</code></td><td>Quick save / quick load</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>"Only while walking around" means that the key is refused while a front-end screen is open (the publisher logos, the title, a save-select screen, the pause menu, the game-over panel), and the host shows a notice saying so (<code>HostHotkey::refused</code>). An options key edits the persisted options and is remembered.</p>
+</section>
 
 <section class="doc-section" id="fidelity-entries">
   <h2>Settings</h2>
-<h3 id="knob-details-picture">Picture settings</h3>
+  <p>Each row shows the essentials, and opens for the details. Type a name, a key or a flag to narrow the list.</p>
+  <div class="knob-find" hidden>
+    <input type="search" aria-label="Find a setting" placeholder="Find a setting: fog, F8, --aspect ...">
+    <button type="button">Open all</button>
+    <output aria-live="polite"></output>
+  </div>
 
-  <h4 id="knob-enhanced-lighting">Enhanced lighting</h4>
-  <p>Enhanced lighting adds a time-of-day mood over the baked shading, point lights at the scene's glowing props, emissive surfaces (the Genesis Tree), lit town windows at dusk and night, and additive halos. Both hosts compute it from one kernel, <code>legaia_render_kernels::scene_lighting</code> (<a href="renderer.html#enhanced-lighting-enhancement-default-on">renderer: enhanced lighting</a>).</p>
+  <h3 id="knob-details-picture">Picture settings</h3>
+  <p>These change how a frame is drawn and leave the simulation alone. The largest visible change is the widescreen view:</p>
+  <figure class="screenshot wipe-compare">
+    <div class="wipe-stage">
+      <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
+             poster="../img/widescreen-wipe.jpg" aria-hidden="true">
+        <source src="../assets/widescreen-wipe.webm" type="video/webm">
+        <source src="../assets/widescreen-wipe.mp4" type="video/mp4">
+      </video>
+      <img class="wipe-poster" src="../img/widescreen-wipe.jpg" width="1280" height="720" alt="" loading="lazy">
+      <div class="wipe-before" aria-hidden="true"></div>
+      <div class="wipe-guides" aria-hidden="true"></div>
+      <span class="wipe-label wipe-label-before">4:3 original</span>
+      <span class="wipe-label wipe-label-after">16:9 widescreen</span>
+      <div class="wipe-handle" role="slider" tabindex="0" aria-label="Comparison divider: the original 4:3 picture to its left, 16:9 widescreen to its right"></div>
+      <button class="wipe-toggle" type="button" aria-pressed="false" aria-label="Pause the video">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+      </button>
+    </div>
+    <figcaption>Drag the divider to compare the original 4:3 picture (left) with 16:9 (right). Both come from the same frames, and the dashed lines mark the edges of the 4:3 picture.</figcaption>
+  </figure>
+  <script src="../js/wipe-compare.js"></script>
+
+  <details class="knob">
+    <summary><h4 id="knob-enhanced-lighting">Enhanced lighting</h4><p class="knob-what">Time-of-day mood, lamp lights, emissives, halos over the baked shading</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>I</code>; <code>--no-dynamic-lighting</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>Off is pixel-identical to the faithful render. Replays and <code>retail-compare</code> force it off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_dynamic_lighting</code>, persisted as <code>OptionsState::enhanced_lighting</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>I</code>; <code>--dynamic-lighting</code> / <code>--no-dynamic-lighting</code> force it for a session; the "Enhanced lighting" row of the launcher and the checkbox of the play page.</p>
-
-  <h4 id="knob-lamp-shadows">Lamp shadows</h4>
+  <p>Enhanced lighting adds a time-of-day mood over the baked shading, point lights at the scene's glowing props, emissive surfaces (the Genesis Tree), lit town windows at dusk and night, and additive halos. Both hosts compute it from one kernel, <code>legaia_render_kernels::scene_lighting</code> (<a href="renderer.html#enhanced-lighting-enhancement-default-on">renderer: enhanced lighting</a>).</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-lamp-shadows">Lamp shadows</h4><p class="knob-what">Shadow maps for the lamp lights</p><ul class="knob-facts"><li><b>Default</b> on</li><li><b>Key or flag</b> <code>Y</code>; <code>--no-dyn-shadows</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The enhanced-lighting point lights cast percentage-closer-filtered (PCF) shadows, on both hosts. With this off the lamps still light the scene. It has no effect while enhanced lighting is off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_dyn_shadows</code>, persisted as <code>OptionsState::light_shadows</code>. On. Key <code>Y</code> on both hosts; <code>--no-dyn-shadows</code> disables for the session; the page's "Lamp shadows" box.</p>
-
-  <h4 id="knob-time-of-day">Time of day</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-time-of-day">Time of day</h4><p class="knob-what">Which mood enhanced lighting uses</p><ul class="knob-facts"><li><b>Default</b> <code>auto</code></li><li><b>Key or flag</b> <code>F8</code> cycles</li><li><b>Under <code>--retail</code></b> inert (lighting off)</li></ul></summary>
+    <div class="knob-body">
   <p>This sets the mood used by enhanced lighting. <code>auto</code> follows the scene: daylight outdoors, a dim mood for caves and dungeons. <code>day</code>, <code>dusk</code> and <code>night</code> force one.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::lighting_time_of_day</code>, default <code>auto</code>. Key <code>F8</code> cycles it; the launcher's Time of day row and the page's time-of-day selector.</p>
-
-  <h4 id="knob-see-through-walls">See-through walls</h4>
-  <p>This is the camera-occlusion fade. When a ray-cast test finds the character completely hidden, the meshes between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. A wall opens wide; a cliff, ledge or roof opens only around the character, so its ground stays. Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. Nothing fades while the character is partly visible. Retail relies on authored camera framing instead and can bury the player.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-see-through-walls">See-through walls</h4><p class="knob-what">Geometry hiding the player dissolves around them</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>F4</code>; <code>--no-occlusion-fade</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
+  <p>This is the camera-occlusion fade. When a ray-cast test finds the character completely hidden, the meshes between the camera and them dissolve to a screen-door dither in a circle around them, above the line of their feet so the ground in front of them never fades. A wall opens wide; a cliff, ledge or roof opens only around the character, so its ground stays.</p>
+  <p>Walls beside or behind the character stay solid, and a surface seen from its back (a sky panel the camera has been pulled out past) hides nothing, since the field never draws it. Nothing fades while the character is partly visible. Retail relies on authored camera framing instead and can bury the player.</p>
   <p>The fade is off while a script record holds the player and its shot (<a href="renderer.html#camera-occlusion-fade-see-through-walls-enhancement">renderer: camera-occlusion fade</a>). It is presentation only, and replays force it off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_occlusion_fade</code>, persisted as <code>OptionsState::occlusion_fade</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. Key <code>F4</code> on both hosts; <code>--no-occlusion-fade</code> disables for the session; the "See-through walls" row and checkbox.</p>
-
-  <h4 id="knob-ambient-occlusion">Ambient occlusion (SSAO) and contact shadows</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-ambient-occlusion">Ambient occlusion (SSAO) and contact shadows</h4><p class="knob-what">Contact shadows from a depth + normal pre-pass</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> (off on Android)</li><li><b>Key or flag</b> <code>Home</code>; <code>--no-ssao</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>Contact shadows over opaque scene geometry from a depth + normal pre-pass, plus a short ray-marched shadow toward enhanced lighting's key light, with shading kept forward (<a href="renderer-port.html#enhancements">renderer port: screen-space ambient occlusion</a>).</p>
   <ul class="bullets">
     <li>Character meshes (the player, NPCs, battle bodies) receive none but still occlude the ground.</li>
     <li>Semi-transparent primitives, sprites, effects and the HUD are not darkened.</li>
     <li>Replays, <code>retail-compare</code> and <em>No enhancements</em> force it off.</li>
   </ul>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_ssao</code>, persisted as <code>OptionsState::ssao</code>. <strong>On</strong> on both hosts; off on Android; off in the renderer's own default. Key <code>Home</code> on both hosts; <code>--no-ssao</code> disables for the session; the launcher's Ambient occlusion row, the play page's box.</p>
-
-  <h4 id="knob-ground-fog">Ground fog (volumetric)</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-ground-fog">Ground fog (volumetric)</h4><p class="knob-what">A drifting mist bank characters part</p><ul class="knob-facts"><li><b>Default</b> off (maturing)</li><li><b>Key or flag</b> <code>F9</code>; <code>--no-volumetric-fog</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A low drifting mist bank over the outdoor areas of the scenes that read as misty or night (never inside a door-reached room), parted by every character walking through it, with wakes that refill. It lies on the drawn ground and runs off its edges. A battle takes its field scene's bank as a thin, ankle-high haze (<a href="renderer.html#volumetric-ground-fog-enhancement">renderer: volumetric ground fog</a>).</p>
   <p>The engine simulates it once per tick; off draws the frame without it. Presentation only: the bank reads the actors and does not write to them. Replays and the retail comparison corpus force it off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::volumetric_fog</code> &rarr; <code>World::toggles.volumetric_fog</code>. <strong>Off</strong> on every host while the look matures; the toggle persists. Key <code>F9</code>; <code>--no-volumetric-fog</code> disables for the session whatever the options file says; the "Ground fog" row and checkbox.</p>
-
-  <h4 id="knob-bloom">Bloom</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-bloom">Bloom</h4><p class="knob-what">Bright pixels bleed a soft glow</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>F10</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The 3D frame's bright pixels (lamp halos, emissive props, lit windows, sunlit sky) get a soft glow, stronger under a darker enhanced-lighting mood. The HUD gets no bloom (<a href="renderer-port.html#enhancements">renderer port: bloom</a>).</p>
   <p>Off draws the frame without it, pixel for pixel. <code>--retail</code> and <code>pin_retail</code> force it off. Presentation only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_bloom</code>, persisted as <code>OptionsState::bloom</code>. Off. Key <code>F10</code> on both hosts; the "Bloom" row and checkbox. No launch flag.</p>
-
-  <h4 id="knob-temporal-aa">Temporal AA and upscaling</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-temporal-aa">Temporal AA and upscaling</h4><p class="knob-what">Smooths edges over several frames; can draw fewer pixels and scale them up</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>Insert</code>; <code>--temporal-aa</code>, <code>--temporal-aa-quality</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>With temporal anti-aliasing the 3D part is drawn with a different sub-pixel offset every frame and blended into a history re-projected through the camera, so edges, fences and foliage settle into smooth lines. The upscale quality draws the 3D with fewer pixels (DLSS's ladder, Native down to a third per axis) and upsamples it. Both the desktop window and the play page offer it.</p>
   <p>DLSS uses NVIDIA's network for the resolve on a desktop build made with it and an RTX card, and runs TAA anywhere else. The HUD is drawn after the resolve and does not smear (<a href="renderer-port.html#enhancements">renderer port: temporal AA</a>).</p>
   <p>Off draws the frame without it, pixel for pixel. The PlayStation pixel look does not run it. <code>--retail</code> and <code>pin_retail</code> force it off. Presentation only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_temporal_aa</code> / <code>set_temporal_aa_quality</code>, persisted as <code>OptionsState::temporal_aa</code> and <code>temporal_aa_quality</code>. Off. Key <code>Insert</code> on both hosts cycles off, TAA, DLSS (the play page offers off and TAA); <code>--temporal-aa</code> and <code>--temporal-aa-quality</code> for the session; the "Temporal AA" and "Upscale quality" rows and the page's two selectors.</p>
-  <h4 id="knob-post-fx">Anti-aliasing, sharpening and colour grade</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-post-fx">Anti-aliasing, sharpening and colour grade</h4><p class="knob-what">Three picture filters: edge smoothing, sharpening, and a colour tone</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--spatial-aa</code>, <code>--sharpen</code>, <code>--color-grade</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>Three filters run over the resolved 3D frame, after bloom and temporal AA and before the HUD, which is not filtered (<a href="renderer-port.html#enhancements">renderer port: spatial post-processing</a>):</p>
   <ul class="bullets">
     <li><strong>Anti-aliasing</strong>: <code>off</code>, <code>fxaa</code> (one light pass after FXAA 3.11) or <code>smaa</code> (SMAA 1x, edge detection, blend weights from two generated lookup tables, neighbourhood blending; keeps more texture detail).</li>
@@ -58,18 +178,35 @@
     <li><strong>Colour grade</strong>: <code>off</code>, <code>vivid</code>, <code>warm</code>, <code>cool</code> or <code>crt</code> (a 2.5-gamma television shown on a 2.2 monitor).</li>
   </ul>
   <p>Every knob defaults off, and off draws the frame without the chain, pixel for pixel. The PlayStation pixel look and scripted captures draw without anti-aliasing; <code>--retail</code> and <code>pin_retail</code> force all three off. Presentation only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_post_fx</code>, persisted as <code>OptionsState::spatial_aa</code>, <code>sharpen</code> and <code>color_grade</code>. Off on both hosts. <code>--spatial-aa off|fxaa|smaa</code>, <code>--sharpen N</code>, <code>--color-grade off|vivid|warm|cool|crt</code> for the session; the Anti-aliasing, Sharpening and Colour grade rows of the launcher, the <code>F12</code> panel and the play page.</p>
-  <h4 id="knob-display-filter">Display filter</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-display-filter">Display filter</h4><p class="knob-what">Imitates a screen: scanlines, a CRT, an LCD, or sharp scaling</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--display-filter</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The display filter is the last pass, over the whole presented picture including the HUD and text (<a href="renderer-port.html#enhancements">renderer port: display filter</a>). <strong>Sharp bilinear</strong> gives crisp pixels at any scale, and equals the nearest-neighbour magnify at a whole step. <strong>Scanlines</strong> draws a brightness-following beam on each of the display's 240 lines and keeps the brightness. <strong>CRT</strong> adds an aperture-grille mask to that beam, with a slight curve, rounded corners, a vignette and a mild glow. <strong>LCD</strong> shows the pixel grid as thin gaps.</p>
   <p>A 240-line frame is the line grid itself. A sharper frame keeps its resolution under a virtual 240-line grid. On a small picture the lines and the mask fade out to avoid shimmer.</p>
   <p>Off presents the frame without a filter. Screenshots, every capture and the retail-compare readback stay unfiltered. <code>--retail</code> and <code>pin_retail</code> force it off. Presentation only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_display_filter</code>, persisted as <code>OptionsState::display_filter</code>. Off. <code>--display-filter off|sharp-bilinear|scanlines|crt|lcd</code> for the session; the "Display filter" row on the launcher, the <code>F12</code> panel and the play page.</p>
-  <h4 id="knob-texture-filter">Texture filter</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-texture-filter">Texture filter</h4><p class="knob-what">Smooths the original's low-resolution textures</p><ul class="knob-facts"><li><b>Default</b> nearest (unfiltered)</li><li><b>Key or flag</b> <code>--texture-filter</code></li><li><b>Under <code>--retail</code></b> nearest</li></ul></summary>
+    <div class="knob-body">
   <p>This chooses how the 3D scene samples its palette-indexed textures: the original's nearest texel, a bilinear blend of four palette-resolved texels, or xBR, which keeps flat areas crisp and redraws staircase edges as clean diagonals. Both filters stay inside each polygon's own patch of the texture page and leave transparent texels out of the blend, so cutout leaves, fences and hair keep clean edges (<a href="renderer-port.html#enhancements">renderer port: texture filtering</a>).</p>
   <p>Text, menus and the HUD are not filtered. Nearest draws the frame without it, pixel for pixel; the PlayStation pixel look always samples nearest; <code>--retail</code>, <code>pin_retail</code> and scripted runs pin nearest. Presentation only: a filter over the disc's own textures at draw time.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_texture_filter</code>, persisted as <code>OptionsState::texture_filter</code>. Nearest. <code>--texture-filter nearest|bilinear|xbr</code>; the Texture filter row of the launcher, the <code>F12</code> panel and the play page.</p>
-
-  <h4 id="knob-aspect">Aspect (widescreen)</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-aspect">Aspect (widescreen)</h4><p class="knob-what">The 3D view widens; menus stay in the 4:3 column</p><ul class="knob-facts"><li><b>Default</b> <strong>Match window</strong></li><li><b>Key or flag</b> <code>--aspect</code>, <code>--no-widescreen</code></li><li><b>Under <code>--retail</code></b> 4:3</li></ul></summary>
+    <div class="knob-body">
   <p>Widescreen is horizontal-plus. The 3D view widens about the 4:3 stage and shows more at the sides. The HUD, message windows, menus and shops follow the UI layout preset (<a href="renderer-port.html#enhancements">renderer port: widescreen</a>).</p>
   <ul class="bullets">
     <li>The values are <code>4:3</code> (the original), <code>16:9</code>, <code>16:10</code>, <code>21:9</code> and <code>window</code>, which fills the window at its own shape and is the default ("Match window").</li>
@@ -78,17 +215,32 @@
     <li>Every scripted run (retail-compare, films, captures with <code>--screenshot</code>) draws 4:3 unless <code>--aspect</code> names one.</li>
     <li>Presentation only: world traces are identical at every aspect.</li>
   </ul>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::view_aspect</code>. <strong>Match window</strong> on both hosts. <code>--aspect 4:3|16:9|16:10|21:9|window</code>; <code>--no-widescreen</code> draws 4:3 for the session; the Aspect row of the launcher, the <code>F12</code> panel and the play page.</p>
-
-  <h4 id="knob-resolution">Resolution (internal render scale)</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-resolution">Resolution (internal render scale)</h4><p class="knob-what">Internal render resolution</p><ul class="knob-facts"><li><b>Default</b> Window</li><li><b>Key or flag</b> <code>--render-scale</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
   <p>The internal resolution is the window's size, or 240&nbsp;×&nbsp;<em>n</em> lines at the view's aspect magnified to the window (<code>native</code> is the PlayStation's 240 lines; <code>2x</code>, <code>3x</code>, <code>4x</code> multiply it). Like the window size it depends on the player's machine, so <code>pin_retail</code> does not change it. PSX mode always draws its native 240 lines.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::render_scale</code>, default Window. <code>--render-scale window|native|2x|3x|4x</code>; the Resolution row.</p>
-
-  <h4 id="knob-pillarbox-cutscenes">Pillarbox cutscenes</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-pillarbox-cutscenes">Pillarbox cutscenes</h4><p class="knob-what">Scripted field shots ease back to 4:3 with bars</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--pillarbox-cutscenes</code></li><li><b>Under <code>--retail</code></b> moot at 4:3</li></ul></summary>
+    <div class="knob-body">
   <p>While a script owns the field shot, the widened view eases back to 4:3 with black bars, and widens again after. The rest of the game stays widened.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::pillarbox_cutscenes</code>, default off. <code>--pillarbox-cutscenes</code> turns it on for the session; the Pillarbox cutscenes row of the launcher and the play page.</p>
-
-  <h4 id="knob-ui-layout">UI layout</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-ui-layout">UI layout</h4><p class="knob-what">HUD, dialogue, menus and shops anchored to the wide frame, optionally larger</p><ul class="knob-facts"><li><b>Default</b> <strong>Wide Large</strong></li><li><b>Key or flag</b> <code>--ui-layout</code></li><li><b>Under <code>--retail</code></b> Original</li></ul></summary>
+    <div class="knob-body">
   <p>This sets where the battle HUD, the field party readout and the message windows are placed in a widened frame.</p>
   <p><strong>Original</strong> keeps retail's layout in the centred 4:3 column. <strong>Wide</strong> anchors it to the frame's edges (the outer battle panels to the frame's sides, the command trail to the top left, the target name to the top right, the readout's plates spread across the top). <strong>Wide Large</strong> does the same and draws the HUD, the dialogue boxes and the battle windows an eighth larger (a whole number of pixels where one is close, so text stays crisp, else a half), and keeps every window a safe margin in from the frame's edges.</p>
   <p>Dialogue boxes are moved to the top or bottom edge, and the pause menu's and the shops' two columns part toward the edges (an eighth larger too under Wide Large, on a screen tall enough for them). The pictures below are drawn from the presets' own rules, as the launcher's, the <code>F12</code> panel's and the play page's pickers draw them (<a href="renderer-port.html#ui-layout-presets">renderer-port: UI layout presets</a>).</p>
@@ -162,48 +314,97 @@
     <li>A modder's <code>ui_layout.toml</code> (<code>--ui-layout-file</code>, or a pack's <code>assets/ui_layout.toml</code>) replaces any group's rules (<a href="../guides/making-expansion-packs.html#ui-layout">how</a>).</li>
     <li>On a 4:3 picture every preset is the original; <code>pin_retail</code> and every scripted run pin Original unless <code>--ui-layout</code> names one.</li>
   </ul>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::ui_layout</code> (<code>legaia_engine_ui::ui_layout</code>). <strong>Wide Large</strong> on both hosts; <strong>Auto</strong> on Android and on a touch device's first visit to the play page (<code>ui_layout_auto</code>: Original while the touch controls show). <code>--ui-layout original|wide|wide-large</code>; the UI layout row of the launcher, the <code>F12</code> panel and the play page.</p>
-
-  <h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4><p class="knob-what">Native 240 lines (320&times;240 at 4:3), vertex snap, dither: on is the retail look</p><ul class="knob-facts"><li><b>Default</b> off (clean)</li><li><b>Key or flag</b> <code>--psx-render</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
   <p>This selects strict PlayStation rasterisation at the display's own 320×240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PlayStation pixel look" checkbox on the browser play page.</p>
-
-  <h4 id="knob-semi-blend">Semi-transparency blend</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-semi-blend">Semi-transparency blend</h4><p class="knob-what">Retail's blend arithmetic</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> (it is retail)</li><li><b>Under <code>--retail</code></b> on</li></ul></summary>
+    <div class="knob-body">
   <p>This is retail's ABE semi-transparency blending (ABE is the PlayStation GPU's "alpha blend enable" bit on a primitive). It is on because it is retail behaviour.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_semi_blend</code>, default <strong>on</strong>.</p>
-
-  <h4 id="knob-entry-pulse">Living ground pulse</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-entry-pulse">Living ground pulse</h4><p class="knob-what">A rolling vertex morph at scene entry</p><ul class="knob-facts"><li><b>Default</b> on</li><li><b>Key or flag</b> <code>--no-entry-pulse</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>This is the scene-entry VDF pulse, a rolling vertex-morph envelope over the packs it is authored for (jou's flesh ground, Rim Elm's shoreline). Every other scene keeps retail's still geometry (<a href="field-ambient-fx.html#morphs">field ambient effects: strip cycling and vertex morphs</a>). Scenes whose morph retail itself arms are unaffected either way.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.entry_pulse_enabled</code>. On; off under <code>--retail</code> and the page's No enhancements. <code>--no-entry-pulse</code> disables; the launcher's and the browser play page's "Living ground pulse" row.</p>
-
-  <h4 id="knob-reduce-flashing">Reduce flashing (photosensitivity guard)</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-reduce-flashing">Reduce flashing (photosensitivity guard)</h4><p class="knob-what">Slew-limits strobing palette animations</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>This slew-limits the luminance of the ambient palette cyclers, the animations that rewrite colour-table (CLUT) cells every frame (<a href="field-ambient-fx.html#guard">field ambient effects: photosensitivity guard</a>). Retail's koin3 dance floor strobes bright / black at 15 Hz, far past the 3-flashes-per-second guideline, so the guard is on by default. Off restores the retail-exact palette steps.</p>
   <p>Presentation only: the move-VM simulation is identical either way.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.reduce_flashing</code>, persisted as <code>OptionsState::reduce_flashing</code>. <strong>On</strong>; off under <code>pin_retail</code>. The "Reduce flashing" row and checkbox.</p>
+
+  
+    </div>
+    </div>
+  </details>
 
   <h3 id="knob-details-movement">Movement and pacing settings</h3>
 
-  <h4 id="knob-free-angle-movement">Free-angle movement</h4>
+  <details class="knob">
+    <summary><h4 id="knob-free-angle-movement">Free-angle movement</h4><p class="knob-what">Any walking angle instead of 4 / 8-way</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> on both hosts; off in a bare <code>World</code></li><li><b>Key or flag</b> <code>R</code></li><li><b>Under <code>--retail</code></b> off (8-way)</li></ul></summary>
+    <div class="knob-body">
   <p>The player moves at any angle instead of in retail's 4 / 8-way quantisation of the d-pad (<a href="field-locomotion.html#movement-compass-and-precise-movement">field locomotion: movement compass and precise movement</a>).</p>
   <p><code>--retail</code>, the page's No enhancements box and <code>pin_retail</code> force the retail decode. Headless sessions, oracles, walk films, the ladder and <code>retail-compare</code> keep the <code>World</code> default, which is off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::locomotion.precise_movement</code>, persisted as <code>OptionsState::precise_movement</code> (file key <code>free_angle_movement</code>). <strong>On</strong> in <code>play-window</code> and on the browser play page; off in the <code>World</code> default. Key <code>R</code>; the "Free-angle movement" row and checkbox.</p>
-
-  <h4 id="knob-cast-speed">Cast speed controls</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-cast-speed">Cast speed controls</h4><p class="knob-what">Doubles a long cast's speed, or skips to its hit and then to the next turn</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> on both hosts; off in a bare session</li><li><b>Key or flag</b> Cross / Triangle during a cast</li><li><b>Under <code>--retail</code></b> off (every cast in full)</li></ul></summary>
+    <div class="knob-body">
   <p>During a Seru spell, a summon or a long enemy special, Cross doubles the cast's speed and Triangle skips to just ahead of its hit, and once the result has been read, to the next turn.</p>
   <p>The simulation is the same either way. A doubled display step runs two sim ticks, and a skip runs them undrawn behind a short dip to black, so damage, the random-number order, MP and spell experience match a watched cast.</p>
-  <p>A skip lands on an arm of the cast module's own phase machine about 72 vsyncs ahead of its damage store, and returns at once if a blow defeats someone. After that the hit, the numbers and a fall play at their own speed for about a second and a half after the last of them; then the rest is also run undrawn, stopping for any line of text. A second press ends that wait (<a href="cast-module.html">cast modules</a>). The two modules that read the pad, Fatal Decision and Death Game, are left out.</p>
+  <p>A skip lands on an arm of the cast module's own phase machine about 72 vsyncs ahead of its damage store, and returns at once if a blow defeats someone.</p>
+  <p>After that the hit, the numbers and a fall play at their own speed for about a second and a half after the last of them; then the rest is also run undrawn, stopping for any line of text. A second press ends that wait (<a href="cast-module.html">cast modules</a>). The two modules that read the pad, Fatal Decision and Death Game, are left out.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::cast_speed_controls</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page; off under <code>pin_retail</code> / <code>--retail</code>, in a multiplayer room and in every scripted, headless and scoring run. The "Cast speed controls" row and checkbox.</p>
-
-  <h4 id="knob-action-movement">Action movement</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-action-movement">Action movement</h4><p class="knob-what">A platformer controller in place of the walk</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--action-movement</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The platformer field controller replaces the walk and its settle. It has momentum, sprint, Square to jump and double jump, R2 to dash, and gravity onto floor levels (<a href="field-locomotion.html#action-movement">field locomotion: action movement</a>). Every pad lock still applies. Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.action_movement</code>. Off; off under <code>pin_retail</code>. <code>--action-movement</code>; the launcher's Action movement row; the same-named box on the browser play page; remembered on both.</p>
-
-  <h4 id="knob-instant-controls">Instant controls</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-instant-controls">Instant controls</h4><p class="knob-what">The pad is read on the vsync it is pressed</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-instant-controls</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The field and the overworld read the pad on the vsync it is pressed. Retail samples it once a frame, at the end of the frame body, and acts on it the frame after, so a press lands two vsyncs late and a tap shorter than a frame can go unread (<a href="field-locomotion.html#press-latency">field locomotion: when the game sees a press</a>).</p>
   <p>Off keeps retail's delay. Nothing in the game depends on the delay, so the faster response is the default.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.immediate_pad</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. The Instant controls row; off = <code>--no-instant-controls</code>.</p>
-
-  <h4 id="knob-smooth-motion">Smooth motion</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-smooth-motion">Smooth motion</h4><p class="knob-what">Walk, map display, camera and actors move every vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-smooth-motion</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The launcher's and the page's <em>Smooth motion</em> row drives four world toggles together, and <code>--no-smooth-motion</code> turns all four off. Each is <strong>on</strong> by default and off under <code>pin_retail</code> / <code>--retail</code>. Retail advances most things once a <em>game</em> frame, 15 to 30 times a second, while the port draws every vsync, and these toggles fill in the motion between.</p>
   <dl class="kv stack terms">
     <dt id="knob-smooth-walk">Smooth walk: <code>World::toggles.smooth_walk</code></dt>
@@ -215,8 +416,11 @@
     <dt id="knob-smooth-actors">Smooth field actors: <code>World::toggles.smooth_actors</code></dt>
     <dd>The field's bodies draw every vsync where retail steps them once a game frame. A scripted walker, an NPC's walk leg, a turn, the player's pose and every NPC's clip draw one game frame behind, stepped by the share of the frame already shown, and a follow focus pinned onto the player follows the drawn player (<a href="field-locomotion.html#smooth-actors">field locomotion: smooth field actors</a>). A placement (a warp), a half turn and a body that already moves every vsync draw live. Presentation only; off draws the stored bodies, bit for bit.</dd>
   </dl>
-
-  <h4 id="knob-skip-loading-pauses">Skip loading pauses</h4>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-skip-loading-pauses">Skip loading pauses</h4><p class="knob-what">Skips the black holds retail spends waiting on the CD</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--load-pauses</code></li><li><b>Under <code>--retail</code></b> off (holds run)</li></ul></summary>
+    <div class="knob-body">
   <p>This skips the black pauses that retail spends waiting on the CD around the pause menu, a shop, a door and a battle. Retail holds the screen:</p>
   <ul class="bullets">
     <li>while the menu overlay loads after the wipe or the shop's fade;</li>
@@ -226,151 +430,322 @@
     <li>while a door's, a battle's or a New Game's field init loads the scene;</li>
     <li>while the Baka Fighter cabinet loads its next opponent.</li>
   </ul>
-  <p>Off runs them as the captures measure them, a door's departure included, and leaves out the <a href="boot-internals.html#loading-window">loading window</a>. See <a href="save-screen.html#outer-dispatcher-fun_801dc6b4">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.skip_load_holds</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. The Skip loading pauses row; off = <code>--load-pauses</code>.</p>
+  <p>Off runs them as the captures measure them, a door's departure included, and leaves out the <a href="boot-internals.html#loading-window">loading window</a>. See <a href="save-screen.html#outer-dispatcher-fun_801dc6b4">save screen: the outer dispatcher <code>FUN_801DC6B4</code></a>, <a href="shop.html">shop</a>, <a href="cutscene.html#the-credits-hold-for-each-scene-load">cutscene: the credits hold for each scene load</a> and <a href="minigame-baka-fighter.html">Baka Fighter</a>.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4><p class="knob-what">Refuses a hop the player could not walk out of</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4>
-  <p>This refuses a field ledge hop when the player could not walk away from the landing in any direction. Retail does not test the landing, and a diagonal step-up hop can leave the player permanently boxed in a raised pocket (<a href="field-locomotion.html#vertical-settle">field locomotion: vertical settle and ledge hop, <code>FUN_801D1BA0</code> / <code>FUN_801D1878</code></a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.hop_landing_guard</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
-
-  <h4 id="knob-slot-quick-collect">Slot machine quick collect</h4>
+  <p>This refuses a field ledge hop when the player could not walk away from the landing in any direction. Retail does not test the landing, and a diagonal step-up hop can leave the player permanently boxed in a raised pocket (<a href="field-locomotion.html#vertical-settle">field locomotion: vertical settle and ledge hop, <code>FUN_801D1BA0</code> / <code>FUN_801D1878</code></a>).</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-slot-quick-collect">Slot machine quick collect</h4><p class="knob-what">A Cross press banks a slot-machine win at once</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A Cross press while the slot machine counts a win in banks the rest of the tally at once. Retail's payout state reads no pad: the tally moves on every odd frame and the caption holds for 121 frames regardless of input (<a href="minigame-slot-machine.html#port">slot machine</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.slot_quick_collect</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-edge-collision">Leading-edge wall probes</h4><p class="knob-what">Retail's three-probe wall footprint</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> on both hosts; off in a bare <code>World</code></li><li><b>Key or flag</b> <code>--no-edge-collision</code></li><li><b>Under <code>--retail</code></b> unchanged (it is retail)</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-edge-collision">Leading-edge wall probes</h4>
-  <p>This is retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table). The player stops about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is the single candidate-centre test that the locomotion oracles and the breadth-first-search navigation drivers run on, which is why the <code>World</code> field itself still defaults off.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::locomotion.leading_edge_wall_probes</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-edge-collision</code> disables, and with it a player can walk through gates that retail closes with walls alone, such as Octam station's lift before its attendant opens it.</p>
+  <p>This is retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table). The player stops about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is the single candidate-centre test that the locomotion oracles and the breadth-first-search navigation drivers run on, which is why the <code>World</code> field itself still defaults off.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-solid-npcs">Solid NPCs</h4><p class="knob-what">Retail's actor-collision probes on NPCs</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> on both hosts</li><li><b>Key or flag</b> <code>--no-solid-npcs</code></li><li><b>Under <code>--retail</code></b> unchanged (it is retail)</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-solid-npcs">Solid NPCs</h4>
-  <p>Retail's actor-collision probes (<code>FUN_801cfc40</code>'s <code>DAT_801f21b4</code> table) make field NPCs solid. Placed props are solid either way; this gates the NPC arm only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::npcs.solid</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-solid-npcs</code> disables.</p>
-
-  <h4 id="knob-live-npcs">Live NPCs</h4>
+  <p>Retail's actor-collision probes (<code>FUN_801cfc40</code>'s <code>DAT_801f21b4</code> table) make field NPCs solid. Placed props are solid either way; this gates the NPC arm only.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-live-npcs">Live NPCs</h4><p class="knob-what">The villagers' ambient wander</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> on both hosts and headless</li><li><b>Key or flag</b> <code>--no-live-npcs</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
   <p>The villagers wander by their ambient motion program, tail section 1 (<a href="motion-vm.html#port">motion VM: the port and its wiring</a>); off keeps them in place. A placement's own <code>0x4C 0x51</code> ops place it and are not a patrol (<a href="motion-vm.html">motion VM: field NPC walking</a>). Scripted walks run regardless, and no setting steps a placement's script outside its engaged window.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::npcs.animate</code>. <strong>On</strong> in <code>play-window</code>, on the browser play page and in the headless <code>BootSession</code>. <code>--no-live-npcs</code> disables.</p>
-
-  <h4 id="knob-run-button">Field run button</h4>
-  <p>This is the set of pad buttons that invert the Field Move option (walk or run). The default is retail's set plus one alternate: retail's <code>Cross | R1</code> (the config word <code>0x800846DC</code> = <code>0x48</code>, which retail seeds once and never exposes) plus <strong>Square</strong>, which earlier versions of the port used.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-run-button">Field run button</h4><p class="knob-what">Which buttons invert the Field Move option</p><ul class="knob-facts"><li><b>Default</b> retail's <code>Cross | R1</code> plus Square</li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
   <p>A host that wants only the retail set assigns <code>FIELD_RUN_BUTTON_MASK_RETAIL</code>. Which <em>key</em> produces each button is the binding table (<code>legaia-engine config set --binding W=R1</code>), not this mask. See <a href="field-locomotion.html#base-step">field locomotion: base step selection</a>.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::locomotion.run_button_mask</code>. Default: retail + one alternate.</p>
+
+  
+  <p>This is the set of pad buttons that invert the Field Move option (walk or run). The default is retail's set plus one alternate: retail's <code>Cross | R1</code> (the config word <code>0x800846DC</code> = <code>0x48</code>, which retail seeds once and never exposes) plus <strong>Square</strong>, which earlier versions of the port used.</p>
+    </div>
+    </div>
+  </details>
 
   <h3 id="knob-details-camera">Camera and draw-window settings</h3>
 
-  <h4 id="knob-camera-distance">Camera distance and the debug orbit camera</h4>
+  <details class="knob">
+    <summary><h4 id="knob-camera-distance">Camera distance and the debug orbit camera</h4><p class="knob-what">How far back the follow camera sits; debug orbit camera: swaps in the host's own wide vantage</p><ul class="knob-facts"><li><b>Default</b> <code>Far</code> (1.35&times; retail)</li><li><b>Key or flag</b> <code>T</code> cycles</li><li><b>Under <code>--retail</code></b> <code>Retail</code></li><li><b>Debug orbit camera</b> off, <code>F3</code></li></ul></summary>
+    <div class="knob-body">
+
+    <div class="knob-code"><b>In the code</b>
+  <p class="provenance"><code>CameraDistance</code> (persisted as <code>OptionsState::camera_distance</code>), key <code>T</code>, default <code>Far</code>. Debug orbit camera, key <code>F3</code>, default off.</p>
   <p>These two knobs change the framing only, not the simulation, and both hosts have them. The default camera on each is the engine's (<code>crates/engine-world-views/src/camera_view.rs</code>): the retail zone-driven follow camera, whose pitch, yaw and <code>H</code> (the projection distance) come from the scene's MAN section-3 camera-region record through the retail composer and ease (<code>crates/engine-field/src/camera_zone.rs</code>, <a href="../formats/encounter.html#camera-region-table">encounter format: MAN section 3, the camera-region table</a>). <code>F3</code> swaps in that host's own wide vantage.</p>
   <p><code>CameraDistance::Far</code> is the interactive default (1.35&times; retail's eye-back distance); <code>CameraDistance::Retail</code> is the pinned retail framing and the type's own <code>Default</code>. <code>T</code> cycles Retail, Far, Farther.</p>
-  <p class="provenance"><code>CameraDistance</code> (persisted as <code>OptionsState::camera_distance</code>), key <code>T</code>, default <code>Far</code>. Debug orbit camera, key <code>F3</code>, default off.</p>
-
-  <h4 id="knob-follow-knobs">Follow camera (drag orbit, drag tilt, wheel zoom)</h4>
-  <p>The player steers the retail follow camera on both hosts (<code>camera::follow_knobs</code> in <code>crates/engine-field/src/camera.rs</code>). At identity the view is the retail shot.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-follow-knobs">Follow camera (drag orbit, drag tilt, wheel zoom)</h4><p class="knob-what">The player steers the follow camera</p><ul class="knob-facts"><li><b>Default</b> identity (the retail shot)</li><li><b>Key or flag</b> mouse; double-click resets</li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
   <ul class="bullets">
-    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view reads all four knobs, the distance preset included, at identity, so the shot is framed as authored. <a href="#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
+    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view reads all four knobs, the distance preset included, at identity, so the shot is framed as authored. <a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
     <li>Field only: the overworld walk camera ignores them.</li>
     <li>Orbit feeds the movement compass.</li>
     <li>Double-click resets all three.</li>
     <li>A direct scene entry runs <code>Camera::reset_for_scene_entry</code> on both hosts.</li>
   </ul>
-  <p>The wheel zoom and drag tilt pivot the pose about the <strong>character's body</strong> (<code>camera_frame::FOLLOW_PIVOT_LIFT</code> above the feet). Retail's floor-level focus is a tier under the feet in <code>town01</code>, and pivoting on it would move the character out of frame. The tilt clamp is widened to include the scene's own pitch, and both knobs at identity return the retail pose bit for bit.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Camera::manual_orbit</code> / <code>manual_tilt</code> / <code>manual_zoom</code>. Default identity.</p>
-
-  <h4 id="knob-off-axis-battle-entry">Off-axis battle entry</h4>
+  <p>The player steers the retail follow camera on both hosts (<code>camera::follow_knobs</code> in <code>crates/engine-field/src/camera.rs</code>). At identity the view is the retail shot.</p>
+  <p>The wheel zoom and drag tilt pivot the pose about the <strong>character's body</strong> (<code>camera_frame::FOLLOW_PIVOT_LIFT</code> above the feet). Retail's floor-level focus is a tier under the feet in <code>town01</code>, and pivoting on it would move the character out of frame. The tilt clamp is widened to include the scene's own pitch, and both knobs at identity return the retail pose bit for bit.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-off-axis-battle-entry">Off-axis battle entry</h4><p class="knob-what">A fight's far framing orbits from the field camera's side</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A fight's far framing orbits from the field camera's azimuth, moved out of the range of angles where the two rows of combatants overlap on screen. The entry sweep and the name hold keep retail's yaw <code>0</code>, the view down the seat axis, which frames the enemy party; the round prompt swings out (<a href="battle-stage-camera.html#idle-orbit-and-resting-yaw">battle stage and camera: idle orbit and resting yaw</a>). Framing only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.battle_entry_off_axis</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
-
-  <h4 id="knob-centre-finisher-label">Centred finisher name</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-centre-finisher-label">Centred finisher name</h4><p class="knob-what">Centres the name of a Super or Miracle Art's finishing move</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The name of a Super or Miracle Art's finishing move is centred under the action. Retail measures one fixed name ("Vulture Blade") first and re-measures only names its arts table holds, so a finisher's name starts where that name would and is off centre.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.centre_finisher_label</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-static-window">Original prop culling (retail static-object window)</h4><p class="knob-what">A sub-area's props draw only inside the camera's region box</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> (it is retail)</li><li><b>Under <code>--retail</code></b> on</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-static-window">Original prop culling (retail static-object window)</h4>
-  <p>This is retail's windowed static-object list (<code>FUN_801D7B50</code>). A <code>.MAP</code> placement handled by the sub-area window sweep draws only while the camera's latched region box holds it. It is on because it is retail behaviour and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's and the page's "Original prop culling" row.</p>
-
-  <h4 id="knob-view-window">Original ground culling (visible-tile crop)</h4>
-  <p>This is retail's visible-tile crop. The field ground and decoration cells are drawn only inside the camera's tile window clipped to the walk region (<code>crates/engine-scene/src/field_view_window.rs</code>, <a href="../formats/encounter.html#view-window">encounter format: the scratchpad window <code>0x1F8003E8..EB</code></a>).</p>
-  <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="#the-visible-tile-crop-follows-the-framing">Visible-tile crop and framing</a> describes the policy.</p>
+  <p>This is retail's windowed static-object list (<code>FUN_801D7B50</code>). A <code>.MAP</code> placement handled by the sub-area window sweep draws only while the camera's latched region box holds it. It is on because it is retail behaviour and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-view-window">Original ground culling (visible-tile crop)</h4><p class="knob-what">Ground and scenery cells draw only in the camera's tile window</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong> (it is retail)</li><li><b>Under <code>--retail</code></b> on</li></ul></summary>
+    <div class="knob-body">
+  <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="engine-view-window.html#the-visible-tile-crop-follows-the-framing">Visible-tile crop and framing</a> describes the policy.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's and the page's "Original ground culling" row.</p>
-
-  <h4 id="knob-ground-drop">Field ground drop</h4>
+  <p>This is retail's visible-tile crop. The field ground and decoration cells are drawn only inside the camera's tile window clipped to the walk region (<code>crates/engine-scene/src/field_view_window.rs</code>, <a href="../formats/encounter.html#view-window">encounter format: the scratchpad window <code>0x1F8003E8..EB</code></a>).</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-ground-drop">Field ground drop</h4><p class="knob-what">Depth-tests flat ground eight units lower off retail's vantage</p><ul class="knob-facts"><li><b>Default</b> follows the framing; not a knob</li><li><b>Under <code>--retail</code></b> unchanged; follows framing and PSX rasterisation</li></ul></summary>
+    <div class="knob-body">
   <p>Off retail's vantage (the default <code>Far</code> preset, the drag / tilt / zoom knobs, <code>F3</code>), and under the clean rasteriser at any vantage, a flat field ground cell is depth-tested as the floor eight units lower instead of in retail's ordering-table bucket, so faces buried under it stay hidden (<a href="renderer.html#off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower">renderer: off retail's vantage the floor is depth-tested a few units lower</a>).</p>
   <p>This is not a knob. It follows the framing and <code>set_psx_mode</code>. The result is retail's buckets at retail's vantage under PSX rasterisation, and the dropped floor otherwise.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_field_ground_drop</code> (<code>field_view_window::field_ground_drop</code>; the play page's <code>u_ground_drop</code>).</p>
+
+  
+    </div>
+    </div>
+  </details>
 
   <h3 id="knob-details-gameplay">Battle and gameplay settings</h3>
 
-  <h4 id="knob-heal-numbers">Heal numbers</h4>
+  <details class="knob">
+    <summary><h4 id="knob-heal-numbers">Heal numbers</h4><p class="knob-what">A green number over a healed character</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--heal-numerals</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A battle restore shows a green number (the damage sheet's digits under a green tint) over its patient: an item's HP / MP / revive arm, the Life and Magic Grail ticks, the Lost Grail's Final Heal, the AI companion's heal and a heal cast.</p>
   <p>Retail shows none of these. The applier and the healing modules push nothing onto the damage-number ring, as filmed on a Healing Berry. With this off, only the HP figure counts up (<a href="battle-hud.html">battle HUD</a>). Kiss of Death's <code>1</code>, the poison tick and the fatal-decision heal are retail's own numbers and are shown either way. Presentation only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.heal_numerals</code>. Off; always off under <code>pin_retail</code> / <code>--retail</code>. <code>--heal-numerals</code> enables; the launcher's and <code>F12</code>'s Heal numbers row; the same-named box on the browser play page; remembered on both.</p>
-
-  <h4 id="knob-arts-saved-list">Saved-chain Arts list</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-arts-saved-list">Saved-chain Arts list</h4><p class="knob-what">The Arts command opens a saved-chain list</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--arts-saved-list</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The command ring's Arts arm opens the port's saved-chain list instead of retail's per-press directional input (<a href="battle-round-loop.html">battle round loop</a>). The directional entry still opens during the sparring tutorial, whose drill is checked on the entry's own buffer, and when no chain is saved. Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.arts_saved_list</code>. Off; off under <code>pin_retail</code>. <code>play-window --arts-saved-list</code> (the launcher's Saved-chain Arts list row) or <code>LEGAIA_ARTS_SAVED_LIST=1</code> on a native session; the "Saved-chain Arts list" checkbox on the browser play page; remembered on both.</p>
-
-  <h4 id="knob-smart-monsters">Smarter monsters</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-smart-monsters">Smarter monsters</h4><p class="knob-what">Monsters target the lowest-HP member</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--smart-monsters</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row.</p>
-
-  <h4 id="knob-world-map-markers">Overworld markers</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-world-map-markers">Overworld markers</h4><p class="knob-what">Coloured posts over the overworld's portals, NPCs and encounter zones</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>This draws a post over each place on the overworld: cyan at a portal, green at an NPC, red at an encounter zone (<a href="world-map.html">world map</a>). A port debug overlay; the stand-in marker drawn when the leader's mesh is missing is not gated by it. Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.overworld_marker_overlay</code>. Off; off under <code>pin_retail</code>. <code>LEGAIA_WORLD_MAP_MARKERS=1</code> on a native session; the <code>F12</code> Tools page's Overworld markers row; the "Overworld markers" box on the browser play page.</p>
-
-  <h4 id="knob-travel-all-maps">Unlock all Travel maps</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-travel-all-maps">Unlock all Travel maps</h4><p class="knob-what">An expansion pack's Travel page lists every map</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Under <code>--retail</code></b> unchanged (pack only)</li></ul></summary>
+    <div class="knob-body">
   <p>An expansion pack Journal's Travel page lists every map of the active pack, not only the ones the party has entered. A pack feature, so not a fidelity toggle.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.travel_all_maps</code>. Off; pack-only, so <code>pin_retail</code> leaves it. The Unlock all Travel maps cheat: the <code>F12</code> Cheats page, the play page's Cheats panel.</p>
-
-  <h4 id="knob-shiny-seru">Shiny Seru</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-shiny-seru">Shiny Seru</h4><p class="knob-what">Rare stronger capturable enemies</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-shiny-seru</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A rare capturable enemy spawns shiny (+35% stats, its Seru +35% damage), the patcher's <code>--shiny-seru</code> rule. Off skips the roll and the battle-entry <code>rand()</code> it takes, which retail does not make (<a href="gameplay-tweaks.html#shiny-seru">gameplay tweaks: Shiny Seru</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.shiny_seru</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-shiny-seru</code> disables; the launcher's Shiny Seru row; the "Shiny Seru" box on the browser play page.</p>
-
-  <h4 id="knob-flee-exp">Run-away EXP</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-flee-exp">Run-away EXP</h4><p class="knob-what">An escape banks 5% of the fight's EXP</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--flee-exp</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A successful escape gives 5% of the fled formation's EXP to every member, the patcher's <code>--flee-exp</code> (<a href="gameplay-tweaks.html#run-away-exp">gameplay tweaks: Run-away EXP</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.flee_exp</code>. Off; off under <code>pin_retail</code>. <code>--flee-exp</code>; the launcher's Run-away EXP row; the "Run-away EXP" box on the browser play page.</p>
-
-  <h4 id="knob-exp-rate">EXP rate</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-exp-rate">EXP rate</h4><p class="knob-what">Scales every monster's EXP reward</p><ul class="knob-facts"><li><b>Default</b> <code>1x</code></li><li><b>Key or flag</b> <code>--exp-rate MULT</code></li><li><b>Under <code>--retail</code></b> <code>1x</code></li></ul></summary>
+    <div class="knob-body">
   <p>Scales each monster's EXP reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--exp-scale</code> arithmetic (<a href="gameplay-tweaks.html#exp-rate">gameplay tweaks: EXP rate</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page.</p>
-
-  <h4 id="knob-gold-rate">Gold rate</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-gold-rate">Gold rate</h4><p class="knob-what">Scales every monster's gold reward</p><ul class="knob-facts"><li><b>Default</b> <code>1x</code></li><li><b>Key or flag</b> <code>--gold-rate MULT</code></li><li><b>Under <code>--retail</code></b> <code>1x</code></li></ul></summary>
+    <div class="knob-body">
   <p>Scales each monster's gold reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--gold-scale</code> arithmetic (<a href="gameplay-tweaks.html#gold-rate">gameplay tweaks: Gold rate</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page.</p>
-
-  <h4 id="knob-fortress-fix">Fortress battles fix</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-fortress-fix">Fortress battles fix</h4><p class="knob-what">Ignores a stale "no battles" flag</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-fortress-encounter-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>Jette's Absolute Fortress ignores the Floating Castle's stale "no battles" flag <code>0x15</code>, the patcher's <code>--fortress-encounter-fix</code>. A save without the flag plays the same either way (<a href="gameplay-tweaks.html#fortress-fix">gameplay tweaks: Fortress battles fix</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.fortress_encounter_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-fortress-encounter-fix</code> disables; the launcher's Fortress battles fix row; the "Fortress battles fix" box on the browser play page.</p>
-
-  <h4 id="knob-tetsu-spar-fix">Tetsu spar order fix</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-tetsu-spar-fix">Tetsu spar order fix</h4><p class="knob-what">A spar fought early no longer strands a quest</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-tetsu-spar-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>In <code>town01</code> a field script reads flag <code>0x20C</code> as set once the spar (<code>0x20B</code>) and the measuring (<code>0x227</code>) both are, so a spar fought before the measuring still lets the hunters return to Rim Elm (<a href="gameplay-tweaks.html#tetsu-spar-fix">gameplay tweaks: Tetsu spar order fix</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.tetsu_spar_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-tetsu-spar-fix</code> disables; the launcher's Tetsu spar order fix row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-enemy-item-cursor-fix">Enemy items aim at enemies</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-enemy-item-cursor-fix">Enemy items aim at enemies</h4><p class="knob-what">An item meant for an enemy cannot be aimed at an ally</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-enemy-item-cursor-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The battle Item window's single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only. Off gives retail's ring, which is built around the member's stored target before that target is checked, so one press of Left can move onto the ally that the member's last heal targeted (<a href="gameplay-tweaks.html#enemy-item-cursor-fix">gameplay tweaks: Enemy items aim at enemies</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.enemy_item_cursor_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-enemy-item-cursor-fix</code> disables; the launcher&rsquo;s Enemy items aim at enemies row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-jewel-fix">Boss casts respect jewels</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-jewel-fix">Boss casts respect jewels</h4><p class="knob-what">Boss cinematic casts honour jewels and guards</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--jewel-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The boss cinematic casts roll the respecting wrapper, so elemental jewels and guards apply, the patcher's <code>--jewel-fix</code> (<a href="gameplay-tweaks.html#jewel-fix">gameplay tweaks: Boss casts respect jewels</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.jewel_fix</code>. Off; off under <code>pin_retail</code>. <code>--jewel-fix</code>; the launcher's Boss casts respect jewels row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-freeze-guard">Battle freeze guard</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-freeze-guard">Battle freeze guard</h4><p class="knob-what">Re-seeds a stuck HP readout</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-hp-readout-guard</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>This re-seeds a party HP readout that differs from live HP with nothing pending. The battle's wait on that readout, the state-<code>0x51</code> park, can then no longer become a softlock (<a href="gameplay-tweaks.html#freeze-guard">gameplay tweaks: Battle freeze guard</a>). It changes nothing while retail's readout invariant holds.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.hp_readout_guard</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-hp-readout-guard</code> disables; the launcher's Battle freeze guard row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-stone-scale-fix">Stoned foes keep their size</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-stone-scale-fix">Stoned foes keep their size</h4><p class="knob-what">A Stoned monster returns at full size</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-stone-scale-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>When Iota leaves, a Stoned monster returns at its normal render scale. Retail's restore stores no scale and leaves it at the very small size arm 9 gave it (<a href="gameplay-tweaks.html#stone-scale-fix">gameplay tweaks: Stoned foes keep their size</a>). Changes nothing on a cast with no Stoned monster.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.stone_scale_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-stone-scale-fix</code> disables; the launcher's Stoned foes keep their size row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-bio-castle">Bio Castle from any side</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-bio-castle">Bio Castle from any side</h4><p class="knob-what">The castle's door opens from every side</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-bio-castle-approach</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>On <code>map01</code> after Rim Elm fuses into the castle, a press into the castle's painted body from any side crosses its door, where retail opens the door tile <code>(95, 23)</code> from the west only. The press starts the door's own <code>P2[37]</code> portal and does not change the collision grid (<a href="world-map-case-notes.html#the-bio-castle-door">world map: the Bio Castle door</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.bio_castle_approach</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-bio-castle-approach</code> disables; the launcher's Bio Castle from any side row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-bonus-drop">Bonus equipment drops</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-bonus-drop">Bonus equipment drops</h4><p class="knob-what">A 5% extra equipment roll per win</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--equipment-drops</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>A 5% roll after each won battle grants one random piece of equipment on top of the normal drop, the patcher's <code>--equipment-drops</code> (<a href="gameplay-tweaks.html#equipment-drops">gameplay tweaks: Bonus equipment drops</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.bonus_drop</code>. Off; off under <code>pin_retail</code>. <code>--equipment-drops</code>; the launcher's Bonus equipment drops row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-save-anywhere">Save anywhere</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-save-anywhere">Save anywhere</h4><p class="knob-what">The Save row works in every scene</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--save-anywhere</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <div class="knob-body">
   <p>The pause menu's Save row works in every scene. In the original it works only where the scene's MAN permits it, on the world map and at save points (<a href="gameplay-tweaks.html#save-anywhere">gameplay tweaks: Save anywhere</a>). Not retail.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.save_anywhere</code>. Off; off under <code>pin_retail</code>. <code>--save-anywhere</code>; the launcher's Save anywhere row; the same-named box on the browser play page.</p>
-
-  <h4 id="knob-battle-tuning">Battle tuning</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-battle-tuning">Battle tuning</h4><p class="knob-what">Enemy strength, enemy attack count, Spirit AP, AP from damage, Seru catch rate</p><ul class="knob-facts"><li><b>Default</b> retail: <code>1x</code>, <code>1x</code>, <code>32</code>, <code>100</code>, each Seru's own</li><li><b>Key or flag</b> <code>--enemy-stat-scale</code>, <code>--enemy-attack-count</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code></li><li><b>Under <code>--retail</code></b> retail</li></ul></summary>
+    <div class="knob-body">
   <p>Five sliders. Each is one scale at its reader with the patcher's arithmetic for the same flag (<a href="gameplay-tweaks.html#battle-tuning">gameplay tweaks: Battle tuning</a>).</p>
   <div class="table-wrap">
   <table class="data-table stack">
@@ -384,179 +759,69 @@
     </tbody>
   </table>
   </div>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance">Default retail, held there by <code>pin_retail</code>. The launcher's Battle tuning group; the play page's Battle tuning panel.</p>
-
-  <h4 id="knob-run-rules">Run rules</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-run-rules">Run rules</h4><p class="knob-what">Difficulty, New Game+, ironman, randomizer, Boss Rush</p><ul class="knob-facts"><li><b>Default</b> retail rules; the rules screen <strong>on</strong></li><li><b>Under <code>--retail</code></b> screen off</li></ul></summary>
+    <div class="knob-body">
   <p>These are rule changes chosen per run on the New Game rules screen and carried in its saves: difficulty, New Game+, ironman, randomizer, Boss Rush (<a href="run-rules.html">run rules</a>). Under the default rules each one has no effect, so a run with none is bit-identical and writes no <code>LGXF</code> save block.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance">Default: retail rules, with the rules screen <strong>on</strong>; the screen is off under <code>--retail</code>.</p>
 
-  <h3 id="knob-details-pacing">Frame-pacing settings</h3>
-
-  <h4 id="knob-battle-cadence">Retail battle cadence</h4>
-  <p>The whole battle pass runs once a battle frame, retail's cadence, instead of once a vsync: the action state machine, the cast tick, the animation tick after them, the fades and the effect pool, each by the frame step. Off runs the per-vsync state machine (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
-  <p class="provenance"><code>World::toggles.battle_sm_frame_cadence</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_FRAME_CADENCE</code>, <code>0</code> turns it off, on a native session; the "Retail battle cadence" checkbox on the browser play page.</p>
-
-  <h4 id="knob-battle-census">Battle census cost and frame span</h4>
-  <p>The battle frame's cost is computed from the primitives it links (the census), and each frame's span from retail's <code>VSync</code> rule, including a voice line's frames under the CD stop watch's polls. The step then agrees with retail's frame by frame. Off uses a price per action state and runs a loaded frame one vsync past its step (<a href="battle-frame-cost-case-notes.html#the-census">battle frame cost: the census</a>).</p>
-  <p class="provenance"><code>World::toggles.battle_poly_frame_cost</code> / <code>battle_frame_span_law</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_FRAME_SPAN</code>; <code>0</code> turns either off, on a native session.</p>
-
-  <h4 id="knob-battle-surface">Command-surface cost</h4>
-  <p>Each battle frame on which a command surface is up (the round prompt, the ring, a target cursor, an item or magic window) is priced once, on the census line plus the surface's packets. A full party's prompt therefore runs at retail's step <code>3</code> (<a href="battle-command-flow.html#the-flow-reads-the-pad-once-a-battle-frame">battle command flow: the flow reads the pad once a battle frame</a>). Off, a prompt keeps the step the last action pass left.</p>
-  <p class="provenance"><code>World::toggles.battle_surface_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SURFACE_COST</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-battle-opening">Battle opening cost</h4>
-  <p>The battle opening's passes, the entry sweep and the name hold, are priced as the pacer measures every frame. The passes ahead of the stage load cost the frame driver's bare work, and the rest are priced on the census. A full party's opening therefore runs at retail's step <code>3</code> for about thirty passes after the load (<a href="battle-stage-camera.html#the-battle-entry-sweep">battle stage and camera: the battle-entry sweep</a>). The sweep's first pass runs on the step the intro's completion frame leaves, priced from the intro's style and the battle track it attaches. Off, the opening runs on the entry's step <code>2</code>.</p>
-  <p class="provenance"><code>World::toggles.battle_opening_frame_cost</code>. <strong>On</strong> on both hosts.</p>
-
-  <h4 id="knob-battle-opening-rand">Battle opening rand order</h4>
-  <p>A fight's opening uses its <code>rand()</code> words in retail's order. These are the stage loader's behind the discards of the entry sweep's passes ahead of it, the initiative keys at the round start, and a back attack's round on the pass its intro timer expires. Off, the loader's words and the initiative keys are drawn at entry. The stream is then on the same word at the first steady pass, but its words have been used at different places. The retail comparison's battle lead-in runs it too.</p>
-  <p class="provenance"><code>World::toggles.battle_opening_rand_order</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_OPENING_RAND_ORDER</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-battle-sideband-passes">Battle side-band stage on passes</h4>
-  <p>Picking the next turn starts a side-band read, which holds the Done band's twelve-frame floor for two slot reads of 33 sectors, timed as the drive would take. Each step of the loader's stage falls on a battle pass, so the band runs retail's length at frame step 3 as well as at 2 (<a href="battle-action-exit-gates.html#sideband-stage">battle-action exit gates</a>). Off, the stage lasts a fixed count fitted at step 2.</p>
-  <p class="provenance"><code>World::toggles.battle_sideband_turn_passes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_SIDEBAND_PASSES</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-battle-idle-commit-keyframe">Battle idle commit keyframe</h4>
-  <p>The frame that hands a body to its idle shows the idle's first keyframe, as every other clip change does. A party member arriving at its target is drawn on the idle, not on the walk's next step. Off, that one frame shows the outgoing clip. Retail's frame cadence only.</p>
-  <p class="provenance"><code>World::toggles.battle_idle_commit_first_keyframe</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_IDLE_COMMIT_KEYFRAME</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-field-battle-prestage">Field battle pre-stage</h4>
-  <p>The music poller streams the party's battle files while the field still runs, on retail's CD clock, and with the load holds kept (<code>skip_load_holds</code> off) the staged mode switch and a departing door wait for that read to finish (<a href="cutscene.html#timeline-execution-engine-port">cutscene: camera, actors and the engine port</a>). A timing model, so <code>pin_retail</code> leaves it alone.</p>
-  <p class="provenance"><code>World::toggles.field_battle_prestage</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_BATTLE_PRESTAGE</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-battle-derived">Derived battle frame cost</h4>
-  <p>Prices a battle frame from the derived table instead of the census lines (<a href="battle-stage-camera.html">battle stage and camera: the derived pricing</a>). It is off because some films score lower with it than with the census line (Cort's strike, Thunder Blast). Each set's mean is within <code>.0013</code> of the line's.</p>
-  <p class="provenance"><code>World::toggles.battle_derived_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code> turns it on.</p>
-
-  <h4 id="knob-battle-grounded">Grounded battle frame cost</h4>
-  <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it. The table covers a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-frame-cost-case-notes.html#the-grounded-table">battle frame cost: the grounded table</a>).</p>
-  <p>Its work figure is within a hblank or two of the retail interpreter's, and the films score higher on every set that prices frames. It is off because twelve of <code>220</code> films drop by more than <code>.01</code>, <code>21</code> lose identical frames and the battle-end gate fails.</p>
-  <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> turns it on, and it prices PCSX-Redux's battle timing alone (a player's session runs on a console's). It takes precedence over the derived pricing when both are on.</p>
-
-  <h4 id="knob-field-frame-cost">Field frame cost</h4>
-  <p>Each field frame's step is computed from the frame-cost model's price with retail's pacer rule, which turns a frame's cost into its step. A scene that retail runs at <code>3</code> because of its cost then runs at <code>3</code> here. Off holds the field floor of <code>2</code> (<a href="engine-runtime.html#the-field-frame-cost-model">engine internals: the field frame-cost model</a>). This is a timing model and does not change how the game looks, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_FRAME_COST</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-derived-frame-cost">Derived field frame cost</h4>
-  <p>Prices a field frame from the per-unit cycle table derived from the retail passes' instruction counts (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived field frame-cost model</a>) instead of the fitted weights. Both settings are models of retail's timing.</p>
-  <p class="provenance"><code>World::toggles.derived_frame_cost</code>. <strong>On</strong> on both hosts; <code>pin_retail</code> leaves it. <code>LEGAIA_DERIVED_FRAME_COST=0</code> restores the fitted model.</p>
-
-  <h4 id="knob-placed-walk">Placed objects counted by the draw walk</h4>
-  <p>The field frame-cost model counts a placed object only where retail's draw walk reaches it: an actor holds it and its origin clears the near reject (<a href="engine-runtime.html#the-placed-objects-the-draw-walk-reaches">engine internals: the placed objects the draw walk reaches</a>). Off counts the tile cull alone.</p>
-  <p class="provenance"><code>World::toggles.field_cost_placed_walk</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_WALK</code>, <code>0</code> turns it off.</p>
-
-  <h4 id="knob-deco-outcomes">Decoration primitives by outcome</h4>
-  <p>Under the derived field frame cost, each decoration (scenery) primitive is priced by the path its leaf routine takes under the frame's camera (turned away, off screen or drawn) and not at its kind's average over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A view that turns most of its scenery away, such as the Conkram ceremony's mist, then prices at the original's three vsyncs a frame, not four. A timing model, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_cost_prim_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_H_DECO_OUTCOMES</code>, <code>0</code> turns it off.</p>
-
-  <h4 id="knob-placed-outcomes">Placed primitives by outcome</h4>
-  <p>Under the derived field frame cost, each placed-object primitive is priced by the path its leaf routine takes under the frame's camera, as the scenery's are, and not at its kind's average (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). It is on together with the dialogue box, the models' outcomes and the object paths. The four together bring the measured cutscenes' cameras and Zeto's voiced line closer to the original (<a href="engine-runtime.html#the-field-cost-terms-together">engine internals: the terms together</a>).</p>
-  <p class="provenance"><code>World::toggles.field_cost_placed_outcomes</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_PLACED_OUTCOMES</code>, <code>0</code> turns it off.</p>
-
-  <h4 id="knob-object-paths">Model objects by path</h4>
-  <p>Under the derived field frame cost, each object of an animated model is priced by the path the original's draw takes on it, and not at one mean over every object. The path depends on whether its clip blends between frames and how many of its posed angles turn (<a href="engine-runtime.html#term-a-model-objects-path">engine internals: a model object's path</a>). It is on together with the other three field cost terms; on its own it is not a net gain.</p>
-  <p class="provenance"><code>World::toggles.field_cost_object_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_OBJECT_PATHS</code>, <code>0</code> turns it off.</p>
-
-  <h4 id="knob-field-ripple-cost">Field ripple cost</h4>
-  <p>Under the derived field frame cost, prices the full-screen ripple some cutscenes draw (Uru Mais, Rugi, the ropeway) on the frames it runs (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). It is on because those frames then match the original's cost, and with the dialogue pager on the game frames and the colour-table fades priced the ripple cutscenes land closer to the original's timing.</p>
-  <p class="provenance"><code>World::toggles.field_cost_ripple</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_RIPPLE=0</code> turns it off.</p>
-
-  <h4 id="knob-exact-paths">Field loops priced by path</h4>
-  <p>Under the derived field frame cost, the scenery's draw routines, the map cells outside the walk box, the stair-tile floor samples and a script's burst of commands are each priced by the path they take, not at a mean over profiled scenes (<a href="engine-runtime.html#the-derived-field-frame-cost-model">engine internals: the derived model</a>). A timing model, so <code>--retail</code> leaves it on.</p>
-  <p class="provenance"><code>World::toggles.field_cost_exact_paths</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FIELD_COST_EXACT_PATHS</code>, <code>0</code> turns it off.</p>
-
-  <h4 id="knob-field-cd-timing">Field voice pacing (field CD timing)</h4>
-  <p>This selects which machine's CD response time a voiced field frame uses under the frame-span rule (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play uses <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, which the recordings come from.</p>
-  <p class="provenance"><code>World::toggles.field_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_field_pcsx_cd_timing</code> (the "PCSX-Redux voice pacing" box) on the browser play page.</p>
-
-  <h4 id="knob-battle-cd-timing">Battle voice pacing (battle CD timing)</h4>
-  <p>This selects which machine's CD response time a voiced battle frame uses: a summon arm, an item's or Spirit's line, an arts shout (<a href="battle-stage-camera.html">battle stage and camera: the CD stop watch</a>). Play uses <code>PLAY_BATTLE_CD_TIMING</code>, a console's. The films, parity runs and retail-compare children keep PCSX-Redux's (a Mednafen capture's runs <code>mednafen</code>).</p>
-  <p>Both play hosts take the pair from <code>legaia_engine_core::world::play_cd_timing</code> (the native window through <code>legaia_engine_session::native::play_cd_timing</code>, which takes the two variables over it).</p>
-  <p class="provenance"><code>World::toggles.battle_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_battle_pcsx_cd_timing</code> (the "PCSX-Redux battle voice pacing" box) on the browser play page.</p>
-
-  <h4 id="knob-fishing-frame-cost">Fishing frame cost</h4>
-  <p>Each fishing-venue frame's step is computed from its per-phase price with retail's pacer rule: <code>3</code> on the shore and through a reeled wait and the fight, <code>2</code> with the line idle, <code>4</code> through the close-up. Off holds the venue floor of <code>2</code> (<a href="minigame-fishing.html#pace">fishing: the venue's game tick</a>).</p>
-  <p class="provenance"><code>World::toggles.fishing_frame_cost</code>. <strong>On</strong> on both hosts. <code>LEGAIA_FISHING_FRAME_COST</code>, <code>0</code> turns it off, on a native session.</p>
-
-  <h4 id="knob-more-cost-switches">Other measurement switches</h4>
-  <p><code>WorldToggles</code> carries further switches of the same kind. Each is a timing model or a diagnostic that <code>pin_retail</code> does not change, set on a native session by its environment variable (<code>crates/engine-session/src/native.rs</code>, <code>apply_env_world_toggles</code>); the play page runs each at its default.</p>
-  <div class="table-wrap">
-  <table class="data-table stack">
-    <thead><tr><th><code>WorldToggles</code> field</th><th>What it selects</th><th>Default</th><th>Variable</th></tr></thead>
-    <tbody>
-      <tr><td><code>battle_party_cost_step</code></td><td>An ordinary battle frame on the step retail's cost gives this party size</td><td>on</td><td><code>LEGAIA_BATTLE_PARTY_STEP=0</code></td></tr>
-      <tr><td><code>battle_me_decode_cost</code></td><td>A party art commit's keyframe decode priced into its battle frame</td><td>on</td><td><code>LEGAIA_BATTLE_ME_DECODE</code></td></tr>
-      <tr><td><code>battle_census_retail_culls</code></td><td>The battle census decides each primitive by the draw leaves' own cull rules</td><td>on</td><td><code>LEGAIA_CENSUS_RETAIL_CULLS</code></td></tr>
-      <tr><td><code>battle_gpu_cost_step</code></td><td>A battle pass's cost as the larger of its CPU term and the modelled GPU wait</td><td>off</td><td><code>LEGAIA_BATTLE_GPU_COST=1</code></td></tr>
-      <tr><td><code>field_gpu_cost_step</code></td><td>The same <code>max(cpu, gpu)</code> over a field frame, for a Mednafen- or hardware-scale run</td><td>off</td><td><code>LEGAIA_FIELD_GPU_COST=1</code></td></tr>
-      <tr><td><code>gpu_cost_timing</code></td><td>Whose GPU timing rules price the drawn table</td><td>DuckStation's</td><td><code>LEGAIA_GPU_COST_TIMING=mednafen</code></td></tr>
-      <tr><td><code>battle_arts_shout_cd</code></td><td>An arts shout's CD read priced from its own recordings</td><td>off</td><td><code>LEGAIA_BATTLE_ARTS_SHOUT_CD</code></td></tr>
-      <tr><td><code>battle_effect_walk_cost</code></td><td>The effect pool priced on the retail walker's branches</td><td>off</td><td><code>LEGAIA_BATTLE_WALK_COST=1</code></td></tr>
-      <tr><td><code>battle_console_frame_cost</code></td><td>On a console's or Mednafen's timing, a battle frame priced on that machine's own CPU clock, routine by routine (<a href="battle-frame-cost-case-notes.html#the-consoles-clock">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_CONSOLE_FRAME_COST</code></td></tr>
-      <tr><td><code>battle_console_twin_cost</code></td><td>On a console's or Mednafen's timing, a battle frame priced on the console clock's own table instead of the fitted price scaled to it (<a href="battle-frame-cost-case-notes.html#the-console-twin">why</a>)</td><td>off</td><td><code>LEGAIA_BATTLE_CONSOLE_TWIN</code></td></tr>
-      <tr><td><code>battle_summon_opening_census</code></td><td>On a console's or Mednafen's timing, a summon's opening states (the close-up and the flash) priced on the battle census instead of the band's full-party row (<a href="../reference/open-rev-eng-threads.html#battle-rendering">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_SUMMON_OPENING_CENSUS</code></td></tr>
-      <tr><td><code>battle_gpu_census_bodies</code></td><td>Where a battle pass waits on the GPU, the bodies priced on the packets retail's leaves link, zero-area faces included (<a href="battle-frame-cost-case-notes.html#the-gpu-wait-on-the-censuss-packets">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_GPU_CENSUS_BODIES</code></td></tr>
-      <tr><td><code>battle_walker_census_frame</code></td><td>The effect walk priced on the frame the census counted (the grounded pricing always does)</td><td>off</td><td><code>LEGAIA_BATTLE_WALKER_CENSUS_FRAME=1</code></td></tr>
-      <tr><td><code>battle_sideband_sector_cost</code></td><td>Under the grounded battle frame cost, a turn pick's side-band read priced on the pass that issues it and sector by sector where its sectors land (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0</code></td></tr>
-      <tr><td><code>battle_score_blank_cost</code></td><td>Under the grounded battle frame cost, each vertical blank a frame spans charged the notes the score keys in it (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_SCORE_BLANK_COST=0</code></td></tr>
-      <tr><td><code>battle_selector_seek_cost</code></td><td>Under the grounded battle frame cost, the voice seek-ahead's three drive commands charged to the pass that sends them (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td><td><code>LEGAIA_BATTLE_SELECTOR_SEEK_COST=0</code></td></tr>
-      <tr><td><code>battle_burst_spawn_order</code></td><td>A hit's spark burst seated ahead of the frame's effect walk, in retail's draw order</td><td>on</td><td><code>LEGAIA_BATTLE_BURST_SPAWN_ORDER=0</code></td></tr>
-      <tr><td><code>battle_poly_window_count</code></td><td>Diagnostic: the polygon cost reads the window's drawn table, not the census</td><td>off</td><td><code>LEGAIA_BATTLE_POLY_SOURCE=window</code></td></tr>
-      <tr><td><code>field_frame_span_law</code></td><td>A voiced field frame priced under the clip's CD stop watch</td><td>on</td><td><code>LEGAIA_FIELD_FRAME_SPAN</code></td></tr>
-      <tr><td><code>field_cost_own_draw</code></td><td>A field frame priced off its own draw, re-priced once its scripts have run</td><td>on</td><td><code>LEGAIA_FIELD_COST_OWN_DRAW</code></td></tr>
-      <tr><td><code>field_cost_frame_view</code></td><td>The re-price reads the view the camera&rsquo;s tick left, the one the frame draws through</td><td>on</td><td><code>LEGAIA_FIELD_COST_FRAME_VIEW</code></td></tr>
-      <tr><td><code>field_cost_hud</code></td><td>The field party HUD's panel in its frame's price</td><td>on</td><td><code>LEGAIA_FIELD_COST_HUD</code></td></tr>
-      <tr><td><code>field_cost_box</code></td><td>The dialogue reading box in its frames' price</td><td>on</td><td><code>LEGAIA_FIELD_COST_BOX</code></td></tr>
-      <tr><td><code>field_cost_crawl</code></td><td>The narration crawl's roller in its frames' price</td><td>on</td><td><code>LEGAIA_FIELD_COST_CRAWL</code></td></tr>
-      <tr><td><code>field_cost_clones</code></td><td>Each live field clone (<code>4C 14</code>) priced as a draw of its source's body</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLONES</code></td></tr>
-      <tr><td><code>field_cost_shatter</code></td><td>A model with <code>+0x7A</code> raised (<code>43 07</code>) priced through the shatter renderer</td><td>on</td><td><code>LEGAIA_FIELD_COST_SHATTER</code></td></tr>
-      <tr><td><code>field_cost_tint_bank</code></td><td>A model with a drawn tint (<code>+0x78</code>, <code>4C 81</code>) priced on the depth-cued leaves</td><td>on</td><td><code>LEGAIA_FIELD_COST_TINT_BANK</code></td></tr>
-      <tr><td><code>pager_frame_phase</code></td><td>The dialog pager's calls run on the game frames</td><td>on</td><td><code>LEGAIA_PAGER_FRAME_PHASE</code></td></tr>
-      <tr><td><code>field_cost_clut_fades</code></td><td>Each live <code>4C 61</code> CLUT cross-fade's job in its frame's price</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLUT_FADES</code></td></tr>
-      <tr><td><code>field_cost_clut_fade_arm</code></td><td>A cross-fade's set-up call on the frame the op spawns it</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLUT_FADE_ARM</code></td></tr>
-      <tr><td><code>field_cost_bgm_reattach</code></td><td>The swap poller's stage-6 re-attach on the frame after a track's install</td><td>on</td><td><code>LEGAIA_FIELD_COST_BGM_REATTACH</code></td></tr>
-      <tr><td><code>field_cost_irq_count</code></td><td>A frame's interrupts by the vblanks it spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_IRQ_COUNT</code></td></tr>
-      <tr><td><code>field_cost_vsync_return</code></td><td>A frame's vblanks counted from its <code>VSync</code> return</td><td>on</td><td><code>LEGAIA_FIELD_COST_VSYNC_RETURN</code></td></tr>
-      <tr><td><code>field_cost_wall_from_return</code></td><td>A frame's length counted from its <code>VSync</code> return too</td><td>on</td><td><code>LEGAIA_FIELD_COST_WALL_FROM_RETURN</code></td></tr>
-      <tr><td><code>field_cost_static_arm_paths</code></td><td>A default-arm column part by the static arm's paths: probe exit, scaled set-up, camera-relative matrix</td><td>on</td><td><code>LEGAIA_FIELD_COST_STATIC_ARM_PATHS</code></td></tr>
-      <tr><td><code>field_cost_placed_live</code></td><td>A placed object at its actor's live render scale and colour word</td><td>on</td><td><code>LEGAIA_FIELD_COST_PLACED_LIVE</code></td></tr>
-      <tr><td><code>field_cost_placed_static_arm</code></td><td>A placed object's own path by the static arm's branches</td><td>off</td><td><code>LEGAIA_FIELD_COST_PLACED_STATIC_ARM</code></td></tr>
-      <tr><td><code>field_cost_score_flush_voices</code></td><td>The score's flush charged a voice a keyed tone</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES</code></td></tr>
-      <tr><td><code>field_cost_other_measured</code></td><td>The work outside the passes at its measured <code>5.5</code> hblanks</td><td>off</td><td><code>LEGAIA_FIELD_COST_OTHER_MEASURED</code></td></tr>
-      <tr><td><code>field_cost_plain_part_vm</code></td><td>A plain part's tick by its wait or passes, a child charged where it spawns</td><td>off</td><td><code>LEGAIA_FIELD_COST_PLAIN_PART_VM</code></td></tr>
-      <tr><td><code>field_cost_default_arm_vm</code></td><td>A default-arm part's tick by its wait and its move-VM passes</td><td>off</td><td><code>LEGAIA_FIELD_COST_DEFAULT_ARM_VM</code></td></tr>
-      <tr><td><code>field_cost_clip_quads</code></td><td>A clip-arm model's quads priced apart from its triangles</td><td>on</td><td><code>LEGAIA_FIELD_COST_CLIP_QUADS</code></td></tr>
-      <tr><td><code>field_cost_score_notes</code></td><td>The music score's note-ons in the vblanks a frame spans</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_NOTES</code></td></tr>
-      <tr><td><code>field_cost_score_opening</code></td><td>The note-ons of a frame's opening vblank in its wall length, not its sample</td><td>on</td><td><code>LEGAIA_FIELD_COST_SCORE_OPENING</code></td></tr>
-      <tr><td><code>field_cost_sprite_near</code></td><td>Sprite parts priced by the draw walk's near reject and sheets</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_NEAR</code></td></tr>
-      <tr><td><code>field_cost_sprite_vm</code></td><td>Sprite parts' ticks priced by their move-VM passes</td><td>on</td><td><code>LEGAIA_FIELD_COST_SPRITE_VM</code></td></tr>
-      <tr><td><code>world_map_frame_cost</code></td><td>A kingdom overworld's frames priced off its own cost table; off pins step 3</td><td>on</td><td><code>LEGAIA_WORLD_MAP_FRAME_COST</code></td></tr>
-    </tbody>
-  </table>
-  </div>
+  
+    </div>
+    </div>
+  </details>
 
   <h3 id="knob-details-host">Sound, saving and host settings</h3>
 
-  <h4 id="knob-volume">Music and sound-effect level</h4>
+  <details class="knob">
+    <summary><h4 id="knob-volume">Music and sound-effect level</h4><p class="knob-what">Two engine-only mixer buses</p><ul class="knob-facts"><li><b>Default</b> <code>8</code> / <code>8</code> (the retail mix)</li><li><b>Set by</b> Launcher rows, play page sliders, <code>bgm_volume</code> / <code>sfx_volume</code> in the options file</li></ul></summary>
+    <div class="knob-body">
   <p>These are engine-only music and sound-effect levels, <code>0..=10</code> linear with <code>8</code> the retail mix and <code>10</code> a 1.25x boost. Each SPU voice is tagged at key-on with the bus of its source (a sequencer note is BGM, a cue is SFX) and scaled before the dry sum and the reverb send. XA voice and FMV audio use neither bus.</p>
   <p>Both play hosts apply it, and at the default the mix is bit-identical to the single-bus one (<a href="audio.html">audio</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::bgm_volume</code> / <code>sfx_volume</code> (<code>legaia-options.toml</code> keys). Default <code>8</code> / <code>8</code> = unity. The launcher's Music volume and Sound effects volume rows; the play page's sliders of the same names. Retail's own options screen has no row for them.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-master-volume">Master volume</h4><p class="knob-what">Overall output level, both hosts</p><ul class="knob-facts"><li><b>Default</b> <code>25</code> (percent)</li><li><b>Set by</b> Launcher row and the page's master slider, <code>master_volume</code> in each options store; <code>F2</code> mutes</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-master-volume">Master volume</h4>
-  <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. Both hosts apply and remember it on one scale: the launcher row and <code>F12</code> natively, the play page's master slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::master_volume</code> (<code>legaia-options.toml</code> key; launcher row). Default <code>25</code> (percent).</p>
-
-  <h4 id="knob-mono">Mono output</h4>
+  <p>Engine-only overall output level, <code>0..=100</code> percent of the mixer output, applied to the finished mix (XA voice and movie audio included) by <code>AudioSink::set_master_volume</code>. Both hosts apply and remember it on one scale: the launcher row and <code>F12</code> natively, the play page's master slider (<a href="audio.html">audio</a>). <code>F2</code> mutes on both hosts (<code>OptionsState::muted</code>).</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-mono">Mono output</h4><p class="knob-what">Folds the finished mix to mono</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Set by</b> Launcher and play page row, <code>downmix_mono</code></li></ul></summary>
+    <div class="knob-body">
   <p>Engine-only full-mono downmix: the finished mix, XA voice and FMV audio included, averaged into both channels. The in-game "Sound: Monaural" row is separate and retail-exact. It uses libsnd's per-voice fold (libsnd is Sony's sound library), with the CD input (movie and voice audio) left stereo (<a href="audio.html">audio</a>). Not pinned by <code>--retail</code>, like the volume levels.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::downmix_mono</code> (<code>legaia-options.toml</code> key). Default off. The launcher's and the browser play page's "Mono output".</p>
-
-  <h4 id="knob-pause-unfocused">Pause when not focused</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-pause-unfocused">Pause when not focused</h4><p class="knob-what">Holds the game while its window or tab is not in front</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Set by</b> Launcher and play page row, <code>pause_on_focus_loss</code></li></ul></summary>
+    <div class="knob-body">
   <p>This pauses the game while its window (the native window, or the play page's tab or window) does not have the focus. The native window shows a "Resumed" notice when the player comes back. Off by default, so a streamer who clicks over to their capture software keeps the game running.</p>
   <p>It does not pause a scripted run (which counts ticks to its frame) or a multiplayer room (the peers wait on this machine's ticks). It is a host behaviour with no retail counterpart and no effect on the simulation's rules, so <code>pin_retail</code> does not change it.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::pause_on_focus_loss</code>, default off (<code>crates/engine-menus/src/options.rs</code>; the window's <code>focus_loss_pauses</code> in <code>crates/engine-shell/src/window/event_handler.rs</code>). The launcher's "Pause when not focused" row; the same-named box on the browser play page. No launch flag.</p>
-
-  <h4 id="knob-quick-save">Quick save and quick load</h4>
-  <p>One key saves the running game to a single slot and another loads it, on both play hosts. It is a port enhancement with no retail counterpart. The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load works the same way as a dropped or imported save. The two hosts differ only in where the slot is stored: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-quick-save">Quick save and quick load</h4><p class="knob-what">One key writes the running game to one slot; another lands it</p><ul class="knob-facts"><li><b>Default</b> available; off in retail mode</li><li><b>Set by</b> <code>PgUp</code> / <code>PgDn</code></li></ul></summary>
+    <div class="knob-body">
+  <p>One key saves the running game to a single slot and another loads it, on both play hosts. It is a port enhancement with no retail counterpart.</p>
+  <p>The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load works the same way as a dropped or imported save. The two hosts differ only in where the slot is stored: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
   <p>A press is refused, with a notice saying why, in these cases (<code>quick_refusal</code>):</p>
   <ul class="bullets">
     <li>in the original-game mode (<code>--retail</code>, the page's No enhancements), where no port feature reaches the game;</li>
@@ -566,222 +831,122 @@
     <li>during a fight, and for a save while a committed fight has yet to begin;</li>
     <li>on the title, for a save, because there is no game to write. A load works there.</li>
   </ul>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>crates/engine-session/src/quick_save.rs</code>. Keys <code>Page Up</code> (save) and <code>Page Down</code> (load) on both hosts, from the shared hotkey table.</p>
-
-  <h4 id="knob-vr">WebXR VR mode</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-vr">WebXR VR mode</h4><p class="knob-what">Stereo presentation on the site's WebGL pages</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Set by</b> The site's pages; not the wgpu path</li></ul></summary>
+    <div class="knob-body">
   <p>Stereo presentation on the site's WebGL pages, not the wgpu path (<a href="vr-mode.html">VR mode</a>). Off by default.</p>
-
-  <h4 id="knob-quality-step-down">Quality step-down on the play page</h4>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-quality-step-down">Quality step-down on the play page</h4><p class="knob-what">On missed cadence, sheds enhancements and scales the canvas</p><ul class="knob-facts"><li><b>Default</b> armed, provisional</li><li><b>Set by</b> Browser only; <code>?autoquality=0</code> unarms it</li></ul></summary>
+    <div class="knob-body">
   <p>When frames are missed for a sustained time, the page turns enhancements off and scales the 3D canvas, for the session only. It does not write any option, and it does not act under retail or PSX rasterisation. Browser only (<a href="browser-host.html#quality-step-down">browser host: the quality step-down, <code>play-quality-ladder.js</code></a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance">Armed, provisional. <code>?autoquality=0</code> unarms it.</p>
 
+  
+    </div>
+    </div>
+  </details>
+
   <h3 id="knob-details-always-on">Port behaviours without a switch</h3>
+  <p>These differ from the original and cannot be switched off.</p>
 
-  <h4 id="knob-solo-spar">Solo Tetsu spar</h4>
+  <details class="knob">
+    <summary><h4 id="knob-solo-spar">Solo Tetsu spar</h4><p class="knob-what">Seats Vahn alone in the sparring tutorial</p><ul class="knob-facts"><li><b>In the original</b> No override; the story's party is Vahn alone there</li></ul></summary>
+    <div class="knob-body">
   <p>The sparring tutorial is fought by Vahn alone, even when the field party has more members. They return with the return to the field. Retail has no such override, because the story's party is Vahn alone at that point, so with the retail party this changes nothing (<a href="battle.html">battle: the sparring tutorial prompt machine, overlay 967</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::sparring_fight_pending</code>. <strong>On</strong>, not a knob.</p>
-
-  <h4 id="knob-arts-dedup">Duplicate-free Arts list</h4>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-arts-dedup">Duplicate-free Arts list</h4><p class="knob-what">An arts book for a listed art inserts nothing</p><ul class="knob-facts"><li><b>In the original</b> No membership check; a second copy lists the art twice</li></ul></summary>
+    <div class="knob-body">
   <p>An arts book whose art is already listed inserts nothing, and a save that lists an art twice loads with the repeat dropped. Retail does not check whether the art is already known, so a second copy lists it twice (<a href="inventory.html">inventory</a>).</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>DisplayedSkillList::dedup</code>. <strong>On</strong>, not a knob.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-mystic-shield">Mystic Shield rumble</h4><p class="knob-what">Keeps the vibration test, so Off stays off</p><ul class="knob-facts"><li><b>In the original</b> Shakes the pad with the row set Off</li></ul></summary>
+    <div class="knob-body">
 
-  <h4 id="knob-mystic-shield">Mystic Shield rumble</h4>
-  <p>Mystic Shield does not shake the controller when vibration is Off. Retail's arm writes its controller jolt without the vibration test that every other battle rumble makes (<code>0x801ECAC8..0x801ECAF8</code>), so there it shakes the pad even when the row is Off. Haptics only.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::roll_block</code>. <strong>On</strong>, not a knob.</p>
-
-  <h4 id="knob-minigame-escape">Leaving a minigame with Start</h4>
+  <p>Mystic Shield does not shake the controller when vibration is Off. Retail's arm writes its controller jolt without the vibration test that every other battle rumble makes (<code>0x801ECAC8..0x801ECAF8</code>), so there it shakes the pad even when the row is Off. Haptics only.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-minigame-escape">Leaving a minigame with Start</h4><p class="knob-what">One exit shared by all five minigames</p><ul class="knob-facts"><li><b>In the original</b> A different control in a different overlay per game</li></ul></summary>
+    <div class="knob-body">
   <p>Start leaves any of the five mode-24 minigames. In Baka Fighter this applies from the player select on, because Start begins the game on the attract card. Retail quits each game through its own overlay's state machine, with a different control per game, and only some of those arms are ported, so this exit is shared by all of them (<a href="engine.html#leavable">below</a>). Each game's own <code>exit_*</code> runs, so the cash-out, leg report or point bank match a deliberate exit.</p>
+    <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::poll_minigame_escape</code>. <strong>On</strong>, not a knob.</p>
 
-  <h3 id="the-visible-tile-crop-follows-the-framing">Visible-tile crop and framing</h3>
-  <p>Retail does not draw a field scene's whole map. The render library walks only the cells the camera's visible tile window reaches, and each region record sizes that window for retail's own frustum. The window limits the ground to what the frame shows. It also leaves out what retail's camera was not meant to see: scenery between the lens and the player past the window's near edge, and the placed objects of another walk region.</p>
-  <p>The policy (<code>field_view_window::crop_framing</code>) has three arms:</p>
-  <dl class="kv stack terms">
-    <dt>Retail framing</dt><dd>The <code>Retail</code> preset with the knobs at identity, or a scripted shot: retail's window, as retail crops it. Every <code>retail-compare</code> capture is in this arm.</dd>
-    <dt>A distance preset alone</dt><dd><code>Far</code> / <code>Farther</code>, knobs at identity: the camera keeps retail's angles from further back, so the frame covers retail's ground scaled about the focus. The crop walks the window grown by the preset's scale plus one tile (<code>engine-scene::field_view_window::widened_window</code>), and the actor cull tests the same grown window. The far edge then reaches past the frame, so no black edge appears, and the near edge still excludes objects close to the lens.</dd>
-    <dt>A re-aimed view</dt><dd>Drag, tilt, wheel zoom, <code>F3</code>: the window no longer matches what the frame covers, so it is removed (<code>field_view_window::REGION_ONLY_WINDOW</code>) and the latched walk region alone bounds the crop.</dd>
-  </dl>
-  <h4 id="crop-default-view">Crop in the default view</h4>
-  <p>The second case is the default view, and it needs the crop as well. Without it, objects that retail's window leaves out are drawn. In <code>rikuroa</code>'s cave (Mt. Rikuroa, the stretch Noa walks alone), a stalactite of terrain cell <code>(65, 104)</code>, fifteen rows toward the lens from the first rockfall's tile, would fill the frame while that rockfall's record holds the player. The mountain's sky shell, the placed object anchored at <code>(68, 77)</code> in the outdoor region, would show as a grey sheet across the cave path. A retail film of the same walk shows neither.</p>
-  <p>The second cave, entered through the cliff opening at tile <code>(117, 80)</code>, is a larger example. The eye is pulled back past the mountain's cliff backdrop panel (placed object at <code>(13376, 12608)</code>, outside the cave's walk region <code>[86, 104, 126, 125]</code>), so without the crop the frame would be a wall of cliff texture with the player behind it. Retail's actor cull drops that panel while the cave's box is latched, and so does the widened crop.</p>
-  <p class="provenance">Both cases are pinned by <code>engine-session/tests/rikuroa_cave_far_crop_disc.rs</code>.</p>
-  <h4 id="crop-walk-region">Walk region</h4>
-  <p>Retail tests the walk region separately from the window:</p>
-  <ul class="bullets">
-    <li>the decoration pass checks each cell against the latched box (<code>0x1F800384..87</code>) before the window (<code>FUN_801F7088</code>, <code>0x801F74DC..0x801F7540</code>);</li>
-    <li>the pass prologue clamps the ground emitter's window to the box;</li>
-    <li>the actor cull <code>FUN_801D79E8</code> drops an actor outside it.</li>
-  </ul>
-  <p>A <code>.MAP</code> grid keeps a scene's sub-areas side by side, so a free view that drew the whole map would show rooms that retail does not draw from the player's position. In <code>uru</code>, for example, the three coloured ring-tunnel sub-areas (regions <code>3</code>, <code>4</code> and <code>7</code>) would appear around the village's region <code>9</code>.</p>
-  <p class="provenance">Pinned by <code>engine-session/tests/uru_free_view_region_crop_disc.rs</code>.</p>
-  <h4 id="crop-near-reject">Near reject of placed objects</h4>
-  <p>The placed-object near reject also depends on the camera position (<code>field_view_window::retail_vantage</code>, which also counts a scripted shot and a battle frame as retail's): it drops a whole placed object by its origin's depth, and under a swung, tilted or zoomed follow camera that origin can be behind the lens while a ground slab fills the view (<a href="renderer.html#rejects">renderer: the placed-object near reject</a>). The per-primitive near reject and the GPU span limit stay armed off the retail vantage.</p>
+  
+    </div>
+    </div>
+  </details>
 
-  <h3 id="a-scripted-shot-keeps-the-follow-knobs-out">Follow settings during a scripted shot</h3>
-  <p>The distance preset, the orbit, the tilt and the wheel zoom affect the follow camera only. A shot staged by a script (field-VM op <code>0x45</code>) has its own framing, so the knobs are ignored while any script that holds the player has one staged (<code>World::scripted_shot_holds_camera</code>): a timeline, a spawned helper record, or an ordinary talk on the inline dialogue runner.</p>
-  <p>An example of the talk case is <code>suimon</code>'s Water Gate Controller. If its key-use shots (<code>H</code> 744 and 872) took the <code>Far</code> preset's depth as follow frames do, the camera would pull back past the scene's edge. A retail capture frames the gate towers edge to edge.</p>
-  <p class="provenance">Pinned by <code>engine-shell/tests/water_gate_issues.rs</code>.</p>
-  <h4 id="shot-hand-back">Return to the follow camera</h4>
-  <p>The follow camera comes back when the record lets the player go, whether or not it handed the shot back. Retail's ease does not test whether a shot is staged, so a talk or door that ends on its own shot leaves it in place until the player walks, and then eases away from it. The port does the same. <code>Camera::release_unheld_shot</code> drops its focus latch when the record lets go, because a latch that stayed would freeze the follow camera on the shot for the rest of the scene (<a href="script-vm-internals.html#op-45">field VM: the <code>0x45</code> camera arm widths</a>).</p>
-  <p>The distance preset comes back gradually. If it returned in full on the first free frame, the <code>Far</code> preset would move the view abruptly when a talk ended (about 1100 units of eye travel in one frame after <code>koin4</code>'s P1[1]). <code>Camera::knob_blend</code> holds the preset at identity while a shot is held and brings it back one step per pass the follow ease runs, with the ease's own shift, so the pull-back and the move away from the shot are one motion. The orbit, the tilt and the wheel zoom are direct manipulation and are not blended. At the retail preset the blend scales identity, so the faithful frame is unchanged.</p>
-  <p class="provenance"><code>engine-session/tests/shot_hand_back_knob_ease_disc.rs</code>.</p>
-  <h4 id="preset-room">Scenery behind the retail camera</h4>
-  <p>The preset moves the eye back along its own sight line, through whatever stands behind the point where retail placed the lens. Retail does not show that scenery, because it is behind its camera. In <code>koin6</code>'s stairwell it is the next flight of stairs, whose underside would fill half the frame. In <code>koin3</code> it is a street lamp and a passer-by.</p>
-  <p>Both hosts measure the stretch once per displayed frame (<code>engine-world-views::preset_room::settle</code>). A grid of rays runs from the pulled-back eye, through the part of the picture retail shows, to retail's lens, and is tested against the static scenery the frame draws. The preset uses the largest share of its pull-back that leaves the rays clear, with a small allowance for a post or a roof corner. The eye moves in within a few frames, moves back out once the way has stayed clear, and changes at once on a cut or a scene entry. An open scene keeps the whole preset, and the <code>Retail</code> preset measures nothing.</p>
-  <p class="provenance"><code>engine-shell/tests/preset_room_disc.rs</code>.</p>
-  <h4 id="follow-through-touch">Follow camera during a touch</h4>
-  <p>The follow camera also keeps following during a touch or a walk-on record that the walk itself starts. Retail's field tick reads the player's lock once, before the walk, for the follow ease, so the frame the player brushes a door or steps onto a stand-and-press tile is eased like any other; the port latches the lock at its walk gate for the same reason (<a href="../formats/encounter.html#camera-region-from-the-block-to-the-live-camera-compose-ease-snap">encounter format: from the block to the live camera</a>).</p>
-  <h4 id="menu-freezes-camera">Field camera under the pause menu</h4>
-  <p>Retail swaps the field overlay out for the menu's, so the follow ease, the edge clamp <code>FUN_801DAA50</code> and the anchor store <code>FUN_801DBE9C</code> do not run until it closes, and <code>Camera::tick_globals</code> writes nothing in <code>SceneMode::Menu</code>. If the non-zone writeback ran there, the focus would be set to the raw player position during the wipe and the edge clamp would be lost. In <code>suimon</code> the field would jump about 770 units sideways, past the map's edge.</p>
-  <p class="provenance"><code>web-play/tests/water_gate_menu_wipe.rs</code>.</p>
+</section>
 
-  <h3 id="the-crop-and-the-cull-hold-under-a-scripted-shot">Crop and cull under a scripted shot</h3>
-  <p>The crop and the field actor cull both read the cull view the follow camera publishes: focus, region box, visible tile window (<code>engine-field::camera::event_routing</code>). Retail's cull <code>FUN_801D79E8</code> runs every frame against the scratchpad globals whatever wrote them, so the view is published while the zone follow camera composes and while a script owns the shot.</p>
-  <p>The view is not published on a free-roam frame before the follow camera's first compose, whose focus is not yet the one retail's globals would hold. The region box in the view is the world's latch (scratchpad <code>0x1F800384..87</code>, written at every re-centre), which a cutscene's scripted player moves keep current while the follow tick is not running.</p>
-  <ul class="bullets">
-    <li><strong>Cutscenes that take the camera first.</strong> If the view were published only while the follow camera was active, such a cutscene would have no crop and no cull for its whole length. <code>rikuroa</code>'s summit cutscene (<code>P2[48]</code>), reached on the arrival tick, would draw scenery from the slopes below the summit around the Genesis Tree, and every scripted actor wherever it was placed. <code>web-play/tests/rikuroa_summit_page.rs</code> checks the crop over the whole cutscene.</li>
-    <li><strong>Window of the shot.</strong> A shot is cropped by the window its record wrote. The entry script's install slice must therefore run before the arrival record. If it ran after, its window would replace the record's, and <code>town01</code>'s establishing pan would hide most of Rim Elm (<a href="cutscene.html">cutscene: the entry script's install slice runs before an arrival record</a>).</li>
-    <li><strong>Focus outside the latched box.</strong> A scripted shot is cropped even when its focus leaves the latched box. The follow camera removes the crop there, because the port can place the player where retail's box would not be. A shot has no such case, and retail's cell passes and cull test the box in force. The New Game opening starts this way. <code>opdeene</code> <code>P2[18]</code> aims its first shot at focus tile <code>(84, 95)</code>, past the box <code>(33, 0)..(73, 67)</code> its player moves latched, and the record's window reaches no cell the box holds. Retail draws only the crawl until the <code>+0x2B8</code> shot re-aims at the player (a per-vsync film from <code>title_attract</code> through New Game, and the box, window and focus of a state saved in the shot). Without the crop, pack mesh <code>37</code>'s panels from the map's far side would be drawn as the opening fade lifts. Pinned by <code>engine-session/tests/opdeene_first_shot_crop_disc.rs</code>.</li>
-    <li><strong>Positions not set by a door.</strong> These latch the region box at their own tile. <code>World::debug_seat_player</code> (the page's debug seat, <code>LEGAIA_SEAT</code>), <code>World::seat_player_at_tile_rescued</code> (<code>LEGAIA_START_TILE</code>) and <code>World::seat_player_at_tile</code> (the drivers' and tests' mid-scene seat) do so. Only a door arrival, <code>World::seat_player_on_arrival_tile</code>, keeps the box its destination's entry latched. A debug position that kept the entry's box would leave the focus outside it, which removes the crop, and the whole map would be drawn.</li>
-  </ul>
-
-  </section>
-
-<section class="doc-section" id="scene-picker">
-  <h2>Scene picker</h2>
-  <p>In the game, the player reaches a scene by walking through a door, and the door's script says where they land. A scene picker has no door, so a host that uses one has four things to set up itself. The browser's scene picker does this, and the native <code>--scene</code> entry and <code>F12</code> Scenes page share the code.</p>
-  <h3 id="scene-entry-without-a-door">Host responsibilities</h3>
-  <h4 id="picker-seating">Arrival position</h4>
-  <p>A picker entry places the party where the disc's doors would. Both hosts' scene selectors call <code>SceneHost::arm_picker_story_entry</code> before entering a picked scene (the page's <code>enter_field</code>, the native <code>--scene</code> entry and the <code>F12</code> Scenes page):</p>
-  <ul class="bullets">
-    <li>a scene with an <a href="#selector-entry-beats">entry beat</a> seats on that arrival;</li>
-    <li>every other scene takes the first ranked door arrival its walkability grid accepts (<code>SceneHost::arm_picker_entry_seat</code>, which the viewer's live preview calls directly) - see <a href="#picker-door-arrivals">picker door arrivals</a> for the rule;</li>
-    <li>a scene no door leads into, or whose every arrival is rejected, uses the cold-boot position below.</li>
-  </ul>
-  <h4 id="picker-story-state">Story state</h4>
-  <p>A pick has no playthrough behind it, so both hosts' selectors stage it through <code>World::stage_picker_entry</code>. A field scene takes the free-roam baseline (<code>seed_free_roam_story_baseline</code>: the entry-window BGM pause dropped, the story-twin flags of <code>FREE_ROAM_TWIN_SEEDS</code>), and an overworld pick takes the flag half alone (<code>seed_picker_story_flags</code>).</p>
-  <p>Every pick except the pre-departure ones (<code>PRE_DEPARTURE_PICKS</code>: the opening, <code>town01</code>, <code>town0b</code>) also raises Rim Elm's departure flags <code>0x147</code> (the Mist attack) and <code>0x141</code> (the village tree revived), which retail carries on every visit past the village.</p>
-  <p>The flags matter when the player returns to the village. The overworld's door into the village, <code>map01</code> <code>P2[0]</code>, enters <code>town0c</code> with no flag test, and <code>town0c</code>'s Genesis Tree (<code>P1[41]</code>) runs out of the hide box into the plaza only while <code>0x141</code> is set, beside the south gate's <code>0x147</code> + <code>0x141</code> test. If a pick left the flag clear, the party would later walk into a village with no tree.</p>
-  <p class="provenance">Disc pin: <code>crates/engine-scene-host/tests/rim_elm_tree_picker_routes_disc.rs</code>.</p>
-  <h4 id="cold-seat">Cold-boot position</h4>
-  <p><code>enter_field_scene</code> seeds the player at the retail cold-boot spawn (<code>FIELD_COLD_SPAWN_XZ</code>), which is authored for <code>town01</code>, the one scene retail cold-boots into. Every other scene expects a door warp to override X/Z. <code>World::resolve_cold_field_spawn</code> then resolves a cold entry:</p>
-  <ul class="bullets">
-    <li>The retail seat is kept only when it is standable, inside the scene's <strong>largest</strong> connected walkable component, and not a <code>.MAP</code> kind-0 teleport tile. The component is a 4-connected flood fill over the 64-unit sub-cell lattice: walk-visible floor, clear of the wall bits.</li>
-    <li>Otherwise the spawn relocates to a kind-0 door-arrival destination inside that component, or to the component's centroid. A warp arrival still overrides X/Z afterwards.</li>
-    <li>Hosts that place a player by hand should also avoid gate-1 walk-on trigger tiles (<code>SceneHost::tile_has_walk_on_trigger</code>): the first tick would fire it and warp the scene away.</li>
-    <li>If an entry-spawned record ends with the player parked inside a wall (a first-visit record's <code>MoveTo</code> choreography, for example izumi's spring), the helper-context teardown re-seats them at the resolved spawn (<code>World::step_helper_contexts</code>).</li>
-  </ul>
-  <h4 id="picker-framing">Framing</h4>
-  <p>Both hosts run the engine's retail follow camera (<code>crates/engine-world-views/src/camera_view.rs</code>) and neither adds a cull of its own. A frame leaves out only what retail leaves out, through the <a href="renderer.html#no-culling">visible-tile crop and the actor cull</a> at retail framing, which also apply under a cutscene's own shot, as in retail. A wall or roof between the lens and the player is handled by the camera-occlusion fade, which the browser stages through <code>play_occlusion_fade</code>.</p>
-
-  <h3 id="picker-door-arrivals">Choosing the arrival position</h3>
-  <p>Every retail scene change contains its arrival. The field VM's <code>0x3F</code> op names the destination scene, the entry tile and a facing sector. <code>legaia_engine_scene::scene_arrivals::ArrivalCatalog</code> walks every scene's <a href="../reference/glossary.html#t-man">MAN</a> (its script-and-placement file) for those ops (<code>man_edit::scene_change_sites</code>, the enumeration the door randomizer edits) and keys them by destination. The catalog is built once per <code>SceneHost</code>, on the first picker entry.</p>
-  <h4 id="arrival-classes">Arrival classes</h4>
-  <dl class="kv stack terms">
-    <dt>Entrance</dt><dd>An overworld (<code>map01..03</code>) entrance into the scene, the town or dungeon gate: a walk-on tile, or an object-bound mouth whose partition-0 record a gate-0 trigger binds (<code>man_edit::site_record_slots</code>; <code>map01</code> <code>P0[6]</code> is the Garmel mouth, <a href="world-map.html#entrances">world map: scenes and entrances</a>).</dd>
-    <dt>Walk door</dt><dd>A field-scene door whose carrying partition-2 record a <code>.MAP</code> gate-1 walk-on trigger spawns (<code>man_edit::site_p2_slots</code> joined to the source scene's trigger table).</dd>
-    <dt>Scripted</dt><dd>Any other <code>0x3F</code>, a scene change a script or cutscene runs.</dd>
-  </dl>
-  <h4 id="arrival-ranking">Ranking of arrivals</h4>
-  <p><code>ArrivalCatalog::ranked</code> orders them:</p>
-  <ol class="seq">
-    <li>First by class: entrance, then walk door, then scripted.</li>
-    <li>Then by the number of inbound sites that share the arrival tile, most first.</li>
-    <li>Then by disc order: source scene in CDNAME order, then the op's offset. Arrivals that share a tile collapse onto the first.</li>
-  </ol>
-  <h4 id="arrival-seat-tests">Position checks</h4>
-  <p>The entry seat is the first ranked arrival that <code>World::picker_arrival_seat</code> accepts once the scene's grids are loaded. A seat must be clear of the wall bits, off a kind-0 teleport pad and a gate-1 walk-on trigger, and one the player can walk off. It must also be in a room, which means an open region reaching fewer than three map edges, of at least <code>PICKER_ARRIVAL_MIN_REGION_SUBCELLS</code>. That rejects sealed pockets and the open space around a map, where cutscene hops park the party at tile <code>(0x7F, 0x7F)</code>.</p>
-  <p>The arrival is used when either of two rules accepts it:</p>
-  <ol class="seq">
-    <li>Retail's standing rule, the collision grid's wall bits alone (the wall-bit regions <code>World::picker_arrival_seat</code> builds). This accepts the arrivals that the port's walk-visible floor filter leaves outside its authored area, Rim Elm's gate among them.</li>
-    <li>The authored-floor rule the cold seat uses (<code>field_spawn_is_valid</code>). This covers the towns whose wall grid leaves the land beyond their gates open to the map edges.</li>
-  </ol>
-  <h4 id="arrival-rescue">Fallback for rejected arrivals</h4>
-  <p>A door tile is often a wall cell (a door is a gap in a wall) or a trigger, so an arrival that neither rule accepts is moved to a nearby position within the seat-rescue radius. The candidates are tried strictest first:</p>
-  <ol class="seq">
-    <li>the nearest whole tile whose four sub-cells pass both rules, seated at its centre <code>(tile &lt;&lt; 7) + 0x40</code> as retail seats;</li>
-    <li>then the nearest sub-cell passing both;</li>
-    <li>then the wall rule alone;</li>
-    <li>then the floor rule alone.</li>
-  </ol>
-  <p>The whole-tile step keeps the new position off the door frame. <code>garmel</code>'s entrance tile <code>(0x14, 0x09)</code> is the gate-1 trigger of its arrival beat <code>P2[10]</code>, with the exit-to-<code>map01</code> row one tile north; a sub-cell of the jamb beside it passes the wall rule, but the whole-tile step places the party one tile into the hall.</p>
-  <p>Unlike the cold seat, an arrival need not be in the scene's largest region: a dungeon whose floors are disconnected rooms is entered through a door into one of them. The party faces along the arrival's sector, as through the door itself.</p>
-  <h4 id="own-seats">Scenes without a usable arrival</h4>
-  <p>When every arrival is rejected, or nothing lands in the scene, the next candidates come from the scene's own scripts: a <code>MOVE_TO</code> aimed at the player (<code>A3 F8 xb zb</code>) or a <code>4C 51</code> run-to-tile poke on it (<code>CC F8 51 xb zb ..</code>), in disc order (<code>ArrivalCatalog::own_seats</code>, class <code>OwnSeat</code>). They are tried the same way, but only when retail's cold-boot position <code>FIELD_COLD_SPAWN_XZ</code> is not usable there. Where it is (<code>town0b</code>, a Rim Elm variant) the cold seat is kept.</p>
-  <p>This case applies to <code>town0e</code>, the ending's Rim Elm. Retail enters it only from FMV 8's hand-off, which writes no entry tile, and its epilogue <code>P2[5]</code> stands the hero at <code>(0x20, 0x5A)</code> with <code>CC F8 51 20 DA</code>, the seat a picker visit takes. The cold resolver would relocate it to a corner one tile above the walk-out trigger row of <code>P2[6]</code>, whose record selects <code>2001</code> and leaves for <code>map01</code>. A position from the scene's own scripts inherits no home track, because it is not a door.</p>
-  <h4 id="arrival-exceptions">Exceptions and reported outcome</h4>
-  <p>Rim Elm (<code>town01</code>) is an exception. It is the only scene retail enters without a door, at the New Game seat in Vahn's yard, so a picked Rim Elm keeps the cold seat. The picker does not set a position when an entry operand is already armed (a door, a card load's saved seat), and while the opening chain or a cutscene timeline controls the entry.</p>
-  <p><code>SceneHost::picker_seat</code> reports the outcome: the arrival used (an own seat included), an override row, or the cold fallback. The browser's page-side relocation (<code>LegaiaRuntime::seat_player</code>) runs only on a fallback.</p>
-  <p>A picked position is moved onto its floor after the scene's floor-height ladder is installed. If it were sampled earlier, the grid's tier nibbles would have no ladder, and a position on a raised tier would start at the wrong height and glide onto the floor over its first frames.</p>
-  <h4 id="arrival-sweep">Test coverage</h4>
-  <p>The disc-gated sweep <code>crates/engine-scene-host/tests/picker_door_arrival_disc.rs</code> enters every scene the play page lists and checks every position, however it was chosen:</p>
-  <ul class="bullets">
-    <li>off the wall bits, and not walled in;</li>
-    <li>off every gate-1 trigger and kind-0 pad (<code>taiku2</code> and <code>rugi</code> are placed on their cutscene's trigger by design; the selectors' <a href="#selector-entry-beats">entry beats</a> are a separate path that the sweep does not cover);</li>
-    <li>still in the scene after the first ticks;</li>
-    <li>for a seat away from its arrival's tile, not boxed into a pocket by walls and trigger rows.</li>
-  </ul>
-  <p>The last check rejects places such as the two tiles of walled path north of <code>garmel</code>'s exit row. The sweep prints the scenes that fall back to the cold seat.</p>
-
-  <h3 id="reviewed-picker-seats">Reviewed arrival positions</h3>
-  <p>The ranked rule gives a bad position for a few scenes, and <code>PICKER_SEAT_OVERRIDES</code> (<code>engine-scene-host</code>, <code>scene_entry::entry_seat</code>) sets those explicitly. Each row is one scene, a <code>PickerSeatRule</code> and a comment saying why the default fails and where the position comes from:</p>
-  <dl class="kv stack terms">
-    <dt><code>Arrival { from, tile, step }</code></dt><dd>A named <code>0x3F</code> arrival from the catalog, stepped whole tiles, taken without the enclosure and trigger tests. The party faces the arrival's sector and inherits the home track, as on a ranked arrival. A row whose arrival the disc does not carry falls through to the ranked rule.</dd>
-    <dt><code>ManMoveTo { tile }</code></dt><dd>A tile the scene's own MAN moves the player to (<code>A3 F8 xb zb</code>), for the dream scenes, whose only arrival is the map-centre placeholder <code>(0x40, 0x40)</code>.</dd>
-    <dt><code>Tile { tile }</code></dt><dd>A tile read off the walkability grid, for a scene whose only arrival is the <code>(0x7F, 0x7F)</code> hide box and whose own scripts seat the player nowhere usable.</dd>
-  </dl>
-  <p>The rows cover four kinds of failure:</p>
-  <ul class="bullets">
-    <li>A door that lands behind a closed grille (<code>conc</code>) passes the grid's tests, because the grille is a prop body, not a wall bit.</li>
-    <li>An arrival on its own gate-1 trigger is stepped off by the ranked rule, sometimes across a warp or exit row (<code>geremi</code>), sometimes skipping the arrival beat the door plays (<code>rugi</code>, which the override seats on the door so the first tick fires it).</li>
-    <li>A room whose doorway opens onto the unwalled map edge fails the enclosure test (<code>koin1b</code>).</li>
-    <li>A placeholder arrival is accepted by the grid but lands somewhere unplayable (<code>urudre2</code>, <code>urudre3</code>).</li>
-  </ul>
-  <p>The sweep checks every row seats its scene on a standable tile that is not walled in, at its floor height, and stays there.</p>
-
-  <h3 id="selector-entry-beats">Opening a scene on its cutscene</h3>
-  <p>The ranked rule steps off every gate-1 trigger and raises no door's flags, so a picked scene would not open on the cutscene that a door plays there. The play hosts' selectors therefore stage it: walking into Garmel, the Rogue's Tower or Noaru through the story entrance opens on a beat (a short scripted scene). Retail starts a scene's opening beat in one of three ways, and the selector supports each:</p>
+<section class="doc-section" id="for-contributors">
+  <h2>How the retail switch works in the code</h2>
+  <p>This part is for contributors who add a setting or write a comparison against the original.</p>
+  <p>Settings live in three places: the persisted options (<code>OptionsState</code>, the file <code>legaia-options.toml</code>), the world's toggles (<code>WorldToggles</code>, reached as <code>World::toggles</code>) and the native window's launch flags. Each has one function that sets its share to retail and one that reads back what is off it:</p>
   <div class="table-wrap">
   <table class="data-table stack">
-    <thead><tr><th><code>BeatTrigger</code></th><th>How retail starts it</th><th>How the selector stages it</th></tr></thead>
+    <thead><tr><th>Where</th><th>Sets it to retail</th><th>Reads what is off retail</th></tr></thead>
     <tbody>
-      <tr><td><code>ArrivalTile</code></td><td>The door's entry tile is a gate-1 trigger; the first post-arrival frame's stale-tile compare spawns its record</td><td>Seats the party on the tile, faced along the arrival</td></tr>
-      <tr><td><code>EntryScript</code></td><td>The entry script tests a flag the door's record raised before its <code>0x3F</code> and spawns a record with <code>0x44</code></td><td>Raises the door's flags; the party takes the default seat</td></tr>
-      <tr><td><code>NearArrival</code></td><td>A gate-1 trigger a step or two past the entry tile, on the party's first steps</td><td>Seats the party on that trigger</td></tr>
+      <tr><td>Persisted options</td><td><code>OptionsState::pin_retail</code></td><td><code>OptionsState::retail_deviations</code></td></tr>
+      <tr><td>World toggles</td><td><code>WorldToggles::pin_retail</code></td><td><code>WorldToggles::retail_deviations</code></td></tr>
+      <tr><td><code>play-window</code> launch</td><td><code>--retail</code> (<code>LaunchFidelity::retail</code>)</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The walk-on path is <code>FUN_801D1EC4</code> &rarr; <code>FUN_801D5630</code> &rarr; <code>FUN_8003BDE0</code>, and <code>FUN_8003BDE0</code> gates every spawned record on its C1 (any set blocks) and C2 (all must be set) flag lists.</p>
-  <p>The entry-script path is how the Uru Mais dreams and the Bio Castle's last room open. <code>uru</code> <code>P2[33]</code> raises <code>0x3F7</code> and changes scene to <code>urudre2</code>, whose entry script tests <code>0x3F7</code>, clears it and spawns <code>P2[9]</code> (<code>44 37</code>), King Nebular naming his daughter. <code>jouind</code>'s door raises <code>0x512</code>, and <code>jouine</code>'s entry script spawns <code>P2[5]</code> behind it.</p>
-  <h4 id="beat-staging">Starting the cutscene</h4>
-  <p><code>SceneHost::arm_picker_story_entry</code> stages a scene listed in <code>PICKER_ENTRY_BEATS</code> (<code>engine-scene-host</code>, <code>scene_entry::entry_beats</code>) by its row (<code>SceneHost::arm_picker_beat</code>). It takes the seat the row's trigger names, reported as <code>PickerSeat::EntryBeat</code>, and raises the row's flags through <code>World::seed_picker_beat_flags</code>. Those flags are the arriving door's hand-off flags (the <code>0x5x</code> sets its record makes before the <code>0x3F</code>) and the record's C2 flags the staging does not hold.</p>
-  <p>Only flags that were clear are raised, and the next picker staging clears them again, so one pick does not affect the next. Whether the beat plays is still the record's own gate against the live flags: in a session past it nothing plays, as in retail.</p>
-  <p>Both hosts make the same two calls (<code>World::stage_picker_entry</code>, then the arm), and <code>crates/web-play/tests/scene_select_cutscene_page.rs</code> checks that the page and the window have the same position, flags and first-tick beat.</p>
-  <h4 id="beat-table-generated">Generating the table</h4>
-  <p>The disc-gated <code>crates/engine-scene-host/tests/picker_entry_beats_disc.rs</code> walks every selector scene's ranked arrivals and builds candidates of the three kinds, every <code>ArrivalTile</code> candidate before any <code>EntryScript</code> candidate and those before any <code>NearArrival</code> one. A trigger record that carries a <code>0x3F</code> is a door, not a beat. The test stages a fresh picker visit on each candidate in turn and takes the first that passes four tests:</p>
-  <ul class="bullets">
-    <li><strong>It engages the player on the first ticks.</strong> The test is <code>World::script_context_engages_player</code>: a walk-on trigger installs the modal timeline, an entry-script spawn a helper context that holds the player.</li>
-    <li><strong>It runs its own record.</strong> The running context's body is matched against the partition-2 records.</li>
-    <li><strong>It is a story beat.</strong> It runs at least 20 ticks, and it speaks or runs 300. A silent record shorter than that is a door or lift animation (<code>kor3</code>'s lift, <code>jouinc</code>'s door).</li>
-    <li><strong>It hands control back in the scene.</strong> The exceptions are the scenes in <code>PICKER_BEATS_THAT_LEAVE</code>, a list kept by hand of cutscene scenes in which retail does not give the player control. <code>urudre2</code>'s <code>P2[9]</code> ends in an unconditional <code>0x3F</code> to <code>map01</code>, and every arm of <code>dream</code>'s return record <code>P2[5]</code> ends in a <code>0x3F</code> back to the inn its <code>0x58x</code> flag names.</li>
-  </ul>
-  <p>An <code>EntryScript</code> candidate is only built for a scene the overworld does not enter. A scene with an overworld entrance has its story entrance there, and a beat its entry script plays behind another door's hand-off is a later return: <code>rikuroa</code> from <code>noaru</code>, <code>bylon</code> from <code>garmel</code>.</p>
-  <p>The test fails when the committed block and the disc disagree, and <code>LEGAIA_PICKER_BEATS_WRITE=1</code> rewrites it. A second test stages every row through the hosts' arm and checks its record engages the player on the first ticks, and <code>crates/engine-scene-host/tests/scene_selector_cutscenes_disc.rs</code> follows one scene of each kind (<code>bubu1</code>, <code>bubu2</code>, <code>jouine</code>, <code>urudre2</code>, <code>juui2</code>) through its whole beat.</p>
-  <h4 id="beat-party">Party during the cutscene</h4>
-  <p>A beat runs with the selector's own party (Vahn, Noa and Gala, Vahn leading), which is retail's party for every row. No record on the way into a row's scene changes the party: the disc's party ops (<code>0x3C</code> add, <code>0x3D</code> remove, <code>4C 0x</code> leader) are in a handful of story records. The last of them before these scenes leaves the three together, Vahn first: <code>uru</code> <code>P2[30]</code> / <code>P2[32]</code> / <code>P2[34]</code> after each Uru Mais dream and <code>nilboa</code> <code>P2[28]</code> after the Nivora split. Each op keeps its presence flag in step (<code>0x10..0x12</code>).</p>
-  <p>Retail memory-card saves loaded in <code>noaru</code>, <code>rugi</code>, <code>jouind</code>, <code>deene</code> and <code>conc2</code> read the same three members, Vahn leading, in the party word at <code>0x80084594</code>. A line addressed to Noa (Terra's in <code>juui2</code>) speaks to a member of that party, since the field draws only the leader. A row whose own scripts change the lead keeps that change: Noa's Dreams' entry script hands Noa the lead (<code>4C 01</code>). The two tests above assert the leader and party list at each beat on both hosts.</p>
-  <h4 id="beats-held">Excluded candidates</h4>
-  <p>Candidates that are not used are listed in <code>PICKER_ENTRY_BEATS_HELD</code> with a <code>HeldReason</code>, and their scenes keep the ranked position:</p>
-  <dl class="kv stack terms">
-    <dt>Blocked by flag <code>7</code></dt><dd>The MAN loader's always-set flag, which marks developer leftovers: <code>rayman2</code>'s <code>tunnela</code> door, <code>rikuroa</code>'s <code>rikuroa2</code> door and the triggers beside it, <code>izumi</code>'s near trigger.</dd>
-    <dt>Leaves the scene</dt><dd>The beat ends in a scene change that carries the party on: <code>korout</code>'s <code>kor</code> door, the hand-offs into <code>taiku2</code>, <code>koin1b</code> and <code>juui1</code>.</dd>
-    <dt>Does not end</dt><dd><code>town01</code>'s gate record <code>P2[3]</code> is the New Game opening, which runs on into name entry; a picked Rim Elm keeps Vahn's yard. <code>urudre3</code>'s dream waits on the player.</dd>
-    <dt>Does not play</dt><dd>The trigger's record installs nothing, ends at once, or is no story beat from a fresh state (<code>bylon</code>, <code>balden2</code>, <code>stone</code>, <code>jagaroom</code>, <code>ropeway2</code>, <code>retockin</code>'s <code>jagaroom</code> door, <code>rikuroa</code>'s <code>noaru</code> door).</dd>
-  </dl>
+  <p><code>play-window --retail</code> turns every enhancement off and applies both pins for the session, writing nothing back: the options pin, and the world pin through the session switch set both hosts share (<code>legaia_engine_session::session_switches::SessionSwitches::apply</code>, which the browser's retail mode calls too). <code>--dynamic-lighting</code> beside it keeps enhanced lighting on (the retail-compare enhanced smoke tier); the flags that force a single enhancement, tweak or tuning value (<code>--no-ssao</code>, <code>--smart-monsters</code>, <code>--exp-rate</code> and the rest of that family) conflict with it.</p>
+  <p>Both hosts also take it live. The page's <em>No enhancements</em> box and the window's <code>F12</code> row of that name pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
+  <p>Released, the set gives back exactly what the pin lowered: the launch switches return to their launch values, and the two port guards no switch carries (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
+  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. The retail-compare image child also runs under <code>--retail</code>, so an enhancement added to <code>LaunchFidelity::retail</code> is automatically off in that comparison.</p>
+  <h3 id="no-environment-reads">Environment variables</h3>
+  <p>Engine code does not read environment variables for gameplay switches, because a <code>wasm32</code> build has no process environment and the browser could not set them. A native session copies its environment switches onto <code>WorldToggles</code> in one place (<code>legaia_engine_session::native::apply_env_world_toggles</code>, on every native session open); the play page has a setter for each player-facing one (<code>set_battle_frame_cadence</code>, <code>set_arts_saved_list</code>, <code>set_smart_monsters</code>, <code>set_world_map_markers</code>).</p>
+  <p>The frame-cost measurement switches (<code>LEGAIA_BATTLE_FRAME_SPAN</code>, <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_PARTY_STEP</code>, <code>LEGAIA_BATTLE_GPU_COST</code>, <code>LEGAIA_BATTLE_POLY_SOURCE</code>, <code>LEGAIA_BATTLE_CD_TIMING</code>, <code>LEGAIA_FIELD_FRAME_COST</code>, <code>LEGAIA_FISHING_FRAME_COST</code>) have no page setter: the page runs each at its <code>WorldToggles::new</code> value. Tier 15 of the <a href="../tooling/host-drift.html#tiers">host-drift gate</a> fails on a new environment read in an engine crate.</p>
+  <p>A bare <code>World</code> is not set to retail. <code>WorldToggles::new</code> holds every <code>World::toggles</code> knob at its listed default (the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them), so that a host without options support still gets the defaults. A headless comparison against retail has to call <code>pin_retail</code>.</p>
 
-  <h3 id="pass-through-scenes">Pass-through scenes</h3>
-  <p>A pass-through scene plays a cutscene and leaves, without giving the player control. Every arrival lands on a gate-1 walk-on trigger whose partition-2 record carries a <code>0x3F</code> out of the scene. The first post-arrival frame's stale-tile compare (<code>FUN_801D1EC4</code> → <code>FUN_8003BDE0</code>) spawns the beat, and the beat ends in the scene change. <code>SceneHost::picker_pass_through</code> recognises the shape from the disc, and a picker visit to such a scene starts on the first arrival where the door would put it, on its trigger, so the first tick plays the beat.</p>
-  <p><code>taiku2</code> (Zora's Floating Castle, second form) is the only pass-through on the disc. Its only inbound <code>0x3F</code> is Sol Tower's door (<code>korout</code> <code>P2[2]</code>, entry tile <code>(0x2F, 0x15)</code>), which is the trigger for <code>P2[0]</code>: the castle banner, the throne-room scene with Songi and Zora, then <code>0x3F</code> to <code>MAP03</code>. The retail <code>taiku2_field_door_hop</code> state runs that sequence from the arrival.</p>
-  <p>The scene reuses <code>taiku</code>'s map, but its pack replaces every room mesh that the cutscene does not show with a three-vertex stub (<a href="renderer.html">renderer: a cutscene scene's stub meshes</a>), so the ranked rule's step off the trigger would leave a picked <code>taiku2</code> walking floors with no walls. The version of the castle that can be explored is <code>taiku</code>.</p>
-  <p class="provenance">Pinned by <code>crates/engine-scene-host/tests/picker_pass_through_disc.rs</code>: the seat is the arrival, <code>P2[0]</code> installs on the first tick, and the paged beat leaves for <code>MAP03</code>.</p>
 </section>
+
+<section class="doc-section" id="moved-sections">
+  <h2>On other pages</h2>
+  <ul class="bullets">
+    <li id="knob-details-pacing"><a href="engine-frame-pacing.html">Frame-pacing settings</a>: the models that decide how long each game frame lasts. They are for people who measure the port, not for play.<span class="moved-ids" data-moved="engine-frame-pacing.html"><span id="knob-battle-cadence"></span><span id="knob-battle-census"></span><span id="knob-battle-surface"></span><span id="knob-battle-opening"></span><span id="knob-battle-opening-rand"></span><span id="knob-battle-sideband-passes"></span><span id="knob-battle-idle-commit-keyframe"></span><span id="knob-field-battle-prestage"></span><span id="knob-battle-derived"></span><span id="knob-battle-grounded"></span><span id="knob-battle-cd-timing"></span><span id="knob-field-frame-cost"></span><span id="knob-derived-frame-cost"></span><span id="knob-placed-walk"></span><span id="knob-deco-outcomes"></span><span id="knob-placed-outcomes"></span><span id="knob-object-paths"></span><span id="knob-field-ripple-cost"></span><span id="knob-exact-paths"></span><span id="knob-field-cd-timing"></span><span id="knob-fishing-frame-cost"></span><span id="knob-more-cost-switches"></span></span></li>
+    <li id="the-visible-tile-crop-follows-the-framing"><a href="engine-view-window.html#the-visible-tile-crop-follows-the-framing">Visible-tile crop and framing</a>: which part of a scene is drawn when the camera is moved.<span class="moved-ids" data-moved="engine-view-window.html"><span id="crop-default-view"></span><span id="crop-walk-region"></span><span id="crop-near-reject"></span><span id="shot-hand-back"></span><span id="preset-room"></span><span id="follow-through-touch"></span><span id="menu-freezes-camera"></span></span></li>
+    <li id="a-scripted-shot-keeps-the-follow-knobs-out"><a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">Follow settings during a scripted shot</a> and the <a id="the-crop-and-the-cull-hold-under-a-scripted-shot" href="engine-view-window.html#the-crop-and-the-cull-hold-under-a-scripted-shot">crop and cull under one</a>.</li>
+    <li id="scene-picker"><a href="engine-scene-picker.html">Scene picker</a>: starting the game in any scene.<span class="moved-ids" data-moved="engine-scene-picker.html"><span id="scene-entry-without-a-door"></span><span id="picker-seating"></span><span id="picker-story-state"></span><span id="cold-seat"></span><span id="picker-framing"></span><span id="picker-door-arrivals"></span><span id="arrival-classes"></span><span id="arrival-ranking"></span><span id="arrival-seat-tests"></span><span id="arrival-rescue"></span><span id="own-seats"></span><span id="arrival-exceptions"></span><span id="arrival-sweep"></span><span id="reviewed-picker-seats"></span><span id="selector-entry-beats"></span><span id="beat-staging"></span><span id="beat-table-generated"></span><span id="beat-party"></span><span id="beats-held"></span><span id="pass-through-scenes"></span></span></li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="engine.html">Engine overview</a>
+    <a href="engine-frame-pacing.html">Frame-pacing settings</a>
+    <a href="engine-view-window.html">Drawn area and camera</a>
+    <a href="engine-scene-picker.html">Scene picker</a>
+    <a href="renderer-port.html">Port renderer</a>
+    <a href="field-locomotion.html">Field locomotion</a>
+    <a href="gameplay-tweaks.html">Gameplay tweaks</a>
+    <a href="../guides/playing-and-viewing-options.html">Options guide for players</a>
+  </div>
+</section>
+<script src="../js/moved-ids.js"></script>
+<script src="../js/knob-filter.js"></script>

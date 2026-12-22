@@ -97,7 +97,10 @@ SPLITS = {
         "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes-2",
         "subsystems/script-vm-dialogue", "subsystems/script-vm-flag-bank",
         "subsystems/script-vm-overlay-0897"],
-    "subsystems/engine": ["subsystems/engine-knobs", "subsystems/engine-runtime"],
+    "subsystems/engine": [
+        "subsystems/engine-knobs", "subsystems/engine-frame-pacing", "subsystems/engine-view-window",
+        "subsystems/engine-scene-picker", "subsystems/engine-runtime", "subsystems/engine-field-frame-cost",
+        "subsystems/engine-derived-frame-cost", "subsystems/engine-frame-cost-terms"],
     "subsystems/battle-hud": ["subsystems/battle-hud-chrome", "subsystems/battle-hud-tables"],
 }
 
