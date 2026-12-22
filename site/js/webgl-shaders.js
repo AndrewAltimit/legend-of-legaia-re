@@ -448,6 +448,7 @@ float gteStageNdcX(float sx) {
  * a_prim_c0.w is the primitive's corner count (0 = no single owner, never
  * rejected); unbound, the attributes read the generic default (0,0,0,1). */
 uniform vec4 u_prim_near;
+uniform highp int u_far_slice;
 in vec4 a_prim_c0;
 in vec3 a_prim_c1;
 in vec3 a_prim_c2;
@@ -696,7 +697,9 @@ bool primNearRejected(mat4 m, bool clean) {
     sum += primSz(m, a_prim_c3, u_prim_near.y);
     zsf = 0x400 >> shift;
   }
-  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w))) return true;
+  /* The battle ground grid's emitter runs no OTZ test on a tile
+   * (engine-render's draw_far_pinned). */
+  if (((zsf * sum) >> 12) < int(abs(u_prim_near.w)) && u_far_slice == 0) return true;
   /* The GPU polygon-size limit (prim_near_reject::gpu_span_rejected), armed
    * when the enable lane carries the projection's H. A quad is split
    * [0,1,2] / [1,3,2]; it drops only when both halves would. A clean frame
@@ -1405,7 +1408,7 @@ void main() {
   v_prim_n = 0;
   if (u_psx.z >= 1.5) primCornerStage(drawMvp, groundCell);
   if (u_psx.z >= 0.5) {
-    if (gl_Position.w > 0.0 || primReachesFront(drawMvp)) {
+    if (gl_Position.w > 0.0 || primReachesFront(drawMvp) || (u_far_slice != 0 && a_prim_c0.w > 2.5)) {
       seatedCorner = gl_Position.w <= 0.0 && u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0;
       if (u_gte_sat.x > 0.0 && u_gte_sat.y > 0.0) {
         /* The GTE's point of the unbent vertex, then the bend's whole rows. */
@@ -1797,7 +1800,7 @@ void emit(vec4 c) {
 uniform int u_log_depth_on;
 ${LOG_DEPTH_GLSL}
 /* Whole-draw far bucket (0 = off, the GL default): see main(). */
-uniform int u_far_slice;
+uniform highp int u_far_slice;
 /* Whether the frame's dither cut (u_dither_cut_w) leaves this fragment
  * undithered: its draw links at its primitive (v_depth_w) nearer than the
  * cut. The far-bucket draw (the battle ground grid) links in the farthest

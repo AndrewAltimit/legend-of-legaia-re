@@ -278,7 +278,13 @@ impl LegaiaRuntime {
         self.battle_render
             .as_ref()
             .and_then(|b| b.ground.as_ref())
-            .map(|m| m.mesh.indices.clone())
+            .map(|m| {
+                // Last tile first: the emitter prepends each tile to one
+                // ordering-table entry, so its first tile draws on top, and
+                // the page's equal depths go to the later triangle.
+                let quads = m.mesh.indices.as_chunks::<6>().0;
+                quads.iter().rev().flatten().copied().collect()
+            })
             .unwrap_or_default()
     }
 

@@ -210,6 +210,17 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
 // `prim_near_reject::LONG_REACH_SZ`.
 const PRIM_LONG_REACH: i32 = 1024;
 
+// Whether the draw is pinned to the far bucket (`pin_to_far_bucket`, whose
+// depth row is `FAR_BUCKET_DEPTH` times its `w` row): the battle ground grid.
+// Its emitter `FUN_801D02C0` runs no `OTZ` test on a tile (`RTPT` / `RTPS`,
+// then `DPCS` and the link at `0x801D05F0..0x801D0700`), only its two cell
+// culls, so a tile under or behind the camera still goes to the GPU.
+fn draw_far_pinned(m: mat4x4<f32>) -> bool {
+    let w = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w);
+    let z = vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z);
+    return all(abs(z - w * 1.0e-6) <= abs(w) * 5.0e-7);
+}
+
 fn prim_near_rejected(
     m: mat4x4<f32>,
     c0: vec4<f32>,
@@ -229,7 +240,7 @@ fn prim_near_rejected(
         zsf = 0x400 >> shift;
     }
     let otz = (zsf * sum) >> 12u;
-    if (otz < i32(abs(p.w))) {
+    if (otz < i32(abs(p.w)) && !draw_far_pinned(m)) {
         return true;
     }
     // The GPU polygon-size limit (`prim_near_reject::gpu_span_rejected`),
@@ -469,6 +480,12 @@ fn gte_saturate_prim(clip: vec4<f32>, e: vec3<f32>, c0: vec4<f32>, c1: vec3<f32>
         || (m * vec4<f32>(c2, 1.0)).w > 0.0;
     if (c0.w > 3.5) {
         front = front || (m * vec4<f32>(c3, 1.0)).w > 0.0;
+    }
+    // The ground grid's tiles have no `OTZ` test to drop one behind the eye:
+    // the GTE seats all four corners, and the GPU draws what they span.
+    // Its depth is the far bucket's at any corner.
+    if (draw_far_pinned(m)) {
+        return gte_saturate_clip(clip, e);
     }
     if (!front) {
         return clip;

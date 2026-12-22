@@ -373,6 +373,28 @@ mod reverse_z_tests {
         }
     }
 
+    /// The mesh shader knows the ground grid's draw by its depth row
+    /// (`draw_far_pinned`): the pin's constant times the `w` row, on every
+    /// column, which no unpinned camera's is.
+    #[test]
+    fn a_pinned_matrix_is_told_by_its_depth_row() {
+        let told = |m: glam::Mat4| {
+            let (z, w) = (m.row(2), m.row(3));
+            (0..4).all(|i| (z[i] - w[i] * FAR_BUCKET_DEPTH).abs() <= w[i].abs() * 5.0e-7)
+        };
+        let proj = glam::camera::rh::proj::directx::perspective(1.0, 4.0 / 3.0, 4.0, 1_000_000.0);
+        for k in 0..64 {
+            let a = k as f32 * 0.37;
+            let view = glam::camera::rh::view::look_at_mat4(
+                glam::Vec3::new(5000.0 * a.sin(), 90.0 * k as f32, 5000.0 * a.cos()),
+                glam::Vec3::new(37.0, 0.0, 1.0),
+                glam::Vec3::Y,
+            );
+            assert!(told(reverse_z(pin_to_far_bucket(proj * view))), "{k}");
+            assert!(!told(reverse_z(proj * view)), "{k}");
+        }
+    }
+
     /// The curvature table's build offset moves every vertex the same number
     /// of stage rows at any depth - exactly what adding it to `SY` does - and
     /// leaves `x`, depth and `w` alone. `-6` (the map display's rebuild) is up.
