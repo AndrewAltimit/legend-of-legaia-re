@@ -84,6 +84,7 @@ impl LegaiaRuntime {
     /// the entry's mesh as [`Self::play_npc_mesh`] does, so the `mesh_*`
     /// readers then describe it.
     pub fn play_npc_shatter(&mut self, i: u32) -> Vec<f32> {
+        let place = self.exact_actor_place(false);
         let Some(h) = self.scene_host.host() else {
             return Vec::new();
         };
@@ -91,7 +92,8 @@ impl LegaiaRuntime {
             scene_anm: self.scene_anm.as_ref(),
             locomotion_anm: self.locomotion_anm.as_ref(),
         };
-        self.actors.shatter(h, banks, i)
+        self.actors
+            .shatter(h, banks, i, place.as_ref().map(|(p, _)| p))
     }
 
     /// The live model id the scripted-motion VM's op `0x0E` re-bound catalog

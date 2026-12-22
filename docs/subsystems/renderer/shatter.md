@@ -174,11 +174,15 @@ arm 8 reads `.9997` a pair and arm 9 `.9962`, the film `.9979`. A battle effect 
 measured the same way (`effect_draws::part_shatter_sweep`: the camera, the
 node's `Rx * Ry * Rz` and its render scale, from the node's origin), and a
 shattered part, draw-kind-4 node or battle body keeps only the shards inside the
-depth window (`shatter::shard_in_depth_window`, on both hosts), drawn both sides. Not modelled: the field's sweep
-view frame (the field hosts hand the kernel the object's own axes,
-`SweepFrame::MODEL`, so `jagaroom`'s `0xC` front crosses the body along model
-Y rather than view Y); a draw-kind-4 node's sweep frame (its own axes); the
-depth window on a field NPC; and the
+depth window (`shatter::shard_in_depth_window`, on both hosts), drawn both sides.
+
+A field NPC takes both through the frame's retail camera
+(`shatter::FieldShardPlace`): the sweep measures each centroid through the
+object's GTE matrix, so `jagaroom`'s `0xC` front crosses the body along view Y,
+and a shard outside the window covers nothing. A host drawing from a vantage of
+its own (the map viewer, a free camera) measures along the object's axes and
+drops no shard. Not modelled: a draw-kind-4 node's sweep frame (its own axes),
+and the
 `DPCS` colour of the lit rows `0x10..0x17`, whose shards keep the mesh's own
 colours. `LEGAIA_DEBUG_SHATTER=<v>` (with `LEGAIA_DEBUG_SHATTER_FLAGS` for the
 field row) stamps a value onto every monster and placed NPC in the native

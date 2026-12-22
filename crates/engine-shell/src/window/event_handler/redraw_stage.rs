@@ -558,13 +558,33 @@ impl PlayWindowApp {
             let (vlocal, voids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
             let (clocal, coids) = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw);
             use legaia_render_kernels::shatter::{
-                SweepFrame, shatter_color_mesh, shatter_vram_mesh,
+                FieldShardPlace, SweepFrame, shatter_color_mesh, shatter_vram_mesh,
             };
-            // The browser page's NPC shards measure along each object's
-            // own axes too (`field_actors::shatter`).
-            let model = |_| SweepFrame::MODEL;
-            let vmesh = shatter_vram_mesh(&vlocal, &voids, &input, &bones, true, model);
-            let cmesh = shatter_color_mesh(&clocal, &coids, &input, &bones, true, model);
+            // The sweep and the depth window measure through the retail
+            // camera, on a clean frame too, as the browser page's do
+            // (`field_actors::shatter`).
+            let placed = |ids: &[u32]| {
+                let place =
+                    legaia_render_kernels::gte::ActorGtePlace::new(&self.last_frame_field_view?);
+                let p = w.field_npc_drawn_pose(d.slot, d.spawn)?;
+                let angles = [p.pitch, p.yaw, p.roll];
+                Some(FieldShardPlace::new(
+                    &place, p.pos, angles, p.scale, &bones, ids,
+                ))
+            };
+            let (vplace, cplace) = (placed(&voids), placed(&coids));
+            let vsweep = |o| vplace.as_ref().map_or(SweepFrame::MODEL, |p| p.sweep(o));
+            let csweep = |o| cplace.as_ref().map_or(SweepFrame::MODEL, |p| p.sweep(o));
+            let mut vmesh = shatter_vram_mesh(&vlocal, &voids, &input, &bones, true, vsweep);
+            let mut cmesh = shatter_color_mesh(&clocal, &coids, &input, &bones, true, csweep);
+            if let Some(p) = &vplace {
+                let mesh = (&vlocal.positions[..], &vlocal.indices[..], &voids[..]);
+                p.window(&mut vmesh.positions, mesh, &input);
+            }
+            if let Some(p) = &cplace {
+                let mesh = (&clocal.positions[..], &clocal.indices[..], &coids[..]);
+                p.window(&mut cmesh.positions, mesh, &input);
+            }
             let vm = (!vmesh.indices.is_empty())
                 .then(|| {
                     r.upload_vram_mesh(

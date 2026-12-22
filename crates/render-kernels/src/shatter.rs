@@ -506,6 +506,69 @@ pub fn collapse_unlinked_shards(corners: &mut [[f32; 3]], eye: &[[i32; 3]]) {
     }
 }
 
+/// A field body's shards measured through its objects' GTE state: the sweep
+/// runs along view axes and the depth window tests the corners' own `SZ`. A
+/// host that has the frame's field camera builds one per shattering body and
+/// keeps its own pose for the corners; one without a retail camera measures
+/// along [`SweepFrame::MODEL`] and drops nothing.
+pub struct FieldShardPlace {
+    bones: Vec<crate::gte::ActorGteBone>,
+    node_t: [i32; 3],
+}
+
+impl FieldShardPlace {
+    /// The body at world position `pos` (raw, Y down), with angle triple
+    /// `angles`, render scale `scale` and object poses `bones`. An object of
+    /// `object_ids` past the end of `bones` stands unposed on the root.
+    pub fn new(
+        place: &crate::gte::ActorGtePlace,
+        pos: [f32; 3],
+        angles: [u16; 3],
+        scale: f32,
+        bones: &[BonePose],
+        object_ids: &[u32],
+    ) -> Self {
+        let objects = object_ids.iter().map(|&o| o as usize + 1).max();
+        let mut bones = bones.to_vec();
+        bones.resize(bones.len().max(objects.unwrap_or(0)), ([0; 3], [0; 3]));
+        Self {
+            bones: place.bones_at(pos, angles, scale, &bones),
+            node_t: place.eye_translation(pos),
+        }
+    }
+
+    /// Object `o`'s sweep frame.
+    pub fn sweep(&self, o: u32) -> SweepFrame {
+        self.bones
+            .get(o as usize)
+            .map_or(SweepFrame::MODEL, |b| gte_sweep_frame(b, self.node_t))
+    }
+
+    /// [`collapse_unlinked_shards`] over `corners`, the shards of the mesh
+    /// `(positions, indices, object_ids)` in whatever space the host poses
+    /// them.
+    pub fn window(
+        &self,
+        corners: &mut [[f32; 3]],
+        mesh: (&[[f32; 3]], &[u32], &[u32]),
+        input: &ShatterInput,
+    ) {
+        let (positions, indices, object_ids) = mesh;
+        if object_ids.iter().any(|&o| o as usize >= self.bones.len()) {
+            return;
+        }
+        let eye = shatter_eye_corners(
+            positions,
+            indices,
+            object_ids,
+            input,
+            |o| self.sweep(o),
+            |o, v, off| shard_eye_point(&self.bones[o as usize], v, off),
+        );
+        collapse_unlinked_shards(corners, &eye);
+    }
+}
+
 /// [`shatter_vram_mesh_placed`]'s corners alone, one per index of `indices`.
 pub fn shatter_corners_placed(
     positions: &[[f32; 3]],
@@ -689,6 +752,42 @@ mod tests {
         // The frame of a whole GTE state is the state.
         let f = gte_sweep_frame(&bone, [1, 2, 3]);
         assert_eq!((f.rot, f.tr, f.node_t), (bone.rot, bone.tr, [1, 2, 3]));
+    }
+
+    /// A field body's shards measure through the frame's camera: near the
+    /// eye they cover nothing, further off they stay, and an object past the
+    /// pose stands on the root.
+    #[test]
+    fn a_field_shard_is_windowed_through_the_camera() {
+        let view = legaia_engine_camera::psx_camera::FieldCameraView {
+            focus: [0.0; 3],
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 512.0,
+            tr_eye: [0.0, 0.0, 3000.0],
+        };
+        let place = crate::gte::ActorGtePlace::new(&view);
+        let input = ShatterInput {
+            word: shatter_word(0x40, &row(0)),
+            row: row(0),
+        };
+        let positions = TRI.map(|v| v.map(|c| f32::from(c) / 10.0));
+        let (indices, ids) = ([0u32, 1, 2], [1u32; 3]);
+        let run = |z: f32| {
+            let at = FieldShardPlace::new(&place, [0.0, 0.0, z], [0; 3], 1.0, &[], &ids);
+            let mut c =
+                shatter_local_triangles(&positions, &indices, &ids, &input, |o| at.sweep(o));
+            let whole = c.clone();
+            at.window(&mut c, (&positions, &indices, &ids), &input);
+            (c == whole, c == [c[0]; 3], at.sweep(1).node_t[2])
+        };
+        let (kept, _, far_z) = run(0.0);
+        assert!(kept && far_z >= 1000, "{far_z}");
+        // Bring the body to a depth of about `300`.
+        let slope = (run(100.0).2 - far_z) as f32 / 100.0;
+        let (_, gone, near_z) = run((300.0 - far_z as f32) / slope);
+        assert!(gone, "{near_z}");
     }
 
     /// The draw word: `+0x7A` low, the row's flags shifted up; a negative

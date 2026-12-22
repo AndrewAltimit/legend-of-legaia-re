@@ -547,7 +547,20 @@ impl FieldActors {
     /// ([`Self::mesh_indices`]), so corner `k` keeps vertex `indices[k]`'s
     /// attributes and bone. Builds (or reuses) the entry's mesh as
     /// [`Self::build_mesh`] does. Empty while the entry is not shattering.
-    pub fn shatter(&mut self, host: &SceneHost, banks: ActorBanks<'_>, i: u32) -> Vec<f32> {
+    ///
+    /// `place` is the frame's retail camera: the sweep and the depth window
+    /// measure through it (`shatter::FieldShardPlace`, the native window's
+    /// too). `None` on a page with its own vantage, where no shard is dropped.
+    pub fn shatter(
+        &mut self,
+        host: &SceneHost,
+        banks: ActorBanks<'_>,
+        i: u32,
+        place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
+    ) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{
+            FieldShardPlace, SweepFrame, shatter_local_triangles,
+        };
         let Some(slot) = self.entry(i).map(|e| e.placement.index as u8) else {
             return Vec::new();
         };
@@ -557,19 +570,38 @@ impl FieldActors {
         if self.build_mesh(host, banks, i).is_err() {
             return Vec::new();
         }
+        // The bones the page poses the shards with: the live clip's, else the
+        // spawn clip's first frame.
+        let pose = place.and_then(|_| {
+            let e = self.entry(i)?;
+            let spawn = (e.placement.world_x, e.placement.world_z);
+            let bones = self.live_bone_outputs(i, Some(host)).unwrap_or_else(|| {
+                let parts = self.pose_dims(host, banks, i)[1] as usize;
+                let frames = self.pose_frames(host, banks, i);
+                let bone = |b: &[i32; 6]| {
+                    let v = b.map(|c| c as i16);
+                    ([v[0], v[1], v[2]], [v[3], v[4], v[5]])
+                };
+                let first = frames.as_chunks::<6>().0.iter().take(parts);
+                first.map(bone).collect()
+            });
+            Some((host.world.field_npc_drawn_pose(slot, spawn)?, bones))
+        });
         let Some((_, m, object_ids, _)) = self.cur() else {
             return Vec::new();
         };
-        legaia_render_kernels::shatter::shatter_local_triangles(
-            &m.positions,
-            &m.indices,
-            object_ids,
-            &input,
-            |_| legaia_render_kernels::shatter::SweepFrame::MODEL,
-        )
-        .into_iter()
-        .flatten()
-        .collect()
+        let at = place.zip(pose).map(|(place, (p, bones))| {
+            let angles = [p.pitch, p.yaw, p.roll];
+            FieldShardPlace::new(place, p.pos, angles, p.scale, &bones, object_ids)
+        });
+        let mut corners =
+            shatter_local_triangles(&m.positions, &m.indices, object_ids, &input, |o| {
+                at.as_ref().map_or(SweepFrame::MODEL, |p| p.sweep(o))
+            });
+        if let Some(p) = &at {
+            p.window(&mut corners, (&m.positions, &m.indices, object_ids), &input);
+        }
+        corners.into_iter().flatten().collect()
     }
 
     #[allow(clippy::type_complexity)]
