@@ -1488,6 +1488,22 @@ The films past `.01`, plain, against the fitted price, and a pass that parts eac
 
 On Frog's strike the table stands within `4` hblanks of retail on `57` of the `62` passes ahead of that one. Its larger misses, and Green Slime's, are frames of about `500` to `510` hblanks, where the second vertical blank falls: one side's frame reaches the blank and pays its handler, and the other's ends just short. Grade `capture`.
 
+Nine enemy casts fall too:
+
+| Film | Fitted | Grounded | Parting pass |
+|---|---:|---:|---|
+| Call Wave (Zeto) | `.9806` | `.9354` | a module frame under its load, behind `721` |
+| Call Wave on all (Zeto) | `.9811` | `.9563` | the same |
+| Poisonous Bubbles (Zeto) | `.9134` | `.8943` | `530` for retail's `509` |
+| Fire Breath (`rugi_caruban_3`) | `1.0000` | `.9816` | `722` for `719` |
+| Fire Breath (`rugi_caruban_2`) | `1.0000` | `.9823` | `725` for `720` |
+| Rogue's Flame, second state | `.9952` | `.9777` | not paired |
+| Fissure (Lava Face) | `1.0000` | `.9857` | `533` for `506` |
+| Plasma Strike (Nivora) | `.9739` | `.9613` | `721` for `713` |
+| Aluru's cannon (`korb2`) | `.9837` | `.9716` | a loaded frame |
+
+Grade `capture`.
+
 ### Grounded table on the film sets
 
 On retail's own trajectory (`--retail-steps`, each pass priced beside the recording; the unloaded

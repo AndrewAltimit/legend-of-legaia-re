@@ -53,7 +53,7 @@ The grounded table's unit prices hold on a fight off the average mix of triangle
 
 The error left has no slope against a frame's primitives (correlation `.003`). On King Frog's strike all `17` passes whose cost the ring holds unclamped stand within `4` hblanks of retail, where the fitted price reads `6` to `15` high. Two fights still sit apart: Cort's, whose parts run longer bytecode than the mean, and one art's `0x52` frames, `11` low.
 
-Filmed plain, the table is nearer retail on arts (`.9910` against `.9804`) and strikes (`.9957` against `.9922`). Seven of those `241` films still fall past `.01`, each on one pass that stands within a few hblanks of a step threshold ([the films](frame-cost-case-notes.md#films-that-fall-with-the-table)). No change of prices fixes them together: the passes miss in both directions, and moving the level trades one film for another.
+Filmed plain, the table is nearer retail on arts (`.9910` against `.9804`), strikes (`.9957` against `.9922`) and enemy casts (`.9862` against `.9832`). Sixteen of those `404` films still fall past `.01`: seven arts and strikes and nine casts. Most part on one pass that stands within a few hblanks of a step threshold ([the films](frame-cost-case-notes.md#films-that-fall-with-the-table)). No change of prices fixes them together: the passes miss in both directions, and moving the level trades one film for another.
 
 Pass by pass on the recordings' steps, the table's decodes, walker and grid match the retail runner's to a fraction of a hblank. The interrupt level that moved between fights is the GPU DMA's, which the table counts ([the corrections from three strikes](frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
 
