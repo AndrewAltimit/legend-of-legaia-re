@@ -1,0 +1,91 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="walk-film.html">field walk film</a> &middot; findings: scripts</div>
+  <h1>Walk film findings: talks, scripts and random draws</h1>
+  <p class="lede">Rules of the original game that <a href="walk-film.html">walk films</a> settled for talks, scripts that move the player, the random stream and the battle intro, with the films and the numbers behind each. "Rows off" counts the vsyncs of a film on which the two sides differ.</p>
+</header>
+
+<section class="doc-section" id="talks">
+  <h2>Talks</h2>
+  <ul class="bullets">
+    <li><strong>Turning.</strong> A talk turns the addressed placement to the player and restores its heading at the end, on both sides. <code>town01_field_card_boot</code> (<code>4-8:UP</code>, then Cross every <code>50</code> vsyncs) snaps flat <code>47</code> onto the player's bearing as the box opens and writes its <code>+0x5A</code> back as the last page closes, on both talks of the film. The engine's edges land four vsyncs before retail's, which is the film's input latency on every press (the opening tap turns the player four vsyncs apart too).</li>
+    <li><strong>Reopening.</strong> The pad controller waits out the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/field-locomotion/timed-warp.md#the-touch-hold" target="_blank" rel="noopener">touch hold</a> that a talk's last page leaves, so a mashed talk reopens on retail's pass. The field sound film <code>npc16_talk</code> (Cross every <code>8</code> vsyncs for <code>800</code>) opens and closes the talk on flat <code>52</code> at retail's vsyncs <code>143</code>, <code>247</code>, <code>279</code> and <code>383</code>. Without the hold the engine would reopen at <code>127</code>, on the talker's first turn back, and the film's <code>rand()</code> column would part there and not at <code>423</code>.</li>
+    <li><p><strong>Touch mailbox.</strong> A post in the mailbox stays valid across the save, and the film copies it onto the named placement's stream (<code>World::seed_ambient_touch_mailbox</code>; <code>LEGAIA_RC_NO_MAILBOX_SEAT=1</code> keeps the seed's empty slot). <code>town01_npc16_dialogue_first_page</code> holds <code>DAT_80073F1C = 0x34</code> from its first vsync, a post for flat <code>52</code> made before the capture.</p><p>Retail's flat <code>52</code> consumes it at vsync <code>421</code> as its wander retires into <code>05 78</code>: the wait's touch-wake head (<a href="../subsystems/motion-vm.html#the-touch-post---fun_8003d038">motion-vm</a>) cuts it short and the next leg starts at <code>423</code>. With the post copied, the <code>npc16_talk</code> film's <code>rand()</code> column agrees on all <code>799</code> rows with every placement on retail's seat and heading. <code>autorun_field_rand_callers.lua</code> under the film's pad (<code>LEGAIA_PAD_SCRIPT</code>, <code>LEGAIA_CTX_LOG=1</code>) shows this, and that retail ticks flat <code>73</code> ahead of <code>52</code>, as the engine does.</p></li>
+    <li><strong>Restored heading.</strong> A wanderer's turn after a talk starts from the restored heading. A state saved inside a talk holds the talker's touch save in <code>+0x5A</code> (the one placement whose record runs, <code>+0x10 &amp; 0x100</code>), and the film copies it (<code>retail_talk_facing_save</code>, <code>World::seed_talk_facing_save</code>) so that the talk's end restores it. Talk films with Cross every <code>40</code> vsyncs over <code>town01_npc16_dialogue_first_page</code>, <code>koin3_gold_card_guard_talk</code>, <code>casino_ticket_counter_dialog</code>, <code>retock_innkeeper_talk_open</code> and <code>town01_tetsu_topic_prompt</code> then hold every talker on retail's heading through the talk and after it.</li>
+    <li><strong>Resuming.</strong> The wanderers resume after the last page on retail's pass, because the streams tick behind the talk's teardown (<a href="../subsystems/motion-vm.html#world-stream">motion-vm</a>). <code>town01_npc16_dialogue_first_page</code> (Cross every <code>40</code> vsyncs from <code>20</code>) reads <code>off retail 0</code>, every placement on retail's seat, heading, clip and cursor for its <code>360</code> vsyncs, and <code>koin3_gold_card_guard_talk</code> and <code>koin1_field_route_walk</code> read the same.</li>
+    <li><strong>Other wanderers.</strong> A talk stops every wanderer that defers to it, and not only the talker, so under an open box the others neither walk nor draw; the player counts as engaged for the whole run (<a href="../subsystems/motion-vm.html#the-0x8a-byte-is-a-suppression-mask-not-an-enable">motion-vm</a>). <code>retock_innkeeper_talk_open</code>'s <code>rng</code> agrees <code>150</code> of <code>150</code> and <code>retock_inn_stay_prompt</code>'s <code>150</code> of <code>151</code>. Over the idle set the placement rows off retail's heading read <code>7449</code> (<code>13452</code> if only the talker is held), and off its seat <code>8607</code> (<code>15950</code>).</li>
+  </ul>
+  <a id="settled-records"></a><a id="settled-wait-restart"></a><a id="settled-leg-next-pass"></a><a id="settled-doors"></a><a id="settled-arrival"></a>
+</section>
+
+<section class="doc-section" id="scripts-that-move-the-player">
+  <h2>Scripts that move the player</h2>
+  <ul class="bullets">
+    <li><strong>Wait after a leg.</strong> A record's wait restarts when a player leg that it armed lands, because the landing clears the record's <code>+0x54</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm/opcodes-yield-state.md#0x37--0x41--0x47-yield-family-motion-ops" target="_blank" rel="noopener">script-vm</a>). <code>tower_field_walk</code>'s lift glides the player, fades and waits <code>4A 3C</code>, and retail moves the player <code>60</code> vsyncs after the glide lands, not after the fade begins. The engine makes the move on retail's vsync: player position off <code>16</code> vsyncs, camera <code>101</code>, <code>rng</code> <code>52</code> of <code>150</code>.</li>
+    <li><strong>Record waiting on a leg.</strong> It moves on the pass after the leg lands. In the object's tick the runner steps the record ahead of the walk kernel (<code>FUN_8003BC08</code>: runner at <code>0x8003BD34</code>, kernel at <code>0x8003BD50</code>), so on the landing pass the record still finds the leg in flight. <code>tower_field_walk</code>'s lift record walks the player, lands and walks him on. The engine resumes it on the next pass, and the player is at retail's position on every vsync of the film; resumed on the landing pass, each later leg would start a pass early.</li>
+    <li><strong>Arrival through a door.</strong> In the retail-faithful mode it opens on retail's vsync and pass. The field init holds the mode-<code>2</code> vsyncs that it reads (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/credits-hold.md" target="_blank" rel="noopener">cutscene</a>), the first tick after it opens a game frame, and a walk-on record spawned from that frame takes its first slice in it.</li>
+  </ul>
+  <p>Three films of arrivals:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Film</th><th>What agrees</th></tr></thead>
+    <tbody>
+      <tr><td><code>juui1_vortex_exit_flash</code></td><td>flats <code>9..=11</code> are on retail's seats under the closing flash: their compass walks run on past the record's <code>3F</code>, on which the port ends the record (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm/opcodes-yield-state.md#0x37--0x41--0x47-yield-family-motion-ops" target="_blank" rel="noopener">script-vm</a>)</td></tr>
+      <tr><td><code>rugi_flyin3</code> (<code>juui1_vortex_exit_flash</code> into <code>rugi</code>)</td><td>it resumes at retail's <code>337</code> with the turners (flats <code>40..=43</code>) on retail's heading to vsync <code>782</code>. The seek-ahead in its arrival record <code>P2[72]</code> holds for the drive's seek, so the party is placed at retail's <code>348</code></td></tr>
+      <tr><td><code>son_arrival_from_doman</code></td><td>it takes the arrival record's seat on the first mode-<code>3</code> vsync, and the position rows agree from the arrival on. Retail's first two frames there run <code>4</code> vsyncs, the first past the <code>0x2D0</code> rung on the arrival record's camera re-centre, which the model prices (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/field-frame-cost.md#one-off-work-a-frames-tick-runs" target="_blank" rel="noopener">engine</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <a id="settled-rng"></a>
+</section>
+
+<section class="doc-section" id="random-draws">
+  <h2>Random draws</h2>
+  <p>The <code>rng</code> column, read as draws per vsync (step the LCG from one row's word to the next), shows a routine that runs on the wrong clock: every retail draw is on a pass vsync, so an engine draw between passes is a defect. Two routines that have to follow the pass clock are easy to get wrong:</p>
+  <ul class="bullets">
+    <li>The ambient move-VM parts, which must not tick on a counter of their own (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field-ambient-fx</a>).</li>
+    <li>The fog pool. Walked every vsync with <code>dt = 1</code>, it frees an aged-out record a vsync early, so the next pass's spawner draws a burst that retail does not (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer/vram-passes.md#field-fog-sheets-fun_8003f348" target="_blank" rel="noopener">renderer</a>).</li>
+  </ul>
+  <p>With both on the pass clock, an idle film of <code>deroa_field_door_hop</code> agrees draw for draw over its whole 300 vsyncs.</p>
+  <a id="settled-battle-intro"></a>
+</section>
+
+<section class="doc-section" id="battle-intro">
+  <h2>Battle intro</h2>
+  <p>Field placements stand still during the battle intro. Its init rebuilds the actor lists and stores game mode <code>9</code> (<code>FUN_801CE8CC</code>), so no placement's driver <code>FUN_8003BC08</code> runs until the fight. Until the mode-<code>8</code> store the field frame runs whole. A random fight and a scripted fight's op <code>3E</code> both store it on the frame after, and <code>vozz_genesis_tree_songi</code>'s ambient emitter draws a whole pass there (<code>84</code> words, vsync <code>1852..1854</code>).</p>
+  <p><code>rim_elm_queen_bee_battle</code> (an interpreter film) holds the seed <code>0xE49D91B4</code> from the intro's seeding (vsync <code>92</code>) to the battle's first draw (<code>234</code>). The engine's wanderers stand still through that window too, so the fight opens on retail's seed; if they moved they would draw twenty times.</p>
+  <p>The intros differ in length. The engine's starts at the trigger, where retail spends six vsyncs in mode <code>8</code> loading the intro overlay. With the load pauses kept, the engine's fight is on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/intro.md#the-battle-load" target="_blank" rel="noopener">the battle load</a> as retail's is, from mode <code>21</code> (vsync <code>235</code>) to its first steady pass at <code>363</code>.</p>
+  <h3 id="random-draws-through-the-battle-load">Random draws through the battle load</h3>
+  <p>A <code>--rand-callers</code> recording of <code>rim_elm_queen_bee_battle</code> lists retail's draws through the load:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Draws</th><th>Return address</th><th>Vsync</th></tr></thead>
+    <tbody>
+      <tr><td>species order</td><td><code>0x80055CE4</code></td><td><code>233</code></td></tr>
+      <tr><td>four discards by the frame driver</td><td><code>0x80046D34</code></td><td><code>263..267</code></td></tr>
+      <tr><td>idle phases, one and four</td><td><code>0x8005154C</code>, <code>0x800518D8</code></td><td><code>277</code> and <code>318</code></td></tr>
+      <tr><td>formation roll</td><td><code>0x80051EF0</code>, <code>0x80051F14</code>, <code>0x80051F6C</code></td><td><code>361</code></td></tr>
+      <tr><td>the round's five initiative rolls</td><td><code>0x801DA7F8</code></td><td><code>545</code>, behind that pass's discard and ahead of the pick's tie draw (<code>0x801DAD14</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Without the opening order described next, the engine deals the same nine setup words in one tick and reaches retail's seed at its first steady pass (<code>0xD3638576</code> on both), but only because two differences cancel there: it has already drawn the initiative rolls, and it has not run the four discards. The initiative keys are then rolled from other words. The engine also runs <code>96</code> intro passes to that round start, where retail runs <code>91</code> after its four. Grade <code>capture</code>.</p>
+  <p><code>WorldToggles::battle_opening_rand_order</code> puts the draws in retail's order, and the engine then draws this state's stream site for site through the first round's picks. Three rules make up the order. Grade <code>disassembly</code>.</p>
+  <ul class="bullets">
+    <li>The loader's words come after the sweep's discards. The frame driver draws at the head of every pass (<code>0x80046D2C</code>) and seats the fight on its first pass at entry counter <code>0x84</code> or more (<code>jal 0x800513f0</code> at <code>0x80046F74</code>), so the discards of the passes that open at <code>0x80</code>, <code>0x82</code>, <code>0x83</code> and <code>0x84</code> come first.</li>
+    <li>The seeder runs at the round start. The plain arm stores <code>0x14</code> and seeds a pass later (<code>0x801D0ED8</code>).</li>
+    <li>A back attack seeds on the pass on which its timer expires. State <code>0x0B</code>'s <code>ctx[+0x290] == 1</code> arm runs the sweep and the seeder there (<code>0x801D0E78..0x801D0E8C</code>). This is the pass that the engine ran over.</li>
+  </ul>
+  <p>How many discards come before the loader depends on the first pass's step, which the intro's completion frame leaves. The engine prices that frame (the battle track's attach and the intro style's work) and opens on retail's step on all three filmed entries (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/camera-opening.md#the-openings-rand-order" target="_blank" rel="noopener">open thread</a>):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Entry</th><th>Step</th><th>Discards</th></tr></thead>
+    <tbody>
+      <tr><td><code>vozz_genesis_tree_songi</code></td><td><code>4</code></td><td>two</td></tr>
+      <tr><td>a <code>noaru</code> random fight</td><td><code>1</code></td><td>five</td></tr>
+      <tr><td>the Queen Bee</td><td><code>2</code></td><td>four</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The sweep and name-hold passes, which retail runs at <code>3</code> for thirty passes after the load on a party of three, are priced and match retail's <code>63</code> from the loader to the round start. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
