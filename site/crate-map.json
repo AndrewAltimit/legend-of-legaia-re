@@ -391,6 +391,7 @@
    "bins": [],
    "lib": true,
    "modules": [
+    "crash_report",
     "disc_text",
     "drop_backend",
     "folder_list",
@@ -407,7 +408,7 @@
    ],
    "band": "leaves",
    "track": "tooling",
-   "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share, and the X11 start-up crash guard (<code>startup_guard</code>) every desktop program opens its event loop under. Only <code>libc</code>.",
+   "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share, the file a crash leaves (<code>crash_report</code>), and the X11 start-up crash guard (<code>startup_guard</code>) every desktop program opens its event loop under. Only <code>libc</code>.",
    "dependents": [
     "asset-viewer",
     "engine-render",
@@ -2508,7 +2509,6 @@
     "cd_dma",
     "clut_walk_anim",
     "coplanar_draws",
-    "cutscene_caption",
     "expansion_map",
     "field_env",
     "field_ground",
@@ -3230,6 +3230,7 @@
     "pack_mode_world",
     "passive_hud",
     "pause_screens",
+    "preset_room",
     "scene_staging",
     "shop",
     "tile_board",

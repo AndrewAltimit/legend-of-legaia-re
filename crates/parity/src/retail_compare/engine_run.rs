@@ -89,6 +89,9 @@ impl BgmDirector for RecordingDirector {
     fn pause(&mut self) {
         self.held = true;
     }
+    fn stop_source(&mut self) {
+        self.held = true;
+    }
     fn resume(&mut self) {
         self.held = false;
     }
