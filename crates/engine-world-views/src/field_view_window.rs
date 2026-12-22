@@ -92,6 +92,11 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
 /// view the crop widens or frees ([`crop_framing_at`]). Both play hosts then
 /// keep the long panels the console's polygon-size limit skips
 /// (`legaia_render_kernels::prim_near_reject::keep_long`).
+///
+/// A shot a script stages answers `false` at every width: it is framed
+/// against the limit. `edbylon`'s room has its near wall between the camera
+/// and the beds, skipped on the console, and kept it blacked out the left of
+/// the picture.
 pub fn shows_past_retail(
     world: &World,
     draw_mode: SceneMode,
@@ -100,6 +105,7 @@ pub fn shows_past_retail(
     widen: f32,
 ) -> bool {
     draw_mode == SceneMode::Field
+        && !scripted_shot(world)
         && (widen > 1.0 || crop_framing(world, camera, debug_camera) != CropFraming::Retail)
 }
 
@@ -690,6 +696,29 @@ mod tests {
             attr_box: [20, 77, 44, 108],
             window: [-8, -6, 8, 12],
         }
+    }
+
+    /// A widened follow view keeps the long panels; a shot a script stages
+    /// is framed against the console's limit and never does.
+    #[test]
+    fn a_scripted_shot_keeps_the_polygon_limit_at_every_width() {
+        let mut world = World::new();
+        world.mode = SceneMode::Field;
+        let cam = Camera::default();
+        let past = |w: &World, widen| shows_past_retail(w, SceneMode::Field, &cam, false, widen);
+        assert!(!past(&world, 1.0));
+        assert!(past(&world, 16.0 / 12.0));
+        world.cutscene.timeline = Some(
+            legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(
+                vec![0x4A, 0xFF, 0x7F],
+                0,
+            ),
+        );
+        world.camera.state.params = vec![legaia_engine_vm::field::CameraParam {
+            slot: 0,
+            value: 300,
+        }];
+        assert!(!past(&world, 16.0 / 12.0));
     }
 
     /// The follow camera's knobs, a wider distance preset and the debug

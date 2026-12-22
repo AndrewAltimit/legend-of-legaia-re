@@ -96,13 +96,15 @@ A field frame that shows more than retail's picture - widescreen, a distance
 preset, a re-aimed view (`field_view_window::shows_past_retail`) - also keeps an
 oversize primitive that runs far ahead of the eye, with a corner at `SZ` `1024`
 or more (`prim_near_reject::keep_long`, `LONG_REACH_SZ`). The walls of
-`juui1`'s tunnel and the sky sheet over `korout`'s bridge are long panels that
+`juui1`'s tunnel are long panels that
 start behind the eye, so their near corners are garbled. Retail skips them, and
 the holes fall at or past the edge of its 4:3 picture. A wider view showed them
 as black wedges that came and went as the camera moved. A pillar beside the
 lens stands wholly near the eye and is still skipped. The near reject applies as
 before: without it, dark stair panels a few units from the eye cover a corner of
-`koin3` and `korb2`.
+`koin3` and `korb2`. A shot a script stages keeps the limit at every width: it
+is framed against it. `edbylon`'s near wall stands between the camera and the
+beds, and drawing it blacked out the left of the picture.
 
 <a id="a-near-body-that-survives-the-limit"></a>
 
