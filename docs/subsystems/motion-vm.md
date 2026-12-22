@@ -18,7 +18,7 @@ solid in the port as they are in retail.
 | | Pursue / patrol VM | Scripted-motion VM |
 |---|---|---|
 | Interpreter | `FUN_8003774C` | `FUN_80038158` |
-| Runs when | actor `+0x10 & 0x400` (the halt bit) | actor `+0x10 & 0x80` |
+| Runs when | actor `+0x10 & 0x400` (the halt bit) | the stream pointer `actor+0x80` is non-zero |
 | Dispatch | 22-slot jump table `0x80010EE0`, index `(op & 0x7F) - 0x37` | 32-slot jump table `0x80010FE8`, ops `0x01..=0x20` |
 | Bytecode source | the payload pointer a field-VM halt-acquire writes to `+0x94` | MAN tail-section 1, read at `*(actor+0x80) + *(u16*)(actor+0x84)` |
 | Opcode table | [Opcodes](#opcodes) | [The op table](#the-op-table) |
@@ -30,7 +30,7 @@ flowchart TD
     PRE --> HA["height arm:<br/>Y from the sampled floor"]
     HA --> G1{"+0x10 & 0x400?"}
     G1 -->|yes| V1["FUN_8003774C<br/>pursue / patrol / face-target"]
-    HA --> G2{"+0x10 & 0x80?"}
+    HA --> G2{"+0x80 non-zero?"}
     G2 -->|yes| V2["FUN_80038158<br/>scripted motion + story flags"]
     V1 --> Y1{"op result"}
     Y1 -->|"0: leg running"| NEXT["next tick"]
@@ -175,7 +175,7 @@ under the visible-tile crop both hosts skip the culled NPC's draw
 guards: `FUN_80039B7C` (`+0x10 & 0x100` and path target `+0x90` present),
 the pursue VM `FUN_8003774C` (`+0x10 & 0x400`), the scripted VM
 `FUN_80038158` (the scene record's bracket guard `*(u16 *)(_DAT_801C6EA4 + 8)`
-clear, bytecode `+0x80` present, `+0x10 & 8` clear), and the move-table consumer `FUN_800204F8`
+clear, bytecode `+0x80` present, `+0x10 & 8` clear), and the animation clip driver `FUN_800204F8`
 (`+0x5C > 0` or `+0x10 & 0x1000`).
 
 The `+8` word is not a dialogue or modal-window flag, which is how it was
@@ -240,7 +240,7 @@ Dispatch is a 22-entry jump table at `0x80010EE0` indexed by `(op & 0x7F) -
 | 0x37 | 0x8003789C | CompassWalkFast  | walk X/Z along a compass direction, rate `0x80` a tile count (see [the compass walk](#the-compass-walk-0x37--0x41)) |
 | 0x38 | 0x800379FC | RotateToAngle    | yaw ramps to a compass-LUT entry over a frame budget; shortest-path (`body0 & 0x80`) or forced-direction (`body1 & 0x80`), 12-bit fixed-point |
 | 0x41 | 0x8003789C | CompassWalkSlow  | the same arm at rate `0x40`              |
-| 0x43 | 0x80037FF0 | NoOp             | tick budget consumed, no actor mutation  |
+| 0x43 | 0x80037FF0 | Hold             | nothing moves and the leg never completes: the arm lands past the done-flag increment at `0x80037FEC`, so the actor stays halted until other code clears bit `0x400` |
 | 0x47 | 0x80037B84 | MoveTowardTarget | step actor XZ toward `(tx, tz)`, snapping facing to the compass on every running frame |
 | 0x4C | 0x80037DE0 | FaceTarget       | yaw ramps to the target's live bearing over a frame budget; sub-mode bytes `0x85` / `0x8E` / `0x8F` are the three retail accepts, and `0x8F` alone forces the decreasing direction instead of the shortest arc |
 |      | 0x80037FEC | (default arm)    | terminate with `Done`                    |
@@ -453,7 +453,7 @@ rather than turning down from `0x800` the short way round.
 
 ## From-scratch port
 
-[`legaia_engine_motion_vm::motion_vm`](../../crates/engine-motion-vm/src/motion_vm.rs) is the from-scratch port. All six opcodes are implemented: `0x37` `CompassWalkFast`, `0x38` `RotateToAngle`, `0x41` `CompassWalkSlow`, `0x43` `NoOp`, `0x47` `MoveTowardTarget`, `0x4C` `FaceTarget`. Each step returns `StepResult::Yield` (budget consumed, resume next tick) or `StepResult::Done` (terminal op / default arm); there is no fallback path.
+[`legaia_engine_motion_vm::motion_vm`](../../crates/engine-motion-vm/src/motion_vm.rs) is the from-scratch port. All six opcodes are implemented: `0x37` `CompassWalkFast`, `0x38` `RotateToAngle`, `0x41` `CompassWalkSlow`, `0x43` `Hold`, `0x47` `MoveTowardTarget`, `0x4C` `FaceTarget`. Each step returns `StepResult::Yield` (budget consumed, resume next tick) or `StepResult::Done` (terminal op / default arm); there is no fallback path.
 
 The facing law above is `heading_lut_engine` (the eight compass entries, carried in the engine's `0` = +Z space), `walk_facing_index` / `walk_facing_yaw` (the `0x47` sign-to-index table), and `rotate_step` (the shared ramp arithmetic, widened to 32-bit so a large speed cannot overflow the increment, raw wrapping write-back). `engine-core`'s `facing_index_to_engine_heading` delegates to the same LUT, so the spawn-prologue facings and the runtime ones cannot drift apart. `MotionState` carries the leg's last walk-facing index (`walk_facing`) and a per-step `yaw_written` signal; engine hosts gate their render-heading mirror on the latter, so a heading another writer posed (the interact bearing) is not clobbered once a leg is done.
 
@@ -532,7 +532,7 @@ then the facing-nibble heuristic only for placements with no walk-kernel op at a
 ## The second motion VM - `FUN_80038158`
 
 A separate per-actor bytecode interpreter (dispatched by `FUN_8003BC08` when
-actor `+0x10 & 0x80`), reading its stream at `*(u32*)(actor+0x80) +
+the stream pointer at `actor+0x80` is non-zero), reading its stream at `*(u32*)(actor+0x80) +
 *(u16*)(actor+0x84)`. It choreographs scripted actor motion (directional
 steps, facing ramps, tweens, teleports, waits) AND writes the system
 story-flag bank `DAT_80085758` directly: op-`7` `[07, lo, hi]` **sets** flag
@@ -877,8 +877,8 @@ so that pivot would be pure artefact rather than retail behaviour.
 `World::tick_field_npc_ambient` writes the VM's live position back into
 `World::npcs.positions` on any tick that moved it, so the wandering
 NPC's own collision box and its interact box follow it. Because retail
-dispatches the two motion VMs off *different* actor flag bits (`+0x10 & 0x80`
-here, `& 0x400` for `FUN_8003774C`), no actor is ever walked by both.
+dispatches the two motion VMs off *different* conditions (the stream pointer
+`+0x80` here, `+0x10 & 0x400` for `FUN_8003774C`), no actor is ever walked by both.
 
 One ordering trap the wander's absolute box makes fatal: the ambient
 channels install with the scene carriers, *before* the spawn-prologue pre-run
