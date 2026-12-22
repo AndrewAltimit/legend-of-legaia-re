@@ -240,7 +240,7 @@ pub struct FieldNpcState {
     /// frame ([`World::drive_inline_dialogue`]).
     ///
     /// [`World::drive_inline_dialogue`]: crate::world::World::drive_inline_dialogue
-    pub(crate) talk_handed_at: Option<u64>,
+    pub(crate) talk_handed_at: Option<(u64, u8)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
     /// Slots of [`Self::glide_legs`] a record that ended this tick handed

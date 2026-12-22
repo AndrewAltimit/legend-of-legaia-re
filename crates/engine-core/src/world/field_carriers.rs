@@ -236,6 +236,15 @@ impl World {
                 )
             {
                 self.npcs.dialog_prologue.insert(slot, record);
+                // Its actor is one of the placement list like any other, so it
+                // has a live seat and turns to the player: `koin1` `P1[9]`,
+                // the Colosseum's sign-up clerk, is a person whose record
+                // happens to start a minigame.
+                // REF: FUN_8003A1E4, FUN_801D5B5C (`0x801D5BE4`)
+                self.npcs
+                    .positions
+                    .entry(slot)
+                    .or_insert((placement.world_x, placement.world_z));
             }
             // A **save point** (and any other text-free record whose
             // interaction is a scripted menu press): the same dialog SM runs
@@ -740,13 +749,18 @@ impl World {
     ///
     /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38)
     pub(crate) fn note_talk_hand_off(&mut self, speaker: u8, at: (i16, i16)) {
-        let passed = self.clock.game_tick_live
-            && self.npcs.talk_proxies.iter().any(|(&proxy, &(to, seat))| {
+        let proxy = self
+            .npcs
+            .talk_proxies
+            .iter()
+            .find(|&(&proxy, &(to, seat))| {
                 to == speaker
                     && seat == at
                     && self.actor_list_key(speaker) < self.actor_list_key(proxy)
-            });
-        self.npcs.talk_handed_at = passed.then_some(self.frame);
+            })
+            .map(|(&proxy, _)| proxy)
+            .filter(|_| self.clock.game_tick_live);
+        self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
     }
 
     /// Host signal that the player engaged field carrier `idx` (accepted the

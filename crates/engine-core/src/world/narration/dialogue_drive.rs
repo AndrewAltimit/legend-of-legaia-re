@@ -1691,11 +1691,15 @@ impl World {
                 // the Genesis Tree talk (`vozz` P1[7]) plays the player's
                 // reach (`A2 F8 01` / `AD F8 08`) before its first box, and
                 // falling through skipped the `0x00B` raise behind it.
+                // A placed object's clip is such a cursor too: `retock`
+                // `P1[46]` slides its shutter open and shut again
+                // (`AD 0D 08` on `P0[13]`) before its first line.
                 FieldStepResult::Halt { final_pc }
                     if (b & 0x7F) == 0x2D
                         && (id.fallback_segment_pc.is_none()
                             || bound.is_some()
                             || morph_target.is_some()
+                            || object_target.is_some()
                             || (npc_clip_bound
                                 && ext_target.is_none()
                                 && id.bytecode.get(final_pc + 1 + usize::from(b >> 7))
@@ -2891,7 +2895,7 @@ impl World {
         }
         // A speaker its proxy handed the talk to behind its own visit waits
         // for the next game frame.
-        if let Some(t) = self.npcs.talk_handed_at {
+        if let Some((t, _)) = self.npcs.talk_handed_at {
             if t == self.frame || self.clock.script_frame_delta() == 0 {
                 return;
             }

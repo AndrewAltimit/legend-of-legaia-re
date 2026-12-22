@@ -631,7 +631,22 @@ impl World {
         let mut last = self
             .field_interact_probe_hit()
             .map(|(slot, at)| FieldInteractLink::Placement { slot, at });
-        let mut touch = last.is_some();
+        // A placement with no line of its own is a touch-class actor of the
+        // same walk, so a hit on it lets the post through to a later object:
+        // `jiji` `P1[8]` (`25 21 21`) stands on the weapon counter `P0[7]`,
+        // which is not of the class, and a press at the counter opens the shop.
+        let mut touch = last.is_some()
+            || self.channel_view().iter().any(|c| {
+                if c.object_bind || c.ctx.flags & 3 != 0 || c.ctx.flags & 0x4002_0000 == 0 {
+                    return false;
+                }
+                let (x, z) = u8::try_from(c.placement_index)
+                    .ok()
+                    .and_then(|slot| self.npcs.positions.get(&slot).copied())
+                    .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+                (px - i32::from(x)).abs() < FIELD_INTERACT_BOX_HALF
+                    && (pz - i32::from(z)).abs() < FIELD_INTERACT_BOX_HALF
+            });
         for (i, c) in self.props.colliders.iter().enumerate() {
             if !c.solid || self.prop_collider_exempt(c) {
                 continue;

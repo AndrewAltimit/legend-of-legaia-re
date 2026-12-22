@@ -1097,6 +1097,7 @@ impl World {
     }
 
     fn tick_field_npc_streams(&mut self) {
+        use crate::world::AmbientEngageOwner as Owner;
         self.tick_object_ambient();
         if self.npcs.ambient.is_empty() {
             return;
@@ -1157,6 +1158,27 @@ impl World {
             .and(self.npcs.ambient_engage_owner);
         let release_held = self.ambient_engage_release_held(player_engaged);
         let handed_free = self.ambient_engage_handed_free(owner_before, player_engaged);
+        // A touch on a talk proxy engages the player ahead of the walk, and
+        // the proxy's record drops the bit at its own node when it ends on
+        // its `21`; the speaker raises it again on its own visit
+        // (`World::note_talk_hand_off`). So on the touch pass the streams
+        // ahead of the proxy stand and those behind it run: `koin1`'s flat
+        // `17`, pacing ahead of its counter's proxies, stops on the touch,
+        // and `bubu1`'s flat `44`, behind the Genesis Tree's, takes its step.
+        let handing = self
+            .npcs
+            .talk_handed_at
+            .filter(|&(at, _)| at == self.frame)
+            .map(|(_, proxy)| self.ambient_channels_ahead_of(Some(Owner::Placement(proxy))));
+        if handing.is_some() {
+            // The proxy's record is over, as a handing object's is, so the
+            // next pass frees the streams ahead of the speaker
+            // (`Self::ambient_engage_handed_free`): behind `bubu1`'s flat
+            // `57`, flat `44` stands on the touch and steps on that pass.
+            self.npcs.ambient_engaged = true;
+            self.npcs.ambient_engage_owner = Some(Owner::Object);
+        }
+        let handing = handing.unwrap_or_default();
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -1249,6 +1271,7 @@ impl World {
                 *defers,
                 (player_engaged && !handed_free.contains(&slot))
                     || release_held.contains(&slot)
+                    || handing.contains(&slot)
                     || talker == Some(slot),
                 chan_flags,
                 seat,
