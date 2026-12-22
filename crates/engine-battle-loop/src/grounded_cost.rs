@@ -501,6 +501,19 @@ pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
 /// REF: FUN_8004DA00, FUN_8003EAE4
 pub const SELECTOR_SEEK_CYCLES: (u64, u64) = (16_890, 9_533);
 
+/// What a clip's cue costs its own pass where the drive has to seek: the
+/// player `FUN_8003D53C` sends the same `CdlSetloc`, `CdlSetloc`, `CdlSeekL`,
+/// the first waited out in `CdSync` and the other two from the first's
+/// acknowledge interrupt. Cycles from the first command to the last
+/// acknowledge's return on a `--cd-trace` recording of Pyro Pummel. The
+/// interpreter, which runs no drive, prices that pass `664.3` hblanks of work
+/// and the table `664.6`, seven under the recording; over `40` such passes of
+/// the arts films the recordings stand `6.5` over their film's level at the
+/// median, and passes that cue nothing `0`.
+///
+/// REF: FUN_8003D53C, FUN_8003D764
+pub const CLIP_SEEK_ISSUE_CYCLES: u64 = 13_930;
+
 /// One sector of a side-band slot's read as the frame it lands in pays for
 /// it: the data-ready interrupt through the response dispatcher
 /// `FUN_8005DAB0` into the read poller `FUN_8003EF14`, `3771` cycles on the
@@ -666,13 +679,15 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 /// fixed share of the time and not of the frame. Over the `397` fully polled
 /// frames of the arts' `--cd-trace` recordings (`VSync` return to the CPU's
 /// end) the share left over the table's work and the blanks' handlers reads
-/// `.655` at the median, `.653` to `.657` at the quartiles and `.653` to
-/// `.657` at each of sixteen films' own medians; it puts `.86` of them on
-/// retail's vsync count, where a ratio over the fitted leaves puts `.81` at
-/// its best.
+/// `.655` at the median, `.653` to `.657` at the quartiles, with the handlers
+/// at their mean rate. A frame's first blank lands `252` hblanks in, so a
+/// frame holds half a handler less than that rate, which puts the share at
+/// `.658` with each blank where it lands ([`polled_hblanks`]). Retail's vsync
+/// counts agree: `1562` polled passes of `66` arts films and `454` of `12`
+/// others each match best at `.658` (`.89` and `.91`).
 ///
 /// REF: FUN_8003D764, FUN_8005DAB0
-pub const CLIP_POLL_SHARE_MILLI: u64 = 655;
+pub const CLIP_POLL_SHARE_MILLI: u64 = 658;
 
 /// Hblanks into its pass that a party seat's anim commit sends a shout's
 /// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.
@@ -783,11 +798,14 @@ pub fn polled_hblanks(open: u64, wait: u32, left: u32, score: &[Option<u32>; 4])
     dc::hblanks(wall).min(u64::from(u16::MAX)) as u16
 }
 
-/// A frame's own work, its pass level and its DMA interrupts, no vertical
-/// blank in: what [`polled_hblanks`] stretches.
+/// A frame's own work, its pass level, its DMA interrupts and the CD commands
+/// it waits out, no vertical blank in: what [`polled_hblanks`] stretches.
 pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> u64 {
     let driver = driver_cycles_of(w).1;
-    t.work() + FRAME_IRQ_CYCLES + dma_irq_cycles(w.table_words, w.party, driver)
+    t.work()
+        + FRAME_IRQ_CYCLES
+        + dma_irq_cycles(w.table_words, w.party, driver)
+        + w.cd_command_cycles
 }
 
 /// `hblanks` of PCSX-Redux's clock in cycles.
@@ -1300,16 +1318,15 @@ mod tests {
         let bare = at(0, 0);
         assert!((622..625).contains(&bare), "{bare}");
         let full = at(0, 10_000);
-        assert!((1968..1980).contains(&full), "{full}");
+        assert!((1980..1992).contains(&full), "{full}");
         let half = at(0, 1000);
         assert!(bare < half && half < full, "{half}");
-        // `1000` hblanks of polls run `345` of work and three handlers and
-        // leave some `290`, which one more blank stretches: the next is due
-        // at `1303`.
-        assert!((1290..1303).contains(&half), "{half}");
+        // `1000` hblanks of polls run `342` of work and three handlers and
+        // leave some `290`, which the blanks at `1040` and `1303` stretch.
+        assert!((1303..1320).contains(&half), "{half}");
         // Work that ends ahead of the first blank pays for none.
         let short = polled_hblanks(cycles_of(81), 0, 10_000, &[None; 4]);
-        assert!((233..237).contains(&short), "{short}");
+        assert!((235..239).contains(&short), "{short}");
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
         let mut loud = [Some(0); 4];
         loud[0] = Some(21_463);
@@ -1489,6 +1506,16 @@ mod tests {
         );
         assert_eq!(seek.irqs, quiet.irqs + SELECTOR_SEEK_CYCLES.0);
         assert_eq!(seek.work(), quiet.work());
+        // A clip's cue sends its own ahead of its polls, which stretch the
+        // frame's open cycles.
+        let cue = GroundedWorld {
+            cd_command_cycles: CLIP_SEEK_ISSUE_CYCLES,
+            ..Default::default()
+        };
+        assert_eq!(
+            open_cycles(&quiet, &cue),
+            open_cycles(&quiet, &GroundedWorld::default()) + CLIP_SEEK_ISSUE_CYCLES
+        );
     }
 
     /// A blank whose score calc is known pays it in place of the handler's

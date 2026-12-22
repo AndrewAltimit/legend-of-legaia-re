@@ -160,6 +160,10 @@ impl World {
         }
         let parked = !busy && clip == u32::from(char_id.wrapping_sub(1)) * 2;
         let wait = if self.battle_grounded_in_force() {
+            if !parked {
+                self.battle.clip_issue_cycles =
+                    legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+            }
             // The commit's `"ME"` decode runs ahead of the voice site, and
             // an art's length moves the seek with it.
             legaia_engine_battle_loop::grounded_cost::shout_read_hblanks(
@@ -218,6 +222,10 @@ impl World {
     pub(in crate::world) fn time_summon_line(&mut self, span: u16) {
         use legaia_engine_battle_loop::frame_clock as fc;
         let wait = fc::ARTS_SHOUT_SEEK_POLL_HBLANKS;
+        if self.battle_grounded_in_force() {
+            self.battle.clip_issue_cycles =
+                legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+        }
         let h = fc::arts_shout_sector_window_hblanks(wait, span);
         let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
         self.audio.battle_xa_frame_load = true;

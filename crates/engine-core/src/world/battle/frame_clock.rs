@@ -607,6 +607,7 @@ impl World {
             && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
         self.battle.selector_seek_cycles = 0;
+        self.battle.clip_issue_cycles = 0;
         let with_me = |w: u16| {
             if derived {
                 w
@@ -1112,7 +1113,8 @@ impl World {
     /// Cycles the pass's own CD commands block it for, on PCSX-Redux's
     /// timing: the seek-ahead selector's seek
     /// (`grounded_cost::SELECTOR_SEEK_CYCLES`,
-    /// `WorldToggles::battle_selector_seek_cost`) and a battle end's data
+    /// `WorldToggles::battle_selector_seek_cost`), a cued clip's own
+    /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`) and a battle end's data
     /// read (`frame_clock::battle_end_read_starts`: the stream request, the
     /// teardown staging and its streamer's reads), which is the same three
     /// commands a side-band slot's issue is
@@ -1138,7 +1140,7 @@ impl World {
         } else {
             0
         };
-        seek + end_read
+        seek + end_read + self.battle.clip_issue_cycles
     }
 
     /// The score calc of each vertical blank the pass being priced can

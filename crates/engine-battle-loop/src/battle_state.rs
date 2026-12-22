@@ -1243,6 +1243,9 @@ pub struct BattleState {
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
     pub selector_seek_cycles: u64,
+    /// Cycles the commands of a clip cued this pass block it for
+    /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`), until the push takes them.
+    pub clip_issue_cycles: u64,
     /// The pass whose own selector sends the seek has paid for it ahead of
     /// the port's arm (`World::charge_selector_seek_ahead`), which then
     /// charges no other.
@@ -2551,6 +2554,7 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             selector_seek_cycles: 0,
+            clip_issue_cycles: 0,
             selector_seek_charged: false,
             leadin_seek_unparked: false,
             selector_seek_after_read: false,
