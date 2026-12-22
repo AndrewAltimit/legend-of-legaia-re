@@ -233,6 +233,10 @@ floor until its sweep counter reaches `0x84` (`World::tick_battle_ambient`). A c
 colour from `0xC0` toward `0x60`. The far colour `0x8007BB48` derives from the same word
 (`0x800507FC..0x80050834`).
 
+The backdrop shell takes no ambient, so an outdoor battle opens with a curved edge across the
+ground: the lattice inside it is darker than the shell's own grass beyond it until the ramp ends. A
+PCSX-Redux film of an encounter from `karisto_sol_pre_encounter` shows the same edge as the port.
+
 #### What starts the dimming
 
 `ctx+0x243` is raised by casts and by some clips:
