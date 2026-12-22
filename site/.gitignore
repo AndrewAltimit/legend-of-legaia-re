@@ -309,6 +309,9 @@
 /tooling/build-and-test-speed.html
 /tooling/byte-accounting.html
 /tooling/capture-coverage.html
+/tooling/cast-sequence-oracle-alignment.html
+/tooling/cast-sequence-oracle-notes.html
+/tooling/cast-sequence-oracle-scores.html
 /tooling/cast-sequence-oracle.html
 /tooling/decomp-recomp-reimplementation.html
 /tooling/determinism-replay.html

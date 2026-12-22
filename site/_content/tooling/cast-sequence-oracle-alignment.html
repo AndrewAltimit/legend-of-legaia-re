@@ -1,0 +1,92 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="cast-sequence-oracle.html">cast-sequence oracle</a> &middot; one fight on both sides</div>
+  <h1>Cast-sequence oracle: keeping both sides on one fight</h1>
+  <p class="lede">A film can score low when every routine is right, because the two sides drew other random numbers, aimed another strike or waited for another CD drive. This page covers what the harness copies from retail to remove such differences, and how strikes and monster casts are filmed. The words used are defined under <a href="cast-sequence-oracle.html#terms">terms</a>.</p>
+</header>
+
+<section class="doc-section" id="rand">
+  <h2>The <code>rand()</code> stream</h2>
+  <h3 id="rand-why">Setting the stream: <code>--rand-at</code></h3>
+  <p>Retail draws every <code>rand()</code> from one seed word. The engine's world stream is the same generator, but it reaches a cast's arms after a different number of draws. An arm whose look depends on random numbers then shows another pattern: Gigaton Press picks each of its sixteen falling rocks by <code>rand() % 4</code>.</p>
+  <p><code>--rand-at</code> sets the engine's stream to the word retail held on the last vsync under one key, so the pass that leaves the key draws as retail's did; on a Gigaton Press capture the rocks' arm scores <code>.770</code> with it and <code>.649</code> without.</p>
+  <h3 id="rand-track">Setting it on every pass: <code>--rand-track</code></h3>
+  <p>One word is enough for one pass. Earthquake bursts a rock pair every frame off <code>rand()</code>, and retail's other passes draw tens of times where the engine draws a few, so <code>--rand-track</code> holds every band pass on the word retail's frame before it ended on.</p>
+  <p>With it, Van Saryu's Earthquake film reads <code>.943</code> (<code>.808</code> without) and Scale Lizard's <code>.910</code> (<code>.748</code>); Death Game's cues <code>.970</code> (<code>.800</code>).</p>
+  <p>It is a harness seat: a pass that draws in another order than retail's still differs (Fatal Decision reads <code>.830</code> held, <code>.841</code> without).</p>
+  <h3 id="rand-default">Default for spell films</h3>
+  <p>The replay reaches the cast through rounds of its own, so its stream would enter the cast on another word and a module that draws its look (Earthquake&rsquo;s rocks, a ray fan) would play another pattern every time.</p>
+  <p>The driver passes retail&rsquo;s word under the cast&rsquo;s begin key, as <code>--rand-at</code> would; <code>--no-cast-rand</code> leaves the replay&rsquo;s stream, and <code>--rand-at</code> / <code>--rand-track</code> replace the seat. A physical film keeps the state&rsquo;s own word or its strike deal, a <code>--rand-track</code> one too for the key the track leaves out: Death Game deals its cards on the gate&rsquo;s own pass, and dealt off the replay&rsquo;s stream the dead card stood second where retail&rsquo;s stands fourth.</p>
+  <h3 id="rand-count">Draw counts per pass</h3>
+  <p>A <code>--rand-callers</code> film shows which routine took each word: retail's breakpoint on the <code>rand()</code> thunk logs each draw's <code>ra</code> and seed word, the engine each draw's call site, and the two match by seed word. Two streams that agree word for word can still give the words to different routines.</p>
+  <p>Three values that have to be copied at the gate were found this way: the acting body's effect-script and cue-track walk cursors ride with its clip cursor (Tail Fire's flame puff spawned two passes late on the replay's walk), the framing counters stand as the state holds them (Tail Fire's dolly ran a vsync ahead on the replay's accumulator), and a spell film's burning-puff accumulator is the state's wound on by retail's passes to the cast begin (Thunder Break shed one puff a pass where retail shed two). Tail Fire and Thunder Break are filmed on that seat.</p>
+  <p>On the rand-track seat a count of the words each side draws per pass names an arm that draws a constant number short or a pass late, which a frame cannot show: Rogue Thunder&rsquo;s spray ran one round of two, Glare rolled its Stone a pass late, and Chaos Flare drew retail&rsquo;s words while its caster&rsquo;s clip ran out of the loop retail holds (<a href="../subsystems/cast-module-port-rules.html#waits">cast module</a>).</p>
+  <h3 id="rand-camera">Draws that depend on the camera</h3>
+  <p>Some draws depend on the camera. A streak ribbon draws a fixed number of words per segment, and it chains as many segments as it takes to climb from its projected anchor to the top of the screen, so the camera&rsquo;s pose decides how many words the pass uses.</p>
+  <p>A <code>--ribbon-trace</code> recording puts each call&rsquo;s inputs beside the engine&rsquo;s; Thunder Storm's ring, scatter and hit order were matched this way.</p>
+</section>
+
+<section class="doc-section" id="physical">
+  <h2>A monster's physical attack</h2>
+  <p>A physical attack is not a cast, so nothing is injected. <code>--physical</code> films the strike a harvested <code>battle_*_strike</code> state already holds. Neither side is steered: retail plays on from the state, and the engine child keeps the state's own pad drive and starts recording on its gate.</p>
+  <h3 id="physical-deal">Using retail's choices: <code>--strike-deal</code></h3>
+  <p>After the gate, the block roll, the next queue byte and later picks use each side's own random stream. <code>--strike-deal</code> gives the engine the values that retail's strike used: a monster striker's queue, the approach terms, the striker's working ATK, the party members retail held in the Spirit stance and the seed going into each hit, for a monster's strike or a party member's.</p>
+  <p>The stance also affects the result. The block roll scales a guarding defender's side by half again, and Warhalf's second swing on Vahn blocks in retail only because he stood on Spirit.</p>
+  <p>With it, most strike recordings match retail cue for cue: block verdict, damage rolls, the flinch's impact pick and the times. With <code>--hit-trace</code> words the engine's block verdicts are retail's on every traced hit: Nova's five swings on Gala, Gaza's four Astral Slash beats and Vahn's Slash Kick.</p>
+  <h3 id="physical-gate-seats">State set on the gate tick</h3>
+  <p>Since the state sits mid-glide wherever it was saved, a physical film seats retail&rsquo;s first recorded camera row on its gate tick rather than letting the engine&rsquo;s own round take the seat.</p>
+  <p>On the same tick it stands the party in the recording&rsquo;s stance exactly and the <code>rand()</code> stream on the state&rsquo;s own seed word: the drive commits Spirit for the whole party while a monster casts, and Gilium&rsquo;s Thunder Storm had landed about a quarter of retail&rsquo;s damage on a party retail never guarded. With both set, it lands retail&rsquo;s numbers to the unit.</p>
+  <p>Party Arts match as well. On traced words Gala&rsquo;s Flying Knee lands retail&rsquo;s <code>60</code> and Vahn&rsquo;s Charging Scorch its <code>958</code>, and a Super Art also needs the frame step, through the juggle counter: with the slow motion&rsquo;s ghosts costed by what they draw, all ten Tri-Somersault hits match on the engine&rsquo;s own steps.</p>
+  <h3 id="physical-coins">Party art films</h3>
+  <p>A party art film is dealt two camera coins as well, both drawn by the clip commit: the attack camera&rsquo;s track column, and the side the swing camera frames a Super Art&rsquo;s finisher from.</p>
+  <p>The replay follows retail&rsquo;s stream between dealt hits, but one frame step apart by the finisher&rsquo;s commit it draws the side on another word, and all three Super Art films showed their finishers mirrored. The driver reads the re-seeds off the recording&rsquo;s yaw counter and hands the coins over in order (Tri-Somersault, Super Ironhead).</p>
+  <h3 id="physical-ground">Frame step, ground and walk</h3>
+  <p>From the gate on, a strike film runs on the capture&rsquo;s own frame-cost ring: a replay that reached the capture on the default step otherwise played the whole film at step two where retail&rsquo;s full party runs three, and its camera yaw drifted two units a pass. A replayed cast keeps its pinned step, since its module arms run on their own step tables.</p>
+  <p>At the same gate every seat stands on the capture&rsquo;s ground, its position and heading together: a striking monster re-faces each pass onto its target&rsquo;s body, which the target&rsquo;s heading turns, so retail&rsquo;s heading on the replay&rsquo;s position would turn the camera away from retail&rsquo;s.</p>
+  <p>The ground is taken from RAM, and not from the displayed frame as for a still.</p>
+  <p>The film runs on from the gate on the RAM&rsquo;s clip cursors, and a walker seated two passes back along its walk, which dithers at the edge of its reach (backing off while in range, stepping forward on the pass that takes it out), took its forward step on another pass, struck from another spot, and pushed its target along another heading that every later re-face and the camera inherited: Gi Delilas&rsquo;s strike ended its film 42 yaw units off retail&rsquo;s and now tracks retail&rsquo;s walk pass for pass.</p>
+  <p>A monster saved in the strike loop still on its walk holds its staged swing until the walk&rsquo;s natural end: the walk entry&rsquo;s lock refuses the arrival&rsquo;s idle cut and the swing&rsquo;s, and the natural end commits whatever is staged.</p>
+  <p>So where the walk&rsquo;s cycle stood at the arrival decides how many passes it walks on. Placed on distance alone, the replay&rsquo;s Mad Ogre would arrive on its walk&rsquo;s last pass, commit idle and swing a pass later, where retail&rsquo;s walks ten more passes with the swing staged.</p>
+  <p>The approach seat stands the walk&rsquo;s cursor as well, so it reaches the state&rsquo;s own cursor on the pass the counter reaches the state&rsquo;s: the film reads <code>.992</code>, <code>.817</code> without. A harness seat.</p>
+  <p>A still gated on the first swing&rsquo;s clip and cursor has steered the strike already, so the driver adds no queue steer on top of that gate; steered twice, the Barra and Topaz strikes never met their gate and recorded no frame.</p>
+</section>
+
+<section class="doc-section" id="monster-cast">
+  <h2>A monster cast from any battle state</h2>
+  <p>A monster's AI pick and the use of its result run in the same pass, so a hook on the vsync cannot run between them.</p>
+  <p>With <code>--monster-pick</code> the probe breaks just after the pick returns, where the queue it wrote is final and unread, and writes the cast there with the same two stores the AI's own cast arms make. Any battle state that reaches the monster's turn therefore records any spell the monster owns a clip for.</p>
+  <p>The engine half hands the monster the round's first turn from the first prompt and stands each slot on the ground retail's earlier actions left. A monster target is re-keyed to the engine's slot numbering as the caster is: left on retail's number, Koru's self-cast Ultra Charge named no engine actor in a one-member party, and Vahn drew solid in front of Koru where retail ghosts him.</p>
+  <p>A cast that wipes the party (Koru's Dead End Crisis on a lone Vahn) goes to the game-over flow with no Done band, so it has nothing to pair; filming it needs a state whose party outlives the cast.</p>
+  <h3 id="monster-cast-hp">HP and damage</h3>
+  <p>Each seat&rsquo;s HP comes from the recording&rsquo;s cast begin, not the state&rsquo;s HUD bars: a <code>--monster-pick</code> recording plays the party&rsquo;s turns to the pick, so the caster and its victims stand at other HP when the cast begins, and the damage rolls read the attacker&rsquo;s HP. A monster those turns killed is seated dead.</p>
+  <p><code>--wrapper-trace</code> reads each capture-class damage roll straight off retail - the power, the slots, the seed word, the stat words and the two roll words around the finisher - so a cast&rsquo;s damage is checked on its inputs rather than off the HP columns.</p>
+</section>
+
+<section class="doc-section" id="waits">
+  <h2>Waits the engine does not run</h2>
+  <p>Some waits in a summon band are CD reads, which the engine's resident streams answer at once, so their segments differ in length without any engine error. The pairing keys each segment on its own, so they do not shift the rest of the cast's pairs.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Wait</th><th>What it polls</th><th>Retail</th><th>Engine</th></tr></thead>
+    <tbody>
+      <tr><td>State <code>0x32</code></td><td>the read the cast trigger started in <code>0x29</code></td><td>about 16 vsyncs</td><td>one pass</td></tr>
+      <tr><td>The side-band arm</td><td>the applier stage that streams the cast's slots of <code>summon.dat</code></td><td>28 to 30 vsyncs a slot</td><td>held for the same CD time</td></tr>
+      <tr><td>A stream-poll arm</td><td>the creature's own read</td><td>a few vsyncs</td><td>one pass</td></tr>
+      <tr><td>Capture states <code>0x6E</code> / <code>0x6F</code></td><td>the queued read, then the module's own</td><td>14..17 and 4..6 vsyncs</td><td>held 14 ticks, and 4 in a film. In play the second takes the modelled drive's seek: 33 vsyncs for Glare, 32 for Evil Seru Magic</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The capture band's two polls are held because both change state while they wait: each pass walks a framing or pulls the shot depth in, so a tween opened two ticks early has another pose for its whole length.</p>
+</section>
+
+<section class="doc-section" id="seek-window">
+  <h2>CD-seek waits</h2>
+  <p>A summon module seeks the CD drive to its voice clip on one arm and polls the seek on a later one. The seek arm blocks the whole game loop while the drive finishes the seek before it; the poll arm waits with the rest of the frame running.</p>
+  <p>How long either takes is the drive's seek time, which varies across drives and across emulators.</p>
+  <p>The engine keeps one model, fitted to mednafen, that holds the seek arm 23 to 36 frames and the poll arm up to 29 ticks; the PCSX-Redux films seek in 1 to 4 vsyncs. Paired strictly, that difference reads as engine error: Gimard's held frames put the rest of its arm 2 twenty-three ticks out of step.</p>
+  <h3 id="seek-tolerance">The tolerance window</h3>
+  <p>The oracle therefore accepts any wait inside a window: from no extra vsync up to the engine's own wait plus <code>max(8, wait / 2)</code> vsyncs.</p>
+  <p>Inside it, the seek arm pairs on the engine's live ticks, retail frames of a wait arm the engine's drive answered sooner are counted apart, and each arm after the wait pairs on whichever of two clocks scores higher: its own arm clock, or the clock that ran on through the poll (a fade spawned before the wait stands that many ticks ahead in the engine).</p>
+  <p>A retail wait outside the window, and every other segment, stays strict; <code>--strict-drive</code> turns the window off.</p>
+  <p>The report states the wait, the window and the strict mean. On the Seru films with drive arms the mean reads <code>.808</code> against <code>.792</code> strict; films with no drive arms read the same either way.</p>
+</section>
+

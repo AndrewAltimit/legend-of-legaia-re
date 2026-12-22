@@ -241,17 +241,17 @@
     <li>The <a href="minigame-film.html">minigame film</a> records the dance, the Muscle Dome hub, the fishing pond or the Baka Fighter cabinet, paired on that game's own frames.</li>
   </ul>
   <h3 id="rung-5-reported">The image score</h3>
-  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
+  <p>A film's image score changes a little with every engine change, so it is reported and does not fail a commit. <code>film-images.py --report</code> compares a new run with a committed table (<a href="cast-sequence-oracle-scores.html#image-table">the image table</a>).</p>
   <h3 id="rung-5-ratcheted">Values with a baseline</h3>
   <p>These values are exact, so each has a baseline:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>What</th><th>Check</th><th>Compares</th></tr></thead>
     <tbody>
-      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle.html#strict-score">strict score</a>)</td><td>Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
-      <tr><td>Sound cues</td><td><code>film-cues.py --check</code> (<a href="cast-sequence-oracle.html#cue-ratchet">cue ratchet</a>)</td><td>The cues of the committed film sets, on the same clock, with <code>scripts/ci/film-cue-baseline.json</code>. The full gate films a fixed set on every run</td></tr>
+      <tr><td>Identical pixels</td><td><code>film-strict.py --gate</code> (<a href="cast-sequence-oracle-scores.html#strict-score">strict score</a>)</td><td>Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to <code>scripts/ci/film-strict-baseline.json</code></td></tr>
+      <tr><td>Sound cues</td><td><code>film-cues.py --check</code> (<a href="cast-sequence-oracle-scores.html#cue-ratchet">cue ratchet</a>)</td><td>The cues of the committed film sets, on the same clock, with <code>scripts/ci/film-cue-baseline.json</code>. The full gate films a fixed set on every run</td></tr>
       <tr><td>Random draws</td><td><code>walk-film-rand.py --check</code> (<a href="walk-film.html#the-rand-ratchet">rand ratchet</a>)</td><td>How far each field state's idle film agrees with retail's <code>rand()</code> draws</td></tr>
-      <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
+      <tr><td>End of battle</td><td><code>battle-end-films.py --gate</code> (<a href="cast-sequence-oracle-scores.html#battle-end-ratchet">battle-end ratchet</a>)</td><td>Cues; and for each battle-end state whether it is reached, its length and its <code>rand()</code> value, with <code>scripts/ci/battle-end-baseline.json</code>. The image mean has a small tolerance</td></tr>
       <tr><td>Field sound</td><td><code>field-sound-films.py --check</code> (<a href="walk-film.html#the-field-sound-ratchet">field sound ratchet</a>)</td><td>Paired cue and music edges, their widest offset, and edges only the engine makes, with <code>scripts/ci/field-sound-baseline.json</code></td></tr>
       <tr><td>Door sound</td><td><code>field-sound-films.py --set film-sets/door-sound.txt --check</code></td><td>The field sound groups over doors, kingdom maps and a fight run from</td></tr>
       <tr><td>Minigame sound</td><td><code>minigame-sound-films.py --check</code> (<a href="minigame-film.html#the-sound-set">the sound set</a>)</td><td>Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes</td></tr>
@@ -318,11 +318,11 @@
       <dt>On retail's steps and words (<code>--retail-steps --rand-track</code>)</dt><dd>The <code>rand()</code> stream is seated on retail's word as well, pass by pass. A low score is a routine the port has wrong.</dd>
     </dl>
   </div>
-  <p>The last two are only for testing, and nothing in the game uses them. A film logs retail's <code>rand()</code> value on every vsync, and can also set the engine's to it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>). Most of the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle questions</a> are films that match with <code>--retail-steps</code> and score low without it, which points to the frame-cost model and not to a spell.</p>
+  <p>The last two are only for testing, and nothing in the game uses them. A film logs retail's <code>rand()</code> value on every vsync, and can also set the engine's to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). Most of the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open battle questions</a> are films that match with <code>--retail-steps</code> and score low without it, which points to the frame-cost model and not to a spell.</p>
   <h3 id="rung-5-pace">Timing reports</h3>
   <p>Two tables report timing. They do not fail a commit.</p>
   <ul class="bullets">
-    <li><code>film-step-agreement.py</code> shows, for each part of a cast, how many frames ran with retail's frame length (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>).</li>
+    <li><code>film-step-agreement.py</code> shows, for each part of a cast, how many frames ran with retail's frame length (<a href="cast-sequence-oracle-scores.html#step-agreement">the step agreement table</a>).</li>
     <li>A walk film run with <code>LEGAIA_RC_WALK_COST=1</code> records retail's frame time beside the counts and price of the engine's <a href="walk-film.html#the-game-frames-phase">field frame-cost model</a>. The model is fitted and tested on these numbers.</li>
   </ul>
   <aside class="callout callout-limit">

@@ -480,13 +480,13 @@
   <h3 id="films">Films</h3>
   <p>A film's recordings contain retail pixels and are never committed. Its block score changes a little with every change to the engine, so it is only reported. The values that repeat exactly are held to a baseline:</p>
   <ul class="bullets">
-    <li><strong>Sound cues</strong>: whether a cast plays the cue that retail plays, at the same point on the game's clock (<a href="cast-sequence-oracle.html#cue-ratchet"><code>film-cues.py</code></a>).</li>
-    <li><strong>Identical pixels</strong>: under one fixed configuration, <a href="cast-sequence-oracle.html#strict-score"><code>film-strict.py</code></a> counts identical pixels and frames and ranks the worst moments.</li>
+    <li><strong>Sound cues</strong>: whether a cast plays the cue that retail plays, at the same point on the game's clock (<a href="cast-sequence-oracle-scores.html#cue-ratchet"><code>film-cues.py</code></a>).</li>
+    <li><strong>Identical pixels</strong>: under one fixed configuration, <a href="cast-sequence-oracle-scores.html#strict-score"><code>film-strict.py</code></a> counts identical pixels and frames and ranks the worst moments.</li>
     <li><strong>Random draws, battle ends, field sound and cutscenes</strong>: a walk film's <code>rand()</code> words, the battle-end set, the field sound set and the cutscene set (<a href="verification-ladder.html#rung-5-ratcheted">level 5 of the verification ladder</a>).</li>
   </ul>
   <h3 id="order-and-timing">Order and timing</h3>
   <p>A film can score low when every routine is right. If the engine reaches an arm after a different number of <code>rand()</code> draws, the arm looks different, because its look depends on the draws.</p>
-  <p>To separate this from a wrong routine, the film logs retail's seed word on every vsync and can set the engine's stream to it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>). A forced run sets it at the start of every pass. It is read together with the free run, because forcing hides a wrong number of draws (<a href="cast-sequence-oracle.html#strict-rand">the rand ledger</a>). Frames are paired on the game's own clock and never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
+  <p>To separate this from a wrong routine, the film logs retail's seed word on every vsync and can set the engine's stream to it at a named phase (<a href="cast-sequence-oracle-alignment.html#rand">the rand stream</a>). A forced run sets it at the start of every pass. It is read together with the free run, because forcing hides a wrong number of draws (<a href="cast-sequence-oracle-scores.html#strict-rand">the rand ledger</a>). Frames are paired on the game's own clock and never on wall time (<a href="cast-sequence-oracle.html#pairing">the pairing rule</a>).</p>
   <h3 id="shadows">Shadow walks</h3>
   <p>A differential for one routine chooses its inputs, and sees nothing of the engine around the function. A save state covers the whole engine, but only at one instant. The shadow walks cover the range between them.</p>
   <figure class="diagram dg-has-alt">
