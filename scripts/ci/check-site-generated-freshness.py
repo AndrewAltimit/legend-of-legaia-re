@@ -115,6 +115,8 @@ def main() -> int:
     findings: list[str] = []
     checked = 0
     for frag in sorted(CONTENT.rglob("*.html")):
+        if frag.relative_to(CONTENT).parts[0] == "_shared":
+            continue  # a figure pasted into the pages that name it, no page of its own
         rel = frag.relative_to(CONTENT).as_posix()
         gen = SITE / mapping.get(rel, mapping.get(frag.name, rel))
         if not gen.exists():
