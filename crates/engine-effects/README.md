@@ -45,6 +45,8 @@ link into a dependent crate.
   draw-kind-4 move-VM parts the transition init `FUN_801CE8CC` seats beside
   each style, ticked and drawn the way the field actor list does every part.
 - `object_effect` - the `0x80083FF8` object-effect table.
+- `part_cost` - what a battle move-VM part costs the frame that runs it, by the
+  branches it takes: tick, seating, list walk and unlink.
 - `part_motion` - a move-VM part's motion block between steps.
 - `part_shatter` - the shatter gate on an effect part's model draw
   (`FUN_8001ADA4`'s `+0x7A` test into the shatter renderer `FUN_80029888`).
