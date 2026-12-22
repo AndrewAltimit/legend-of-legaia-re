@@ -208,8 +208,8 @@ fn ir0_is_sz_over_four_on_the_gte_scale() {
 #[test]
 fn cue_ramp_constants_reproduce_the_per_vertex_law() {
     // The linear ramp a host stages - ir0(z) = clamp(z / far_z, 0, 1)
-    // * max_ir0 - must equal SZ >> 2 (as a fraction of 0x1000) across
-    // the whole drawable depth range.
+    // * max_ir0 - must equal SZ >> 2 (as a fraction of 0x1000) for every
+    // SZ the FIFO holds.
     let far_z = grid_cue_far_z();
     let max = grid_cue_max_ir0();
     assert!(max > 1.0, "the grid's cue extrapolates past the far colour");
@@ -221,6 +221,16 @@ fn cue_ramp_constants_reproduce_the_per_vertex_law() {
             "z={z:#x}: ramp {ramp} != law {law}"
         );
     }
+    // A cell the far cull keeps has corners past the cull's own depth, and
+    // the ramp must not have ended there: the horizon row of a map01 fight
+    // (near 0x60, far 0x3E) carries 0x2A at SZ 25776 and 0x28 at SZ 26800.
+    const { assert!(GRID_CUE_FAR_Z > FAR_LIMIT + 2 * CELL_PITCH) };
+    let cued = |sz: i32| {
+        let ir0 = ((sz as f32 / far_z).clamp(0.0, 1.0) * max * 4096.0) as i32;
+        ((0x60 << 4) + (((0x3E - 0x60) * 16 * ir0) >> 12)) >> 4
+    };
+    assert_eq!(cued(25776), 0x2A);
+    assert_eq!(cued(26800), 0x28);
 }
 
 #[test]

@@ -295,15 +295,20 @@ pub fn grid_ir0(sz: i32) -> f32 {
 /// (`GRID_IR0_ONE << GRID_IR0_SZ_SHIFT`).
 pub const GRID_IR0_FULL_DEPTH: i32 = GRID_IR0_ONE << GRID_IR0_SZ_SHIFT;
 
-/// The deepest unbiased view depth a drawn cell can have - the far cull is
-/// on the biased depth ([`classify_cell`]), so the world-space cutoff is
-/// `FAR_LIMIT - NEAR_BIAS`.
-pub const GRID_CUE_FAR_Z: i32 = FAR_LIMIT - NEAR_BIAS;
+/// End point of the linear ramp a host stages for the grid's cue: one past the
+/// `SZ` FIFO's saturation (`0xFFFF`). The ramp clamps at its end, and nothing
+/// clamps retail's `IR0`, so the end stands past any depth a vertex can
+/// project to.
+///
+/// It is not the far cull's depth. The cull tests a cell's probe point
+/// ([`classify_cell`]), and a kept cell's far corners stand up to a cell
+/// beyond it: a ramp that stopped at `FAR_LIMIT - NEAR_BIAS` left the horizon
+/// row's far corners at colour `0x2A` where the packets read `0x28`.
+pub const GRID_CUE_FAR_Z: i32 = 0x1_0000;
 
-/// End point of the equivalent linear ramp a host stages: the ramp's far
-/// depth. With [`grid_cue_max_ir0`] at this depth, `ir0(z) = z / 0x4000`
-/// holds across the whole drawable range `0..=GRID_CUE_FAR_Z` - i.e. the
-/// per-vertex `SZ >> 2` law expressed as `(near_z, far_z, max_ir0) =
+/// The ramp's far depth. With [`grid_cue_max_ir0`] at this depth,
+/// `ir0(z) = z / 0x4000` holds for every `SZ` - i.e. the per-vertex `SZ >> 2`
+/// law expressed as `(near_z, far_z, max_ir0) =
 /// (0, GRID_CUE_FAR_Z, GRID_CUE_FAR_Z / 0x4000)`.
 pub fn grid_cue_far_z() -> f32 {
     GRID_CUE_FAR_Z as f32
