@@ -1,55 +1,53 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; write-ups</div>
   <h1>Technical write-ups</h1>
-  <p class="lede">Each write-up starts from something a player has seen, such as a battle that never ends or a fish that never appears, and explains it from the data and code on the disc. The articles give the finding, the mechanism behind it, and what the project built on it.</p>
+  <p class="lede">Each write-up starts from something a player has seen, such as a battle that never ends or a fish that never appears, and explains it from the data and code on the disc.</p>
 </header>
 
-<section class="doc-section" id="conventions">
-  <h2>How to read these</h2>
-  <p>All pages in the three groups below are organised in the same way.</p>
-  <ul>
-    <li>Each page opens with a summary of the finding, then explains the mechanism, and ends with a table of evidence giving the function addresses and dump files.</li>
-    <li>Addresses are PlayStation virtual addresses. <code>0x8001xxxx</code> to <code>0x8007xxxx</code> is the executable, which is always loaded; <code>0x801CE818</code> and up is where the game loads an <a href="../reference/glossary.html#t-overlay">overlay</a>, the block of code for the current mode (field, battle, menu), so the same address there means different code in different modes.</li>
-    <li>Register-level walkthroughs are in collapsed <em>Details</em> blocks.</li>
-    <li>No Sony-owned bytes appear here or anywhere in the repo - only addresses, offsets, and the project's own from-scratch code.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="index">
-  <h2>Investigations</h2>
-  <p>Single findings, traced from the symptom to the instruction that causes it. No reference page has to be read first; each article links to the byte-level detail.</p>
+<section class="doc-section" id="glitches">
+  <h2>Glitches</h2>
+  <p>For players. No knowledge of the code is needed.</p>
   <div class="card-grid">
-    <a class="card" href="gaza-orbit-softlock.html">
-      <div class="card-title">The endless camera orbit</div>
-      <div class="card-body"><p>What it is about: The bug in which a battle freezes while the camera circles the party. The cause is an approach animation that is cancelled and never restarted. The article reproduces it on demand and describes a fix that rewrites nine instruction words in place.</p><p>Why you might care: it can end a run in Gaza's second fight, and the fix is available in the browser ROM patcher.</p></div>
-    </a>
-    <a class="card" href="spirit-fish.html">
-      <div class="card-title">The Spirit fish gate</div>
-      <div class="card-body"><p>What it is about: The rarest catch in the fishing minigame. The Spirit is not part of the random roll: six conditions are checked when a fish strikes, and only one of the four "Good!" reel rhythms selects it.</p><p>Why you might care: the article compares the long-standing player advice about the Spirit with the code, and gives the actual probability per catch.</p></div>
+    <a class="card" href="glitches/index.html">
+      <div class="card-title">Glitches and oversights, traced</div>
+      <div class="card-body"><p>The community&rsquo;s list of glitches, which you can search by what you saw. Each case says how to make it happen, why it happens and whether it helps you.</p></div>
     </a>
   </div>
 </section>
 
-<section class="doc-section" id="glitches">
-  <h2>Glitches and oversights</h2>
-  <p>The community's glitch list, with one page per area of the game and each case traced to its cause.</p>
+<section class="doc-section" id="index">
+  <h2>Investigations</h2>
+  <p>Two longer stories, each about one question. They can be read without any other page.</p>
   <div class="card-grid">
-    <a class="card" href="glitches/index.html">
-      <div class="card-title">Glitches and oversights, traced</div>
-      <div class="card-body"><p>What it is about: the community's list of Legaia glitches, each followed into the disc's code: for example the flute that cancels a boss's turn, the off-centre attack name, the Incense timer that lets the player pass a cutscene trigger, and the summons that take over Palma's level.</p><p>Why you might care: every case gives the cause, a diagram, and the addresses to check it in a debugger, including the cases that are not fully explained.</p></div>
+    <a class="card" href="gaza-orbit-softlock.html">
+      <div class="card-title">The endless camera orbit</div>
+      <div class="card-body"><p>In the second fight with Gaza the battle can stop while the camera circles the party for ever. The article finds the cause, brings the freeze about on demand, and describes a fix that is in the browser ROM patcher.</p></div>
+    </a>
+    <a class="card" href="spirit-fish.html">
+      <div class="card-title">The Spirit fish gate</div>
+      <div class="card-body"><p>The Spirit is the rarest fish in the game. The article compares what players advise with what the game really checks, and gives the true chance per catch.</p></div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="disc-patching">
   <h2>Disc patching</h2>
-  <p>A series of seven parts, to be read in order. Each technique covers cases that the one before it could not.</p>
+  <p>For people who want to change the game. The seven parts build on each other.</p>
   <div class="card-grid">
     <a class="card" href="disc-patching/index.html">
-      <div class="card-title">Disc patching</div>
-      <div class="card-body"><p>What it is about: how the randomizer modifies a retail Legaia disc without source code or an SDK. Seven techniques are covered, from same-size byte edits to adding a whole new screen in unused overlay space and loading a community RAM patch from the disc.</p><p>Why you might care: it explains how a game that was not designed to be modified can have a randomizer, one technique per page, with a catalog of mods and a roadmap.</p></div>
+      <div class="card-title">Patching a sealed disc</div>
+      <div class="card-body"><p>How the randomizer changes a finished disc without the source code: from exchanging single numbers to adding a new screen. One technique per page, with a catalog of mods.</p></div>
     </a>
   </div>
+</section>
+
+<section class="doc-section" id="conventions">
+  <h2>How to read these</h2>
+  <ul>
+    <li>Each page begins with what happens and explains it in plain words. The addresses, dump files and measurements come afterwards, in the fold of a case or in tables at the end of an article.</li>
+    <li>Addresses are PlayStation virtual addresses. <code>0x8001xxxx</code> to <code>0x8007xxxx</code> is the executable, which is always loaded. <code>0x801CE818</code> and up is where the game loads an <a href="../reference/glossary.html#t-overlay">overlay</a>, the block of code for the current mode (field, battle, menu), so the same address there means different code in different modes.</li>
+    <li>No Sony-owned bytes appear here or anywhere in the repo, only addresses, offsets, and the project&rsquo;s own from-scratch code.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also">
