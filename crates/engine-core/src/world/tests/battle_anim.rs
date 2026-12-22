@@ -2538,6 +2538,35 @@ fn a_hidden_body_sheds_no_impact_sprites() {
     assert_eq!(w.actors[0].battle.impact_state, 2);
 }
 
+/// A fading body of a scripted fight with no second monster draws on the
+/// grey stamp `0x808080` (`0x800482DC`), under the fire's red floor: it sheds
+/// nothing, whatever red its lanes hold.
+#[test]
+fn a_grey_stamped_body_sheds_no_fire() {
+    use legaia_engine_battle_vm::battle_impact_fx as ifx;
+    let mut w = pose_test_world();
+    w.mode = SceneMode::Battle;
+    // The stamp is a monster seat's.
+    w.party.party_count = 0;
+    w.actors[0].battle_monster_id = Some(1);
+    w.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+    w.actors[0].battle.render_flag = 2;
+    w.actors[0].battle.render_color = 0x0000_03FF;
+    w.actors[0].battle.render_blend = 0x100;
+    let fire = |w: &World| {
+        let plan = w.battle_actor_draw_plan(0, None, 1.0, false).unwrap();
+        (
+            plan.grey_stamped,
+            ifx::burn_effect(1, plan.draw_colour as u8),
+        )
+    };
+    w.battle.no_escape = false;
+    let (stamped, fx) = fire(&w);
+    assert!(!stamped && fx.is_some(), "red lanes over the floor burn");
+    w.battle.no_escape = true;
+    assert_eq!(fire(&w), (true, None));
+}
+
 /// The fire's red test reads the node's colour word `+0x74` (`0x8004A7FC`),
 /// which the after-image walk overwrites with each ghost's flat colour
 /// (`0x800493C4` / `0x800493D4`, less `0x101010` a ghost). No ghost base

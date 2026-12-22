@@ -19,7 +19,7 @@ impl World {
 
     /// An arm's writes through the handles of parts it seated earlier: the
     /// records it halts, and the one it carries onto the victim's ground point.
-    fn apply_capture_arm_part_writes(&mut self, entry: u32, arm: u8) {
+    pub(in crate::world) fn apply_capture_arm_part_writes(&mut self, entry: u32, arm: u8) {
         use legaia_engine_cast::cast_module_camera as cmc;
         let halted = cmc::capture_arm_halts_records(entry, arm);
         let moved = cmc::capture_arm_moves_to_victim(entry, arm);

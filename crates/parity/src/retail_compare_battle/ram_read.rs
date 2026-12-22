@@ -2471,6 +2471,7 @@ impl RetailBattle {
                 // would put it at `5`.
                 let lag: u16 = pass_steps(ram).iter().map(|&s| u16::from(s)).sum();
                 let mut seats = hud_glide_seats(ram, ctx, lag);
+                land_undrawn_commit_exit(ram, &mut seats);
                 // A round prompt whose open glide the table has already
                 // cleared can still be unfolding on screen.
                 if game_anchors::u8_at(ram, ctx + 6) == 0x1E

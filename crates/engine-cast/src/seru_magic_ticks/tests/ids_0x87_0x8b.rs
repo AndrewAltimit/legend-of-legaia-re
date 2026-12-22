@@ -330,6 +330,10 @@ fn swordie_split_arms_reproduce_the_measured_dwell_and_draw_their_packets() {
         let phase = ctx.phase;
         swordie_tick(&mut ctx, &mut s, 7, 3, &mut st, clock, |_| 0);
         *dwell.entry(phase).or_default() += 1;
+        if phase == 2 || phase == SWORDIE_STREAK_ARM {
+            assert_eq!(s[7].present_04, SWORDIE_SEAT_COLOUR, "arm {phase}");
+            s[7].present_04 = u32::MAX;
+        }
         assert_eq!(
             st.draw.split.is_some(),
             phase <= SWORDIE_SPLIT_ARM,
@@ -774,6 +778,7 @@ fn freed_strike_arm_waits_on_the_clip_cursor() {
 #[test]
 fn orb_holds_each_arm_on_its_countdown_and_drops_the_creature() {
     let mut s = seats(8);
+    s[7].present_04 = u32::MAX;
     let mut pos = OrbSeatPos::default();
     let mut cd = 0;
     let mut lowest = 0i16;
@@ -782,6 +787,7 @@ fn orb_holds_each_arm_on_its_countdown_and_drops_the_creature() {
         lowest = lowest.min(pos.y);
         step
     });
+    assert_eq!(s[7].present_04, 0, "arm 3 drops it in from black");
     let expected: Vec<(u8, u32)> = vec![
         (0, 1),
         (1, 1),
