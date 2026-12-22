@@ -453,7 +453,7 @@ The results frame opens one framed window per outcome through the battle HUD's e
 
 The string is the only difference between the two windows. Each element id indexes the SCUS screen-element placement table (`0x80076C10 + id * 0x18`, `legaia_ui_formats::screen_elements`), not the pause menu's window descriptor table.
 - Neither id has a labelled arm in the spawner's jump table (`0x801CEB68`, indexed by `id - 0xA`). Both take the default post-switch tail (`0x801D91D4..0x801D93DC`), which registers the record's box through `FUN_8003541C` and slides it with `FUN_801DB7B0`.
-- Records `0x41` and `0x42` are byte-identical on the disc: widget pair `(3, 3)` (the corner-framed window), content box `288 x 42`, node kind `0x0D` (which the layout dispatcher `FUN_80030628` fills with nothing), sliding from `(16, 236)` to `(16, 160)`. Outset by the frame's six pixels, that box matches the band measured off a retail framebuffer.
+- Records `0x41` and `0x42` are byte-identical on the disc: widget pair `(3, 3)` (the corner-framed window), content box `288 x 42`, node kind `0x0D` (which the layout dispatcher `FUN_80030628` fills with nothing), with table seats `(16, 236)` and `(16, 162)`. The tail takes two rows off both (`addiu v0,v0,-0x2` at `0x801D92F4`, `0x801D9368`, `0x801D93CC`), so the window glides `234` to `160`; a RAM image inside the rise holds that pair in the glide record. Outset by the frame's six pixels, that box matches the band measured off a retail framebuffer.
 
 `FUN_801D84C0` writes the string pointer of each element at battle start (`sw` at `0x801D8500` / `0x801D84F0`):
 

@@ -2725,11 +2725,14 @@ impl BattleState {
 }
 
 /// Seat A / seat B rows of the level-up window (records `0x45..=0x4B`:
-/// `y = -24` -> `14`) and of the report / loss window (`0x41` / `0x42`:
-/// `236` -> `160`), off the placement table.
+/// `y = -24` -> `14`) and of the report / loss window (`0x41` / `0x42`),
+/// off the placement table. The spawner's default tail takes two rows off
+/// both seats of every record (`addiu v0,v0,-0x2` at `0x801D92F4`,
+/// `0x801D9368` and `0x801D93CC`): the report's `236` -> `162` glides
+/// `234` -> `160`, as a running fight's glide record holds it.
 const LEVEL_UP_WINDOW_SEATS_Y: (i32, i32) = (-24, 14);
 
-const REPORT_WINDOW_SEATS_Y: (i32, i32) = (236, 160);
+const REPORT_WINDOW_SEATS_Y: (i32, i32) = (234, 160);
 
 impl Default for BattleState {
     fn default() -> Self {
