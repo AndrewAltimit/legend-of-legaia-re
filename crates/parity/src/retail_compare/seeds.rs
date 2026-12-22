@@ -1125,12 +1125,16 @@ pub fn retail_sprite_seats(ram: &[u8]) -> Vec<legaia_engine_effects::screen_fx::
 /// clock `+0x9C` taken back the display lag (`lag` vsyncs; the clock credits
 /// the frame step a frame, as the lag does). The engine's widget then
 /// re-derives its position and colour from that clock on the capture frame
-/// (`SpriteWidget::tick` with no delta). A widget whose clock stands inside
-/// the lag, or at rest (`0`), keeps the RAM's fields.
+/// (`SpriteWidget::tick` with no delta). A tween whose clock stands inside
+/// the lag had not begun: the widget stood on its start fields
+/// (`+0x3C` / `+0x3E`, `+0x7C`), a line spawned black still black. One at rest
+/// (`0`) keeps the RAM's fields.
 ///
 /// `credits_edlast_casting_pcsx`'s `Casting` line holds `+0x16 = 100` at
 /// clock `432` of its `832`-frame climb from `208`, and its glyph rows
 /// stand one row lower on the displayed frame: `101`, the climb at `428`.
+/// `credits_edstati3_panel_pcsx` holds its second name two vsyncs into the
+/// fade from black, and the display shows the first name alone.
 pub fn displayed_sprite_seats(
     seats: &[legaia_engine_effects::screen_fx::SpriteSeat],
     lag: u16,
@@ -1142,6 +1146,10 @@ pub fn displayed_sprite_seats(
             let mut s = *s;
             if s.t > lag {
                 s.t -= lag;
+            } else if s.t > 0 {
+                s.t = 0;
+                (s.x, s.y) = (s.start_x, s.start_y);
+                s.rgb = s.start_rgb;
             }
             s
         })

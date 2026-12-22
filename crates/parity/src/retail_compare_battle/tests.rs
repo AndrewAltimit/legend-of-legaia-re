@@ -4400,6 +4400,13 @@ fn a_draining_flash_is_read_back_the_display_lag() {
     put32(&mut ram, base + 0x04, 0x2008_0200);
     put8(&mut ram, base + 0x21C, 1);
     assert_eq!(displayed_tint_blend(&ram, 0, 3), None);
+    // The death arm raised on this pass and not yet run leaves the decay
+    // arm's blend; once it has run the blend is its own `0x1000`.
+    put8(&mut ram, base + 0x21C, 2);
+    put32(&mut ram, base + 0x0C, 0x940);
+    assert_eq!(displayed_tint_blend(&ram, 0, 6), Some((0xA00, None)));
+    put32(&mut ram, base + 0x0C, 0x1000);
+    assert_eq!(displayed_tint_blend(&ram, 0, 6), None);
 }
 
 /// A bystander dim comes out walked back toward neutral at `32` lane units
