@@ -1,0 +1,151 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; player battle files: cutting out an item</div>
+  <h1>Player battle files: cutting out an item <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">A player file has no mesh of a sword or a helmet alone. It has a hand that holds the sword and a head that wears the helmet. This page shows how the port&rsquo;s tools separate the item from the body, for the <a href="../characters.html">characters page</a> and its model downloads, and how the patcher gives a weapon to a character whose file has no record for it. The file itself is described on <a href="battle-data-pack.html">Player battle files</a>.</p>
+</header>
+
+<section class="doc-section" id="separating-an-item">
+  <h2>Separating the item from the body</h2>
+  <p>The mesh cannot be cut by shape, because the armed hand is a new mesh and not the bare one with a sword added. The colours give it away: item and skin use different palettes.</p>
+  <h3 id="item-cut-the-item-is-still-separable-by-palette-not-by-geometry">Separating the item by palette</h3>
+  <p>An item can be separated by the primitive's CLUT word (<code>cba</code>): a weapon is drawn from its own palette column, and across all 81 section-2 / section-3 records <strong>no primitive mixes the two</strong>. The item is an exact primitive subset of the bone object, selected by material.</p>
+  <p>Geometry alone is not enough. Connectivity splits Gala's and most of Noa's weapons off cleanly but not Vahn's, which weld to the fist at the grip aperture. The joint shows which palette group is which: a TMD object is authored about its own bone origin, so the flesh half always reaches the origin and the held item never does.</p>
+  <p>Classes over the 81 held-item records (<code>equip_item</code>):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Class</th><th>Records</th><th>Shape</th></tr></thead>
+    <tbody>
+      <tr><td><code>own-object</code></td><td>6</td><td>The item is already its own <code>0xFE</code> object - retail shipped the split.</td></tr>
+      <tr><td><code>separate</code></td><td>21</td><td>Own connected component, <strong>zero</strong> shared vertices. Lossless.</td></tr>
+      <tr><td><code>welded</code></td><td>53</td><td>Palette subset joined at the grip rim; 3-64 shared welded vertices.</td></tr>
+      <tr><td><code>fused</code></td><td>1 (+51 armour)</td><td>No material boundary: the section's whole contribution, item and host together. The one held-item case is Noa's first Ra-Seru armband (single palette across the object).</td></tr>
+    </tbody>
+  </table></div>
+  <p>A <code>welded</code> cut is exact at primitive level but the exported item has an <strong>open grip</strong>: the shaft inside the closed fist was never modelled, so Vahn's Great Axe comes out with a visibly interrupted haft. The disc has no geometry there, so an exporter should report the gap.</p>
+  <p>Sections 0 / 1 / 4 (body, head, feet) have no separable item. They carry no surplus object (<code>nobj == attach_count</code> in all 51 records), and their palette groups separate body from trim. Every one of the 51, and the single-palette armband, exports as <code>fused</code> - the section's whole contribution to the assembly (<code>AssembledCharacter::section_of</code>), with the class in the file's root name. This is a choice of completeness over separation.</p>
+  <p>It is keyed on the section rather than on a diff against the bare model, because a section can be geometrically identical to the default and differ only in its texture pool (Noa's Green Robe is her starting robe).</p>
+  <p>Over all 132 equipment records: <code>own-object</code> 6, <code>separate</code> 21, <code>welded</code> 53, <code>fused</code> 52.</p>
+  <p>This cut is what powers the <a href="../characters.html">characters page</a>'s equipment diff and the item-alone <code>.glb</code> export.</p>
+  <h3 id="item-cut-the-200-surplus-is-a-duplicate-except-when-it-is-not">Duplicate palette entries above 200</h3>
+  <p>Across the four files' single-section assemblies, most <code>0xFF</code> (tag <code>200+</code>) surplus objects are byte-copies of their attach bone - same vertex pool, same primitive block. Sixteen differ: all of Noa's section-2 records, four of her section-3 ones, and three of Gala's section-3 ones. In six of those the <code>0xFF</code> surplus is the <em>bare hand</em> while a <code>0xFE</code> extra holds the weapon alone.</p>
+  <p>So "skip every <code>200+</code> object" drops real geometry, and "draw every <code>200+</code> object" z-fights a limb. The test is a byte comparison against the attach bone: <code>AssembledCharacter::duplicate_objects</code>.</p>
+  <h3 id="item-cut-the-item-alone-an-opinionated-cut-with-a-committed-rule-table">Item-only extraction</h3>
+  <p>The disc does not define where an item ends and the hand begins: the section replaces the whole hand object, and nothing says which primitives are the axe and which are Vahn's wrist strap (which the palette cut, being about material, claims as item). The item-alone export therefore uses a fixed rule plus a per-record override table, and every result says whether an override applied (<code>equip_isolate</code>, table <code>crates/actor-formats/data/equip-isolation.toml</code>).</p>
+  <p>The rule: the item is everything the section adds, except the character's own flesh and unchanged pieces of the character. "Unchanged" is tested in one of two ways, chosen per section:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Sections</th><th>Reading</th><th>Body =</th></tr></thead>
+    <tbody>
+      <tr><td>headgear (1), held items (2 / 3)</td><td><strong>colour diff</strong></td><td>a primitive whose sampled texels mostly (<code>&gt;= 0.5</code>) reappear, within one 5-bit step per channel, in what the <em>bare</em> counterpart object samples. The bare hand and head are exactly "no item".</td></tr>
+      <tr><td>body (0), footwear (4)</td><td><strong>identity</strong></td><td>a primitive the bare object also carries with the <strong>same corner positions and colours</strong>. The bare torso and legs are the default <em>outfit</em>, not "nothing" - by colour alone a dark robe would be body because the default robe is dark.</td></tr>
+    </tbody>
+  </table></div>
+  <details class="disclosure">
+    <summary>The skin test, the per-record override table and the cases it exists for</summary>
+    <div class="disclosure-body">
+      <p>Both readings are backed by a skin test on the primitive's texels.</p>
+      <p>Either the generic peach band (<code>&gt;= 0.6</code> of texels: <code>r &gt; g &gt; b</code>, <code>r &gt;= 17/31</code>, hue 8-45 degrees, saturation 0.2-0.68 - narrow enough that wood, leather and gold stay out), <em>or</em> the character's own face colours (<code>&gt;= 0.45</code> of texels within two 5-bit steps of a warm texel of the bare head object; Gala's skin is too dark for the generic band).</p>
+      <p>The Ra-Seru forms need it: Meta $7-$9 and Terra $4-$6 re-texture the fist they leave bare with a palette the bare hand never used. A <code>200+</code> surplus that is not a byte copy is a second copy of the limb, not a second piece of the item, and stays out.</p>
+      <p>The table supplies what the rule cannot determine, per <code>(character, id)</code>: a mode override (<code>colour-diff</code> / <code>identity</code> / <code>whole</code> / <code>palette</code>), palette columns or whole bone-tag objects forced in or out, and explicit <code>"tag:ordinal"</code> primitives (ordinal = the primitive's position in the object's flat group walk, the numbering <code>legaia_tmd::mesh::tmd_to_vram_mesh_with_prim_ids</code> reports). Each rule carries a note. Cases in the table:</p>
+      <ul class="bullets">
+        <li>Vahn's five Seals are a circlet on palette column 9 whose plainest two are four dark-metal primitives in the hair's shadow colours.</li>
+        <li>Noa's robes are authored with two hair strands in the torso object's flesh column.</li>
+        <li>Gala's plates cap the neck with quads half skin, half collar interior; his Power Plate is a scatter of re-textured primitives over the default plate.</li>
+        <li>Gala's Ra-Seru Club and Mace re-author the arm with a plate gauntlet in the same navy as his bare wrist band.</li>
+        <li>Gala's two headbands are dark leather that the colour diff loses and the identity reading finds.</li>
+      </ul>
+      <p>A keep by object, by column or by <code>whole</code> mode still leaves the flesh behind: a primitive it forces in is dropped again when it passes the skin test. Only an explicit <code>"tag:ordinal"</code> keep is absolute.</p>
+      <p>Every rule must name a record, a column, an object and primitives that exist - <code>crates/actor-formats/tests/equip_isolate_real.rs</code> checks that, and that every one of the 132 records still keeps something and (for a held item) leaves the hand behind.</p>
+    </div>
+  </details>
+  <p>The palette cut reflects the disc data and stays the reference export. The item-alone cut involves judgement, for example whether a full-arm gauntlet, the elbow segment a Ra-Seru covers, or the shorts in an armour record belong to the item. A different decision is entered in the table.</p>
+  <h3 id="item-cut-skin-inside-a-kept-primitive-masked-at-texel-level">Skin texels in kept primitives</h3>
+  <p>Some primitives contain both: a quad whose texture paints the item and the flesh beside it. Noa's three Clips are eight such quads (the band plus the forehead around it), the top of her robes paints the shoulders above the neckline, Vahn's Seals the brow under the circlet and his armours the neck inside the collar, a claw the knuckles, Gala's plates the V of the chest.</p>
+  <p>Each samples a 4 - 45 % skin share, under the drop threshold, so the whole quad stays and the skin comes with it.</p>
+  <p><code>equip_skin_mask</code> cuts that skin out instead of dropping the quad.</p>
+  <details class="disclosure">
+    <summary>How the mask is built, and the test that pins it</summary>
+    <div class="disclosure-body">
+      <ol class="bullets">
+        <li>A kept primitive is <strong>mixed</strong> when at least 4 % of its sampled texels are flesh <em>and</em> at least 25 % are clearly not (neither flesh nor any warm tone). The second bar keeps horns, claw tips and bone blades whole: they are one warm material shaded light to dark, so their light shades match skin and their dark shades are warm too.</li>
+        <li>A <strong>flesh texel</strong> is in a band narrower than the primitive test's - hue 12 - 36 degrees, saturation 0.30 - 0.62, <code>r &gt;= 12/31</code>, at any brightness, which takes every character's skin ramp (Gala's dark one included) and leaves ivory and horn below the saturation floor or above the hue ceiling - or within one 5-bit step of a colour the character's own face samples.</li>
+        <li>Per source page (CBA, TSB), flesh texels form 4-connected patches over the mixed primitives' footprint; patches of at least 6 texels are masked, grow up to three rounds into touching warm texels (the skin's shadowed edge) and swallow single opaque specks they surround.</li>
+        <li>The footprint, plus a two-texel margin a GPU sampler reads past a UV edge, is copied through the CLUT into an unused 15-bit direct page of the loadout VRAM with the masked texels written as <code>0x0000</code> - the PSX transparent word every host's sampler discards and the glTF baker exports as alpha 0 - and the mixed primitives' TSB is pointed at the copy. UVs do not change; a primitive left with nothing opaque is dropped.</li>
+      </ol>
+      <p>The copy lives only in the loadout VRAM, which the full-character model never samples there, and only the item-alone mesh (export, preview, thumbnail) is re-pointed at it.</p>
+      <p><code>crates/actor-formats/tests/equip_alone_skin_real.rs</code> builds every record through the shared loadout path, asserts no mostly-flesh triangle and at most a 1 % flesh share on pinned records (both Clips the report named, robes, a Seal, armour, plates, a band, the Mace, the Great Axe), and a geometry floor on all of them; <code>LEGAIA_ITEM_ALONE_SHEETS=&lt;dir&gt;</code> writes the contact sheets the thresholds were set against.</p>
+    </div>
+  </details>
+  <h3 id="item-cut-the-grip-is-inferred-bridging-the-shaft-the-fist-hid">Reconstructing the grip</h3>
+  <p>A welded item has an open grip after the cut: Vahn's Great Axe comes away as an axe head on a stub of shaft plus a pommel end, each terminating in an open ring of vertices. <code>equip_repair</code> infers the missing stretch:</p>
+  <ol class="bullets">
+    <li>Weld the item-alone mesh by <code>(object, position)</code> and walk its boundary edges into closed loops.</li>
+    <li>Pair loops that are the two ends of one straight shaft: <strong>same object</strong>; opening directions within ~40 degrees of the line joining the centroids and pointing at each other; mean radii within 2x; centroid gap at most 6 mean radii; lateral offset under 0.9 mean radii. The opening direction is taken from the geometry <em>behind</em> each rim, because the rim itself may be oblique (a fist grips diagonally).</li>
+    <li>Loft each pair into a tube by zipping the two rims by angle about the axis. The rim with more vertices donates UV / CBA-TSB / colour to every tube vertex.</li>
+  </ol>
+  <p>The result is marked <code>grip inferred</code> (with bridge and triangle counts) in the summary, on the page and in the glTF root name, and only ever touches the item-alone export.</p>
+  <p>Over all 81 held-item records, nine take a bridge, all Vahn's (<code>0x22</code>-<code>0x24</code>, <code>0x2E</code>-<code>0x33</code>: the axes, maces and the shorter blades); Noa's and Gala's shafts are modelled through the fist. Three cases are excluded:</p>
+  <ul class="bullets">
+    <li>Rims that face <strong>away</strong> from each other are never joined (a Ra-Seru armband is open at both ends; a helmet has neck and crown holes).</li>
+    <li>A single rim is not capped, because the shape of a cap would be a guess.</li>
+    <li>Rims on different objects are never paired. Vahn's swords put the blade on the hand object and the pommel block on the forearm, both <em>closed</em> at the fist, and a cross-object rule joins the elbow-facing rims of two Ra-Seru arm plates through the joint.</li>
+  </ul>
+  <p><code>crates/actor-formats/tests/equip_repair_real.rs</code> sweeps the 81 records (only ever additive, every bridge inside the section's objects, the Great Axe closes). With <code>LEGAIA_EQUIP_SHEETS=&lt;dir&gt;</code> it writes a before / after contact sheet per character through the software rasteriser in <code>legaia_actor_formats::mesh_raster</code>, the renderer that draws the site's per-item cards.</p>
+</section>
+
+<section class="doc-section" id="weapon-transplant">
+  <h2>Moving a weapon to another character's file</h2>
+  <p>The loader selects a section by the equipped item id, and each retail file only carries records for the items its character can equip. A weapon handed to another character through the SCUS owner mask alone therefore lands on that character's <code>id = 0</code> weapon default - the bare hand.</p>
+  <p>For the weapon to be shown, their file needs a record for it, and the patcher builds one (<code>legaia_patcher::equip_transplant</code>; the patcher's <code>--equip-owner</code> does it for every weapon it enables):</p>
+  <ol class="bullets">
+    <li>Cut: the weapon's own primitives are cut out of the <strong>donor</strong> record with the item-alone cut (retail prims verbatim, CBA columns remapped onto the target section's CLUT columns - <code>party_swap::weapon_fuse</code>, the same cut the Delilas swap fuses a host's weapon with).</li>
+    <li>Merge and re-seat: they are merged into the <strong>target's</strong> weapon-section default record, channel by channel: donor bone <code>k</code> of the section maps to target bone <code>k</code>. The held-item sections are the same three arm bones (upper arm, forearm, hand) in the same order on every file, only numbered per skeleton (Vahn <code>3 4 5</code>, Noa <code>7 8 9</code>). Coordinates do not copy verbatim - see the re-seat notes below.</li>
+    <li>Texture: the donor's section tile rides along as the record's pool, texels no weapon primitive samples blanked, under the weapon's palettes installed on the target section's columns (<code>clut_x = 176</code> for Noa's section 3). Sections 2 and 3 share texpage <code>0x16</code> and differ only by tile row (<code>y0 = 0</code> / <code>0x80</code>), so a cross-section transplant only shifts the fused prims' <code>v</code> by 128.</li>
+    <li>Keep the rest: the target default's header, loader frame, attach list and swing / attach records survive whole (<code>splice_record_tmd</code>), with the swing record's <code>+0x74</code> set to the donor weapon's arm cost.</li>
+  </ol>
+  <h3 id="transplant-re-seating">Fitting geometry to another skeleton</h3>
+  <p>Re-seating (<code>legaia_patcher::equip_hand_frame</code>). Each object is authored about its own bone origin, but the three skeletons' arm-bone frames differ: the same Short Sword runs along <code>-Y</code> in Vahn's hand frame, <code>-Z</code> in Noa's and <code>(0, +0.5, +0.85)</code> in Gala's, and the wrist origin sits at a different point along the shaft (<code>crates/patcher/examples/hand_frame_fit.rs</code> measures it). Each channel's geometry goes through a rigid transform calibrated from the disc:</p>
+  <ul class="bullets">
+    <li>Every weapon both files carry (the <code>any</code>-owner knives, Short Sword, claws, clubs and axes) is cut out of both; its principal frame and far tip are fitted, the roll sign about the shaft is chosen by consensus, the translation is refined by a translation-only ICP, and the per-weapon transforms are averaged per channel.</li>
+    <li>The calibration is <strong>per weapon class</strong>. Noa's clubs run along <code>(+0.77, +0.33, +0.54)</code> in her hand while her blades run along <code>-Z</code>, so a sword transplant calibrates on the shared blades, a club on the shared clubs and axes, claws on claws.</li>
+    <li>Leave-one-out over the shared blades puts a re-seated blade on the target's own record within 4-9 GTE units nearest-point RMS (verbatim copying: 22-55), shaft axes within 2 degrees.</li>
+    <li>The forearm channel (Vahn's swords keep a pommel block there) calibrates from the claws, which occupy the forearm in all three files. A channel with no shared weapon on it is dropped, and the report says so.</li>
+    <li>The section's <code>0xFF</code> variant is a byte copy of the armed hand on every retail weapon record of all three files (only the bare defaults ship a differently posed variant), so the transplant emits one armed hand and aliases the variant's object-table entry onto it.</li>
+  </ul>
+  <h3 id="transplant-size">Record size</h3>
+  <p>The record is appended to the target's weapon section and the file re-packed from <code>data_base</code> with <code>0x800</code>-aligned slots (<code>playerize::rebuild_player_file</code>). Size is the constraint. Vahn's Astral Sword record for Noa comes out at 7 sectors, and the retail files tile their footprints exactly; the optimal LZS parse frees 4 / 2 / 5 sectors in Vahn's / Noa's / Gala's files and none in Terra's.</p>
+  <p>The patcher therefore moves the boundaries between PROT entries 863..865 - the loader streams each file by descriptor offsets from the entry's own start LBA, so a file that grows into its neighbour's former sectors needs only a new TOC word. When those sectors run out, it stores the records outside <code>PROT.DAT</code>.</p>
+  <h3 id="parking-the-records-in-dmydat">Storing records in <code>DMY.DAT</code></h3>
+  <p>The loader never bounds a player file by its TOC span. <code>FUN_800558FC</code> opens the file through <code>FUN_8003E8A8</code>, which sets the CD position from the entry's start LBA and <em>returns</em> the span (<code>toc[p+3] - toc[p+2]</code>) - a value the caller discards. Everything after that is offset-driven:</p>
+  <ul class="bullets">
+    <li>a fixed 16-sector prologue read (<code>FUN_800559EC(…, 0x8000)</code>);</li>
+    <li>for the five selected slots, case 5 rewrites each captured offset into the <strong>gap</strong> from the end of the previous selected slot (<code>gap[i] = off[i] - (off[i-1] + size[i-1])</code>; the first slot's gap is its offset from the data base);</li>
+    <li>cases 6 / 8 seek by <code>gap &gt;&gt; 11</code> sectors (<code>FUN_80055A5C</code> &rarr; <code>FUN_8003E964</code>, a plain add to the current LBA), then read <code>size &gt;&gt; 11</code> sectors.</li>
+  </ul>
+  <p>As a result the offsets are 32-bit and can reach anywhere later on the disc, and because the gap is shifted as an unsigned value a selected slot must never sit <em>before</em> the previous one - records stay in chain order.</p>
+  <p>A rebuilt file that outgrows the pool keeps its first <code>0x8000</code> bytes in the PROT entry (header, <code>record[0]</code>, descriptor table) and puts its whole slot region, in chain order, into <a href="dmy.html#annex"><code>DMY.DAT</code></a> - developer fixtures no retail code loads, Form 1 sectors, 18,054 of them at the end of the disc.</p>
+  <p>Every table offset is displaced by the byte distance from the entry's data base to the annexed region. The entry's old record sectors stay where they were and nothing reads them.</p>
+  <ul class="bullets">
+    <li><code>legaia_actor_formats::player_file_annex</code> tells an annexed table from a retail one (the chain starts at a non-zero sector-aligned offset), splits a retail-shaped rebuilt file into the two halves, and materialises the retail-shaped file back for every existing parser.</li>
+    <li><code>DiscPatcher::{annex_player_file, read_player_file, patch_player_file}</code> are the disc side, with a bump allocator whose marker (<code>LGAX</code>, version, sectors used) lives in <code>DMY.DAT</code>'s last sector, so a second patch of an already-annexed disc allocates past the first.</li>
+    <li>The image keeps its size, so the change can be shipped as a PPF patch.</li>
+  </ul>
+  <p>Verified in PCSX-Redux from a pre-battle save on the patched disc: Noa and Gala both draw the Astral Sword through the battle with their records streamed from <code>DMY.DAT</code>.</p>
+  <h3 id="transplant-limits">Limits of a transplant</h3>
+  <p>A Ra-Seru level form or a body / head / footwear record is the donor's whole limb or torso on the donor's skeleton, and cannot be placed on the target's bone (see <a href="battle-data-pack.html#bone-geometry">A section is bone geometry</a>), so those slots still fall through to the target's default record. Terra's file carries no equipment sections at all.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../characters.html">Characters page (live assembly)</a>
+    <a href="character-mesh.html">Character meshes</a>
+    <a href="monster-animation.html">Monster archive / animation</a>
+    <a href="summon-readef.html">readef.DAT / ME archives</a>
+    <a href="art-data.html">Art records</a>
+    <a href="tmd.html">Legaia TMD</a>
+    <a href="lzs.html">LZS compression</a>
+    <a href="dmy.html">DMY.DAT annex</a>
+    <a href="../subsystems/battle.html">Battle scene</a>
+    <a href="../tooling/randomizer.html">Patcher / equipment editor</a>
+  </div>
+</section>

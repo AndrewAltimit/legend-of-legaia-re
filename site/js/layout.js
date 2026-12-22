@@ -341,6 +341,8 @@ const NAV = [
       { href: 'formats/character-mesh-battle.html', text: 'Character meshes: battle form', key: 'formats/character-mesh-battle', indent: true, kind: 'more' },
       { href: 'formats/battle-data-pack.html', text: 'Player battle files', key: 'formats/battle-data-pack' },
       { href: 'formats/battle-data-pack-animations.html', text: 'Player battle files: animations', key: 'formats/battle-data-pack-animations', indent: true, kind: 'more' },
+      { href: 'formats/battle-data-pack-textures.html', text: 'Player battle files: textures', key: 'formats/battle-data-pack-textures', indent: true, kind: 'more' },
+      { href: 'formats/battle-data-pack-items.html', text: 'Player battle files: cutting out an item', key: 'formats/battle-data-pack-items', indent: true, kind: 'more' },
       { href: 'formats/anm.html', text: 'ANM animation', key: 'formats/anm' },
       { href: 'formats/mdt.html', text: 'MDT clip bank', key: 'formats/mdt' },
       { href: 'formats/monster-animation.html', text: 'Monster animation', key: 'formats/monster-animation' },
