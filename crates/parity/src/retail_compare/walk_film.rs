@@ -1316,7 +1316,18 @@ impl WalkFilm {
                 let flat = i.npc_slot.map_or(-2, |s| i32::from(n0 + u16::from(s)));
                 writeln!(rec, "{t},{flat},{}", i.pc)?;
             }
-            for (&slot, &(x, z)) in &world.npcs.positions {
+            // A placement with no text and no walk has no live position of its
+            // own; it stands on its context's seat.
+            let seated = world.field_vm.channels.iter().filter_map(|c| {
+                let slot = u8::try_from(c.placement_index).ok()?;
+                (!c.object_bind && !world.npcs.positions.contains_key(&slot)).then_some((
+                    slot,
+                    c.ctx.world_x as i16,
+                    c.ctx.world_z as i16,
+                ))
+            });
+            let live = world.npcs.positions.iter().map(|(&s, &(x, z))| (s, x, z));
+            for (slot, x, z) in live.chain(seated) {
                 let h = world.npcs.heading(slot).wrapping_sub(0x800);
                 // The placement's clip cursor, against retail's `+0x5C` /
                 // `+0x68` / `+0x6A`; `-1` for an actor no clip is bound to.

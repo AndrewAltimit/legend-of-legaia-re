@@ -46,6 +46,7 @@ impl World {
         n.dialog.clear();
         n.dialog_prologue.clear();
         n.talk_proxies.clear();
+        n.talk_proxy_faces.clear();
         n.positions.clear();
         n.entry_positions.clear();
         n.glide_y.clear();

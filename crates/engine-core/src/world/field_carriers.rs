@@ -183,6 +183,7 @@ impl World {
         self.npcs.dialog.clear();
         self.npcs.dialog_prologue.clear();
         self.npcs.talk_proxies.clear();
+        self.npcs.talk_proxy_faces.clear();
         self.npcs.positions.clear();
         self.npcs.glide_y.clear();
         self.npcs.entry_positions.clear();
@@ -269,12 +270,13 @@ impl World {
             // so the action button at it runs that actor's conversation
             // (`concnow` P1[26] for the gate guard P1[13]).
             // REF: FUN_801D5B5C, FUN_80039B7C
-            if let Some(target) =
-                legaia_engine_field::man_field_scripts::placement_talk_proxy_target(
-                    man_file, man, &placement,
-                )
-                && let Ok(target) = u8::try_from(target)
+            if let Some(proxy) = legaia_engine_field::man_field_scripts::placement_talk_proxy(
+                man_file, man, &placement,
+            ) && let Ok(target) = u8::try_from(proxy.target)
             {
+                if let Some(to) = proxy.player_faces.and_then(|i| u8::try_from(i).ok()) {
+                    self.npcs.talk_proxy_faces.insert(slot, to);
+                }
                 self.npcs
                     .talk_proxies
                     .insert(slot, (target, (placement.world_x, placement.world_z)));
@@ -719,6 +721,7 @@ impl World {
                 // player a few degrees, toward the counter's proxy.
                 // REF: FUN_801D5B5C
                 self.face_field_point(at);
+                self.run_talk_proxy_face(slot, at);
                 return;
             }
             // A placed object: its bind record runs through the field VM
@@ -761,6 +764,25 @@ impl World {
             .map(|(&proxy, _)| proxy)
             .filter(|_| self.clock.game_tick_live);
         self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
+    }
+
+    /// The player turn a touched talk proxy's section runs ahead of its
+    /// hand-off ([`FieldNpcState::talk_proxy_faces`]), over the touch's own
+    /// turn to the proxy's spot.
+    ///
+    /// REF: FUN_801DE840 (`0x801E2148..0x801E21DC`), FUN_8003774C
+    fn run_talk_proxy_face(&mut self, speaker: u8, at: (i16, i16)) {
+        let to = self
+            .npcs
+            .talk_proxies
+            .iter()
+            .filter(|&(_, &(target, seat))| target == speaker && seat == at)
+            .find_map(|(proxy, _)| self.npcs.talk_proxy_faces.get(proxy))
+            .and_then(|to| self.npcs.positions.get(to))
+            .copied();
+        if let Some(to) = to {
+            self.face_field_point(to);
+        }
     }
 
     /// Host signal that the player engaged field carrier `idx` (accepted the

@@ -73,3 +73,39 @@ fn concnow_gate_guard_is_talked_to_through_its_proxy() {
     host.world.npcs.talk_proxies.clear();
     assert_eq!(host.world.field_interact_probe_slot(), None);
 }
+
+/// `koin4`'s bakery counter: the proxy the press reaches turns the player to
+/// the baker (`CC F8 85 00 00 09`), not to its own spot on the counter.
+#[test]
+fn koin4_bakery_counter_turns_the_player_to_the_baker() {
+    let Some(extracted) = extracted_dir() else {
+        return;
+    };
+    let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    host.enter_field_scene("koin4", 0).expect("enter koin4");
+    for _ in 0..120 {
+        let _ = host.tick();
+    }
+    assert_eq!(host.world.npcs.talk_proxy_faces.get(&9), Some(&3));
+    if host.world.player_actor_slot.is_none() {
+        host.world.install_field_player(0);
+    }
+    let s = host.world.player_actor_slot.expect("player slot") as usize;
+    let ms = &mut host.world.actors[s].move_state;
+    (ms.world_x, ms.world_z) = (6104, 12736);
+    // Facing X+ at the counter.
+    ms.render_26 = 1024;
+    assert_eq!(host.world.field_interact_probe_slot(), Some(3));
+    host.world.set_pad(0);
+    let _ = host.tick();
+    host.world
+        .set_pad(legaia_engine_system::input::PadButton::Cross.mask());
+    for _ in 0..4 {
+        let _ = host.tick();
+    }
+    let ms = &host.world.actors[s].move_state;
+    let heading = ms.render_26 & 0xFFF;
+    eprintln!("[ran] koin4 counter press leaves the player at heading {heading}");
+    // Retail's film of the same press: the renderer yaw `2713`.
+    assert_eq!((heading + 0x800) & 0xFFF, 2713);
+}

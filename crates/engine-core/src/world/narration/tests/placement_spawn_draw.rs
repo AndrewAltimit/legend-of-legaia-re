@@ -64,8 +64,8 @@ fn each_placement_with_a_move_draws_once_in_spawn_order() {
 /// move.
 #[test]
 fn a_seat_on_move_zero_stands_on_the_spawn_frame() {
-    use legaia_engine_mode::mode::SceneMode;
     use legaia_engine_field::field_anim::{FieldClipPlayer, synth_anm_bundle};
+    use legaia_engine_mode::mode::SceneMode;
     let (man_file, mut man) = man_with_placements(&[9, 3]);
     man.truncate(man.len() - 1);
     man.extend_from_slice(&[0x25, 0x4C, 0x51, 0x07, 0x08, 0x00, 0x00, 0x21]);

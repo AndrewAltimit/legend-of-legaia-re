@@ -472,6 +472,30 @@ pub fn placement_talk_proxy_target(
     man: &[u8],
     p: &ActorPlacement,
 ) -> Option<usize> {
+    placement_talk_proxy(man_file, man, p).map(|t| t.target)
+}
+
+/// What a talk proxy's interaction section does ([`placement_talk_proxy`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TalkProxy {
+    /// The partition-1 placement whose conversation the touch runs.
+    pub target: usize,
+    /// The partition-1 placement the section turns the player to ahead of
+    /// the hand-off (`CC F8 85 00 00 <id>`, a face-at with no budget, so the
+    /// turn lands on the touch's frame). `koin4`'s bakery counter
+    /// (`P1[9]..P1[12]`) turns him to the baker rather than the counter.
+    pub player_faces: Option<usize>,
+}
+
+/// The talk proxy `p` is, or `None`: [`placement_talk_proxy_target`] with the
+/// ops the section runs ahead of the hand-off.
+///
+/// REF: FUN_801DE840 (`0x801E2148..0x801E21DC`), FUN_8003774C
+pub fn placement_talk_proxy(
+    man_file: &ManFile,
+    man: &[u8],
+    p: &ActorPlacement,
+) -> Option<TalkProxy> {
     if placement_inline_prologue(man_file, man, p).is_some() {
         return None;
     }
@@ -487,12 +511,16 @@ pub fn placement_talk_proxy_target(
     }
     let n0 = man_file.partitions.first().map_or(0, Vec::len);
     let n1 = man_file.partitions.get(1).map_or(0, Vec::len);
+    let mut player_faces = None;
     for insn in LinearWalker::new(body, entry_pc) {
         let Ok(insn) = insn else {
             return None;
         };
         if body.get(insn.pc).copied() == Some(0x21) {
             break;
+        }
+        if let Some([0xCC, 0xF8, 0x85, 0, 0, id]) = body.get(insn.pc..insn.pc + 6) {
+            player_faces = usize::from(*id).checked_sub(n0).filter(|&i| i < n1);
         }
         if let (
             InsnInfo::CFlag {
@@ -503,7 +531,10 @@ pub fn placement_talk_proxy_target(
         ) = (insn.info, insn.extended)
         {
             let flat = usize::from(id);
-            return (flat >= n0 && flat - n0 < n1 && flat - n0 != p.index).then(|| flat - n0);
+            return (flat >= n0 && flat - n0 < n1 && flat - n0 != p.index).then(|| TalkProxy {
+                target: flat - n0,
+                player_faces,
+            });
         }
     }
     None
