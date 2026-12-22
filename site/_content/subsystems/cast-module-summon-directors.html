@@ -1,0 +1,153 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; how summon directors work</div>
+  <h1>Cast modules: how summon directors work <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">From Gola Gola on, the port runs most summons as a <em>director</em>: one routine that carries the module&rsquo;s whole chain of phases, its camera, its spawns and its waits. This page describes what those directors have in common. The spells themselves are on the pages of the index.</p>
+</header>
+
+<!--SHARED:cast-notes-index:directors-->
+
+<section class="doc-section" id="directors-and-hit-arms">
+  <h2>Directors and hit arms</h2>
+  <span id="pages"></span><span id="summon-creature-directors"></span><span id="what-a-director-carries"></span><span id="hit-arms"></span>
+  <p>PROT 0914..0917, 0921, 0923 and 0928..0934 and 0920 are ported as directors rather than as tick bodies. Each director carries the body's whole phase chain, read off its own disassembly: <code>gola_gola_direct</code>, <code>mushura_direct</code>, <code>barra_direct</code>, <code>aluru_direct</code>, <code>iota_direct</code>, <code>gilium_direct</code>, <code>palma_direct</code>, <code>mule_direct</code>, <code>horn_direct</code>, <code>jedo_direct</code>, <code>meta_direct</code>, <code>terra_direct</code>, <code>ozma_direct</code> in <code>cast_module_camera::gola_mushura_barra</code>, <code>aluru</code>, <code>jedo_iota_mule</code>, <code>gilium_palma_horn</code> and <code>meta_terra_ozma</code>.</p>
+  <p>The other summon modules run a ported tick body (<code>seru_magic_ticks</code> for 0903..0913, <code>cast_module_ticks</code> for 0918, 0919, 0922, 0924, 0925 and 0927) beside their hold tables. 0926 is a null stub.</p>
+  <p>On each pass a director:</p>
+  <ul>
+    <li>drains the countdown word by the module's own product (the delta alone, <code>8 * delta</code>, or the scalar times the delta);</li>
+    <li>holds <code>0x36</code> while the gate holds;</li>
+    <li>stores the arm's literal phase where it has one;</li>
+    <li>lands each shot, per-pass drift of the camera globals and caption on the pass retail makes it.</li>
+  </ul>
+  <p>A module whose last arm returns <code>0</code> without storing a phase (Iota, Horn, Jedo, Meta, Terra, Ozma) has the director stay at <code>0xFF</code> for it, so the band ends. The band folds the cast's outcome once the phase passes the hit arm:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>PROT</th><th>Hit arm</th><th>Outcome there</th></tr></thead>
+    <tbody>
+      <tr><td>0914 Gola Gola</td><td><code>0xD</code></td><td>the living row, <code>FUN_801DD0AC(0x12, 7)</code></td></tr>
+      <tr><td>0915 Mushura</td><td><code>0xC</code></td><td>the rampage; arm 7 lands a quarter pre-hit on the victim first</td></tr>
+      <tr><td>0917 Barra</td><td><code>0xD</code></td><td>the dropped target, on landing</td></tr>
+      <tr><td>0921 Iota</td><td><code>10</code></td><td>the living row</td></tr>
+      <tr><td>0923 Gilium</td><td><code>0x15</code></td><td>the living row</td></tr>
+      <tr><td>0928 Palma</td><td><code>0x13</code></td><td>the living row; arm <code>0xF</code> sweeps it once with a pre-hit first</td></tr>
+      <tr><td>0929 Mule</td><td><code>18</code></td><td>the living row; arm 16's wave strikes each monster it passes first</td></tr>
+      <tr><td>0930 Horn</td><td><code>0xA</code></td><td>the party's full heal and status clear (no damage call)</td></tr>
+      <tr><td>0931 Jedo</td><td><code>29</code></td><td>a scripted fight's row hit; any other fight's kill of every living monster at arm 30's exit</td></tr>
+      <tr><td>0932 Meta</td><td><code>0x15</code></td><td>the row; arm <code>0x12</code> sweeps it with a pre-hit first</td></tr>
+      <tr><td>0933 Terra</td><td><code>0x13</code></td><td>the row; arm <code>0xC</code> sweeps it with a pre-hit first</td></tr>
+      <tr><td>0934 Ozma</td><td><code>0x18</code></td><td>the row; the hit ladder strikes it three times first</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="fades-and-waits-on-the-creature">
+  <h2>Fades and waits on the creature</h2>
+  <span id="target-size-framing"></span><span id="host-fed-waits"></span>
+  <p>The fades are the presentation hook's, started from the image's decoded sites on the arm timing the director sets (<a href="cast-module-port.html">Presentation calls</a>).</p>
+  <p>Some arms wait on the creature rather than on a countdown. The host feeds them its playing clip, its node cursor <code>+0x68</code> and its loop counter <code>+0x21B</code>:</p>
+  <ul>
+    <li><strong>Cursor.</strong> Gola Gola arms 4..6 and 8 wait until it reaches <code>0x100</code> / <code>0x200</code> / <code>0x300</code> / <code>0x200</code>, and Jedo arm 22 until <code>0x120</code>. Retail tests equality; the port tests "reached", since the engine's cursor steps in its own increments.</li>
+    <li><strong>Loop counter</strong>, against the <code>0xFF</code> sentinel: Gola Gola arm <code>0xB</code> and Palma arms 8..<code>0xA</code> wait until the clip has reached its park.</li>
+  </ul>
+  <p>The arms that write those words are carried too: the park set again (<code>+0x21B = 0xFF</code>, <code>+0x176 = 0xFF0</code>; Gola Gola arms <code>0xC</code> and <code>0xE</code>, Gilium arms 9..<code>0xB</code>, Palma arms 8 and 9), Palma's cursor put back on keyframe 15 (<code>+0x68 = 0xF0</code>), and Gola Gola's rate ramp (<code>+0x21D = word &gt;&gt; 4 + 2</code>).</p>
+  <p>Every such wait is bounded (<code>HOST_WAIT_CAP</code> passes), so a creature the host stops animating cannot hold the band; with no clip fed the wait passes. Mushura arm <code>0xD</code>'s wait on the creature's tint word <code>+0x04</code> passes, because the writer that drains it is not identified.</p>
+</section>
+
+<section class="doc-section" id="camera-framing">
+  <h2>Camera framing</h2>
+  <span id="straight-camera-stores"></span><span id="held-to-the-images"></span>
+  <p><strong>Target size.</strong> Ten bodies run the target-size framing <code>FUN_801F0348</code> at the head of an arm whose shot then reads <code>ctx[+0x6D0]</code>: 0903, 0906, 0907, 0910, 0913, 0914, 0916, 0917, 0918 and 0920. Without that call the shot reads the band's <code>0x600</code> and frames at half retail's depth or less.</p>
+  <p><strong>Straight stores.</strong> Some arms store the camera globals directly instead of tweening them (Barra arms 3..6 and <code>0xC</code>, Palma arms 3 and 4). The port lands each store as a one-frame cut on the origin, the TR z through the inverse of the tween's prescale. The builder keeps its endpoints in halfwords, so a stored word past <code>0x7FFF</code> lands as a word store beside the cut (<code>ArmDirection::tr_z_store</code>).</p>
+  <p>Barra's arms 3 and 4 store <code>0xFFFF</code> (<code>sw</code> at <code>0x801F6E68</code> / <code>0x801F6F3C</code>), which arms 4 and 5 pull in to <code>0x800</code> and <code>0xC00</code>. As a halfword endpoint it would wrap to <code>-13109</code> and the pull would run on past <code>-68000</code>. Meta's arm-6 and Ozma's arms 5..9 TR y stores are not carried.</p>
+  <p><strong>Differential.</strong> The directors' camera and rumble writes are compared with the images pass by pass by the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a> (<code>crates/retail-exec/tests/summon_cameras.rs</code>). Every one of those images runs off its slot-B base from arm 0 to its Done.</p>
+  <p>Each pass compares the hold, the phase, the tween's length and where the camera globals are headed after the pass with the director's shot, stores and drifts in the band's order. It runs every director on three seatings: the walk's own row, and retail's stage seats with the caster on a wing and the victim across a three- and a four-monster row, each also with a fallen seat.</p>
+  <p>Several of the writes it checks are easy to miss when reading the arm:</p>
+  <ul>
+    <li>Jedo's arm 30 exit lifts a TR y under <code>0x400</code> onto it (<code>0x801F8884..0x801F88A0</code>).</li>
+    <li>Barra's arm <code>0xF</code> exit stores the focus words and the yaw onto the victim's saved seat after its last shot (<code>0x801F81B4..0x801F8204</code>), and its straight TR z stores land as stored, not through the builder's prescale.</li>
+    <li>Palma's arm 3 stores the globals on its exit pass too. Its arm 6 exit shot keeps the arm-5 shot's TR x <code>0x240</code>, which the exit leaves on the stack (<code>0x801F77C0..0x801F77F8</code>). Its arm <code>0xD</code> pass jolts the controller through arm 18's tail (<code>j 0x801F880C</code> at <code>0x801F7E8C</code>).</li>
+    <li>Ozma's arm 5 stores its shake on the exit pass as well.</li>
+    <li>Vera's arm 8 and Slippery's arm 9 push the camera ahead of the gate, so an exit with a cut carries no push and one without carries it.</li>
+    <li>Mushura's arm <code>0xC</code> turns the creature before it frames it, so the host runs the chase ahead of the director (<code>World::mushura_chase_ahead</code>).</li>
+    <li>Ozma's arm <code>0x15</code> aims its exit cut at its spray's last point. The loop leaves the third record's <code>rand()</code> pair at <code>sp+0x30</code> / <code>sp+0x32</code>, the exit stores <code>z = 0x400</code> over the third word (<code>0x801F8534</code>) and passes <code>sp+0x30</code> to <code>FUN_801D829C</code> as the focus, which arms <code>0x16..0x19</code> keep (<code>ModuleCamState::ozma_spray_point</code>).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="creature-model-table">
+  <h2>Creature model table</h2>
+  <span id="model-table-writes"></span>
+  <p>Meta and Jedo give their creature a weapon by changing which mesh object a channel draws. Both write the creature's per-channel model table (<code>*(node + 0x44) + 4 + channel * 4</code>), which <a href="battle-actor-rendering.html#model-table">the draw pass</a> reads:</p>
+  <ul>
+    <li><strong>Meta</strong> (PROT 0932) saves channels 14 and 16 on arm 4 and stores the second into the first on arm <code>0xC</code> (<code>0x801F7738..0x801F7758</code>). Object 16, which no stream's part count reaches on its own channel, is drawn on channel 14 from then on.</li>
+    <li><strong>Jedo</strong> (PROT 0931) saves channels 6 and 22 on arm 4, and the tail of every pass stores object 22 into channel 6 while the creature plays clip 4 or later (<code>0x801F89A0..0x801F89F0</code>).</li>
+  </ul>
+  <p>The port carries the store as <code>CastFxState::creature_channel_object</code>, set from <code>engine-effects::summon::creature_channel_object</code> (the same rule the Seru-magic page's Model only view applies to the clips it plays on their own). The anim pass poses the object on the channel, and <code>battle_drawn_objects</code> swaps which of the two draws.</p>
+  <p>Both weapons are past every clip's part count (Jedo's clips have 22 parts over 23 objects, Meta's 15 or 16 over 17), so the anim pass grows the pose to reach the object before it copies the channel's entry there. Without the entry the native window would draw the weapon unposed at the body's origin, and the browser page, which poses an object only from its own entry, would draw nothing (<code>web-play</code> <code>summon_channel_object_page</code>).</p>
+</section>
+
+<section class="doc-section" id="per-pass-arithmetic">
+  <h2>Per-pass arithmetic</h2>
+  <span id="a-passs-own-sums"></span>
+  <p>An arm's per-pass arithmetic is one store over the whole pass, while the port runs a pass as one-vsync ticks (<code>World::module_pass</code>). Two cases need the pass rather than the tick:</p>
+  <ul>
+    <li><p><strong>A test on a word the arm has just added to</strong> reads the pass's sum. Barra's arm 6 adds <code>(p + 7) &gt;&gt; 3</code> and tests the sum against <code>0xA1</code> (<code>0x801F70D4..0x801F7104</code>), so every vsync of the pass that carries the word across the line climbs.</p><p>Tested tick by tick, the <code>0x8F</code> film's turn-round pass would sink a vsync first, and every later pass of the arc would be <code>352</code> TR z units short (camera <code>2.7</code> px against <code>15.2</code> tick by tick on <code>--retail-steps</code>).</p></li>
+    <li><strong>A one-shot store beside a rate</strong> is not repeated over the rest of the pass that leaves the arm. Gilium's arm <code>0xF</code> exit drops TR y by <code>0x100</code> once (<code>addiu v0,v0,-0x100</code> at <code>0x801F81A8</code>) beside its <code>yaw += 4 delta</code> (<code>ArmDirection::rest_drift</code>). Repeated, arm <code>0x10</code> would open at TR y <code>-512</code> where the <code>0x95</code> film's retail camera reads <code>-256</code> (image <code>.986</code> against <code>.966</code> repeated, on <code>--retail-steps</code>).</li>
+  </ul>
+  <p>Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="the-victims-display-pair">
+  <h2>The victim's display pair</h2>
+  <p>A few summon shots focus on the victim's drawn position rather than its ground position.</p>
+  <p>They read the display pair <code>+0x3C</code> / <code>+0x40</code>, the live pair plus the pose's facing-rotated centroid, where the walks and headings read the live pair <code>+0x34</code> / <code>+0x38</code>: Barra's arm <code>0xF</code> (<code>0x801F8068</code>), Aluru's damage-path framing of arms <code>0x13</code> / <code>0x14</code> (<code>0x801F873C</code>, <code>0x801F87D4</code>), Swordie's arm 9 and settle arm (<code>0x801F7980</code>, <code>0x801F7A9C</code>), and Zenoir's arms 9 and 10 (<code>0x801F7874</code>, <code>0x801F7984</code>; arm 10 also places the creature on the pair).</p>
+  <p>The two differ when a clip carries the body off its seat. Barra's knocked-down victim is about <code>370</code> units from its live pair in arm <code>0xF</code>, and framed on the live pair the camera would be inside the body: the arm reads <code>.630</code> on the Gobu Gobu film that way, <code>.941</code> on the display pair.</p>
+  <p>The directors take the pair as <code>ModuleCamState::victim_body</code>, which the host feeds every summon director as it does the capture directors. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="spawns">
+  <h2>Spawns</h2>
+  <p>Each module's <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> calls are seated on the pass their arm makes them (<code>cast_module_camera::creature_arm_spawns</code>, <code>ModuleProfile::stages_spawns</code>), with the record its <code>a2</code> names and the point, angles and scale its <code>a0</code> / <code>a1</code> / <code>a3</code> carry.</p>
+  <p>The table comes from each image's disassembly: a straight-line walk of every arm from its entry (the stack trios the prologue zeroes, the halfword stores into them, the <code>lui</code> / <code>addiu</code> of the record), with the loops (Gilium's rings, Meta's ten steps, Ozma's columns, Horn's party loop) and the seat-relative points read by hand. A few calls run on every pass of their arm, held or not: Mushura's rampage, Jedo's sparks, Ozma's flames.</p>
+  <p><strong>Points not carried.</strong> Two kinds are approximated: a <code>rand()</code> spread, seated at the spread's centre, and a height off the victim's <code>+0x3E</code> (Barra arm <code>0xB</code>, seated at <code>z = 0</code>).</p>
+  <p><strong>Mule's arm 17.</strong> Its five calls are placed on the live camera focus with the TR z global as the scale (<code>SpawnAnchor::CameraFocusTrZScaled</code>). The <code>0x380</code> sphere draws on the wrapped halfword lanes of <a href="renderer-internals.html#camera-relative-nodes-fun_8001cf50">the camera-relative node matrix</a>.</p>
+  <p><strong>Records of a stager.</strong> The records only a module's own stager seats are seated whole on the stager's first tick, except where the stager is ported and runs off its parts' calls.</p>
+</section>
+
+<section class="doc-section" id="ported-stagers">
+  <h2>Ported stagers</h2>
+  <span id="spawns-and-stagers"></span><span id="creature-stagers"></span><span id="late-stagers"></span><span id="ultimate-rave-stager"></span><span id="spikefish-stager"></span>
+  <p>The stagers of PROT 0914..0917, 0919, 0921, 0928, 0929 and 0931..0933 run off their parts' calls (<code>cast_module_ticks::creature_stager_spawns</code>, arm by arm off each image's second dump). Most arms seat one record on the caller. These do more:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Stager</th><th>Arms</th></tr></thead>
+    <tbody>
+      <tr><td>Gola Gola</td><td>3: thirty-two copies turned <code>0x80</code> apart about the caller's heading</td></tr>
+      <tr><td>Barra</td><td>0, 2: a record per call argument; 1: four records in turn off the module word <code>0x801F9364</code></td></tr>
+      <tr><td>Iota</td><td>a <code>rand()</code> spoke</td></tr>
+      <tr><td>Palma</td><td>4: forty-eight records scattered off <code>rand()</code> over a far plane; 5: an eight-ray fan</td></tr>
+      <tr><td>Mule</td><td>0, 1, 4: <code>rand()</code> scatters; 8: a ray fan; 3: seats nothing, two additive screen fades over one rewritten template</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Mule's arm 3 (<code>0x801F8E30..0x801F8EAC</code>) fades black to white over <code>0x20</code> frames and then, after a <code>0x20</code>-frame delay, white to black (<code>MULE_STAGER_FADES</code>), carried on the same stager-fade seat as PROT 0912's arm 6.</p>
+  <p>The stagers of PROT 0918, 0924, 0925 and 0934 run off the same calls (<code>cast_module_ticks::late_creature_stager_spawns</code>), and their records leave the module's whole-set seat:</p>
+  <ul>
+    <li><p><strong>PROT 0918 (Kemaro)</strong>: arm 0 seats <code>0x801F8C40</code> and keeps its handle in <code>0x801F92C4</code>. The module's arm 4 lifts that part <code>6 * scalar * step</code> a battle frame to <code>-0x800</code>, ahead of its countdown gate (<code>0x801F712C..0x801F718C</code>). Arm 1 seats one record, arm 2 sixteen copies rolled <code>k &lt;&lt; 8</code>.</p><p>The tick's own arm 13 seats the bite's ring and cross once, on the creature's display trio (<code>addiu s1,s3,0x3c</code> at <code>0x801F7CF0</code>), at the jaws. The same arm also moves the spear and its clip row (<a href="cast-module-notes-later.html#kemaro">Kemaro's holds</a>). Arms 15 and 16 walk the spear a whole pass's step ahead of their gates, the leaving pass included (<code>0x801F7FF4..0x801F8004</code>).</p></li>
+    <li><strong>PROT 0924 (Ultimate Rave)</strong>: one record on the caller per arm.</li>
+    <li><p><strong>PROT 0925 (Spikefish)</strong>: arm 1 turns its caller's roll to <code>rand % 1025</code> plus a quarter turn off the table <code>0x801F8008</code> and seats on it.</p><p>While the module is in arm 7 with fewer than sixteen ring parts it also moves the caller onto a circle of radius <code>rand % 129 + 0x40</code> at <code>z = 0x200</code> and seats a ring part there, kept in the handle table <code>0x801F809C</code>; arm 7's pass halts every one of them.</p><p>The arm writes into its caller, so the engine runs it inside the caller's op-<code>0x20</code> step and seats what it returns right after that part tick, as for every <a href="cast-module-port.html#part-called-stager-arms">part-called stager arm</a>.</p></li>
+    <li><strong>PROT 0934 (Ozma)</strong>: arm 0 seats three records on the caller's <code>+0x3C</code> trio. Arms 1..3 scatter sparks <code>0x801F9E28</code> and bolts <code>0x801F9F2C</code> off <code>rand()</code>, each with a random wait <code>+0x54</code>; arms 1 and 2 grow their volley with the word <code>0x801FA410</code> the module zeroes in arms 0 and 10.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="writes-not-carried">
+  <h2>Writes not carried</h2>
+  <span id="not-carried"></span>
+  <p>Across these modules the port does not carry some writes to the other seats (the monster row's hiding, orbits and restore, Mushura's walk and steering, Barra's seat swaps and arcs), the other modules' stage words <code>ctx[+0x27A..+0x286]</code> beyond what the presentation hook decodes, the camera block <code>0x80083FF8</code>, and pad rumble.</p>
+</section>
+
+<section class="doc-section" id="stalled-modules">
+  <h2>Stalled modules</h2>
+  <span id="the-band-lets-go-of-a-stalled-module"></span>
+  <p>The band ends a module that is still busy <code>SUMMON_LINGER_STALL_FRAMES</code> ticks after its outcome. Such a module is held on a poll the engine cannot answer, for example a dead seat whose defeat fade never runs, so its colour word <code>+0x04</code> never drains to the zero the row polls wait for. The summon stager's Linger phase then ends the band anyway. The bound is twice the longest post-hit tail a ported module runs (Palma's settle arm <code>0xC8</code>).</p>
+</section>
+

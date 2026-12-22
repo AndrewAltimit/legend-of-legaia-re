@@ -410,57 +410,14 @@
   <h2>Notes on single modules</h2>
   <p>The general rules above do not say what a given module does on a given arm. That is recorded per module, on these pages:</p>
   <ul class="bullets">
-    <li><a href="cast-module-notes.html">Module notes</a> take the player-Seru and summon images in turn, and the rules several of them share. The <a href="cast-module-notes-later.html">later summons and the flute</a> are on a page of their own.</li>
-    <li id="summon-directors"><a href="cast-module-summons.html">Summon directors</a> cover PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920). The port runs these as <strong>directors</strong>, not as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly. The other summon modules run a ported tick body beside their hold tables, and 0926 is a null stub.</li>
-    <li id="enemy-casts"><a href="cast-module-enemy-casts.html">Enemy casts</a> cover PROT 0935..0966, the monster specials and boss cinematics. A module there can hold several spells behind one trampoline, so that page is keyed on module and body.</li>
+    <li>The words they use, and the rules that many casts follow, are on <a href="cast-module-rules.html">terms and shared rules</a>.</li>
+    <li>Basic Seru: <a href="cast-module-notes.html">Theeder to Nighto</a> and <a href="cast-module-notes-zenoir.html">Zenoir to Nova</a>.</li>
+    <li id="summon-directors">Stronger summons: <a href="cast-module-evolved.html">Gola Gola to Barra</a>, <a href="cast-module-notes-later.html">Kemaro to Gilium, with the two flutes</a>, and <a href="cast-module-summons.html">Juggernaut and Palma to Ozma</a>. The port runs PROT 0914..0917, 0920, 0921, 0923 and 0928..0934 as <strong>directors</strong>, not as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly (<a href="cast-module-summon-directors.html">how summon directors work</a>). The other summon modules run a ported tick body beside their hold tables, and 0926 is a null stub.</li>
+    <li id="enemy-casts">Monsters and bosses, PROT 0935..0966: <a href="cast-module-enemy-casts.html">Earthquake to Bloody Horns</a>, <a href="cast-module-enemy-casts-later.html">Fatal Decision to Death Game</a> and <a href="cast-module-enemy-casts-last.html">Genocidal Cannon to Evil Seru Magic</a>. A module there can hold several spells behind one trampoline, so those notes are keyed on module and body.</li>
   </ul>
-  <details class="disclosure">
-    <summary>Find a module by name</summary>
-    <div class="disclosure-body">
-      <p>Player Seru and summons:</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-notes.html#a-strike-turns-the-seat-it-hits">Struck seats' facing</a></li>
-    <li><a href="cast-module-notes.html#prot-0904-theeder">PROT 0904 (Theeder)</a></li>
-    <li><a href="cast-module-notes.html#prot-0905-vera">PROT 0905 (Vera)</a></li>
-    <li><a href="cast-module-notes.html#prot-0906-gizam">PROT 0906 (Gizam)</a></li>
-    <li><a href="cast-module-notes.html#prot-0907-nighto">PROT 0907 (Nighto)</a></li>
-    <li><a href="cast-module-notes.html#prot-0908-zenoir">PROT 0908 (Zenoir)</a></li>
-    <li><a href="cast-module-notes.html#prot-0909-viguro">PROT 0909 (Viguro)</a></li>
-    <li><a href="cast-module-notes.html#prot-0910-swordie">PROT 0910 (Swordie)</a></li>
-    <li><a href="cast-module-notes.html#prot-09110913-arm-holds">PROT 0911..0913 arm holds</a></li>
-    <li><a href="cast-module-notes.html#body-paced-directors">Body-paced directors</a></li>
-    <li><a href="cast-module-notes.html#the-shatter-effect-on-monsters">The shatter effect on monsters</a></li>
-    <li><a href="cast-module-notes.html#instant-kills-records-and-result-lines">Instant kills: records and result lines</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0916-aluru">PROT 0916 (Aluru)</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0920-slippery">PROT 0920 (Slippery)</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0925-the-spikefish-flute">PROT 0925 (the Spikefish flute)</a></li>
-    <li><a href="cast-module-notes-later.html#summon-countdown-holds">Summon countdown holds</a></li>
-    <li><a href="cast-module-notes.html#the-side-band-poll-arm">The side-band poll arm</a></li>
-    <li><a href="cast-module-notes-later.html#prot-0918-0922-and-0927-directors">PROT 0918, 0922 and 0927 directors</a></li>
-  </ul>
-      <p>Monsters and bosses:</p>
-  <ul class="bullets cols-2">
-    <li><a href="cast-module-enemy-casts.html#prot-0942-power-up">PROT 0942 (Power Up)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0947-v-windhash-and-neo-windhash">PROT 0947 (V-Windhash and Neo Windhash)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0943-0945-0949-and-0956-a-director-the-arm-tables-and-a-stager">Records seated arm by arm</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-kiss-of-death">PROT 0955 (Kiss of Death)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0952-bloody-horns">PROT 0952 (Bloody Horns)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0935-earthquake">PROT 0935 (Earthquake)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0964-element-change-rogue-wind--thunder--flame">PROT 0964 (Element Change, Rogue Wind / Thunder / Flame)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0941-stone-circle-0xb9">PROT 0941 (Stone Circle, <code>0xB9</code>)</a></li>
-    <li><a href="cast-module-enemy-casts.html#the-stagers-of-the-enemy-cells">Stagers of multi-spell modules</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0948-cross-beam">PROT 0948 (Cross Beam)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0951-scythe-wind">PROT 0951 (Scythe Wind)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0951-chaos-flare">PROT 0951 (Chaos Flare)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0954-fatal-decision">PROT 0954 (Fatal Decision)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-terror-scream">PROT 0955 (Terror Scream)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0955-white-shield-power-charge-melt-spray">PROT 0955 (White Shield, Power Charge, Melt Spray)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0957-death-game">PROT 0957 (Death Game)</a></li>
-    <li><a href="cast-module-enemy-casts.html#prot-0966-evil-seru-magic">PROT 0966 (Evil Seru Magic)</a></li>
-  </ul>
-    </div>
-  </details>
 </section>
+
+<!--SHARED:cast-notes-index:tour-->
 
 <section class="doc-section" id="port">
   <h2>Port coverage</h2>

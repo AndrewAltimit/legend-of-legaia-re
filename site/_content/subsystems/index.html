@@ -43,7 +43,7 @@
       <tr><td>A field script opcode</td><td>Opcodes <a href="script-vm-opcodes.html"><code>0x21</code>-<code>0x42</code></a>, <a href="script-vm-opcodes-2.html"><code>0x43</code>-<code>0x4F</code></a>, <a href="script-vm-menuctrl.html"><code>0x4C</code></a></td></tr>
       <tr><td>A story flag</td><td><a href="script-vm-flag-bank.html">Field VM: story flags</a></td></tr>
       <tr><td>A damage, accuracy or escape formula</td><td><a href="battle-formulas.html">Battle formulas</a></td></tr>
-      <tr><td>A spell or summon by name</td><td>The <a href="cast-module-summons.html#jump">summon index</a> and the <a href="cast-module-enemy-casts.html#jump">enemy cast index</a></td></tr>
+      <tr><td>A spell or summon by name</td><td>The <a href="cast-module.html#spell-index">spell index</a> of the cast modules</td></tr>
       <tr><td>A setting of the port</td><td><a href="engine-knobs.html">Engine: settings reference</a></td></tr>
       <tr><td>A file on the disc</td><td><a href="../formats/index.html">File formats</a></td></tr>
     </tbody>
@@ -323,10 +323,16 @@
         <li><a href="cast-module-internals.html">Image layout and tick</a> <span class="subject-kind">Reference</span> The module image's layout, what the tick routine is handed, the CD-XA cast voice, and the port's model in brief.</li>
         <li><a href="cast-module-routines.html">Routine catalogue</a> <span class="subject-kind">Reference</span> The routines the module images share, by role, with addresses and callers.</li>
         <li><a href="cast-module-case-notes.html">Notes by topic</a> <span class="subject-kind">Case notes</span> Findings from individual casts: unusual damage, camera timing, and colour wash and ribbon effects.</li>
-        <li><a href="cast-module-notes.html">Theeder to Swordie</a> <span class="subject-kind">Case notes</span> Module by module: the party-side summons from Theeder to Swordie, body-paced directors, the shatter effect, instant kills and the summon countdown holds.</li>
-        <li><a href="cast-module-notes-later.html">Aluru, Slippery, flute</a> <span class="subject-kind">Case notes</span> Aluru, the summon countdown holds, the PROT 0918, 0922 and 0927 directors, Slippery and the Spikefish flute.</li>
-        <li><a href="cast-module-summons.html">Summon directors</a> <span class="subject-kind">Case notes</span> The directors that stage a summoned creature, arm by arm.</li>
-        <li><a href="cast-module-enemy-casts.html">Enemy casts</a> <span class="subject-kind">Case notes</span> The enemy-side modules from Power Up to Evil Seru Magic and the stagers of the enemy cells.</li>
+        <li><a href="cast-module-rules.html">Terms and shared rules</a> <span class="subject-kind">Case notes</span> Words used in the notes on single spells, and the rules that hold for many casts: struck fighters, petrified ones, instant kills, enemy casts.</li>
+        <li><a href="cast-module-summon-directors.html">How summon directors work</a> <span class="subject-kind">Case notes</span> What the port&rsquo;s summon directors share: hit arms, waits, camera framing, spawns and stagers.</li>
+        <li><a href="cast-module-notes.html">Theeder to Nighto</a> <span class="subject-kind">Case notes</span> Four basic Seru: Theeder, Vera, Gizam and Nighto.</li>
+        <li><a href="cast-module-notes-zenoir.html">Zenoir to Nova</a> <span class="subject-kind">Case notes</span> The other basic Seru: Zenoir, Viguro, Swordie, Orb, Freed and Nova.</li>
+        <li><a href="cast-module-evolved.html">Gola Gola to Barra</a> <span class="subject-kind">Case notes</span> Stronger summons: Gola Gola, Mushura, Aluru and Barra.</li>
+        <li><a href="cast-module-notes-later.html">Kemaro to Gilium, flutes</a> <span class="subject-kind">Case notes</span> Kemaro, Spoon, Slippery, Iota, Puera and Gilium, with Ultimate Rave and the Spikefish flute.</li>
+        <li><a href="cast-module-summons.html">Juggernaut, Palma to Ozma</a> <span class="subject-kind">Case notes</span> The largest summons: Juggernaut, Palma, Mule, Horn, Jedo, Meta, Terra and Ozma.</li>
+        <li><a href="cast-module-enemy-casts.html">Earthquake to Bloody Horns</a> <span class="subject-kind">Case notes</span> Enemy casts of PROT 0935 to 0952.</li>
+        <li><a href="cast-module-enemy-casts-later.html">Fatal Decision to Death Game</a> <span class="subject-kind">Case notes</span> Enemy casts of PROT 0954 to 0957.</li>
+        <li><a href="cast-module-enemy-casts-last.html">Genocidal Cannon to Evil Seru Magic</a> <span class="subject-kind">Case notes</span> Genocidal Cannon, Element Change and the Rogue attacks, and Evil Seru Magic.</li>
       </ul>
     </li>
   </ul>

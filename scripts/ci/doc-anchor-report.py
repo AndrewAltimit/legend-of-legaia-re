@@ -101,7 +101,10 @@ SPLITS = {
         "subsystems/cast-module-summons", "subsystems/cast-module-enemy-casts",
         "subsystems/cast-module-camera", "subsystems/cast-module-damage",
         "subsystems/cast-module-routines", "subsystems/cast-module-port",
-        "subsystems/cast-module-notes", "subsystems/cast-module-notes-later"],
+        "subsystems/cast-module-notes", "subsystems/cast-module-notes-later",
+        "subsystems/cast-module-notes-zenoir", "subsystems/cast-module-evolved",
+        "subsystems/cast-module-rules", "subsystems/cast-module-summon-directors",
+        "subsystems/cast-module-enemy-casts-later", "subsystems/cast-module-enemy-casts-last"],
     "subsystems/script-vm": [
         "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes-2",
         "subsystems/script-vm-dialogue", "subsystems/script-vm-flag-bank",

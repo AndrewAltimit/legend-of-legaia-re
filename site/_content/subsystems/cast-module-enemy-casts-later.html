@@ -1,0 +1,305 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; Fatal Decision to Death Game</div>
+  <h1>Cast modules: Fatal Decision to Death Game <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">Notes on the enemy casts of PROT <code>0954</code> to <code>0957</code>. Two of them are games of chance played on the screen: the wheel of Fatal Decision and the cards of Death Game. The words used here are under <a href="cast-module-rules.html#terms">terms</a>, and what the enemy casts share is under <a href="cast-module-rules.html#shared-rules">rules of the enemy casts</a>.</p>
+</header>
+
+<!--SHARED:cast-notes-index:enemy-->
+
+<section class="doc-section" id="prot-0954-fatal-decision">
+  <h2>Fatal Decision (PROT 0954)</h2>
+  <p>The cast is a roulette: a ring of outcome icons spins, the player stops it, and the icon it lands on is applied. The body (<code>0x801F6A58</code>, thirteen arms and a terminal <code>0xFF</code>) runs the camera, records, wheel and outcome. Port: <code>cast_fatal_decision</code> (the arms) and <code>world::battle::fatal_decision</code> (the battle side), dispatched ahead of every other body. None of its damage goes through the fold.</p>
+
+  <h3 id="wheel">Wheel</h3>
+  <span id="prot-0954-fatal-decision-is-ported-whole"></span><span id="the-wheel"></span><span id="the-spin"></span><span id="who-stops-it"></span><span id="the-landing"></span><span id="the-tick"></span>
+  <p><strong>Filling.</strong> Arm 4 fills eight slots at <code>0x801F9020</code> from the caster's formation id (<code>rand() % 8</code> for <code>0x77</code>, <code>% 12</code> for <code>0x78</code>, <code>% 16</code> for <code>0x79</code>). It blanks a Stone slot when the victim already carries a Rot bit (<code>&amp; 0x38</code>), and blanks slot <code>rand() % 8</code> when no slot came out blank.</p>
+  <p>A monster victim trades the four party-only outcomes for monster ones: Stone to Death, Rot to Halve HP, Steal to Halve ATK, Gold to Halve DEF. Each slot spawns its outcome's icon record (<code>0x801F86DC + id * 0x4C</code>) at render scale <code>0x20</code>; the sprite is authored <code>0x1000</code> wide.</p>
+  <p><strong>Spinning.</strong> Arm 5 spirals the icons out to the ring (<code>sin * r / 6 &gt;&gt; 10</code>, <code>r</code> growing a frame-delta a frame) while the angle <code>0x801F9010</code> falls <code>32</code> a delta. Arm 6 holds the ring spinning at radius <code>85</code>.</p>
+  <p><strong>Stopping.</strong> Arm 6 holds while the countdown is positive and the packed pad edge misses the confirm mask <code>_DAT_800846D0</code>. For a party victim the countdown is <code>scalar * 1200</code>, with "Press the (button) to decide your fate!" in the message bar; for a monster victim it is <code>scalar &lt;&lt; 6</code>.</p>
+  <p>The edge is <code>_DAT_8007B874 | _DAT_8007B938</code> (<code>0x801F76C4..0x801F76E0</code>), so a confirm held across the pad pump's 32-vsync window stops the wheel as a press does. The port reads its own confirm (Cross), pressed or held through the window.</p>
+  <p><strong>Landing.</strong> Arm 7 decelerates over <code>scalar &lt;&lt; 9</code> drained <code>2 * scalar</code> a frame and snaps the angle back to the slot boundary it crosses. It flashes white (<code>FUN_80024E80</code>, a <code>0x20</code>-frame ramp, which the actor walk steps on its spawn pass as it does the action SM's fades; see <a href="battle-action.html">the fade spawn</a>), retires the backdrop, spawns the three landing records and raises cue <code>0x14A</code> (<code>0x14B</code> on the full heal).</p>
+  <p>The slot at angle <code>0x800</code> is the outcome. Arm 9 opens the ring out, grows that icon (<code>+0x72</code> and <code>+0x16</code> up a delta a frame) and puts its name (<code>0x801F8D50 + id * 0x28</code>) in the move-name label.</p>
+  <p><strong>Clicks.</strong> The epilogue every arm leaves through (<code>0x801F8530..0x801F859C</code>) takes the angle's remainder over <code>0x200</code> and calls <code>FUN_8004FE5C(0xFD, ctx[+0x13])</code> when it rose since the last pass. The wheel therefore clicks once a slot, about every sixteen vsyncs while it spins. The router's ring id is <code>0x299</code>.</p>
+
+  <h3 id="outcomes">Outcomes</h3>
+  <span id="the-outcome"></span><span id="fatal-decision-full-heal"></span>
+  <p>Arm 10 retires the icons and applies one of sixteen effects through the jump table <code>0x801F6A18</code>:</p>
+  <ul>
+    <li>nothing;</li>
+    <li>HP and max HP halved, or HP to zero;</li>
+    <li>MP and max MP halved, or both to zero;</li>
+    <li>Venom, Toxic, all three Rot limbs, or Curse;</li>
+    <li>Numb or Stone, each also cancelling a queued item action and handing the item back;</li>
+    <li>the ATK pair or both defence pairs halved, with a floor of <code>1</code>;</li>
+    <li>a full heal that clears every status bit;</li>
+    <li>one bag item destroyed: the PROT 0941 draw over the whole 256-slot bag, written into the thief's cell and cleared in the same arm, so a slain caster hands nothing back;</li>
+    <li>a tenth of the gold.</li>
+  </ul>
+  <p>The HP and MP arms do nothing to a petrified victim. Arm 11, the victim's reaction clip, is skipped by nothing, Numb, Stone and the full heal, by the HP / MP arms on a petrified victim, and by a steal that finds nothing.</p>
+  <p><strong>Full heal.</strong> On a party victim (<code>0x801F80A0..0x801F8114</code>) it reloads the seat's CLUT row from <code>ctx[+0x894 + seat * 0x1E0]</code> (<code>FUN_800583C8</code>), re-arms the four status latches <code>+0x220..+0x223</code> and expands cue group <code>2</code> on the seat (<code>FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)</code>).</p>
+  <p>In the port the reload is the status-word sync's restore: a mark leaving <code>+0x16E</code> uploads the pristine row and re-arms the latches, as <code>FUN_8005133C</code> does. <code>World::apply_fatal_outcome</code> expands the group through <code>battle_action::expand_cue_group_on</code>, the item applier's expander.</p>
+
+  <h3 id="reaction-and-settle">Reaction and settle</h3>
+  <span id="the-reaction-is-staged-then-framed"></span>
+  <p>Arm 11 stages the reaction and then frames it. It stores the reaction entry in <code>+0x1DA</code> and the commit bit <code>+0x1DC = 1</code> (<code>0x801F83E8..0x801F83F0</code>), turns the victim, and frames through case 8 (<code>jal 0x801D5854</code> at <code>0x801F8438</code>). The victim's own anim tick commits the clip after the pass (<code>0x8004BDE0</code>), so case 8's live-target arm reads the clip the victim is still playing.</p>
+  <p>A <code>--watch</code> recording of <code>jou_nightmare_forced_fatal_decision</code> holds <code>+0x1D9 = 0</code> through arm 11's pass, so the arm takes the idle height (<code>height[char] - 0x140</code>, TR y <code>640</code>) rather than <code>-4 * +0x3E</code> over the flinch. The port stages the entry (<code>World::stage_battle_reaction_entry</code>, bits <code>1</code>).</p>
+  <p>Arm 12 waits for the victim's clip off the reaction channel. A party seat at zero HP settles on its Defeat pose, the engine's clip <code>8</code>. The wait has no bound in retail; the port stops waiting after <code>600</code> ticks.</p>
+
+  <h3 id="labels-and-message-bar">Labels and message bar</h3>
+  <span id="the-message-bar"></span>
+  <p><strong>Message bar.</strong> The body calls the element spawner five times, four with mode <code>0</code> and once with mode <code>1</code>. Four of the calls are on the bar:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Site</th><th>Mode</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>Arm 5's exit (<code>li a0,0x5b</code> / <code>move a1,zero</code> / <code>jal 0x801D8DE8</code> at <code>0x801F7564..0x801F7598</code>)</td><td><code>0</code></td><td>Raises the stop prompt</td></tr>
+      <tr><td>Steal and gold outcomes (<code>0x801F82EC</code>, <code>0x801F8374</code>)</td><td><code>0</code></td><td>Raise their lines</td></tr>
+      <tr><td>Arm 6's exit, on a party victim (<code>li a0,0x5b</code> at <code>0x801F7704</code>, <code>li a1,0x1</code> in the delay slot of the <code>jal</code> at <code>0x801F7708</code>)</td><td><code>1</code></td><td>Lowers the bar</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Mode <code>0</code> spawns the bar at seat A and glides it up. Mode <code>1</code> spawns it at seat B and glides it down to seat A with its line still on it, under the display's last rows, and the readout shows again as the bar's frame clears the plate. The fifth call, at <code>0x801F7CD4</code>, is arm 9 re-opening the move-name label, element <code>0x4C</code>.</p>
+  <p><strong>Move-name label.</strong> The outcome stays in the label until the next action. Arm 9 stores the outcome's name pointer into the label's own placement record (<code>sw v0,0x734(a2)</code> at <code>0x801F7CD8</code>, the table at <code>0x80076C10</code>) and nothing in the body puts the spell's name back, so the label reads the outcome through arms 10 to 12 and the Done band.</p>
+
+  <h3 id="frame-steps">Frame steps</h3>
+  <span id="the-settle"></span><span id="once-a-pass"></span><span id="the-spins-frames"></span>
+  <p><strong>Once a pass.</strong> Retail enters the body once a battle frame, and every drain, spin, spread and snap scales by the frame step (<code>lbu 0x7f(0x1F800314)</code>). The host therefore runs it on the tick that opens a pass, at that pass's step, and holds on the rest (<code>World::run_fatal_decision</code>).</p>
+  <p>Arm 7's slowdown spins by <code>step * word / 128</code> on the pass's drained word. Run a vsync at a time it would use each tick's word, and above step 1 the wheel could stop on another slot.</p>
+  <p><strong>Length of the spin.</strong> Arm 6 drains its countdown <code>scalar * step</code> a pass (<code>0x801F75EC..0x801F7630</code>), so the arm's frame steps set how long the wheel spins and where it stops. On <code>kor_shade_pre_fatal_decision</code>'s recording the arm's first <code>57</code> frames cost <code>549</code>..<code>596</code> hblanks and the rest about <code>183</code>.</p>
+  <p>The ring reads <code>3</code> for <code>72</code> frames and <code>1</code> after, <code>1202</code> vsyncs in all. The port gives the arm's two cost classes capture tail rows (<code>CAPTURE_ARM_COST_TAILS</code>): <code>219</code> vsyncs at <code>3</code> and <code>983</code> at <code>1</code>. On a step of <code>1</code> throughout, the expensive frames would run three vsyncs long, a third of a drain each, and the spin would hold <code>78</code> vsyncs longer.</p>
+  <p><strong>Arms before the fill.</strong> Which slot the wheel lands on also depends on the slots arm 4 fills off <code>rand()</code>, so the arms before it count too. Arms 1 and 4 open over the step-<code>3</code> edge and run just under it, and have rows of their own.</p>
+  <p>At <code>3</code> throughout, arm 1 would take two more passes than retail's and the fill would deal another wheel (Halve HP, where retail's lands an outcome with no reaction). With the rows the film lands retail's outcome on the port's own steps.</p>
+
+  <h3 id="camera-counter">Camera counter</h3>
+  <span id="the-outcome-stays-in-the-label"></span><span id="the-cameras-counter"></span><span id="fatal-decision-film"></span>
+  <p>Arm 10 zeroes the yaw ladder and the framing style as its countdown passes (<code>sh zero,0x6da(a0)</code> / <code>sb zero,0xd(a0)</code> at <code>0x801F7D68..0x801F7D6C</code>), so the case-8 framings of arms 11 and 12, and the Done band's pan, count from <code>0</code>. The band stores the style <code>1</code> back on its next pass, and the <code>0xFF</code> arm (<code>0x801F8504..0x801F852C</code>) holds no <code>sb zero,0xd</code>, so the Done band's case 6 frames half a turn round (<code>capture_exit_clears_style</code>).</p>
+  <p>A recording of Shade's cast reads the counter <code>4288</code> on arm 10's last pass and <code>0</code> on arm 12's first, and the <code>0x50</code> endpoint <code>4580</code> on counter <code>146</code> over heading <code>1710</code>.</p>
+  <p>Against a recording of <code>kor_shade_pre_fatal_decision</code> on its own frame steps, the bar, the label and the counter together read arm 12 <code>.975</code> against <code>.928</code>, <code>0x50</code> <code>.988</code> against <code>.898</code> and <code>0x51</code> <code>.997</code> against <code>.737</code>. On the engine's own steps arm 6 scores lower: retail runs the hold on step <code>1</code> for most of its <code>1202</code> vsyncs, which depends on the frame's cost and not on the body. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="icon-textures">Icon textures</h3>
+  <span id="the-icon-art-is-the-casters-own-side-band-page"></span>
+  <p>The icons come from the caster's own side-band page. They sample texture page <code>0x8A</code> (8bpp at <code>(640, 0)</code>) through CLUT row <code>490</code>, the side-band applier's second texture target. A capture-class cast streams nothing of its own (the band has no case <code>0x32</code>), so that page is what the caster's turn streamed: the initiative scheduler <code>FUN_801DABA4</code> seeds the applier's base byte with <code>3 * monster_record[+0x1C]</code> on every monster turn.</p>
+  <p>The roulette's casters (monster ids <code>119..=121</code>, Evil Shadow / Shade / Nightmare) all carry group <code>7</code>, so the turn streams <code>readef.DAT</code> slots 21 and 22, and slot 22 is the 4x4 icon sheet (<a href="../formats/summon-readef.html">summon readef</a>).</p>
+  <p>A retail capture of a Skeleton fight (group <code>7</code> too) holds that page at <code>(640, 0)</code> with its CLUT on row 490. The port streams nothing per turn here: <code>engine-core::battle_sideband_textures</code> writes every formation group's pages into the battle-entry VRAM log that both hosts replay.</p>
+</section>
+
+<section class="doc-section" id="prot-0955-kiss-of-death">
+  <h2>Kiss of Death (PROT 0955)</h2>
+  <span id="entries-0950-0955"></span>
+  <p>A pair of lips fills the screen over black, then one even-odd roll decides between a one-point hit and Numb on the victim. <code>kiss_of_death_camera</code> carries the body's records and tints beside its shots.</p>
+
+  <h3 id="arms">Arms</h3>
+  <span id="kiss-arm-3"></span><span id="kiss-arm-5"></span>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>What it does</th><th>Sites</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Seats two records on the caster seat (<code>0x801F9440</code>, <code>0x801F94E8</code>, <code>a0 = caster + 0x34</code>, <code>a1 = caster + 0x44</code>, scale <code>0x1000</code>), the lips of arms 3 and 4. Hides every standing seat (<code>+0x04 = 0</code>, <code>+0x21C = 0xFF</code> behind the HP test) and shows the caster again</td><td><code>0x801F87A4..0x801F87C8</code>, <code>0x801F887C..0x801F88B0</code></td></tr>
+      <tr><td>1, 2</td><td>Bump a pass counter (<code>0x801F9D30</code>, zeroed by arm 0) ahead of the gate and seat the burst record <code>0x801F9568</code> on the caster whenever it read odd, keeping each handle in a list (<code>0x801F9B28</code>, count <code>0x801F9D2C</code>)</td><td></td></tr>
+      <tr><td>1, leaving</td><td>Sets the caster's tint state <code>7</code>, the soft red</td><td><code>0x801F8A28..0x801F8A34</code></td></tr>
+      <tr><td>2, leaving</td><td>Halts every listed record, the burst this pass has just seated among them</td><td><code>0x801F8B14..0x801F8B60</code></td></tr>
+      <tr><td>3, leaving</td><td>Shows the victim (<code>+0x04 = 0x20080200</code>, <code>+0x21C = 0</code>) and hides the caster (<code>+0x04 = 0</code>, <code>+0x21C = 0xFF</code>), so arms 4 and 5 frame the victim alone</td><td><code>0x801F8C24..0x801F8C50</code></td></tr>
+      <tr><td>4, leaving</td><td>Draws the roll, the body's only <code>rand()</code></td><td><code>jal 0x80056798</code> at <code>0x801F8CBC</code></td></tr>
+      <tr><td>5</td><td>Waits out its word, then the victim: a standing one back on clip <code>0</code>, a fallen one on clip <code>8</code> (the hit can down a victim on <code>1</code> HP). Then stores <code>0xFF</code></td><td><code>0x801F8E14..0x801F8E80</code></td></tr>
+      <tr><td><code>0xFF</code></td><td>Shows every combat slot whose HP <code>+0x14C</code> is non-zero</td><td><code>0x801F8E8C..0x801F8ED4</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The band holds arm 5's wait in <code>cast_module_ticks::gated_hit_arm</code>, settle <code>Victim</code>. The wait's monster-victim half is unreachable, because the target shape <code>0x44</code> aims at a party seat. Grade <code>disassembly</code>.</p>
+  <p>A <code>--physical</code> film of <code>battle_map01_lippian_kiss_of_death_mid_cast</code> reads <code>.815</code> frame by frame with the arms' records and tints (arm 4 <code>1.000</code>, arm 3 <code>.880</code>), and <code>.449</code> when the records go in together on the band's first tick and the victim is not hidden. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="roll">Roll</h3>
+  <span id="kiss-arm-4"></span><span id="kiss-numeral"></span>
+  <p>An odd word is a miss that marks Numb, and an even word is a hit (<code>andi v0,v0,0x1</code> / <code>beq</code> to the hit branch at <code>0x801F8CC8</code>). Both branches leave arm 4 for arm 5, so the generic presentation decode cannot tell them apart.</p>
+  <ul>
+    <li><strong>Miss.</strong> It raises the message bar (<code>0x800774AC = 0x801F9A9C</code>, <code>FUN_801D8DE8(0x5B, 0)</code> at <code>0x801F8CD4..0x801F8CE0</code>) and throws no numeral. The port raises the line by hand (<code>MESSAGE_BAR_BODIES_PORTED_BY_HAND</code>, <code>KISS_OF_DEATH_MISS_LINE</code>).</li>
+    <li><strong>Hit.</strong> It writes one point of damage and throws a <code>1</code> over the victim: <code>FUN_801F44A0(1, seat)</code> at <code>0x801F8D6C</code>, behind the Stone guard at <code>0x801F8D60</code> that also gates the HP write (<code>World::run_cast_module_code</code>'s PROT 0955 arm). It is also the only branch that cues sound. Grade <code>disassembly</code>.</li>
+  </ul>
+  <p>With the victim hidden until arm 3's cut, the line on the miss only and one draw on the leaving pass, the film reads <code>.848</code> (arm 5 <code>.883</code> against <code>.770</code>, the HP-bar settle <code>0x51</code> <code>.793</code> against <code>.688</code>). Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3 id="recordings-of-the-roll">Recordings of the roll</h3>
+  <p>The two recordings land on different branches. Retail's roll on the <code>map01</code> film is <code>rand() = 20064</code>, even, the hit (probe at <code>0x801F8CC4</code>, from the seed word <code>0x4DE7668F</code>), and both sides play five matching cues. The <code>--physical</code> film of <code>battle_map02_lip_kid_kiss_of_death_mid_cast</code> is a miss: no cue on retail's side, and every HP as it was.</p>
+  <p>On the port's own stream the Lip King film rolls a hit instead (<code>9999</code> to <code>9998</code> on the victim) and plays three cues (<code>0x5C</code>, then <code>0x17</code> twice, from arm 5's first pass).</p>
+  <p>Held on retail's word (<code>--rand-at 0x70:4</code>: the arm-4 draw reads <code>7791</code>, odd) the port plays none, and arm 5 reads <code>.914</code> against <code>.809</code>, the Done tail <code>.902</code> against <code>.804</code>. The difference comes from the replay harness's <code>rand()</code> stream and not from the cast. Grade <code>capture</code>.</p>
+
+  <h3 id="prot-0955-frame-steps">Frame steps</h3>
+  <span id="kiss-frame-steps"></span>
+  <p>Retail runs arms 1 to 4 at frame step <code>4</code>, because the lips and burst records fill the frame, and arm 5, the victim alone, at <code>2</code>. The port takes the steps from the capture band's table (<code>cast_module_frame_step::CAPTURE_ARM_STEPS</code>).</p>
+  <p>With the roll held on retail's draw the film reads <code>.859</code> on the ordinary step and <code>.886</code> on these (module phase 1 <code>.826</code> against <code>.692</code>, phase 2 under the pull-in <code>.689</code> against <code>.649</code>). Arm 0's table and countdown at the film's gate are the replay's, which keeps arm 1 a pass long. Grade <code>capture</code>.</p>
+  <p>The pass count decides which word the roll draws. Arm 3's gate re-arms the countdown <code>0x801F9D28</code> by <code>scalar &lt;&lt; 7</code> (<code>0x801F8C34..0x801F8C40</code>), and arm 4 drains <code>scalar * step</code> a pass (<code>0x801F8C6C..0x801F8C98</code>, the step <code>0x1F800393</code>). Retail's arm 4 runs <code>34</code> passes.</p>
+  <p>The last ones run at step <code>3</code>, once the caption's disc read stops loading the frame (vsync <code>445</code> on this film, <code>448</code> on Lip King's, <code>444</code> after the line's start) and the frame cost falls from the clamp to about <code>595</code>.</p>
+  <p>The table therefore drops the arm to <code>3</code> after <code>27</code> passes (<code>CAPTURE_ARM_READ_TAILS</code>); <code>26</code> to <code>28</code> roll retail's hit on both recordings, and both films read cue <code>1.000</code> (<a href="../tooling/cast-sequence-oracle.html#running-it">the oracle</a>). At <code>4</code> throughout, the arm would run <code>32</code> passes, draw the roll two words early and miss. This is the step table's per-arm reading (<a href="battle-stage-camera.html#the-frame-step">the frame step</a>). Grade <code>capture</code> for the count, <code>disassembly</code> for the drain and the roll.</p>
+
+  <h3 id="lips-texture">Lips texture</h3>
+  <span id="kiss-lips-texture"></span>
+  <p>The lips sample the side-band page rather than the module image. Record <code>0x801F9440</code>'s sprite names tpage <code>0x88</code> (8bpp at <code>(512, 0)</code>) and CLUT <code>0x7A00</code> (row 488), which the applier fills from <code>readef.DAT</code> on the caster's own turn (<a href="../formats/summon-readef.html">battle_sideband_textures</a>).</p>
+  <p>In a mixed formation the page holds whatever monster acted last, so the port streams each monster's group on its turn. With the formation's groups written once in seat order, the Lip King fight (<code>[0x21, 0x44]</code>) would draw a development placeholder page in place of the lips (<code>.552</code>, against <code>.765</code> streamed on each turn).</p>
+</section>
+
+<section class="doc-section" id="prot-0955-terror-scream">
+  <h2>Terror Scream (PROT 0955)</h2>
+  <span id="terror-scream-forks"></span><span id="terror-scream-line"></span><span id="terror-scream-settle"></span>
+  <p>The caster screams, and rings spread over the caster and then the victim. <code>cast_module_camera::terror_scream_camera</code> carries the <code>0x70</code> body (<code>0x801F767C</code>). Arms 1 and 2 each cut to a seat and seat the same four ring records on it, first the caster and then the victim.</p>
+  <p><strong>Framing by monster.</strong> The opening depends on the caster's own monster id:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Monster ids</th><th>Clip</th><th>Framing</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x7F</code> (Terror Face)</td><td><code>7</code></td><td>Far, with a slow pitch drift</td></tr>
+      <tr><td><code>0x28..=0x2A</code></td><td><code>9</code></td><td>Near, with a yaw drift</td></tr>
+      <tr><td><code>0x83..=0x85</code></td><td><code>8</code></td><td>Near, with a yaw drift</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Arm 0 plays cue <code>0x190</code> for a wider band, <code>0x7D..=0x7F</code> (<code>0x801F7758..0x801F77B8</code>), than its shot branch (<code>0x801F78B8..0x801F78F0</code>) and arm 1's drift branch (<code>0x801F7A30..0x801F7A60</code>) frame. Gold Face <code>0x7D</code> and Lava Face <code>0x7E</code> would hear the cue under an unmoved camera, where the port's director frames the near shot.</p>
+  <p>No retail cast reaches that case. The AI picker <code>FUN_801E9FD4</code> queues <code>0x70</code> from one arm of its monster-id switch (<code>li v0,0x70</code> at <code>0x801EB3FC</code>, the disc's only immediate <code>0x70</code> stored to <code>+0x1DF</code>), which the jump table <code>0x801CF1CC</code> enters for <code>0x28</code>, <code>0x29</code>, <code>0x2A</code>, <code>0x7F</code> and <code>0x85</code>, and no monster record's magic window <code>+0x20..+0x27</code> holds <code>0x70</code>.</p>
+  <p>Gold Face sits in a scripted formation and Lava Face in random ones, but both take the switch's common tail, and Medusa <code>0x83</code> and Nurga <code>0x84</code> never cast it either. The <code>capture_cameras</code> differential holds the census (<code>terror_scream_casters_all_sit_in_a_framed_band</code>). Grade <code>disassembly</code> + disc data.</p>
+  <p><strong>Victim's name.</strong> Arm 0 writes its victim into the line that arm 3 raises. It finds the <code>0xC1</code> name escape of the string at <code>0x801F9AD0</code> (<code>FUN_8003CBF8</code>) and stores the victim's character id less one behind it (<code>0x801F7860..0x801F7898</code>). The image's own operand is <code>0</code>, so an unpatched line would name Vahn whoever froze.</p>
+  <p><strong>Victim settle.</strong> Arm 4 drains its word and then waits on the victim, and the wait tests the victim's seat before its HP (<code>sltiu v0,s1,0x3</code> at <code>0x801F7EB0</code>). A standing victim settles on idle clip <code>0</code>, and a fallen party seat on the down clip <code>8</code>.</p>
+  <p>A fallen monster seat settles only once its prim word <code>+0x04</code> reads <code>0</code>, with no clip read at all (<code>0x801F7EE4..0x801F7F18</code>), so a monster the cast felled holds the arm through its defeat fade.</p>
+  <p>Melt Spray (<code>0x801F85F8..0x801F8660</code>) and Kiss of Death (<code>0x801F8E14..0x801F8E7C</code>) carry the same test, so every PROT 0955 body takes <code>CaptureVictimSettle::PartyRestMonsterFaded</code>. A pass the wait holds is still one drain of the word (<code>ModuleCountdown::drain_above_or_unsettled</code>). The <code>capture_cameras</code> differential aims every third Terror Scream round at a monster seat and fells some of them. Grade <code>disassembly</code>.</p>
+</section>
+
+<section class="doc-section" id="prot-0955-white-shield-power-charge-melt-spray">
+  <h2>White Shield, Power Charge, Melt Spray (PROT 0955)</h2>
+  <span id="white-shield"></span><span id="power-charge"></span><span id="melt-spray"></span><span id="white-shield-arm-1"></span>
+  <p>The cell's three other bodies each place their own records, so none takes the pager's whole-image placement (<code>capture_director_seats_all</code>). White Shield and Power Charge draw through the cell's stager <code>FUN_801F9370</code>, reached from a record's op <code>0x20</code>: arm 0 seats <code>0x801F93EC</code> and arm 1 <code>0x801F9744</code>, each on the caller's <code>+0x14</code> / <code>+0x24</code> at its <code>+0x72</code>.</p>
+  <p><strong>White Shield</strong> (<code>0x60</code>, <code>white_shield_camera</code>). Arm 0 seats <code>0x801F93D4</code> on the caster seat (<code>0x801F8FB4..0x801F8FC8</code>), a twenty-byte record whose op <code>0x20</code> calls stager arm 0, the shield column of arms 1 and 2.</p>
+  <p><strong>Power Charge</strong> (<code>0x72</code>, <code>power_charge_camera</code>).</p>
+  <ul>
+    <li>Arm 0 frames the caster's display pair (pitch <code>-0x80</code>, TR <code>(0, 0x300, ctx[+0x6D0] / 2)</code>, <code>0xC</code> frames), hides every seat with HP and shows the caster on tint <code>7</code> (<code>0x801F72D4..0x801F732C</code>). It stages clip <code>0x0A</code> and seats <code>0x801F972C</code>, which calls stager arm 1, the aura.</li>
+    <li>Arm 1 drifts pitch <code>+2</code> and TR y and z by the frame product until its gate, then cuts to <code>(0, 0x300, ctx[+0x6D0])</code>.</li>
+    <li>Arm 2 is the buff.</li>
+    <li><code>0xFF</code> shows every seat with HP.</li>
+  </ul>
+  <p><strong>Melt Spray</strong> (<code>0x6F</code>, <code>melt_spray_camera</code>) makes no spawn call. Its arm 2 stages the spray clip <code>7</code> with the bump, and arm 3 clears the staged byte once that clip plays (<code>0x801F828C..0x801F82A0</code>).</p>
+  <p><strong>Clip staging.</strong> Power Charge's <code>0x0A</code> and Melt Spray's <code>7</code> are staged on the arm that stores them (<code>capture_caster_stage_arms</code>), and the module runs on while they play. Staged ahead of the module, the caster would play its whole clip before arm 0 ran.</p>
+  <p><strong>Films.</strong> Frame by frame against <code>--physical</code> films of the <code>*_mid_cast</code> states, White Shield reads <code>.797</code>, Power Charge <code>.898</code> and Melt Spray <code>.827</code>. Without the stager and the directors, when the bodies draw the pager's records or nothing, they read <code>.577</code>, <code>.587</code> and <code>.795</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>White Shield's phase 0.</strong> Arm 0 seeds the word on its first pass and steps the phase there (<code>0x801F9068..0x801F9078</code>). A <code>--retail-steps</code> film therefore opens on phase <code>1</code> with that pass already counted, where the engine's opens on phase <code>0</code> for the pass's <code>3</code> ticks. Arm 1 alone reads <code>14</code> game vsyncs against <code>11</code>, and phases 0 and 1 together run <code>14</code> on both sides. Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="prot-0956-paralyzing-wave-and-water-hazard">
+  <h2>Paralyzing Wave and Water Hazard (PROT 0956)</h2>
+
+  <h3 id="paralyzing-wave-0x75">Paralyzing Wave (<code>0x75</code>)</h3>
+  <span id="prot-0943-party-records"></span><span id="paralyzing-wave"></span>
+  <p>Arm 2 paralyzes a live victim that is not guarded, and stages the reaction clip on any other. It marks the victim <code>+0x16E |= 0x400</code> and takes its turn only when its character record's <code>+0xF4</code> word carries neither Numb Guard nor Master Guard (<code>0x08000000</code> / <code>0x10000000</code> through <code>+0x6BC</code>, <code>0x801F6F80..0x801F6F98</code>). A guarded or downed victim gets its reaction instead.</p>
+  <ul>
+    <li><strong>Caption.</strong> Only the marking branch raises it, and the line is picked by the victim's character id (<code>0x801F8664</code> / <code>0x801F8678</code> / <code>0x801F868C</code>, <code>World::raise_paralyzing_wave_caption</code>). Raised by the presentation decode, every victim would read "Vahn is paralyzed.". Retail marks no one on <code>battle_jou_iota_v3_paralyzing_wave_mid_cast</code>, where Noa wears Master Guard.</li>
+    <li><strong>Reaction.</strong> The <code>+0x1F1</code> store and bump (<code>0x801F6FA0..0x801F6FB4</code>) jump past the marking branch, which stages nothing. A marked victim therefore plays no reaction clip and sounds none of its cue track. The fold lands that hit without a reaction (<code>chain_hit_stages_no_reaction</code>): on <code>battle_deroa_iota_v2_paralyzing_wave_mid_cast</code> the marked Noa sounds no <code>0x62</code> or <code>0x15</code>, and retail's recording holds no cue at all. A victim the hit downs still takes the dead branch's knockdown.</li>
+  </ul>
+
+  <h3 id="water-hazard">Water Hazard</h3>
+  <p>Arm 0 turns the caster onto its target (<a href="cast-module-rules.html#caster-turn-onto-the-target">above</a>). Arm 2 seats a ring of twenty-four records at twelve bearings, a third and a sixth of <code>sin</code> / <code>cos</code> off the caster (<code>0x801F7704..0x801F7838</code>, <code>water_hazard_ring</code>).</p>
+  <p>Arm 3 waits twice before it latches <code>0xFF</code>: for its countdown, then for the seats its target code <code>+0x1DD</code> names (<code>0x801F7C2C..0x801F7DA4</code>). A party seat has to be idle, or on clip <code>8</code> once down.</p>
+  <p>A monster seat has to be idle, or have its colour word <code>+0x04</code> at zero once dead. Code <code>8</code> waits on the party, and any other group code on the monster row. The host feeds the second wait as <code>ModuleCamState::target_unsettled</code> (<code>World::capture_target_settled</code>). Grade <code>disassembly</code>, held by the capture camera walk.</p>
+</section>
+
+<section class="doc-section" id="prot-0957-death-game">
+  <h2>Death Game (PROT 0957)</h2>
+  <span id="entries-0957-0966"></span>
+  <p>The caster deals four cards face up, shuffles them, and one is picked; the card decides what happens to the caster and its victim. Only monsters cast it, but the player makes the pick: arm 5 reads the pad on a monster's turn. Body B (<code>0x801F798C</code>, the <code>0x76</code> arm) is <code>cast_module_camera::death_game_camera</code>.</p>
+
+  <h3 id="prot-0957-arms">Arms</h3>
+  <p>The countdown word <code>0x801FA278</code> drains <code>8 * delta</code>, and the arm lengths match a retail recording (<code>battle_jou_puera_v3_death_game_mid_cast</code>).</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Arm</th><th>What it does</th><th>Word</th></tr></thead>
+    <tbody>
+      <tr><td>0 (<code>0x801F7ADC</code>)</td><td>cue <code>0x153</code>; the caster turned on its victim, every live seat hidden, the caster shown at rate <code>2</code>; the deal; a cut behind the caster</td><td><code>= 0x700</code></td></tr>
+      <tr><td>1 (<code>0x801F7D14</code>)</td><td>rate <code>2</code>, TR z <code>+8</code>, TR y <code>-1</code>; on the pass four records <code>0x801F9C20</code></td><td><code>= 0x200</code></td></tr>
+      <tr><td>2 (<code>0x801F7E04</code>)</td><td>rate <code>0</code>, the same drift; on the pass the four faces, by each card's value</td><td><code>= 0x600</code></td></tr>
+      <tr><td>3 (<code>0x801F7F50</code>)</td><td>the labels beneath the cards while the word is in <code>0x180..=0x580</code></td><td>-</td></tr>
+      <tr><td>4 (<code>0x801F8130</code>)</td><td>thirteen swaps of sixteen frames</td><td><code>= 0x960</code></td></tr>
+      <tr><td>5 (<code>0x801F87F0</code>)</td><td>the sprites and the pad, until confirm or a spent word</td><td><code>= 0x200</code></td></tr>
+      <tr><td>6 (<code>0x801F8BEC</code>)</td><td>the sprites with the digit frozen; then the pick</td><td>-</td></tr>
+      <tr><td>7 (<code>0x801F8F0C</code>)</td><td>thirty-two frames: the pick to the centre, the others away and off</td><td><code>= 0x100</code></td></tr>
+      <tr><td>8 (<code>0x801F9054</code>)</td><td>cue <code>0x154</code>, <code>+0x74 |= 0x81000000</code> on the pick</td><td><code>+= 0x200</code></td></tr>
+      <tr><td>9 (<code>0x801F90C4</code>)</td><td>TR z <code>-8</code>, the pick's <code>+0x78 += 32</code>, <code>+0x72 -= 32</code> a vsync, off at <code>0x1000</code>; then the result</td><td>below</td></tr>
+      <tr><td><code>0xFF</code> (<code>0x801F9964</code>)</td><td>every live seat shown at rate <code>8</code>; done</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The port keeps the four handles at <code>0x801FA2B8</code>, the deal and the swap words in <code>cast_module_camera::DeathGame</code>. <code>World::feed_death_game</code> makes the draws and reads the pad ahead of a pass, and <code>carry_death_game_pass</code> plays the cues and writes through the handles after it.</p>
+
+  <h3 id="deal-and-shuffle">Deal and shuffle</h3>
+  <span id="death-game-deal"></span><span id="death-game-swap-counter"></span>
+  <p><strong>Deal.</strong> The deal (<code>0x801F7BB8..0x801F7C30</code>) draws <code>rand() % 4</code> until each of <code>1..=4</code> has found a free card, so it makes a variable number of draws. The caster's monster byte <code>0x8007BD09 + ctx[+0x13]</code> then alters it: <code>0x9D</code> turns the first <code>3</code> or <code>4</code> into a <code>1</code>, and <code>0x9E</code> turns all of them, which leaves three <code>1</code>s and one <code>2</code> (<code>battle_jou_puera_v3_death_game_mid_cast</code>).</p>
+  <p><strong>Swaps.</strong> Each swap opens on <code>FUN_8004FE5C(0x44, caster)</code> (ring id <code>0x2C5</code>) and two <code>rand() % 4</code>, both redrawn until they differ. One more <code>rand()</code> picks the crossing with its low bit: the depth axis alone, or depth and height together.</p>
+  <p><strong>Swap timing.</strong> The swap's frame counter <code>0x801FA27C</code> moves by the pass's step, once, on the opening tick (<code>0x801F8240..0x801F8264</code>, <code>0x801F84CC..0x801F84F0</code>). It is clamped to <code>16</code> before the end test, and the next swap is drawn on the pass that opens it.</p>
+  <p>Moved a tick at a time, a step of <code>3</code> would run each swap one tick short and draw the next swap inside the pass that ended the last. Arm 9 also drains and grows the pick a pass at a time, so a tick that leaves ahead of the pass's last takes the rest of both.</p>
+  <p>The shuffle therefore follows the frame steps. A film whose passes run another step than retail's ends its swaps on other passes, draws other crossings and turns another card up.</p>
+  <p><code>taiku_puera_death_game</code> runs arms 2 and 3 on step <code>4</code> where retail's run <code>3</code>, picks a <code>1</code> (arm 10) where retail picks the <code>2</code> (arm 11), and reads <code>.877</code>. On <code>--retail-steps</code> it takes arm 11, so the difference comes from the frame step and not from the module. Grade <code>capture</code>.</p>
+
+  <h3 id="card-records">Card records</h3>
+  <span id="the-cards-change-record-as-they-run"></span>
+  <p>A card's own script calls the module's stager <code>0x801F99F4</code> through op <code>0x20</code>, and the stager replaces the card's record as it runs:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Stager arm</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Turns a face to its back (<code>0x801F9E54</code>)</td></tr>
+      <tr><td>1</td><td>Turns a pick up by the table's value (<code>0x801F9EB0..0x801F9FC4</code>)</td></tr>
+      <tr><td>2, 3</td><td>Store the caller's height <code>+0x16</code> (<code>0x801F9B64..0x801F9B78</code>)</td></tr>
+      <tr><td>4</td><td>Seats <code>0x801FA088</code> with no handle</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Arms 0 and 1 store the new part into the caller's handle at <code>0x801FA2B8</code>. Arm 5's pick spawns <code>0x801FA020</code> on each handle's live point, so the body reads each card's point and does not hold its own.</p>
+  <p>Arms 2 and 3 make the cards rest on one line in every fight. A face falls at <code>0x23</code> a step for <code>0xB</code> waits and is set to height <code>-0x1C</code>, then rises at <code>-8</code> for three more and is set to <code>-0x3C</code>. How far the fall overshoots depends on the frame step, and the two stores remove that. The port makes them inside the card's own step (<code>death_game_card_height</code>).</p>
+
+  <h3 id="pad">Pad</h3>
+  <span id="the-pad"></span>
+  <p>Bits <code>0x2000</code> / <code>0x8000</code> of <code>0x8007B874</code> move the target <code>0x801FA2AE</code> by <code>+0x4C</code> / <code>-0x4C</code> with cue <code>0x22</code>. A step past <code>0x158</code> lands on <code>0x10C</code> and one below <code>-0x23</code> on <code>0x28</code>, so the pointer stops at both ends.</p>
+  <p>The cursor <code>0x801FA2AC</code> eases a third of the way a pass. A confirm press (<code>0x800846D0</code>) or the spent word plays cue <code>0x21</code>. Arm 6's pick is the handle whose <code>+0x14</code> equals <code>(target - 0x28) * 192 / 76 - 0x120</code>.</p>
+  <p>The module is entered once a pass, so a press is one step. The port runs a pass as a frame step of one-vsync ticks and feeds the pad to the first alone.</p>
+  <p>What it feeds is the word the pad pump builds once at the start of a game frame, <code>held &amp; !prev</code> against the frame before (<a href="minigame-dance.html">the dance's pad pump</a>), so the first tick compares the held pad with the one the last pass read (<code>DeathGame::pad_held_at_pass</code>).</p>
+  <p>The host's per-tick edge would lose presses: a pass opens on one tick of its two- or three-tick frame, and a press that began on another tick would be missed although it is still held. With the immediate pad the pointer could then stand still until the timer took the leftmost card. Where the pad changes only on frame boundaries (the retail-faithful pipeline) the two words are the same.</p>
+
+  <h3 id="sprites">Sprites</h3>
+  <span id="death-game-sprites"></span>
+  <p>The two sprites are screen-space <code>0x2C</code> <code>POLY_FT4</code> (textured, opaque, colour <code>0x808080</code>), tag <code>9</code>, linked at entry <code>1</code>, drawn through <code>battle_fx_prims</code> on both hosts:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Sprite</th><th>Arms</th><th>Geometry and texture</th></tr></thead>
+    <tbody>
+      <tr><td>Countdown digit</td><td><code>5</code> (<code>0x801F8818..0x801F88DC</code>), <code>6</code> (<code>0x801F8BEC..0x801F8CBC</code>)</td><td><code>(0x94, 8)..(0xAB, 0x1F)</code>; texture page <code>0x29</code>, CLUT <code>0x7A40</code>; <code>u = 24 q .. 24 q + 0x17</code>, <code>v = 0 .. 0x17</code>, with <code>q = (t + 0x1DF) / 480</code> the seconds left on the word (arm 6 freezes it at the pick's value, <code>0x801FA27C</code>)</td></tr>
+      <tr><td>Pointer</td><td><code>5</code> (<code>0x801F89FC..0x801F8B1C</code>), <code>6</code> (<code>0x801F8D40..0x801F8E4C</code>)</td><td><code>(x - 10, 0x8A)..(x + 0x19, 0xB1)</code> with <code>x</code> the cursor; texture page <code>0x28</code>, CLUT <code>0x7A08</code>; two frames <code>0x24</code> texels apart (<code>u = 0xB0</code> or <code>0xD4</code>) flipping every 16 vsyncs of the counter <code>0x801FA280</code>, <code>v = 0x88 .. 0xAF</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="labels">Labels</h3>
+  <span id="death-game-move-label"></span><span id="death-game-labels"></span>
+  <p>Arm 3 (<code>0x801F7F50..0x801F810C</code>) draws two <code>FUN_80036888</code> lines under each card while the drained word is in <code>0x180..=0x580</code>, at <code>y = 0x90</code> and <code>0x9C</code>. Each is centred on the card's column by its <code>FUN_80035F04</code> width, <code>x = i * 0x4C + 0x30 - (width &gt;&gt; 1)</code>. The text comes from the victim's name (<code>+0x1BC</code>) and the module's five head strings (<code>0x801F69D8 + 8 n</code>; head <code>1</code> is the caster's name):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Card value</th><th>First line</th><th>Second line</th></tr></thead>
+    <tbody>
+      <tr><td><code>1</code></td><td>the victim</td><td>head <code>0</code></td></tr>
+      <tr><td><code>2</code></td><td>head <code>1</code></td><td>head <code>0</code></td></tr>
+      <tr><td><code>3</code></td><td>head <code>2</code></td><td>head <code>3</code></td></tr>
+      <tr><td><code>4</code></td><td>head <code>2</code></td><td>head <code>4</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The port is <code>DeathGame::labels</code> with <code>engine-battle-hud::battle_death_game_labels</code>, which reads the head strings off the module image. The battle HUD's builder draws them on both hosts in the captions' ink. A retail frame of <code>battle_jou_puera_v3_death_game_mid_cast</code> in arm 3 and the engine's on the same pass put an equal label on the same pixels.</p>
+  <p><strong>Move-name label.</strong> It closes when the faces appear: arm 2's face pass calls <code>FUN_800319A8(0x21)</code> (<code>0x801F7F34..0x801F7F40</code>), which destroys the text window <code>0x21</code>, the id placement record 76 opens the monster cast's label under. The port raises <code>ModuleCamState::move_label_closed</code> there, and the battle HUD leaves the label off for the rest of the cast. PROT 0966 (Evil Seru Magic) makes the same call on arm 10's pass (<code>0x801F7058</code>).</p>
+
+  <h3 id="results">Results</h3>
+  <span id="death-game-results"></span>
+  <p>The results (<code>0x801F91EC</code>) are written by the module and take nothing from the band's fold:</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Card</th><th>Stores</th><th>Next arm</th></tr></thead>
+    <tbody>
+      <tr><td><code>1</code> (<code>0x801F922C</code>)</td><td>The victim brought before the caster, a twelfth of the unit circle out, turned to it; its whole bar gone, <code>+0x10</code> taking it; its <code>+0x1F1</code> staged. The caster on rate <code>8</code>, clip <code>0</code></td><td>10: TR z <code>-8</code> until the victim's <code>+0x1D9</code> is <code>8</code></td></tr>
+      <tr><td><code>2</code> (<code>0x801F935C</code>)</td><td>The caster's HP <code>0</code> with no damage word, <code>+0x21C</code> and capture state <code>+0x225</code> at <code>2</code>, its <code>+0x1F1</code> staged</td><td>11: TR z <code>-8</code> until its colour word is <code>0</code></td></tr>
+      <tr><td><code>3</code> (<code>0x801F9390</code>)</td><td>Each loses <code>(hp + 3) &gt;&gt; 2</code> with a number pop (<code>FUN_801F44A0</code>) and staged <code>+0x1F1</code>; the victim brought before the caster on rate <code>4</code></td><td>12: the focus between them, TR z <code>+8</code>, until both settle</td></tr>
+      <tr><td><code>4</code> (<code>0x801F95D0</code>)</td><td>Each gains <code>(max + 3) &gt;&gt; 2</code>, capped at what it is missing, with <code>FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)</code> and cue <code>0x20F</code>; the victim brought before the caster</td><td>13: TR z <code>+8</code>, word <code>+= 0x800</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Result <code>4</code>'s two <code>FUN_801E22C8</code> calls expand cue group <code>2</code> on the caster and the victim through <code>battle_action::expand_cue_group_on</code>.</p>
+</section>
+
