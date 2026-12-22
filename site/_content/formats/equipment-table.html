@@ -4,6 +4,12 @@
   <p class="lede">The equipment table is a static table in the main executable, <code>SCUS_942.54</code>. For each equippable item it gives the stat bonuses, the characters who can equip it and which of the four equip slots it fills, in eight bytes per item. Some walkthroughs list two defense numbers for boots; these are a small attack bonus and lower-body defence. No equipment in the game changes AGL.</p>
 </header>
 
+<section class="doc-section" id="what-a-row-says">
+  <h2>What a row says</h2>
+  <p>The Survival Knife is a short example. Its row is <code>00 06 00 00 00 40 07 40</code>: attack +6 and no other bonus, no passive effect, all three characters can hold it, and it goes in the weapon slot. An item reaches its row through the item table (picture: <a href="item-table.html#id-to-effect">from an item id to its effect</a>).</p>
+  <p>Bonuses are flat numbers from 0 to 255. Each sort of equipment uses only some of them: weapons raise attack, body armour raises the two defences, head gear raises upper defence and INT, and footwear raises lower defence, speed and a little attack.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">

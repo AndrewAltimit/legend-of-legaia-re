@@ -241,9 +241,9 @@ DESCRIPTIONS: dict[str, str] = {
         "glitch list traced to its causes, and the tiers of patching a sealed disc."
     ),
     "writeups/glitches/index": (
-        "Legend of Legaia's known glitches and oversights, each traced into the "
-        "disc's own code: the cause in plain words, a diagram, and the addresses "
-        "to verify it in a debugger."
+        "Legend of Legaia's known glitches and oversights, listed by what you see: "
+        "how to make each one happen, why it happens in plain words, whether it "
+        "helps you, and the addresses behind it."
     ),
 }
 

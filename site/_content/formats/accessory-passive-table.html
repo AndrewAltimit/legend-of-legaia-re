@@ -4,22 +4,10 @@
   <p class="lede">Accessories, which the game calls "Goods", grant passive effects: HP and MP boosts, immunity to status ailments, elemental guards, and changes to AP, encounters, loot and escape. The executable defines 64 passive effects by index. Equipping an accessory sets bit <code>index</code> in a per-character ability bitfield, and each mechanic tests its bit when it needs it. Two items can share an index: Mei's Pendant, for example, has the same effect as a Life Ring.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd>Name / description / scope table at <code>0x8007625C</code> (file <code>0x66A5C</code>), 64 &times; 12 bytes; the index bytes ride the <a href="item-effect-table.html">item-effect descriptors</a> (<code>+3</code>) and <a href="equipment-table.html">equip rows</a> (<code>+5</code>)</dd>
-    <dt>Reached by</dt><dd>equipped item id &rarr; <a href="item-table.html">item property record</a> &rarr; descriptor <code>+3</code> (<code>kind == 2</code>) or equip row <code>+5</code> (<code>kind == 1</code>)</dd>
-    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code> (the game's main executable)</dd>
-    <dt>Index space</dt><dd><code>0x00..=0x3F</code>; index = bit position in the character's ability bitfield at record <code>+0xF4</code></dd>
-    <dt>Sentinels</dt><dd><code>0x40</code> (equipment rows) / <code>0x41</code> (consumable rows) = no passive</dd>
-    <dt>Parser / engine</dt><dd><code>legaia_game_tables::accessory_passive</code>; <code>engine-battle::accessory_passives</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - all appliers traced (<a href="#how-we-know">evidence</a>); assignments byte-verified against the curated accessory table</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a>, <a href="../subsystems/field-menu.html">Pause menu (Goods panel)</a>, <a href="../shops.html">Shops page</a></dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="indexing">
   <h2>How an accessory grants its effect</h2>
+  <p>A Life Ring raises maximum HP by 10%. Its item record leads to an effect descriptor, and the last byte of that descriptor is <code>0x00</code>, the number of the effect "HP Boost 1" (picture: <a href="item-table.html#id-to-effect">from an item id to its effect</a>). While the ring is worn, bit 0 is set in the wearer's bitfield, and the routine that works out maximum HP finds it there.</p>
+  <p>In five steps:</p>
   <ol class="steps">
     <li><b>Equipped item</b><span>eight slot bytes per character, record <code>+0x196</code></span></li>
     <li><b>Index byte</b><span>descriptor <code>+3</code> (Goods) or equip row <code>+5</code></span></li>
@@ -27,7 +15,7 @@
     <li><b>Global mask</b><span>all three character records OR'd together, joined or not</span></li>
     <li><b>Point of use</b><span>each mechanic tests its own bit</span></li>
   </ol>
-  <p>The passive completes the item-data triple. The <a href="item-table.html">item property table</a> (<code>DAT_80074368</code>) routes an id's <code>+1</code> subtype byte either to the <a href="equipment-table.html">equip stat-bonus table</a> (<code>kind == 1</code>) or to the <a href="item-effect-table.html">item-effect descriptor table</a> (<code>kind == 2</code>), and the passive effect rides those same two records as a third field.</p>
+  <p>The passive is the third thing an item id can lead to, after the equipment bonus and the item effect. The <a href="item-table.html">item property table</a> (<code>DAT_80074368</code>) routes an id's <code>+1</code> subtype byte either to the <a href="equipment-table.html">equip stat-bonus table</a> (<code>kind == 1</code>) or to the <a href="item-effect-table.html">item-effect descriptor table</a> (<code>kind == 2</code>), and the passive effect rides those same two records as a third field.</p>
   <p>The stat aggregator <code>FUN_80042558</code> (static <code>SCUS_942.54</code>) rebuilds this chain. It runs on events, not every frame.</p>
   <p>It walks the eight equipment-slot bytes at <a href="save-record.html">record</a> <code>+0x196</code> of each of the three character records <code>0x80084708 + k*0x414</code>, and resolves each item to an index:</p>
   <pre><code>kind = item_table[id].byte(+0)
@@ -79,6 +67,20 @@ if index &lt; 0x40:
     <li><code>+0xF8 &amp; 0x100</code> / <code>0x200</code> (AP Boost 1 / 2, <code>0x28</code> / <code>0x29</code>) accelerate the defender's spirit-gauge fill.</li>
   </ul>
   <p>Engine mirror: <code>engine-battle-vm::battle_formulas::DefenderResist</code> + <code>engine-core World::defender_resist</code> (<a href="../subsystems/battle-formulas.html">battle formulas</a>).</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd>Name / description / scope table at <code>0x8007625C</code> (file <code>0x66A5C</code>), 64 &times; 12 bytes; the index bytes ride the <a href="item-effect-table.html">item-effect descriptors</a> (<code>+3</code>) and <a href="equipment-table.html">equip rows</a> (<code>+5</code>)</dd>
+    <dt>Reached by</dt><dd>equipped item id &rarr; <a href="item-table.html">item property record</a> &rarr; descriptor <code>+3</code> (<code>kind == 2</code>) or equip row <code>+5</code> (<code>kind == 1</code>)</dd>
+    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code> (the game's main executable)</dd>
+    <dt>Index space</dt><dd><code>0x00..=0x3F</code>; index = bit position in the character's ability bitfield at record <code>+0xF4</code></dd>
+    <dt>Sentinels</dt><dd><code>0x40</code> (equipment rows) / <code>0x41</code> (consumable rows) = no passive</dd>
+    <dt>Parser / engine</dt><dd><code>legaia_game_tables::accessory_passive</code>; <code>engine-battle::accessory_passives</code></dd>
+    <dt>Confidence</dt><dd>Confirmed - all appliers traced (<a href="#how-we-know">evidence</a>); assignments byte-verified against the curated accessory table</dd>
+    <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a>, <a href="../subsystems/field-menu.html">Pause menu (Goods panel)</a>, <a href="../shops.html">Shops page</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="name-table">
