@@ -48,12 +48,6 @@ const SURFACES: [(u32, u32); 13] = [
 ];
 const PRESETS: [UiLayoutPreset; 2] = [UiLayoutPreset::WideLarge, UiLayoutPreset::Wide];
 
-/// The battle item window's page count on its top border, two rows under a
-/// one-line prompt of the sparring tutorial. At a scale the window grows up
-/// from the middle row and the prompt down from the top one, and the prompt
-/// covers the count; the first item's row stays clear of it.
-const ITEM_PAGE_COUNT: [f32; 4] = [249.0, 34.0, 305.0, 42.0];
-
 struct Rig {
     w: HeadlessPlayWindow,
     /// Where the run stands, for the messages.
@@ -158,9 +152,6 @@ impl Rig {
         let shape = format!("{preset:?} {}x{}", surface.0, surface.1);
         for p in placements {
             for f in audit::faults(p, settled) {
-                if f.kind == FaultKind::Overlap && f.before.contains(&ITEM_PAGE_COUNT) {
-                    continue;
-                }
                 self.note(
                     format!("{:?} {:?}", f.kind, f.group),
                     format!("{shape}: {:?} -> {:?}", f.before, f.after),

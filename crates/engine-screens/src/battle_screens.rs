@@ -1413,8 +1413,15 @@ fn with_list_window_glides(
     let mut sprites = item_window_sprites(w, rects, origin, scale);
     if !sprites.is_empty() {
         sprites.extend(text.item);
+        // Under a sparring prompt the window's page count stands two rows
+        // from its foot: the two are placed as neighbours.
+        let screen = if battle_tutorial_stage_boxes(w, inputs.font).is_empty() {
+            biu::ITEM_SCREEN
+        } else {
+            biu::PROMPTED_ITEM_SCREEN
+        };
         glides.extend(biu::window_glides(
-            biu::ITEM_SCREEN,
+            screen,
             &crate::battle_item_window_slide(w),
             &sprites,
             origin,

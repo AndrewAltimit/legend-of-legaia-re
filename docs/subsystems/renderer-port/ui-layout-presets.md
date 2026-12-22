@@ -346,6 +346,9 @@ does not slide.
 The magic window is one composition with its `Lv` / `MP` tabs (the
 `spell-window` rule): it takes the larger scale where the rows above the stage
 have room for the tabs, and the stage's on a 720-line frame (`LayoutRule::fit`).
+The item window is placed the same way while a sparring prompt is up
+(`prompted-items`), since its page count stands two rows under the prompt's
+foot: scaled, the two grew into each other and the prompt covered the count.
 The arts list fills the rows between the breadcrumb trail and the command
 bar, so it keeps the stage's scale at every size (`arts-list`).
 
