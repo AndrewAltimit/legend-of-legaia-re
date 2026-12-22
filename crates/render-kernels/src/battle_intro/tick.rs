@@ -202,8 +202,10 @@ impl BattleIntro {
                 }
                 // Widescreen: the margin columns ride the same clock and draw
                 // only in a view wider than the display. They come after the
-                // display model's share: that model is the 320-pixel page.
+                // column's display model has its share, and land in the
+                // margins' own.
                 let extra = self.view_extra;
+                let margin_from = out.prims.len();
                 for margin in &mut self.margin_particles {
                     let mut c = clock;
                     let shown = emit && extra > 0;
@@ -217,6 +219,10 @@ impl BattleIntro {
                         &mut out.prims,
                     );
                 }
+                self.margin_display.pending.clear();
+                self.margin_display
+                    .pending
+                    .extend_from_slice(&out.prims[margin_from..]);
             }
             WorkingSet::Tiles(grid) => {
                 // Retail's first shatter frame projects through the field

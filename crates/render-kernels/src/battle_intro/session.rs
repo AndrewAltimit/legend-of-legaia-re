@@ -170,6 +170,9 @@ pub struct BattleIntro {
     /// 5-bit steps, for the margins' picture under the patches
     /// ([`Self::margin_backdrop_prims`]).
     pub(super) margin_wash_5: u16,
+    /// The particle styles' display past each side of the column
+    /// ([`super::margin_display`]). Empty at 4:3.
+    pub(super) margin_display: super::margin_display::MarginDisplay,
     /// Widescreen: the stage pixels the host's view shows past each side of
     /// the 320-pixel display ([`BattleIntro::set_view_widen`]). `0` (4:3)
     /// draws exactly retail's frame; a wider view widens the draw-side
@@ -272,6 +275,7 @@ impl BattleIntro {
             margin_tiles: Vec::new(),
             margin_particles: Vec::new(),
             margin_wash_5: 0,
+            margin_display: Default::default(),
             view_extra: 0,
         }
     }
@@ -977,6 +981,54 @@ mod capture_landing_tests {
                 "{style:?}: margins drew {left} / {right}"
             );
         }
+    }
+
+    /// Widescreen: the patches that fly past the column pile up there as they
+    /// do inside it. The spin-up washes nothing off, so a pixel brighter than
+    /// the flat captured picture is one an additive patch left behind.
+    #[test]
+    fn a_patchs_trail_runs_on_past_the_column() {
+        use crate::battle_intro::{CURTAIN_TRAIL_OT, MARGIN_DISPLAY_RECTS};
+        use crate::screen_prim::ScreenPrim;
+        let (w, h) = (560u32, 240u32);
+        let grey = [64u8, 64, 64, 255].repeat((w * h) as usize);
+        let level = crate::vram_capture::rgb8_to_bgr555(64, 64, 64, true) & 31;
+        let run = |widen: f32| {
+            let mut it = bare_intro(IntroStyle::SpinUpParticles).with_margin_particles(7);
+            it.set_view_widen(widen);
+            it.land_capture_rgba_widened(&grey, w, h, &Vram::new(), 1.75);
+            let mut bright = [0usize; 2];
+            for e in 0..100 {
+                // One picture under any stage column: two at one depth would
+                // hide each other by link order.
+                let mut under = [0u8; 800];
+                for p in it.advance_to(e).prims {
+                    if let ScreenPrim::Textured(q) = p
+                        && q.ot_index == CURTAIN_TRAIL_OT
+                    {
+                        let (x0, x1) = (q.xy[0].0 + 240, q.xy[1].0 + 240);
+                        under[x0 as usize..x1 as usize]
+                            .iter_mut()
+                            .for_each(|n| *n += 1);
+                    }
+                }
+                assert!(under.iter().all(|&n| n <= 1), "clock {e}");
+                let page = it.refresh_captured_page().expect("the landed page");
+                for (n, r) in bright.iter_mut().zip(MARGIN_DISPLAY_RECTS) {
+                    *n = (0..usize::from(r.h))
+                        .flat_map(|y| (0..usize::from(r.w)).map(move |x| (x, y)))
+                        .filter(|&(x, y)| {
+                            page.pixel(usize::from(r.x) + x, usize::from(r.y) + y) & 31 > level
+                        })
+                        .count()
+                        .max(*n);
+                }
+            }
+            bright
+        };
+        let [left, right] = run(1.75);
+        assert!(left > 500 && right > 500, "trails {left} / {right}");
+        assert_eq!(run(1.0), [0, 0], "nothing beside a 4:3 view");
     }
 
     /// Widescreen: at 4:3 the shatter emits exactly retail's primitives

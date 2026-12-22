@@ -67,10 +67,14 @@ velocity, delay and `v` by the retail grid's rules, its `texel_page` word
 pointing into margin pages of their own: the shatter's right one, and
 `(320, 0)` on the left, since the shatter's left page lies in the rect the
 particle styles keep their display model in), integrate them on the retail
-grid's clock and draw them only in a widened view; they stay out of the
-display model the trails draw from, which is the 320-pixel page; the captured
-margin stands under them instead (`BattleIntro::margin_backdrop_prims`), so a
-patch that flies off uncovers the frame there as it does in the column. The curtain
+grid's clock and draw them only in a widened view. The trails draw from a
+model of the display nothing clears, which is the 320-pixel column, so each
+margin keeps a display of its own beside it (`battle_intro::margin_display`):
+the captured margin at first, then the same buffer pair, wash and patches as
+the column's. Without it the trails stopped on the column's edge in a hard
+vertical line. A margin's display is `160` pixels wide, which covers a view up
+to twice the width of 4:3; past it stands the captured picture, dimmed by the
+wash. The column's own model takes none of the margin patches. The curtain
 and the swirl draw over the 4:3 column only.
 
 The view, the resolution and the target. The aspect (`4:3`, `16:9`,
