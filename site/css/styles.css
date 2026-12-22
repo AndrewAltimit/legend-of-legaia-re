@@ -4814,7 +4814,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
 .timing-strip .ts-name { grid-column: 1; grid-row: 1; align-self: center; padding-right: 0.8rem; font-size: 0.88rem; line-height: 1.35; color: var(--text); }
 .timing-strip .ts-axis { font-size: 0.8rem; color: var(--text-muted); }
 .timing-strip .ts-axis .ts-name { font-size: 0.8rem; color: var(--text-muted); }
-.timing-strip .ts-axis > :not(.ts-name) { grid-row: 1; grid-column: calc(var(--at) + 2); transform: translateX(-50%); justify-self: start; }
+.timing-strip .ts-axis > :not(.ts-name) { white-space: nowrap; grid-row: 1; grid-column: calc(var(--at) + 2); transform: translateX(-50%); justify-self: start; }
 .timing-strip .ts-lane { position: relative; padding: 0.35rem 0; border-top: 1px solid var(--border); }
 /* The tick lines sit behind the bars, over the tick columns only. */
 .timing-strip .ts-lane::before {
