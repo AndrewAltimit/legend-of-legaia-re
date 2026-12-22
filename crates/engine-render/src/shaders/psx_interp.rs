@@ -259,6 +259,16 @@ fn pcsx_prim_covers(qx: vec4<f32>, qy: vec4<f32>, n: u32, p: vec2<i32>) -> bool 
 // sits a hair to its left, and the span opens a pixel sooner. The margin is two
 // of a host rasteriser's 1/256 steps, one past `PCSX_SPAN_EPS`.
 const PCSX_EDGE_MARGIN: f32 = 1.0 / 128.0;
+// The sharpest apex widened in full, as the squared angle between its edges: a
+// column's width in a stage and a half. Its corner moves 8 pixels.
+const PCSX_MARGIN_MIN_TURN: f32 = 4.0e-6;
+
+// Whether two corners of a quad stand in one place, which leaves it one
+// triangle and no cut.
+fn quad_corners_meet(q: array<vec2<f32>, 4>) -> bool {
+    return all(q[0] == q[1]) || all(q[0] == q[2]) || all(q[0] == q[3])
+        || all(q[1] == q[2]) || all(q[1] == q[3]) || all(q[2] == q[3]);
+}
 fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
     let q = array<vec2<f32>, 4>(
         vec2<f32>(qx.x, qy.x), vec2<f32>(qx.y, qy.y), vec2<f32>(qx.z, qy.z), vec2<f32>(qx.w, qy.w),
@@ -310,7 +320,22 @@ fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
     }
     na = normalize(na);
     nb = normalize(nb);
-    return (na + nb) * PCSX_EDGE_MARGIN / max(1.0 + dot(na, nb), 0.0005);
+    // The point the margin away from both edges, held within half a pixel.
+    let turn = 1.0 + dot(na, nb);
+    let cut_corner = (k == 1 || k == 2) && !quad_corners_meet(q);
+    if (n < 4u || turn >= 0.0005 || cut_corner || quad_folded(qx, qy, n)) {
+        return (na + nb) * PCSX_EDGE_MARGIN / max(turn, 0.0005);
+    }
+    // Held there, a ray's apex left its edges unwidened, and the host skipped the
+    // pixels the stepped edge adds along them: it moves the whole way. Three kinds
+    // of corner stay held. The two a quad's halves share carry the cut between
+    // the halves with them. The outline's outside is the inside of one half of a
+    // folded quad. And a triangle's colours are read back off the host's plane
+    // (`prim_corner_bytes`), a step off once its tip moves that far, where a
+    // quad has its packet's (`split_quad_colour`). `dot(s, s)` is `2 * turn`
+    // without the cancellation near-opposite normals bring.
+    let s = na + nb;
+    return s * 2.0 * PCSX_EDGE_MARGIN / max(dot(s, s), PCSX_MARGIN_MIN_TURN);
 }
 
 // The sample point of a fragment in the packet's own coordinates: the stage

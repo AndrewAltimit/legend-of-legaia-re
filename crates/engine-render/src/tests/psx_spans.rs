@@ -418,3 +418,46 @@ fn a_fans_doubled_apex_widens_as_one_corner() {
         }
     }
 }
+
+/// A sharp corner's two edges move out by the margin only when the corner
+/// moves much further. The lone corner of an unfolded quad does (a ray's
+/// tip: the host offers the pixels the stepped edge adds along it); a
+/// triangle's, a folded quad's and a cut's stay within half a pixel.
+#[test]
+fn a_rays_lone_corner_widens_in_full() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let mut margin = |q: [(i32, i32); 4], n: u32, k: i32| -> (f64, f64) {
+        let f = m.function("pcsx_edge_margin");
+        let qx = Val::f(&q.map(|c| c.0 as f32));
+        let qy = Val::f(&q.map(|c| c.1 as f32));
+        let o = m
+            .call(f, vec![qx, qy, Val::u(&[n]), Val::I(vec![k])])
+            .expect("no discard")
+            .expect("a margin");
+        (f64::from(o.floats()[0]), f64::from(o.floats()[1]))
+    };
+    let len = |o: (f64, f64)| o.0.hypot(o.1);
+    // How far `o` carries the line through `a` and `b` sideways.
+    let sideways = |o: (f64, f64), a: (i32, i32), b: (i32, i32)| {
+        let d = (f64::from(b.0 - a.0), f64::from(b.1 - a.1));
+        ((d.0 * o.1 - d.1 * o.0) / d.0.hypot(d.1)).abs()
+    };
+    let ray = [(0, 0), (200, 1), (200, 0), (210, 1)];
+    let tip = margin(ray, 4, 0);
+    for edge in [ray[1], ray[2]] {
+        let by = sideways(tip, ray[0], edge);
+        assert!((by - 1.0 / 128.0).abs() < 1e-4, "edge to {edge:?}: {by}");
+    }
+    assert!(len(tip) > 2.0, "the tip moves {}", len(tip));
+    // The same tip as a triangle's.
+    assert!(len(margin(ray, 3, 0)) <= 0.5);
+    // The ray with its tip on the cut.
+    let cut = [ray[1], ray[0], ray[3], ray[2]];
+    assert!(len(margin(cut, 4, 1)) <= 0.5);
+    // A folded quad: its halves lie on one side of the shared edge.
+    let folded = [(82, 245), (23, 164), (71, 229), (16, 155)];
+    assert!((0..4).all(|k| len(margin(folded, 4, k)) <= 0.5));
+}

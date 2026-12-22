@@ -1370,11 +1370,11 @@ fn folded_cell_covered(in: VsOut) -> bool {
     return all(e > vec3<f32>(0.0)) || all(e < vec3<f32>(0.0));
 }
 
-// The packet colour of a split quad's fragment that the walk handed from the
-// other half's host triangle (`quad_split_known`): the walked half's corners
-// read from the packet, as `fragment_sample_uv` reads its UVs, where the
-// fragment's own plane extrapolated to the corner it lacks reads a step
-// apart (a battle ground cell's tip). `prim` otherwise.
+// The packet colour of a split quad's fragment (`quad_split_known`): the walked
+// half's corners read from the packet, as `fragment_sample_uv` reads its UVs,
+// where the fragment's own plane reads them a step apart: extrapolated to the
+// corner it lacks (the walk handed the fragment from the other half's host
+// triangle, at a battle ground cell's tip), or steep (a ray). `prim` otherwise.
 fn split_quad_colour(
     in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, widened: bool, own: bool,
 ) -> vec3<f32> {
@@ -1394,11 +1394,11 @@ fn split_quad_colour(
     let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
         && !(all(t.x == vec3<i32>(in.quad_x.xyz)) && all(t.y == vec3<i32>(in.quad_y.xyz)));
     // A fragment on the shared edge itself weighs neither lone corner, so its
-    // host triangle is unknown: the packet's corners serve it too.
+    // host triangle is unknown: the packet's corners serve it too. So do they
+    // the walked half's own fragment, once its third corner reads back as well:
+    // a ray's plane runs its whole colour across a pixel.
     let own_half = select(in.prim_bary.x, in.prim_bary.w, second) != 0.0;
-    if own_half {
-        return prim;
-    }
+    let lone = select(0, 2, second);
     let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, widened);
     let words = select(quad_c.xyz, quad_c.yzw, second);
     let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
@@ -1412,7 +1412,8 @@ fn split_quad_colour(
         // so a sliver one or two pixels wide reads its corners off by that
         // share of a gradient that runs its whole colour across a pixel.
         let slack = i32((abs(dx[i]) + abs(dy[i])) * PCSX_EDGE_MARGIN) + 1;
-        if abs(a[both.x] - pc[both.x]) > slack || abs(a[both.y] - pc[both.y]) > slack {
+        if abs(a[both.x] - pc[both.x]) > slack || abs(a[both.y] - pc[both.y]) > slack
+            || (own_half && abs(a[lone] - pc[lone]) > slack) {
             return prim;
         }
         out[i] = f32(clamp(prim_interp(t, pc, frag, z), 0, 255));

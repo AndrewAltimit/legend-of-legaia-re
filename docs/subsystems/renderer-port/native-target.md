@@ -205,12 +205,15 @@ slices both fill on their shared edge: `battle_item_target_gaza2_retail` lost `5
 pixels that way.
 
 A sharp corner has to move much further than the margin for its two edges to move by the
-margin, and `pcsx_edge_margin` holds it to half a pixel. The thin rays of Horn's summon
-(`s9C`) therefore lose some of the pixels the stepped edge adds along their length. Moved
-the whole way (up to 8 pixels, except for the two corners on the cut between a quad's
-halves), the film's difference falls by nearly half and `s9F` gains about `160` identical
-frames, but other films lose a pixel, often of one colour step, in frames that were
-identical. The limit stays until those pixels are explained.
+margin. The lone corner of a split quad moves the whole way, up to 8 pixels: held to half a
+pixel, the thin rays of Horn's summon (`s9C`) lose the pixels the stepped edge adds along
+their length. Three kinds of corner are held to half a pixel:
+
+- The two corners a quad's halves share carry the cut between the halves with them.
+- On a folded quad the outside of the outline is the inside of one half, so a longer move
+  shrinks that half. `s8F` read a colour step low at `(44, 194)` that way.
+- A triangle's colours are read back off the host's plane, a step off once its tip moves
+  that far. A quad has its packet's colours (below).
 
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
@@ -247,7 +250,9 @@ which nothing reads on a mesh with no flat refs) and the vertex stage cues each 
 own corner as it cues its vertex's (`split_quad_corner_colours`). The fragment packs them
 beside its winding verdict, the stage having no free location left, and a crossed
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
-guard the UVs take.
+guard the UVs take. A fragment of the walked half itself takes them too, once its third
+corner passes the guard: a ray's plane runs its whole colour across a pixel, and read off
+that plane the frames of `garmel_zeto_pre_big_wave__56` had a pixel one step bright.
 
 A walk-ground cell can also be bent: simple, but with one corner inside the triangle of
 the other three. PCSX-Redux walks a flat quad's left and right chains
