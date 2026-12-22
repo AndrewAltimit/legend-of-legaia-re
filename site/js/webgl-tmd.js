@@ -436,6 +436,31 @@ function elideSameUniforms(gl) {
   });
 }
 
+/* The attributes of a context the scene renderer draws on. Multisampled, but
+ * for one driver path that shows some of those frames as black: Chromium's
+ * GLES backend resolves a multisampled canvas through
+ * EXT_multisampled_render_to_texture, and NVIDIA's GLES driver loses the
+ * picture there on a few frames in a hundred
+ * (docs/tooling/host-drift/host-pair.md#black-copies-of-a-multisampled-canvas).
+ * A context's samples are fixed at creation, so the driver is asked for
+ * through a context of its own, once, and only where that path exists. */
+let nvidiaGles;
+function sceneContextAttributes() {
+  if (nvidiaGles === undefined) {
+    nvidiaGles = false;
+    if (/Linux|Android|CrOS/.test(navigator.userAgent)) {
+      try {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        nvidiaGles = !!info && /NVIDIA.*OpenGL ES/.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+        const lose = gl && gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      } catch (e) { /* keep the multisampled context */ }
+    }
+  }
+  return { antialias: !nvidiaGles, alpha: false };
+}
+
 class TmdRenderer {
   /* The renderer's slow first steps, started ahead of the constructor on
    * `canvas` and left to finish off the main thread: the context, and the
@@ -447,7 +472,7 @@ class TmdRenderer {
    * the same. `passes` are pass classes whose programs the first frame needs
    * as well (each a `static start(gl)`). */
   static startPrewarm(canvas, passes) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    const gl = canvas.getContext('webgl2', sceneContextAttributes());
     if (!gl) return null;
     if (gl.__parallelCompile === undefined) {
       gl.__parallelCompile = gl.getExtension('KHR_parallel_shader_compile') || null;
@@ -491,7 +516,7 @@ class TmdRenderer {
   }
 
   constructor(canvas) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    const gl = canvas.getContext('webgl2', sceneContextAttributes());
     /* Still a throw, so every existing caller behaves exactly as before - but
      * routed through the shared notice, which puts the real cause on screen
      * first. Of the twelve construction sites only viewer.html catches this,

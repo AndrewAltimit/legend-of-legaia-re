@@ -168,7 +168,7 @@
   <p>The page's picture is copied at its own canvas size: the slot machine draws a 640-wide frame on both hosts, and a copy at the scene's first 320-wide size read the whole machine as different (7.8% against 0.07%).</p>
   <div class="callout callout-trap">
     <div class="callout-title">Recording errors</div>
-    <p>On a real GPU a multisampled canvas copied straight after its draws comes back black on about one frame in three of a fight, while the drawing buffer holds the frame and a display shows it. 120 compositor screenshots of the same fight hold none, and neither does a copy taken after a <code>finish</code> or with multisampling off. The host pair asks for its context without multisampling unless told <code>--msaa</code>.</p>
+    <p>On NVIDIA's OpenGL ES driver, which Chromium uses on some Linux desktops and which the real-GPU runs here ask for, a multisampled canvas is shown all black on a few frames in a hundred: a battle appears with its HUD and no scene. The browser resolves the canvas through an extension that loses the picture there; with the extension off, on desktop OpenGL, on Vulkan and without multisampling, no frame of 400 or more is black. The page asks for a canvas without multisampling on that driver. The host pair does so everywhere unless told <code>--msaa</code>.</p>
     <p>A run of near-black frames several seconds long on the software rasteriser has a different cause: it is a door&#39;s fade, about 80 ticks on both hosts, played at four frames a second.</p>
   </div>
 

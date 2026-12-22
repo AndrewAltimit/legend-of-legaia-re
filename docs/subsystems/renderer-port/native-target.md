@@ -95,7 +95,8 @@ a single-sample framebuffer of its own
 canvas once: "the screen" is that framebuffer until the frame ends, reads inside
 the frame included. On the canvas itself the fill rule below would not hold, since
 a polygon edge resolves to a blend of partly covered samples. The native renderer
-is single-sample throughout, and the page's enhanced mode keeps its MSAA.
+is single-sample throughout, and the page's enhanced mode keeps its MSAA
+(but for [one driver path](../../tooling/host-drift/host-pair.md#black-copies-of-a-multisampled-canvas)).
 The scene program samples its UV, Gouraud colour and corner weights at the
 centroid (`centroid` on `v_uv_pw`, `v_affine_w`, `v_flat_rgba_pw`,
 `v_prim_bary_pw` in [`webgl-shaders.js`](../../../site/js/webgl-shaders.js)): an

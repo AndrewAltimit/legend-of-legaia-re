@@ -287,26 +287,28 @@ for a comparison.
 
 ### Black copies of a multisampled canvas
 
-On a real GPU (ANGLE over an NVIDIA driver), a multisampled canvas copied straight after its draws
-with `drawImage` is sometimes all black: 112 of 330 frames in one fight, at regular intervals. The
-pair and the frame recorder take frames this way. The fault is in the copy and not in the picture:
+On one driver path a multisampled canvas is sometimes shown, and copied, all black: a battle frame
+comes up with its HUD, which is a canvas of its own, and no scene. The path is Chromium's GLES
+backend (`--use-angle=gl-egl`, which `--gl egl` asks for) over NVIDIA's GLES driver. There the
+browser resolves the canvas through `GL_EXT_multisampled_render_to_texture`, and the driver loses
+the picture. Screencast frames of a `map01` fight, which are what the compositor shows:
 
-| Check | Black frames |
+| Context and backend | Black frames |
 |---|---|
-| copy straight after the draw, multisampled | 112 of 330 fight frames |
-| `finish`, or a one-pixel `readPixels`, ahead of the copy | 0 of 620 |
-| multisampling off | 0 of 700 |
-| compositor screenshots of the fight in real time (what a display shows) | 0 of 120 |
-| SwiftShader, multisampled | 0 |
+| multisampled, GLES | 12 of 500, 25 of 502, 15 of 400, 14 of 402 |
+| the same with a `finish`, a `flush` or a one-pixel read after each frame | 9 of 502, 11 of 500, 23 of 501 |
+| multisampled, GLES, the extension disabled in the browser | 0 of 401 |
+| multisampled, desktop GL (`--use-angle=gl`) and Vulkan | 0 of 402, 0 of 400 |
+| not multisampled, GLES | 0 of 503, 0 of 501 |
 
-The GL state at the end of a black frame is the default one, with no write mask, scissor, bound
-framebuffer or rasteriser discard left set. The pair calls `finish` and reads one pixel before its
-copy, which brings `--gl egl` with multisampling back to the SwiftShader figures, except for about
-one black copy in a few hundred frames (`results`, one frame of 61 on each of two runs). Without
-multisampling there are none, so the pair asks for a context without it by default; `--msaa` keeps
-the page's own setting.
+The drawing buffer holds the frame on those ticks: 160 copies taken inside the frame of the same
+fight, half of them after a read, are all whole, although a `drawImage` straight after the draws
+has also come back black (112 of 330 in one fight). Neither call reaches the compositor's own
+resolve.
 
-The player's `Print Screen` on the page copies the canvas in the same way, so it also reads one
-pixel first. Shots of every frame of a fight's entry at 4:3, 16:9 and 21:9 show no black copy
-where the drawing buffer was not black. A browser automation's element screenshot uses another
-copy path, and black frames that a gate sees there come from that path.
+`sceneContextAttributes` ([`webgl-tmd.js`](../../../site/js/webgl-tmd.js)) therefore asks for a
+canvas without multisampling where the renderer string names NVIDIA and OpenGL ES, and for a
+multisampled one everywhere else. The edges there are the native window's, which is single-sample.
+The pair asks for a context without multisampling on every backend by default; `--msaa` keeps the
+page's own choice. It also calls `finish` and reads one pixel before its copy, and the player's
+`Print Screen` reads one pixel first.

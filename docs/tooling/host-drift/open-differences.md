@@ -39,7 +39,7 @@ These are engineering work and not open questions about the retail game, which a
 |---|---|
 | lit rows under the palette collapse | Both hosts run a lit row's shaded colour through the prologue's packet sepia, which the light kernel's output never meets in retail ([light-source rows](decisions-field-render.md#light-source-rows-in-a-graded-scene)). |
 | near-black frames on a slow rasteriser | A door's fade is about 80 ticks of dark frames on both hosts; the page drains at most four ticks a display frame and drops the rest, so on SwiftShader the fade lasts seconds of wall time. |
-| black frames in a recording | A multisampled canvas copied straight after its draws comes back black on a share of frames while the buffer holds the frame ([black copies](host-pair.md#black-copies-of-a-multisampled-canvas)). |
+| black frames in a recording | On NVIDIA's GLES driver a multisampled canvas is shown and copied black on a few frames in a hundred, so the page asks for no multisampling there ([black copies](host-pair.md#black-copies-of-a-multisampled-canvas)). |
 | a dialogue blip, a door cue, a footstep | Not retail: the pager cues only its picker, a scene change cues nothing, and walking is silent ([`sfx-table.md`](../../formats/sfx-table.md#the-dialog-box-cues-its-picker-not-its-text)). |
 
 ## Differences that have been resolved
