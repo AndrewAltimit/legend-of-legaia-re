@@ -970,7 +970,8 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <rect x="230" y="148" width="300.0" height="26" rx="3" class="dg-group"/>
       <rect x="232" y="104" width="63.0" height="14" rx="2" class="dg-node"/>
       <path d="M226 152 L244 170 M244 152 L226 170" fill="none" stroke="var(--warn)" stroke-width="2.5"/>
-      <text x="254" y="165" class="dg-sub dg-start">runs out: a 0x88-byte keyframe buffer comes back NULL</text>
+      <text x="254" y="165" class="dg-sub dg-start">heap runs out</text>
+      <text x="540" y="165" class="dg-sub dg-start">a 0x88-byte keyframe buffer comes back NULL</text>
       <text x="40" y="204" class="dg-sub dg-start">What eats it: the party battle files PLAYER1..3, pre-loaded after the music swap,</text>
       <text x="40" y="220" class="dg-sub dg-start">and the effect parts, each a 0x9C render node plus a keyframe buffer.</text>
       <text x="40" y="236" class="dg-sub dg-start">A faster CPU draws more frames (20 per 30 vsyncs instead of 15) and keeps more parts alive.</text>

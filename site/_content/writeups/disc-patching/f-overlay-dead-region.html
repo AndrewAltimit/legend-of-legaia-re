@@ -53,9 +53,9 @@
         .dr-live { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; }
         .dr-dead { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.5; }
         .dr-seg  { fill: none; stroke: var(--accent); stroke-width: 1; }
-        .dr-t    { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .dr-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .dr-addr { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .dr-t    { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .dr-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .dr-addr { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
       </style>
       <text x="20" y="28" class="dr-lab">menu overlay, PROT 0899, as loaded</text>
       <rect x="20"  y="40" width="380" height="44" class="dr-live"/>
@@ -70,7 +70,7 @@
       <rect x="550" y="130" width="110" height="40" class="dr-seg"/><text x="605" y="150" class="dr-t">3 stubs</text>
       <rect x="660" y="130" width="70"  height="40" class="dr-seg"/><text x="695" y="150" class="dr-t">strings</text>
       <rect x="730" y="130" width="130" height="40" class="dr-seg"/><text x="795" y="150" class="dr-t">offer table</text>
-      <text x="400" y="196" class="dr-lab">a compile-time assertion proves the pieces never overlap and end below the region ceiling</text>
+      <text x="330" y="196" class="dr-lab">a compile-time assertion proves the pieces never overlap and end below the region ceiling</text>
     </svg>
     <figcaption>Nothing lands in the executable's rodata gap, so the vendor composes with every gap-based feature.</figcaption>
   </figure>

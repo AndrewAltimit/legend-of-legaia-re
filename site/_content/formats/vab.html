@@ -28,14 +28,14 @@
   </ul>
 
   <figure class="overlay-strip">
-    <svg viewBox="0 0 925 112" width="100%" style="max-width: 880px; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A scene streaming entry: 4-byte chunk header, VAB bank, 4-byte chunk header, SEQ track" aria-labelledby="vabwrap-title">
+    <svg viewBox="0 0 870 88" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A scene streaming entry: 4-byte chunk header, VAB bank, 4-byte chunk header, SEQ track" aria-labelledby="vabwrap-title">
       <title id="vabwrap-title">How a music bank sits inside a scene streaming container</title>
       <style>
         .vw-box  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
         .vw-soft { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .vw-lab  { font: 12px var(--font-body, sans-serif); fill: currentColor; }
-        .vw-sub  { font: 10px var(--font-mono, monospace); fill: var(--text-muted); }
-        .vw-off  { font: 10px var(--font-mono, monospace); fill: var(--accent); }
+        .vw-lab  { font: 13.5px var(--font-body, sans-serif); fill: currentColor; }
+        .vw-sub  { font: 12.5px var(--font-body, sans-serif); fill: var(--text-muted); }
+        .vw-off  { font: 12px var(--font-mono, monospace); fill: var(--accent); }
       </style>
       <text x="20" y="22" class="vw-off">+0</text>
       <rect x="20" y="30" width="72" height="48" class="vw-soft"/>
@@ -57,9 +57,8 @@
       <rect x="708" y="30" width="152" height="48" class="vw-box"/>
       <text x="784" y="50" class="vw-lab" text-anchor="middle">SEQ track</text>
       <text x="784" y="66" class="vw-sub" text-anchor="middle">pQES - events - FF 2F</text>
-      <text x="20" y="102" class="vw-sub">chunk 0's length is the header part only, so the bank is not contiguous - the chunk-1 header lands between the size table and the first sample block.</text>
     </svg>
-    <figcaption>Most retail music is a bank followed by its sequence inside a scene's streaming entry, with the bank split over two chunks. The body chunk has no magic number and is identified by its length, because the two payloads add up to the bank's declared size. In six entries the SEQ chunk comes before the body chunk. <code>SceneAssets::seq_in_stream_entries</code> and <code>bgm_seq_offset</code> slice past the wrappers.</figcaption>
+    <figcaption>Most retail music is a bank followed by its sequence inside a scene's streaming entry, with the bank split over two chunks. Chunk 0's length covers the header part only, so the bank is not contiguous: the chunk-1 header sits between the size table and the first sample block. The body chunk has no magic number and is identified by its length, because the two payloads add up to the bank's declared size. In six entries the SEQ chunk comes before the body chunk. <code>SceneAssets::seq_in_stream_entries</code> and <code>bgm_seq_offset</code> slice past the wrappers.</figcaption>
   </figure>
 </section>
 

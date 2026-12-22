@@ -47,9 +47,9 @@
       <style>
         .rm-live { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; }
         .rm-pay  { fill: var(--accent); stroke: none; }
-        .rm-t    { font: 11px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .rm-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .rm-addr { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .rm-t    { font: 12.5px var(--font-body), sans-serif; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
+        .rm-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .rm-addr { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
         .rm-line { stroke: var(--border); stroke-width: 1; }
       </style>
       <text x="20" y="28" class="rm-lab">top of main RAM, 0x801C0000 .. 0x80200000</text>
@@ -82,10 +82,10 @@
       <style>
         .dp-box  { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.3; }
         .dp-hot  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.5; }
-        .dp-t    { font: 11px var(--font-body), sans-serif; fill: currentColor; }
-        .dp-m    { font: 11px var(--font-mono), monospace; fill: currentColor; }
-        .dp-lab  { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
-        .dp-acc  { font: 11px var(--font-mono), monospace; fill: var(--accent); }
+        .dp-t    { font: 12.5px var(--font-body), sans-serif; fill: currentColor; }
+        .dp-m    { font: 12.5px var(--font-mono), monospace; fill: currentColor; }
+        .dp-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
+        .dp-acc  { font: 12.5px var(--font-mono), monospace; fill: var(--accent); }
         .dp-line { stroke: var(--border); stroke-width: 1.3; fill: none; }
         .dp-aline{ stroke: var(--accent); stroke-width: 1.3; fill: none; }
       </style>
@@ -119,7 +119,7 @@
       <line x1="590" y1="168" x2="590" y2="190" class="dp-line" marker-end="url(#dp-arr)"/>
       <path d="M 210 183 C 300 183, 310 221, 374 221" class="dp-aline" marker-end="url(#dp-arra)"/>
       <text x="285" y="212" class="dp-acc">CD read</text>
-      <text x="380" y="278" class="dp-lab">in battle: the hooked retail sites jump into the payload's routines, each returning to the word after its hook</text>
+      <text x="290" y="278" class="dp-lab">in battle: the hooked retail sites jump into the payload's routines, each returning to the word after its hook</text>
     </svg>
     <figcaption>The stub runs in the same idle-drive, between-frames context as every retail load - it is entered one instruction after battle init's own wait for the overlay CD read. <code>FlushCache</code> matters: the payload is code, and the R3000's instruction cache is not DMA-coherent.</figcaption>
   </figure>

@@ -25,8 +25,8 @@
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 120" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Byte layout of the 0x414-byte character record">
       <style>
-        .sr-seg { font: 11px 'Inter', sans-serif; fill: currentColor; text-anchor: middle; }
-        .sr-off { font: 10px 'JetBrains Mono', monospace; fill: var(--accent); }
+        .sr-seg { font: 12.5px var(--font-body); fill: currentColor; text-anchor: middle; }
+        .sr-off { font: 12px var(--font-mono); fill: var(--accent); }
         .sr-box { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.2; }
         .sr-dim { fill: none; stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
       </style>
@@ -45,9 +45,9 @@
       <text x="400" y="47" class="sr-seg"><tspan x="400" dy="0">record stats</tspan><tspan x="400" dy="12">+ level</tspan></text>
       <text x="515" y="47" class="sr-seg"><tspan x="515" dy="0">magic +</tspan><tspan x="515" dy="12">summons</tspan></text>
       <text x="615" y="47" class="sr-seg"><tspan x="615" dy="0">arts +</tspan><tspan x="615" dy="12">equipment</tspan></text>
-      <text x="705" y="47" class="sr-seg">unmapped</text>
+      <text x="705" y="47" class="sr-seg">unknown</text>
       <text x="780" y="47" class="sr-seg"><tspan x="780" dy="0">name +</tspan><tspan x="780" dy="12">stash</tspan></text>
-      <text x="840" y="47" class="sr-seg">unmapped</text>
+      <text x="840" y="47" class="sr-seg">unknown</text>
       <text x="10" y="88" class="sr-off">+0x000</text>
       <text x="192" y="88" class="sr-off">+0x104</text>
       <text x="322" y="88" class="sr-off">+0x11C</text>
@@ -56,7 +56,7 @@
       <text x="642" y="88" class="sr-off">+0x19E</text>
       <text x="732" y="88" class="sr-off">+0x2A7</text>
       <text x="812" y="88" class="sr-off">+0x314</text>
-      <text x="850" y="106" class="sr-off">0x414</text>
+      <text x="838" y="106" class="sr-off">0x414</text>
     </svg>
     <figcaption>One record, <code>0x414</code> bytes. Solid regions are mapped; dashed regions are unmapped or partially mapped.</figcaption>
   </figure>
