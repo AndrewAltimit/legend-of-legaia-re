@@ -272,6 +272,9 @@ impl World {
             WalkTouchEvent::SpawnRecord { flat_index } => {
                 if let Ok(idx) = u8::try_from(flat_index) {
                     self.field_vm.pending_record_spawns.push(idx);
+                    // The touched object's context runs on list `2`, behind
+                    // the walk of the list the record joins.
+                    self.field_vm.late_record_spawns.push(idx);
                 }
             }
         }

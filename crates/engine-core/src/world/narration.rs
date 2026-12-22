@@ -1542,6 +1542,12 @@ impl World {
         if grid == 0 {
             return;
         }
+        // A leg that landed on an earlier game frame has let its actor go,
+        // box or no box: `town0b` `P2[7]` walks flat `0x4B` up under Val's
+        // lines and moves him (`CC 4B 51`) in the slice that follows the box.
+        // REF: FUN_8003BC08
+        tl.player_landed_hold = false;
+        tl.npc_landed_hold.clear();
         if let Some((mut ramp, frames)) = tl.player_face.take() {
             if self.step_player_face_leg_by(&mut ramp, grid) {
                 tl.player_landed_hold = true;

@@ -44,6 +44,9 @@ pub struct DialogState {
     /// the runner the op is retail's bare mode-switch poll, and the runner
     /// pages and dismisses the box itself.
     pub stepping_inline: bool,
+    /// `true` while `World::step_prop_interaction` steps a touched object's
+    /// record, which it holds out of `World::dialog.inline` the same way.
+    pub stepping_prop: bool,
     /// The placement slot `World::trigger_field_interact` most recently
     /// opened a dialogue for; consumed by `World::drive_inline_dialogue` so
     /// the inline runner knows which NPC its record belongs to.
@@ -244,6 +247,7 @@ impl DialogState {
             active_inline_prologue: None,
             stepping_inline_npc: None,
             stepping_inline: false,
+            stepping_prop: false,
             active_inline_slot: None,
             input_consumed: false,
             inline: None,

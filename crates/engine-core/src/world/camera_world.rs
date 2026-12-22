@@ -94,6 +94,12 @@ impl World {
         self.camera.state.glide_frames = frames;
     }
 
+    /// Whether a talk's or a touched object's context is the one stepping: it
+    /// runs on list `2`, which the walk reaches after the whole of list `0`.
+    fn stepping_talk_or_prop(&self) -> bool {
+        self.dialog.inline.is_some() || self.dialog.stepping_inline || self.dialog.stepping_prop
+    }
+
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
         // A placement's or object's record runs on list `2`, walked after
         // the whole of list `0`, so its mover never steps on the arming frame.
@@ -102,9 +108,7 @@ impl World {
         // (`koin1`, `baka_fighter_entry_pretransition`) arms its `45 C0 3C`
         // glide from the talk and retail's focus first moves a game frame
         // after the op.
-        if (self.dialog.inline.is_some() || self.dialog.stepping_inline)
-            && !self.field_vm.in_spawned_record_slice
-        {
+        if self.stepping_talk_or_prop() && !self.field_vm.in_spawned_record_slice {
             return true;
         }
         if !self.field_vm.in_spawned_record_slice {
@@ -133,8 +137,16 @@ impl World {
     /// new record on its opening PC for a frame; `P2[32]` spawns with `85`
     /// frames of its glide to run and `conc2` `P2[11]` behind other nodes,
     /// and theirs is past its first slice on the vsync it appears.
+    ///
+    /// A talk's or a touched object's context runs on list `2`, behind the
+    /// whole of list `0`, so its record always waits: `town0b`'s house door
+    /// `P0[34]` spawns `P2[7]` (`44 66`), and retail holds the record on its
+    /// opening PC for a game frame.
     // REF: FUN_8002519C, FUN_80020DE0, FUN_8003BDE0
     pub(crate) fn record_spawn_waits_a_walk(&self) -> bool {
+        if !self.field_vm.in_spawned_record_slice && self.stepping_talk_or_prop() {
+            return true;
+        }
         // A mover this very slice linked is past the walk's end with the
         // node asked about, as the pool actors of one slice are below.
         let live_mover = (self.camera.state.glide_frames > 0
@@ -163,7 +175,7 @@ impl World {
         if self.field_vm.in_spawned_record_slice {
             return !self.record_spawn_waits_a_walk();
         }
-        self.dialog.inline.is_none() && !self.dialog.stepping_inline
+        !self.stepping_talk_or_prop()
     }
 
     /// Whether a node other than a live camera mover or another record is
@@ -882,6 +894,30 @@ mod tests {
         assert!(w.record_spawn_waits_a_walk(), "the mover is gone");
         w.field_vm.record_behind_stepping = true;
         assert!(!w.record_spawn_waits_a_walk(), "another record behind");
+    }
+
+    /// A touched object's script and a talk's run on list `2`, behind the
+    /// whole of list `0`, so what they append first runs a frame later
+    /// whatever stands on list `0`.
+    // REF: FUN_8002519C, FUN_8003BDE0
+    #[test]
+    fn a_touched_objects_or_a_talks_record_waits_for_the_next_walk() {
+        let mut w = World {
+            frame: 10,
+            ..World::default()
+        };
+        w.camera.state.glide_frames = 40;
+        assert!(!w.record_spawn_waits_a_walk(), "the system script's own");
+        assert!(w.appended_actor_ticks_this_walk());
+        w.dialog.stepping_prop = true;
+        assert!(w.record_spawn_waits_a_walk(), "a door's");
+        assert!(!w.appended_actor_ticks_this_walk());
+        w.dialog.stepping_prop = false;
+        w.dialog.stepping_inline = true;
+        assert!(w.record_spawn_waits_a_walk(), "a talk's");
+        // A record's slice inside the same tick keeps the record's own rule.
+        w.field_vm.in_spawned_record_slice = true;
+        assert!(!w.record_spawn_waits_a_walk(), "a live mover stands behind");
     }
 
     /// A snap kills the live mover but leaves its node linked behind the

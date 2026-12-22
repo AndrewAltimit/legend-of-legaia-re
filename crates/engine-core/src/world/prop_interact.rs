@@ -930,6 +930,7 @@ impl World {
         let mut parked = false;
         // Where the record's own `23 <x> <z>` seated the prop this slice.
         let mut own_seat: Option<(i32, i32)> = None;
+        self.dialog.stepping_prop = true;
         {
             let mut host = FieldHostImpl { world: self };
             let mut budget = legaia_engine_field::inline_dialogue::INLINE_DIALOGUE_STEP_BUDGET;
@@ -1374,6 +1375,7 @@ impl World {
                 parked = true;
             }
         }
+        self.dialog.stepping_prop = false;
         // The landing's `+0x54` clear, after the slice (see the head).
         // REF: FUN_8003774C (0x80038008..0x80038028), FUN_8003BC08
         if leg_landed {
