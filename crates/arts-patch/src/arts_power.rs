@@ -21,11 +21,11 @@
 //! ```text
 //! +0x00  u8[]  combo (1=L,2=R,3=D,4=U), 0-terminated   (the matcher key)
 //! +0x10  char  art name field (often a working name; menus read the SCUS table)
-//! +0x24  u8[3..=4]  DAMAGE POWER BYTES  <- what this module edits
+//! +0x24  u8[1..=4]  DAMAGE POWER BYTES  <- what this module edits
 //! ```
 //!
 //! The `+0x24` power bytes were pinned by decoding all three player files:
-//! every art record carries 3 or 4 bytes in `0x0C..=0x1F` there, the values
+//! every art record carries 1 to 4 bytes in `0x0C..=0x1F` there, the values
 //! ascend within a combo and track art strength (recognisable arts - Hurricane
 //! Kick, Vulture Blade, Super Tempest, Heaven's Drop, Neo Static Raising - carry
 //! sensible tiers), and the kernel's `MULT` table decodes them exactly as the

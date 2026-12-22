@@ -569,7 +569,7 @@ pub(crate) fn accessory_passive_cmd(scus: &Path, json: bool) -> Result<()> {
                 let rec = table.record(idx)?;
                 let boosts: Vec<_> = stat_boosts(idx)
                     .iter()
-                    .map(|(s, p)| serde_json::json!({ "stat": s, "percent": p }))
+                    .map(|(s, div)| serde_json::json!({ "stat": s, "percent": 100 / div }))
                     .collect();
                 Some(serde_json::json!({
                     "index": idx,
@@ -596,7 +596,7 @@ pub(crate) fn accessory_passive_cmd(scus: &Path, json: bool) -> Result<()> {
         } else {
             boosts
                 .iter()
-                .map(|(s, p)| format!("{s:?}+{p}%"))
+                .map(|(s, div)| format!("{s:?}+{}%", 100 / div))
                 .collect::<Vec<_>>()
                 .join(" ")
         };

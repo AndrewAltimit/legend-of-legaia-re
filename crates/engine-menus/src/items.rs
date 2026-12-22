@@ -37,8 +37,8 @@
 //! - [`ItemEffect::CureAll`]: clears every status.
 //! - [`ItemEffect::Revive`]: restores HP to `(hp_max * factor) / 256`
 //!   from zero (default factor is `128` = 50%).
-//! - [`ItemEffect::StatBoost`]: permanently raises a base stat by
-//!   `delta` (capped by [`legaia_engine_battle::battle_stats::StatRecord`] limits).
+//! - [`ItemEffect::StatUp`]: permanently raises base stats; the changes and
+//!   their caps come from the disc's item-effect table.
 //! - [`ItemEffect::Spirit`]: refunds `amount` AP into the active
 //!   character's `legaia_engine_battle::ap_gauge::ApGauge`.
 //! - [`ItemEffect::Capture`]: marks the target monster slot with the
@@ -139,25 +139,6 @@ pub const POINT_CARD_STRIKE_CLASS: u8 = 14;
 /// already name.
 const POINT_CARD_STRIKE_NAME: &str = "Point Card";
 
-/// Which stat an [`ItemEffect::StatBoost`] modifies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StatBoostTarget {
-    HpMax,
-    MpMax,
-    Attack,
-    Udf,
-    Ldf,
-    Accuracy,
-    Evasion,
-    /// Agility (`+0x110` live block). The permanent stat-up *Water* line raises
-    /// it directly (vs. the Accuracy/Evasion aliases, which also derive from AGL).
-    Agility,
-    /// Speed (`+0x118`) - turn-order initiative stat.
-    Speed,
-    /// Intelligence (`+0x11A`).
-    Intelligence,
-}
-
 /// Typed item effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemEffect {
@@ -177,10 +158,6 @@ pub enum ItemEffect {
     /// of `hp_max`; 128 = 50%, 255 = 100%.
     Revive {
         factor: u8,
-    },
-    StatBoost {
-        target: StatBoostTarget,
-        delta: u16,
     },
     /// Permanent multi-stat increase (the class-6 *Water* line + the all-stats
     /// Honey / Miracle Water). A marker: the actual per-stat changes are
@@ -718,10 +695,6 @@ pub enum ItemOutcome {
     Revived {
         hp_after: u16,
     },
-    StatRaised {
-        target: StatBoostTarget,
-        delta: u16,
-    },
     /// A permanent multi-stat boost ([`ItemEffect::StatUp`]) was applied;
     /// `count` is the number of individual stat raises performed (a single
     /// *Water* raises one, the all-stats items raise several).
@@ -848,7 +821,6 @@ pub fn apply_effect(effect: ItemEffect, target: &TargetSnapshot) -> ItemOutcome 
                 hp_after: raw as u16,
             }
         }
-        ItemEffect::StatBoost { target: t, delta } => ItemOutcome::StatRaised { target: t, delta },
         // The multi-stat permanent boost, the one-battle buff, and the
         // action-gauge extension are all resolved against live battle state in
         // `World::use_item`, so the pure, table-less path is a no-op.
@@ -1037,25 +1009,6 @@ mod tests {
         let t = alive(10, 100, 0, 0);
         let r = apply_effect(ItemEffect::Capture { strength: 200 }, &t);
         assert_eq!(r, ItemOutcome::CaptureRolled { strength: 200 });
-    }
-
-    #[test]
-    fn stat_boost_produces_raised_outcome() {
-        let t = alive(50, 100, 0, 0);
-        let r = apply_effect(
-            ItemEffect::StatBoost {
-                target: StatBoostTarget::Attack,
-                delta: 5,
-            },
-            &t,
-        );
-        assert_eq!(
-            r,
-            ItemOutcome::StatRaised {
-                target: StatBoostTarget::Attack,
-                delta: 5
-            }
-        );
     }
 
     #[test]

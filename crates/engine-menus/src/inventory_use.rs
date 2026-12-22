@@ -1121,7 +1121,7 @@ fn item_has_valid_target(entry: &ItemEntry, targets: &[TargetRow]) -> bool {
 
 /// `true` when an effect's *usability* depends on a target's live state (HP /
 /// MP / status / liveness). The relevance gate only filters these; everything
-/// else (Escape, StatBoost, Spirit) is always offered.
+/// else (Escape, StatUp, Spirit) is always offered.
 fn effect_gated_by_target_state(effect: &ItemEffect) -> bool {
     matches!(
         effect,
@@ -1161,7 +1161,7 @@ fn effect_benefits_target(effect: &ItemEffect, target: &TargetRow) -> bool {
         }
         ItemEffect::Cure { kind } => target.alive && !target.is_enemy && target.has_status(*kind),
         ItemEffect::CureAll => target.alive && !target.is_enemy && target.status_mask != 0,
-        // Escape / StatBoost / Spirit: not target-state gated (handled by the
+        // Escape / StatUp / Spirit: not target-state gated (handled by the
         // caller before reaching here), but keep a sensible living-ally default.
         _ => target.alive && !target.is_enemy,
     }

@@ -864,7 +864,7 @@ impl ItemScreenHost for WorldItems<'_> {
             ItemOutcome::HealedMp { amount } => format!("{name} recovered {amount} MP."),
             ItemOutcome::Revived { .. } => format!("{name} was revived."),
             ItemOutcome::Cured { .. } | ItemOutcome::CuredAll => format!("{name} was cured."),
-            ItemOutcome::StatRaised { .. } | ItemOutcome::StatsRaised { .. } => {
+            ItemOutcome::StatsRaised { .. } => {
                 format!("{name} grew stronger.")
             }
             _ => "Used.".to_string(),

@@ -933,13 +933,9 @@ The bank maps cue ids (the `kind` byte the art-record `HitCue` and the overlay s
 
 Each `ItemEntry` has an `ItemEffect` (Heal / Cure / Revive / Stat-up / Spirit-up / Capture / Escape / Damage / KeyItem) keyed by the real retail item id (Healing Leaf = `0x77`, Antidote = `0x7E`). `apply_effect(effect, &TargetSnapshot) -> ItemOutcome` is the pure resolver.
 
-`World::use_item(item_id, target_slot)` is the shared apply kernel for the battle Item command and the field menu: it builds the `TargetSnapshot` from the live actor, resolves the outcome and writes it back. `StatRaised` (the permanent stat-up consumables - Power Tonic, Vital Tonic) goes through `apply_stat_raise`:
+`World::use_item(item_id, target_slot)` is the shared apply kernel for the battle Item command and the field menu: it builds the `TargetSnapshot` from the live actor, resolves the outcome and writes it back.
 
-- an HP / MP-max raise bumps the persistent character record and the live actor's caps, refilling the gained amount;
-- a combat-stat raise lands in the record's `+0x110` live-stat block that `seed_party_battle_stats` re-derives from, so the gain shows at once and survives a save;
-- combat stats cap at the record's per-stat cap constant, HP / MP max at 9999.
-
-The disc's permanent stat-ups take `World::apply_stat_up_item`, whose result the retail kernel differential holds to `FUN_800402F4` ([`retail-kernel-differential.md`](../tooling/retail-kernel-differential.md)). The arm above is for a pack's or a synthetic catalog's `StatRaised` item, which no retail item reaches.
+The permanent stat-ups (`ItemEffect::StatUp`: the *Water* line, Honey, Miracle Water) take `World::apply_stat_up_item`. The increments and caps come from the disc's item-effect table (HP `9999`, AGL `280`, the rest `999`): the base window is raised, the live combat stats follow by what the base gained, and the live HP / MP maxima are rebuilt from the base as the stat aggregator does. Current HP / MP are not refilled. The retail kernel differential holds the result to `FUN_800402F4` ([`retail-kernel-differential.md`](../tooling/retail-kernel-differential.md)).
 
 ### Arts command input
 
