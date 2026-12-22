@@ -1311,6 +1311,38 @@ impl World {
         a.move_state.world_z = a.move_state.world_z.wrapping_add(dz as i16);
     }
 
+    /// The effect-script and cue walks a bit-0 cut's own tick makes on the
+    /// clip it is leaving. The stage is installed here ahead of the seat's
+    /// slice, which then skips the pass's advance; retail's tick advances
+    /// that clip once more and walks its records on the advanced cursor
+    /// (`0x80047764`, `0x800478B8`, `0x800478E4`) before the cut at
+    /// `0x80047A3C`. PROT 0941's arm 2 cuts the thief's walk to idle on the
+    /// pass its cycle opens, and the footfall due on that pass sounds
+    /// (`jou_kemaro_v3_steal`: ring cues `0x327` and `0x10` on one frame).
+    /// Needs the pass's own length, so only on retail's cadence. A clip held
+    /// past its end has had its walks.
+    // PORT: FUN_80047430 (`0x800478A8..0x800478E8` ahead of the bit-0 cut)
+    pub(in crate::world) fn walk_outgoing_clip(&mut self, slot: usize) {
+        if !self.toggles.battle_sm_frame_cadence {
+            return;
+        }
+        let slowed = self.battle_seat_slowed_idle(slot);
+        let vsyncs = self.battle.anim_pass_vsyncs.max(1);
+        let Some(frame) = self.actors.get(slot).and_then(|a| {
+            let p = a.battle_animation.as_ref().filter(|p| !p.finished())?;
+            Some(p.frame_after_vsyncs(a.battle.anim_rate, slowed, vsyncs))
+        }) else {
+            return;
+        };
+        let gates = self.battle_node_walk_gates();
+        if gates.hits_and_effects {
+            self.step_actor_effect_script(slot, frame);
+        }
+        if gates.cues {
+            self.step_actor_anim_cues(slot, frame);
+        }
+    }
+
     /// Commit the byte staged on `slot` under the `+0x1DC` bump: bit 0 cuts
     /// the playing clip at once, a one-shot parked on its last frame included
     /// (Lu's `0x0E` holds there until PROT 0960's arm 4 stages `0x0C` over
@@ -1318,6 +1350,7 @@ impl World {
     /// `+0x0E` ([`Self::outgoing_clip_cut`]).
     // PORT: FUN_80047430 (`0x800478EC..0x80047A40`, the bit-0 cut)
     pub(in crate::world) fn commit_bumped_clip(&mut self, slot: usize) {
+        self.walk_outgoing_clip(slot);
         let cut = self.outgoing_clip_cut(slot);
         let commits = |w: &Self| w.actors.get(slot).map(|a| a.battle_clip_commits);
         let before = commits(self);

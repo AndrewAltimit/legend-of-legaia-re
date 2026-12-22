@@ -1486,8 +1486,8 @@ def retail_step_track(out: Path, from_cast: bool = False) -> str:
             # The opening-frame rules below are the recording's first frame's.
             frames = row_frames(kept)
             late = late_vsyncs(kept, frames)
-            return "".join(_step_row(f, l)[:-1] + (f" late={n}" if n else "") + "\n"
-                           for (f, l, _), n in zip(frames, late))
+            return "".join(_step_row(f, l)[:-1] + (f" late={n}" if n else "") + (f" wall={w}" if w else "") + "\n"
+                           for (f, l, _), n, w in zip(frames, late, wall_vsyncs(kept, frames)))
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     state_word = ram_u32(ram, RAND_SEED_VA) if ram else None
     return frame_step_rows(rows, state_word, state_key(ram) if ram else None, _retail_poses(out))
@@ -1510,6 +1510,38 @@ def rows_from_cast(rows: list[dict], cast: int) -> list[dict]:
     return rows[at:]
 
 
+def pass_starts(rows: list[dict], frames: list[tuple]) -> list[int | None]:
+    """The vsync each frame's pass starts on: the first row past the frame's
+    own first where the frame driver's `rand()` moves the seed word."""
+    moved = [int(b["vsync"]) for a, b in zip(rows, rows[1:]) if a["rand"] != b["rand"]]
+    out, k = [], 0
+    for f, _, _ in frames:
+        while k < len(moved) and moved[k] <= int(f["vsync"]):
+            k += 1
+        out.append(moved[k] if k < len(moved) else None)
+    return out
+
+
+def wall_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
+    """Vsyncs each frame's pass ran past its step on the wall clock, which a
+    CD-XA clip plays by (`wall=n`, `RetailStepTrack::take_wall_vsyncs`).
+    Counted off the running total, so a start read a vsync late is given back
+    by the frame after it."""
+    if not rows or "rand" not in rows[0]:
+        return [0] * len(frames)
+    starts = pass_starts(rows, frames)
+    out, base, steps, given = [], None, 0, 0
+    for (_, l, _), a, b in zip(frames, starts, starts[1:] + [None]):
+        n = 0
+        if a is not None and b is not None:
+            base = a if base is None else base
+            steps += int(l["step"])
+            n = max(0, b - base - steps - given)
+            given += n
+        out.append(n)
+    return out
+
+
 def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
     """Vsyncs each frame's pass ran past its step while the side-band stage
     (`c276`) was up, where a drive read is timed on them.
@@ -1520,8 +1552,7 @@ def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
     `0x9C`'s at vsync `445` drains `1` and takes `2`."""
     if not rows or "rand" not in rows[0] or "c276" not in rows[0]:
         return [0] * len(frames)
-    moved = [int(b["vsync"]) for a, b in zip(rows, rows[1:]) if a["rand"] != b["rand"]]
-    starts = [next((v for v in moved if v > int(f["vsync"])), None) for f, _, _ in frames]
+    starts = pass_starts(rows, frames)
     out = []
     for (f, l, _), a, b in zip(frames, starts, starts[1:] + [None]):
         timed = f["c276"] != "0" and a is not None and b is not None
@@ -1691,7 +1722,8 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
     and ran the close-up's second pass on `3` for retail's `4` (`.890`, `.997`
     rekeyed)."""
     frames = row_frames(rows)
-    lines = [_step_row(f, l) for f, l, _ in frames]
+    walls = [f" wall={w}\n" if w else "\n" for w in wall_vsyncs(rows, frames)]
+    lines = [_step_row(f, l)[:-1] + w for (f, l, _), w in zip(frames, walls)]
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
         run0 = [r for r in rows if r["frame"] == f0["frame"]]
@@ -1701,7 +1733,7 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
                 lines = lines[1:]
             elif key is not None:
                 st7, phase = key
-                lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])
+                lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])[:-1] + walls[0]
     return "".join(lines)
 
 

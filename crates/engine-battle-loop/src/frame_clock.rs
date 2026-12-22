@@ -2002,6 +2002,14 @@ pub struct RetailStepTrack {
     over: std::collections::BTreeMap<(u8, u8), Vec<u8>>,
     /// The overrun of the frame [`Self::next_step`] last handed out.
     over_last: u8,
+    /// Vsyncs each frame's pass ran past its step on the wall clock alone
+    /// (`wall=n`), beside `frames`: the film still spends the step on it.
+    wall: std::collections::BTreeMap<(u8, u8), Vec<u16>>,
+    /// The wall vsyncs of the frames that ended since
+    /// [`Self::take_wall_vsyncs`].
+    wall_due: u16,
+    /// The last handed-out frame's.
+    wall_last: u16,
 }
 
 impl RetailStepTrack {
@@ -2048,6 +2056,11 @@ impl RetailStepTrack {
                 .find_map(|w| w.strip_prefix("over=")?.parse().ok())
                 .unwrap_or(0);
             track.over.entry((state, phase)).or_default().push(over);
+            let wall = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("wall=")?.parse().ok())
+                .unwrap_or(0);
+            track.wall.entry((state, phase)).or_default().push(wall);
             prev_step = Some(step.max(1));
         }
         track
@@ -2092,6 +2105,13 @@ impl RetailStepTrack {
             .and_then(|o| o.get(*n))
             .copied()
             .unwrap_or(0);
+        self.wall_due = self.wall_due.saturating_add(self.wall_last);
+        self.wall_last = self
+            .wall
+            .get(&(state, phase))
+            .and_then(|w| w.get(*n))
+            .copied()
+            .unwrap_or(0);
         *n += 1;
         self.last_key = Some((state, phase));
         self.last_cost = frame.and_then(|(_, c)| c);
@@ -2115,6 +2135,7 @@ impl RetailStepTrack {
             *n = n.saturating_sub(1);
         }
         self.late_last = 0;
+        self.wall_last = 0;
         self.next_step(state, phase)
     }
 
@@ -2146,6 +2167,14 @@ impl RetailStepTrack {
     /// line reads `0`.
     pub fn last_over(&self) -> u8 {
         self.over_last
+    }
+
+    /// The vsyncs the frames that ended since the last call ran past their
+    /// steps on the recording's wall clock (`wall=n`). The film spends each
+    /// frame's step on it and no more, so a clip the drive plays by the wall
+    /// clock would end that much later on it than on the recording.
+    pub fn take_wall_vsyncs(&mut self) -> u16 {
+        std::mem::take(&mut self.wall_due)
     }
 
     /// Whether the film has begun.
@@ -2298,6 +2327,20 @@ mod tests {
         let mut t = RetailStepTrack::parse("53 2 1 late=1\n53 3 2\n53 3 2\n");
         t.arm(53, 2);
         assert_eq!((t.rekey_last(53, 3), t.late_vsyncs()), (Some(2), 0));
+    }
+
+    /// A `wall=n` word falls due once, when its frame has ended, and never on
+    /// a pass taken back.
+    #[test]
+    fn a_step_track_hands_over_the_wall_vsyncs_of_ended_frames() {
+        let mut t = RetailStepTrack::parse("112 6 4 wall=9\n112 6 4\n112 6 4 wall=2\n");
+        assert_eq!((t.arm(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 9));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
+        assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 2));
+        let mut t = RetailStepTrack::parse("53 2 1 wall=3\n53 3 2\n");
+        t.arm(53, 2);
+        assert_eq!((t.rekey_last(53, 3), t.take_wall_vsyncs()), (Some(2), 0));
     }
 
     /// An `over=n` word rides with its frame, and a frame past the key's

@@ -581,6 +581,7 @@ impl World {
             // stood `8` ahead through the rest of the cast.
             if i < 8 && self.casting.module_bump_deferred & (1 << i) != 0 {
                 self.casting.module_bump_deferred &= !(1 << i);
+                self.walk_outgoing_clip(i);
                 self.commit_staged_battle_anim_at_boundary(i);
                 if let Some(f) = fresh.get_mut(i) {
                     *f = true;

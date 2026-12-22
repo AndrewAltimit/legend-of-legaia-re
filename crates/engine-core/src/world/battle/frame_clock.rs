@@ -2625,7 +2625,14 @@ impl World {
         };
         self.battle.pending_frame_step = Some(want);
         self.battle.pending_frame_cost = track.last_cost();
+        let wall = track.take_wall_vsyncs();
         self.battle.pending_frame_step_from = self.battle_frame_id();
+        // A playing clip ends on the wall clock, which the recording's long
+        // frames run ahead of the steps the film spends: Neo Star Slash's
+        // capture arms take six to fifteen vsyncs a step-`4` frame, and its
+        // opening line's read is over well ahead of Noa's death shout.
+        self.audio.battle_xa_busy_frames = self.audio.battle_xa_busy_frames.saturating_sub(wall);
+        self.audio.battle_xa_load_frames = self.audio.battle_xa_load_frames.saturating_sub(wall);
     }
 
     /// Start the capture band's CD wait on the state the SM just entered.

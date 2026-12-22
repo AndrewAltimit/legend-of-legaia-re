@@ -814,13 +814,16 @@ impl World {
     /// that much off their get-ups' roots from the release on.
     // PORT: FUN_80047430 (`0x800478EC..0x80047A44`, the bit-0 cut behind the advance)
     pub(in crate::world) fn cut_battle_reaction_to_idle(&mut self, slot: usize) {
-        let cut = self.outgoing_clip_cut(slot);
-        let Some(a) = self.actors.get_mut(slot) else {
-            return;
-        };
-        if a.battle_reaction.is_none() || a.battle.hp == 0 {
+        if self
+            .actors
+            .get(slot)
+            .is_none_or(|a| a.battle_reaction.is_none() || a.battle.hp == 0)
+        {
             return;
         }
+        self.walk_outgoing_clip(slot);
+        let cut = self.outgoing_clip_cut(slot);
+        let a = &mut self.actors[slot];
         Self::end_battle_reaction(a);
         a.battle_pose = None;
         a.battle_clip_commits = a.battle_clip_commits.wrapping_add(1);

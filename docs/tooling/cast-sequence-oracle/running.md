@@ -185,3 +185,9 @@ side-band read is marked `late=n`, and the read's clock takes the vsyncs
 (`RetailStepTrack::late_vsyncs`). A frame the track marks `over=n` (the Mednafen tracks timed off `VSync`'s return,
 [`vsync-step-track.py`](../../../scripts/mednafen/vsync-step-track.py)) runs its step and those
 vsyncs (`RetailStepTrack::last_over`).
+
+`wall=n` marks a frame that outlasted its step on the recording's wall clock. The film spends the
+step alone on it, and the modelled drive takes the `n` vsyncs off the clip it is playing
+(`RetailStepTrack::take_wall_vsyncs`). Neo Star Slash's capture arms run six to fifteen vsyncs a
+step-`4` frame: without the word the cast's opening line still held the drive at Noa's KO, and her
+shout fell back to the ring cue `0x62` where retail plays the clip.
