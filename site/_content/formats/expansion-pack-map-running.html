@@ -122,7 +122,7 @@
 
 <section class="doc-section" id="saving-on-a-map">
   <h2>Saving on a map</h2>
-  <p>A save made on a map remembers the map and where the player stood. It writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-quests.html#saves">saves</a>); a save made outside the pack's maps writes no such record.</p>
+  <p>A save made on a map remembers the map and where the player stood. It writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-saves.html">saves</a>); a save made outside the pack's maps writes no such record.</p>
   <p>The save's resume scene is the base scene, so a Load lands there first; <code>BootSession::resume_save</code> - the native window's resume and the browser page's <code>play_resume_save</code> alike - then re-enters the map with the player seated where the save was made.</p>
   <p>Without the pack active the save lands in the base scene.</p>
 </section>

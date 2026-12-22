@@ -235,7 +235,7 @@
 
   <h3 id="the-card-economy">The card economy</h3>
   <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state.</p>
-  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes.</p>
+  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-saves.html">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes.</p>
   <p>Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
   <p><code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
   <ul class="bullets">

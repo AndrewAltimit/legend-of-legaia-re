@@ -1179,6 +1179,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/expansion-pack-audio.html", "Expansion packs: audio", "formats/expansion-pack-audio", "formats/expansion-pack-audio.html"),
     ("formats/expansion-pack-modes.html", "Expansion packs: cards and game modes", "formats/expansion-pack-modes", "formats/expansion-pack-modes.html"),
     ("formats/expansion-pack-bundle.html", "Expansion packs: sharing and updating", "formats/expansion-pack-bundle", "formats/expansion-pack-bundle.html"),
+    ("formats/expansion-pack-saves.html", "Expansion packs: saves", "formats/expansion-pack-saves", "formats/expansion-pack-saves.html"),
     ("formats/expansion-pack-arts.html", "Expansion packs: arts and Seru", "formats/expansion-pack-arts", "formats/expansion-pack-arts.html"),
     ("tooling/index.html",         "Tooling",                       "tooling/index",              "tooling/index.html"),
     # Per-tooling pages (mirrored from docs/tooling/)

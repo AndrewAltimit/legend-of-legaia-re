@@ -118,7 +118,7 @@
 
 <section class="doc-section" id="save-compatibility">
   <h2>Save compatibility</h2>
-  <p>The save's expansion block (<a href="expansion-pack-quests.html#saves">quests and saves</a>) records the pack version it was written under and names pack content by id, so a save outlives a pack update.</p>
+  <p>The save's expansion block (<a href="expansion-pack-saves.html">quests and saves</a>) records the pack version it was written under and names pack content by id, so a save outlives a pack update.</p>
   <p>A save made with one version of a pack and loaded with another goes through <code>legaia_engine_expansion::save_compat::reconcile</code> whenever its progress is adopted for the active pack - on a load with the pack active, or when the pack activates after the load:</p>
   <table>
     <thead><tr><th>Saved entry</th><th>When the pack no longer defines it</th></tr></thead>
@@ -198,6 +198,6 @@
     <a href="expansion-pack.html">Expansion packs: the format</a>
     <a href="../guides/contributing-mods.html">Contributing mods</a>
     <a href="../tooling/expansion-workbench.html">Expansion workbench</a>
-    <a href="expansion-pack-quests.html#saves">Quests and saves</a>
+    <a href="expansion-pack-saves.html">Quests and saves</a>
   </div>
 </section>
