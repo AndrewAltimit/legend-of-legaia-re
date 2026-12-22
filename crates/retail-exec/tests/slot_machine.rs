@@ -548,7 +548,10 @@ fn whole_sessions_play_out_as_retail_plays_them() {
     const PAD_EDGE: u32 = 0x8007_B874;
     const RING: [u32; 2] = [0x8007_B6D8, 0x8007_B6DC];
     const ACTOR: u32 = 0x8014_0000;
-    use legaia_engine_minigames::slot_machine::{SLOT_RNG_SEED, SlotRow};
+    /// The leave fade's level, and the save's coin word.
+    const FADE: u32 = 0x801D_3C98;
+    const SAVED_COINS: u32 = 0x8008_45A4;
+    use legaia_engine_minigames::slot_machine::{SLOT_RNG_SEED, SlotPhase, SlotRow};
     let state = Rc::new(Cell::new(0));
     let Some((mut cpu, payouts)) = rig(&state) else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
@@ -577,9 +580,13 @@ fn whole_sessions_play_out_as_retail_plays_them() {
         0x8005_9010,
         0x8002_C69C,
         0x8003_6888,
-        0x8002_6018,
     ] {
         cpu.stub(va, 0);
+    }
+    let warps = Rc::new(Cell::new(0u32));
+    {
+        let warps = warps.clone();
+        cpu.hook(0x8002_6018, move |_, _| warps.set(warps.get() + 1));
     }
     // The direct voices, logged in call order: `FUN_80065034`'s eight
     // arguments as a key-on, `FUN_800653C8`'s voice as a release.
@@ -758,6 +765,25 @@ fn whole_sessions_play_out_as_retail_plays_them() {
             frame += 1;
             if last_state == 100 {
                 quits += 1;
+                // The leave fade to its last frame, where the balance goes to
+                // the save's coin word and the return warp is called.
+                warps.set(0);
+                cpu.mem.wr32(PAD_EDGE, 0);
+                for step in 0..0x20 {
+                    assert_eq!(cpu.call(SM, &[ACTOR]), Stop::Returned, "leave {step}");
+                    m.frame(0);
+                    let out = m.phase() == SlotPhase::CashedOut;
+                    assert_eq!(
+                        (cpu.mem.rd32(FADE) as i32, warps.get()),
+                        (m.fade_level(), u32::from(out)),
+                        "scenario {scenario} leave {step}"
+                    );
+                    if out {
+                        assert_eq!(cpu.mem.rd32(SAVED_COINS), cpu.mem.rd32(COINS));
+                        break;
+                    }
+                }
+                assert_eq!(warps.get(), 1, "scenario {scenario}: the leave ends");
                 break;
             }
         }

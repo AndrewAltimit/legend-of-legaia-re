@@ -33,6 +33,7 @@ use legaia_engine_field::field_regions::{
     MAP_TRIGGER_FALLBACK_OFFSET, parse_tile_triggers, stamp_fallback_walk_on_cells,
 };
 use legaia_engine_scene_host::place_name_banner::man_load_place_name_banner;
+use legaia_engine_vm::field_actor_billboard::AttachedSpriteSpawn;
 use psx_retail_exec::{A0, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -104,6 +105,11 @@ const NODE: u32 = 0x8017_3000;
 /// List 0's head and the nodes the three handler sweeps walk.
 const LIST0: u32 = 0x8017_6000;
 const LIST0_NODES: u32 = 0x8017_6100;
+/// The list `_DAT_8007C354` names, which the attached lights tick on.
+const LIST2: u32 = 0x8017_6400;
+const LIST2_NODES: u32 = 0x8017_6500;
+/// The attached light's tick (`FUN_801E4470`).
+const VA_ATTACHED_LIGHT: u32 = 0x801E_4470;
 /// Handlers seated on list 0: the three the sweeps retire, then two they pass.
 const LIST0_HANDLERS: [u32; 5] = [
     VA_CAMERA_MOVER,
@@ -180,6 +186,7 @@ fn the_man_installer_is_retails() {
         cpu.mem.wr32(l, EMPTY_LIST);
     }
     cpu.mem.wr32(LISTS[0], LIST0);
+    cpu.mem.wr32(LISTS[2], LIST2);
 
     // The card-load seat runs on a scene host, off the save the load
     // hydrated; its draws come from their own stream.
@@ -190,6 +197,7 @@ fn the_man_installer_is_retails() {
     let (mut seated_loads, mut unseated_loads) = (0, 0);
     let mut rng = Rng(0x4D41_4E49);
     let (mut banners, mut game_overs, mut returns, mut failures) = (0, 0, 0, Vec::new());
+    let mut lights = 0usize;
     let (mut retired, mut stamped, mut detached, mut restarts, mut raised) = (0, 0, 0, 0, 0);
     let mut resumed = 0;
     let mut prerun = 0;
@@ -265,6 +273,25 @@ fn the_man_installer_is_retails() {
             cpu.mem.wr32(link, node);
             cpu.mem.wr32(node + 0xC, h);
             cpu.mem.wr32(node + 0x10, rng.next() & !8);
+            link = node;
+        }
+        cpu.mem.wr32(link, 0);
+        // List 2: the attached lights the installer retires by their tick,
+        // among nodes of another handler that it leaves.
+        let list2: Vec<bool> = (0..rng.below(4)).map(|_| rng.below(2) == 0).collect();
+        let mut link = LIST2;
+        for (i, &light) in list2.iter().enumerate() {
+            let node = LIST2_NODES + 0x40 * i as u32;
+            cpu.mem.load(node, &[0u8; 0x40]);
+            cpu.mem.wr32(link, node);
+            cpu.mem.wr32(
+                node + 0xC,
+                if light {
+                    VA_ATTACHED_LIGHT
+                } else {
+                    0x8002_1DF4
+                },
+            );
             link = node;
         }
         cpu.mem.wr32(link, 0);
@@ -368,6 +395,27 @@ fn the_man_installer_is_retails() {
             );
             retired += usize::from(flagged);
         }
+        // The lights: a scene entry flags every one of list 2 and nothing else
+        // on it, where the port's entry empties its light list. A battle
+        // return leaves the pool as it was (`0x8003B650` jumps past the walk).
+        for (i, &light) in list2.iter().enumerate() {
+            let flagged = cpu.mem.rd32(LIST2_NODES + 0x40 * i as u32 + 0x10) & 8 != 0;
+            assert_eq!(
+                flagged,
+                light && entry != 2,
+                "case {case} entry {entry}: list-2 node {i}"
+            );
+            lights += usize::from(flagged);
+        }
+        let light = AttachedSpriteSpawn::decode(&[0x10, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0]);
+        let player = w.player_actor_slot.replace(0);
+        assert!(w.spawn_field_attached_light(Some(0xF8), &light.expect("op"), None));
+        w.reset_field_script_actors();
+        assert!(
+            !w.rescript_field_attached_light(Some(0xF8), &[0]),
+            "case {case}: a light outlives the entry"
+        );
+        w.player_actor_slot = player;
         // The fallback stamp.
         let mut port_map = vec![0u8; MAP_TRIGGER_FALLBACK_OFFSET];
         stamp_fallback_walk_on_cells(&mut port_map, &parse_tile_triggers(&window));
@@ -566,12 +614,13 @@ fn the_man_installer_is_retails() {
     );
     assert!(
         retired > 1000
+            && lights > 100
             && stamped > 1000
             && detached > 500
             && restarts > 200
             && prerun > 300
             && raised > 1000
             && resumed > 500,
-        "{retired} {stamped} {detached} {restarts} {prerun} {raised} {resumed}"
+        "{retired} {lights} {stamped} {detached} {restarts} {prerun} {raised} {resumed}"
     );
 }
