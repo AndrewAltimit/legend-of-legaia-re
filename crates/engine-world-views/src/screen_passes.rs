@@ -553,8 +553,7 @@ pub fn move_fx_streak_prims(
     use legaia_render_kernels::screen_prim::CornerDepth;
     let anchor = |p: [f32; 3]| {
         let clip = *mvp * glam::Vec4::new(p[0], p[1], p[2], 1.0);
-        (by_link && clip.w > 1e-4)
-            .then(|| CornerDepth::new([clip.z / clip.w; 4]).with_scene_key(clip.w))
+        (by_link && clip.w > 1e-4).then(|| ribbon_link(clip.w))
     };
     let mut out = Vec::new();
     let mut push = |quads: Vec<legaia_render_kernels::afterimage::AfterimageQuad>,
@@ -648,6 +647,24 @@ pub fn ribbon_link_depth(w: f32) -> f32 {
     (a + b / w).clamp(0.0, 1.0)
 }
 
+/// The depth a streak-ribbon packet is tested and sorted at, its anchor at
+/// view depth `w`. `FUN_801E1D98` hands `AddPrim` the projector's return
+/// (`jal 0x800195A8` at `0x801E1E44`), the four corners' mean `SZ` over
+/// sixteen: an ordering-table entry, not a depth. The calls run in the
+/// battle's tick, ahead of the walk that links the bodies, and one entry
+/// paints its first link last, so the packet stands at the entry's near edge
+/// ([`ot_entry_view_depth`]) over any body primitive that shares it.
+///
+/// [`ot_entry_view_depth`]: legaia_render_kernels::battle_trail::ot_entry_view_depth
+fn ribbon_link(w: f32) -> legaia_render_kernels::screen_prim::CornerDepth {
+    use legaia_render_kernels::battle_trail::{ot_entry_scene_key, ot_entry_view_depth};
+    let entry = (w as i32) >> 4;
+    legaia_render_kernels::screen_prim::CornerDepth::new(
+        [ribbon_link_depth(ot_entry_view_depth(entry)); 4],
+    )
+    .with_scene_key(ot_entry_scene_key(entry))
+}
+
 fn cast_ribbon_prims_at(
     world: &World,
     mvp: &glam::Mat4,
@@ -732,8 +749,7 @@ fn cast_ribbon_prims_at(
         // arm 7's framing, deep behind the arm-8 close-up's shell, and
         // retail's first arm-8 frame shows none of its bolts.
         if let Some((_, w)) = built {
-            depth =
-                (w > 1e-4).then(|| CornerDepth::new([ribbon_link_depth(w); 4]).with_scene_key(w));
+            depth = (w > 1e-4).then(|| ribbon_link(w));
         }
         let quads = match (built.map(|(q, _)| q), seed) {
             (Some(built), _) => built.clone(),
@@ -955,7 +971,9 @@ mod tests {
             panic!("a ribbon packet is a textured quad");
         };
         let d = q.depth.expect("a linked ribbon is depth-tested").get();
-        assert_eq!(d, [ribbon_link_depth(5470.0); 4]);
+        // Entry `341`, at its near edge: a body primitive of the entry
+        // stands behind the packet that linked ahead of it.
+        assert_eq!(d, [ribbon_link_depth(5456.0); 4]);
         assert!(ribbon_link_depth(5470.0) > ribbon_link_depth(2190.0));
     }
 
