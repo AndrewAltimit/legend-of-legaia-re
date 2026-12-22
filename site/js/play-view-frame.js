@@ -1676,7 +1676,10 @@
         }
         const ov = this.menuOverlay;
         if (!this._layersInGl && ov && !ov.hidden && ov.style.visibility !== 'hidden'
-            && ov.width > 0 && ov.height > 0 && this._screenPrims && !this._screenPrimBroken) {
+            && ov.width > 0 && ov.height > 0 && !this._screenPrimBroken) {
+          /* The filter's canvas covers the overlay's, so the overlay has to be in
+           * the frame it reads even where no screen primitive has drawn yet. */
+          if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
           this._screenPrims.drawLayer(ov);
         }
         const ok = this._displayFilter.draw((sw, sh, ow, oh) =>

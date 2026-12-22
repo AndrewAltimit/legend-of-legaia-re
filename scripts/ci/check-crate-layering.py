@@ -36,6 +36,7 @@ ENGINE_LAYER_EXTRA = {
     "asset-viewer",
     "explorer",
     "mod-sdk",
+    "page-film",
     "web-expansion",
     "web-minigames",
     "web-party",

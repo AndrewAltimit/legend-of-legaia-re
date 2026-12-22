@@ -79,6 +79,8 @@
   <h3 id="strict-config">Configuration</h3>
   <p>The score holds only for a recording made in PCSX-Redux on its software renderer from an unpatched disc, against an engine run with every enhancement off, in PSX mode at 320&times;240, under that emulator&rsquo;s raster rule and CD timing. The engine&rsquo;s recorder writes what it really ran with, and a score taken any other way is labelled and left out. <code>film-strict.py</code> ranks the moments of whole film sets in one list.</p>
   <p>Its <code>--gate</code> is the end-of-work gate's step: the Seru, enemy, arts, strike and item sets, filmed on retail&rsquo;s random words, may not lose identical pixels past a small margin, gain a worse moment, or hold fewer identical frames than they did. <code>--only</code> films some of the gate's films the same way, and <code>--engine-env</code> films them with a setting: the correction run a <a href="pixel-reasons.html#adding">film claim</a> is measured on, held to no baseline.</p>
+  <h3 id="page-film">Films of the browser page</h3>
+  <p><code>film-strict.py --gate --page</code> draws each film a second time in the browser play page. The page does not replay the fight: on every tick the window lends it the game it has just drawn, and the page&rsquo;s own JavaScript and shaders draw it at 320&times;240. The two pictures are compared pixel by pixel, and both are scored against the recording. Both use the console&rsquo;s arithmetic, because the page has no copy of the emulator&rsquo;s dither table that the window&rsquo;s own films use. The page&rsquo;s tick order is not part of this check; the <a href="host-drift.html">host pair run</a> covers it.</p>
 </section>
 
 <section class="doc-section" id="step-agreement">

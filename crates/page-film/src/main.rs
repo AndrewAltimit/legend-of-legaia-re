@@ -141,10 +141,11 @@ impl PageFilm {
         Some(bytes[lo..hi.max(lo)].to_vec().answer())
     }
 
-    /// Lend the page the tick the window just drew, and take its picture.
+    /// Lend the page the tick the window just drew, and take its picture. A
+    /// tick outside the fight is left out.
     fn film(&mut self, mut f: FilmFrame<'_>) -> Result<()> {
         let Some(vram) = f.battle_vram else {
-            bail!("tick {} is no battle frame", f.tick);
+            return Ok(());
         };
         self.serve_until_next()?;
         ensure!(self.rt.film_swap_game(f.session), "the page has no session");

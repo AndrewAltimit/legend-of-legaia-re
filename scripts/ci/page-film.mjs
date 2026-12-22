@@ -10,6 +10,7 @@
 // then, for each tick the native side shoots, runs the page's own frame over that tick's
 // game and posts the 320x240 picture back.
 //
+// LEGAIA_DIAG_PAGE_FILM_GL: `--gl` for a run started by `cast-sequence.py`.
 // LEGAIA_DIAG_PAGE_FILM_INSPECT: a JavaScript expression over `view` and `tick`, evaluated after
 // every drawn frame and printed when its value changes.
 // docs/tooling/cast-sequence-oracle/page-film.md
@@ -27,9 +28,10 @@ const arg = (name, dflt) => {
 
 /* Runs in the page ahead of its scripts. */
 function bridge({ port }) {
-  const P = (window.__film = { virtual: false, vt: 1e6, calls: 0 });
+  const P = (window.__film = { virtual: false, vt: 1e6, calls: 0, waited: 0, real: null });
   const real = performance.now.bind(performance);
   performance.now = () => (P.virtual ? P.vt : real());
+  P.real = real;
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, attrs) {
     return get.call(this, kind, /^webgl/.test(kind)
@@ -43,10 +45,12 @@ function bridge({ port }) {
    * a window's synchronous request may not ask for an ArrayBuffer. */
   const post = (route, body) => {
     P.calls++;
+    const t0 = real();
     const x = new XMLHttpRequest();
     x.open('POST', base + route, false);
     x.overrideMimeType('text/plain; charset=x-user-defined');
     x.send(body);
+    P.waited += real() - t0;
     const t = x.responseText, bytes = new Uint8Array(t.length);
     for (let i = 0; i < t.length; i++) bytes[i] = t.charCodeAt(i) & 0xff;
     return bytes;
@@ -165,6 +169,8 @@ async function film(cfg) {
   view.setPaused(true);
   if (!pick) view.enter(cfg.scene);
   const canvas = document.getElementById('play-canvas');
+  /* A pixel for a pixel: between whole scales the page lays its magnifier over the frame. */
+  canvas.style.cssText += ';width: 320px !important; height: 240px !important';
   const comp = document.createElement('canvas');
   comp.width = 320; comp.height = 240;
   const cx = comp.getContext('2d', { willReadFrequently: true });
@@ -172,7 +178,7 @@ async function film(cfg) {
   const px = new Uint8Array(4);
   let shots = 0, seen;
   const notes = [], inspect = cfg.inspect && new Function('view', 'tick', `return (${cfg.inspect});`);
-  const sizes = new Set();
+  const sizes = new Set(), spent = { draw: 0, calls: 0 };
   P.virtual = true;
   for (;;) {
     let next;
@@ -180,6 +186,7 @@ async function film(cfg) {
       const r = await fetch(P.base + 'next', { method: 'POST' });
       next = JSON.parse((await r.text()).slice(1));
     } catch (e) { break; } /* the film is over and its program gone */
+    const t0 = P.real(), w0 = P.waited;
     P.vt += 1000 / 60;
     P.newFrame();
     view.step();
@@ -187,6 +194,8 @@ async function film(cfg) {
     const gl = canvas.getContext('webgl2');
     gl.finish();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    spent.draw += P.real() - t0 - (P.waited - w0);
+    spent.calls += P.waited - w0;
     sizes.add(`${canvas.width}x${canvas.height}`);
     cx.fillStyle = '#000';
     cx.fillRect(0, 0, 320, 240);
@@ -201,7 +210,7 @@ async function film(cfg) {
       if (v !== seen) notes.push(`tick ${next.tick}: ${seen = v}`);
     }
   }
-  return { notes, shots, sizes: [...sizes], calls: P.calls };
+  return { notes, spent, shots, sizes: [...sizes], calls: P.calls };
 }
 
 const BOXES = {
@@ -220,7 +229,7 @@ async function main() {
   }
   const port = +fs.readFileSync(portFile, 'utf8');
   const { port: web, stop } = await serveSite(site);
-  const browser = await launchChromium({ gl: arg('gl', 'swiftshader') });
+  const browser = await launchChromium({ gl: arg('gl', process.env.LEGAIA_DIAG_PAGE_FILM_GL || 'egl') });
   const problems = [];
   try {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -241,7 +250,8 @@ async function main() {
     const t0 = Date.now();
     const r = await page.evaluate(film, { scene: arg('scene', 'town01'), boxes: BOXES[arg('mode', 'retail')], inspect: process.env.LEGAIA_DIAG_PAGE_FILM_INSPECT || '' });
     for (const n of r.notes) console.log(n);
-    console.log(`page film: ${r.shots} frames at ${r.sizes.join(', ')}, ${r.calls} calls, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    console.log(`page film: ${r.shots} frames at ${r.sizes.join(', ')}, ${r.calls} calls, ${((Date.now() - t0) / 1000).toFixed(1)} s `
+      + `(page ${(r.spent.draw / 1000).toFixed(1)}, runtime ${(r.spent.calls / 1000).toFixed(1)})`);
   } catch (e) {
     problems.push(e.message);
     /* The native side is waiting on a frame. */

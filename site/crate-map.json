@@ -37,6 +37,7 @@
       "web-play-bundle",
       "web-party",
       "web-play",
+      "page-film",
       "web-minigames",
       "web-patcher",
       "web-save-editor",
@@ -299,6 +300,7 @@
    "scope": "Character and monster model formats, their animation and glTF export: the monster archive, player battle files + equipment assembly, <code>\"ME\"</code> archives, face animation, battle textures / palettes, the summon side-band, the field character pack and its animation bundle, the <code>.glb</code> builders.",
    "dependents": [
     "asset",
+    "asset-viewer",
     "code-hooks",
     "delilas-party",
     "disc-audit",
@@ -544,10 +546,12 @@
   "asset-viewer": {
    "package": "legaia-asset-viewer",
    "deps": [
+    "actor-formats",
     "app-theme",
     "container-formats",
     "disc-audit",
     "engine-audio",
+    "engine-battle",
     "engine-battle-vm",
     "engine-core",
     "engine-dialog",
@@ -1016,6 +1020,7 @@
    "role": "World-free battle kernels",
    "scope": "The battle kernels that never touch <code>World</code>: monster AI, spoils, AP gauge, stats, catalogs, encounters, level-up, Seru learning, arts tracking, the sparring-tutorial prompt machine, per-frame animation passes.",
    "dependents": [
+    "asset-viewer",
     "engine-battle-hud",
     "engine-battle-loop",
     "engine-battle-menus",
@@ -2901,7 +2906,8 @@
    "track": "engine",
    "scope": "Top-level native driver: <code>play</code> / <code>play-window</code>, <code>launch --disc</code> (what the launcher's Play starts, no screen), <code>save</code> / <code>load</code>, <code>play-str</code>, <code>record</code> / <code>replay</code>, <code>config</code>, and the parity-oracle subcommands behind <code>--features oracles</code>; <code>--help</code> groups every one.",
    "dependents": [
-    "android"
+    "android",
+    "page-film"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-shell/README.md"
   },
@@ -3964,6 +3970,26 @@
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/overlay-images/README.md"
   },
+  "page-film": {
+   "package": "legaia-page-film",
+   "deps": [
+    "engine-shell",
+    "parity",
+    "tim",
+    "web-play"
+   ],
+   "dev_deps": [],
+   "bins": [
+    "legaia-page-film"
+   ],
+   "lib": false,
+   "modules": [],
+   "band": "hosts",
+   "track": "engine",
+   "scope": "A development tool: <code>legaia-engine</code> with the browser play page drawing each film frame beside the window, for <code>cast-sequence.py --page</code>.",
+   "dependents": [],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/page-film/README.md"
+  },
   "parity": {
    "package": "legaia-parity",
    "deps": [
@@ -4058,7 +4084,8 @@
    "track": "tooling",
    "scope": "Compares the engine with retail: the VRAM / mode / audio / PCM oracles, the recomp differential's <code>sim_trace</code>, and the retail comparison corpus (<code>retail_compare*</code>). Drives the native session (<code>engine-session::native</code>); tool code no play host links.",
    "dependents": [
-    "engine-shell"
+    "engine-shell",
+    "page-film"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/parity/README.md"
   },
@@ -4771,6 +4798,7 @@
     "explorer",
     "extract",
     "minigame-formats",
+    "page-film",
     "parity",
     "party-swap",
     "patcher",
@@ -5222,6 +5250,7 @@
     "field_actors",
     "field_npc",
     "field_scene_anim",
+    "film_draw",
     "pad_bindings",
     "play",
     "play_battle",
@@ -5281,6 +5310,7 @@
    "track": "engine",
    "scope": "The browser play page: <code>LegaiaRuntime</code> (the native window's <code>BootSession</code>), plus the field actor layer the viewer shares. An rlib; its exports ship in both wasm bundles.",
    "dependents": [
+    "page-film",
     "web-play-bundle",
     "web-viewer"
    ],

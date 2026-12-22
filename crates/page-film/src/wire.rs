@@ -188,7 +188,10 @@ mod tests {
 
     #[test]
     fn arguments_read_as_wasm_bindgen_converts_them() {
-        let raw: Vec<u8> = [1.5f32, -2.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let raw: Vec<u8> = [1.5f32, -2.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let b = body(r#"[-1, 2.9, true, "x", null, {"o":0,"l":8}, null]"#, &raw);
         let a = Args::parse(&b).unwrap();
         assert_eq!(a.take::<u32>(0).unwrap(), u32::MAX);

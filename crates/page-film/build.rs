@@ -45,7 +45,16 @@ fn argument(ty: &str) -> Option<(String, &'static str)> {
     let scalar = |t: &str| {
         matches!(
             t,
-            "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "usize" | "f32" | "f64" | "bool" | "String"
+            "u8" | "i8"
+                | "u16"
+                | "i16"
+                | "u32"
+                | "i32"
+                | "usize"
+                | "f32"
+                | "f64"
+                | "bool"
+                | "String"
         )
     };
     let lanes = |t: &str| matches!(t, "u8" | "u16" | "u32" | "i32" | "f32");

@@ -1,7 +1,7 @@
 # Cast-sequence oracle: films of the browser page
 
-Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the browser play page filmed against
-the same retail recordings as the window, and scored by the same scorer.
+Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the browser play page drawing the
+same games as the window's films, frame by frame.
 
 ## Running it
 
@@ -10,16 +10,44 @@ scripts/ci/build-wasm.sh --fast --only play
 scripts/ci/film-strict.py --gate --page --jobs 1 --only tunnelc_xain_strike__5C --out DIR
 ```
 
-`--page` films each cast in the window as usual, then once more with the page drawing beside it. Each
-film prints its page score next to its window score; the page's frames, report and
-`moments.png` are under `<film>/page/`. The gate's sets, `--sets`, `--only` and `--propose` work as
-they do for the window's films. A single film with its frames kept is
-`cast-sequence.py ... --page`.
+`--page` films each cast in the window as usual, then once more with the page drawing beside it.
+`--sets`, `--only` and `--propose` work as they do for the window's films, and a committed
+`scripts/ci/film-page-baseline.json` holds the page's films where there is one. For one film with its
+frames kept, add `--page` to its `cast-sequence.py` command.
 
-It needs a disc, the recordings, Node with `playwright-core`, and a play bundle. The bundle supplies the
-page's JavaScript glue only: the runtime code under test is compiled into `legaia-page-film`, so
-an edit to `crates/web-play` needs the program built again and not the bundle, and an edit to
+It needs a disc, the recordings, Node with `playwright-core`, and a play bundle. The bundle supplies
+only the JavaScript glue: the runtime code under test is compiled into `legaia-page-film`. An edit to
+`crates/web-play` therefore needs that program built again and not the bundle, and an edit to
 `site/js` needs neither.
+
+## Reading it
+
+Each film prints one line, worst film first:
+
+```text
+tunnelc_xain_strike__5C: 1.0000 / 1.0000  worst 0.9987 at [409, 619, 479]  258/405; retail 0.8086 0.8086
+```
+
+| Field | Meaning |
+|---|---|
+| `1.0000 / 1.0000` | Mean share of pixels equal to the window's, and within one 5-bit step of them. |
+| `worst` | The lowest frame's share within a step, and the ticks of the three worst moments. |
+| `258/405` | Frames identical to the window's. |
+| `retail` | Mean `step` against the retail recording: the page's, then the window's. |
+
+Under `<film>/page/`, `worst.png` shows window, page and difference (times four) at up to six moments,
+`engine/pair.csv` has every tick, and `browser.log` has the page's warnings.
+
+**Both hosts use the console's arithmetic here.** The window's own films run under the PCSX-Redux
+instrument ([the retail image](../retail-compare/image.md)), because the recordings come from that
+emulator, whose dither table and rounding differ from the console's. The page's shaders have no such
+instrument. So the page is compared with the window drawing the same tick on the console's rules, and
+both are scored against retail on those rules. That retail score is low on both hosts for the emulator's
+reasons; what it shows is whether the page stands further from retail than the window does.
+
+`LEGAIA_DIAG_PAGE_FILM_INSPECT` takes a JavaScript expression over `view` and `tick`. It is evaluated after
+every frame and printed when its value changes. `LEGAIA_DIAG_PAGE_FILM_GL` picks `egl` (the GPU) or
+`swiftshader`.
 
 ## How it works
 
@@ -40,8 +68,9 @@ page's `BootSession`, the page draws its frame (its own JavaScript, draw lists, 
 canvas, in retail mode with the PlayStation pixel look, at 320x240), the picture is posted back, and
 the game is swapped back.
 
-The film is refused unless the window's frames beside the page are byte-identical to the frames of the film
-that was scored. That check shows that lending the game out changed nothing in it.
+The film is refused unless the window's recordings of the game beside the page (`meta.csv`, `cam.csv` and
+`body.csv`) are byte-identical to those of the film that was scored. That check shows that lending the game out
+changed nothing in it.
 
 ## What it does not measure
 
@@ -51,4 +80,5 @@ that was scored. That check shows that lending the game out changed nothing in i
 - **The battle VRAM steps.** The page takes the window's battle VRAM each tick. Both hosts run the same
   step functions, but the window's tick has already drained their queues.
 - **wasm arithmetic.** The runtime is a native build.
-- **A GPU's rasteriser.** Chromium runs on SwiftShader; `page-film.mjs --gl egl` uses the GPU.
+- **Frames outside the fight.** A battle-end film's results and field frames are left out, and such a film
+  has no score against retail.

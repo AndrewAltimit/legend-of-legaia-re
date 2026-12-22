@@ -60,6 +60,7 @@ The topic pages under `docs/tooling/cast-sequence-oracle/`:
 | [The sound channel and the cue ratchet](cast-sequence-oracle/sound.md) | How cues are logged and matched, how to trace a missing cue, and the gate on the cue score. |
 | [The image table](cast-sequence-oracle/image-table.md) | The per-film image table and how a low part is read. |
 | [The strict score and the step agreement table](cast-sequence-oracle/strict-score.md) | The strict film score, the rand ledger, the step agreement table and the cost model on retail's trajectory. |
+| [Films of the browser page](cast-sequence-oracle/page-film.md) | The play page filmed over the window's games, and its frames against the window's and retail's. |
 | [Item, Spirit and harvested-state films](cast-sequence-oracle/other-films.md) | Films of items and Spirit turns, and a monster's cast from any battle state. |
 | [The battle-end films](cast-sequence-oracle/battle-end.md) | Films that continue past the end of a fight, and the gate that checks them. |
 

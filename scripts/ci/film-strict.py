@@ -84,7 +84,8 @@ GATE_FILMS = {"strike": frozenset(f"{n}_strike" for n in """
 # Where a film whose line names no recording (`--retail-from`) keeps its own.
 RECORDINGS = ("captures/w48-A2/rec/enemy", "captures/w48-A2/rec/enemy2", "captures/w48-A2/rec/seru", "captures/film-retail")
 # The shell's settings a film may see; any other would reach the engine and void the score.
-KEPT_ENV = ("LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_EXTRACTED_DIR", "LEGAIA_SAVES_LIBRARY")
+KEPT_ENV = ("LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_EXTRACTED_DIR", "LEGAIA_SAVES_LIBRARY",
+            "LEGAIA_DIAG_PAGE_FILM_GL", "LEGAIA_DIAG_PAGE_FILM_INSPECT")
 MARGIN = 0.002
 # How far past a film's worst moment a new one may rank.
 NEW_MOMENT = 0.05
@@ -229,7 +230,8 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
     d = out / name
     d.mkdir(parents=True, exist_ok=True)
     # A report left by an earlier run would answer for a film that no longer records.
-    (d / "report.json").unlink(missing_ok=True)
+    for r in ("report.json", "page/pair.json"):
+        (d / r).unlink(missing_ok=True)
     if (d / "retail").is_symlink():
         (d / "retail").unlink()
     (d / "retail").symlink_to(rec)
@@ -246,6 +248,8 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
     # The report holds the scores, `moments.png` the pictures worth a look; a set's frames are tens of gigabytes.
     for f in [*(d / "engine").glob("e_*.png"), *(d / "page").glob("**/e_*.png")]:
         f.unlink()
+    # Without its frames the recording cannot stand in for the next run's.
+    (d / "engine-key.txt").unlink(missing_ok=True)
     return None if rc == 0 and (d / "report.json").is_file() else f"{name}: exit {rc}, see {d / 'film.log'}"
 
 
@@ -297,19 +301,20 @@ def page_report(dirs: list[Path], bad: list[str], only: set[str], propose: Path 
     for d in sorted(p for root in dirs for p in root.iterdir() if p.is_dir()):
         try:
             pair = json.loads((d / "page" / "pair.json").read_text())
-            sides = [json.loads((d / "page" / s / "report.json").read_text())["strict"] for s in ("", "window")]
         except (OSError, ValueError):
             continue
+        sides = [json.loads(r.read_text())["strict"]["mean_step"] for s in ("", "window")
+                 if (r := d / "page" / s / "report.json").is_file()]
         films[d.name] = {"exact": round(pair["exact"], 4), "step": round(pair["step"], 4), "frames": pair["frames"],
                          "identical": pair["identical"],
-                         "worst": round(min((w["step"] for w in pair["worst"]), default=1.0), 4)}
-        retail[d.name] = [s["mean_step"] for s in sides] + [[w["tick"] for w in pair["worst"][:3]]]
+                         "worst": round(pair["lowest"], 4)}
+        retail[d.name] = sides, [w["tick"] for w in pair["worst"][:3]]
     print(f"\n{len(films)} films of the page: exact / step against the window, the worst frame's step, frames identical; "
           "step against retail, page and window:")
     for f, r in sorted(films.items(), key=lambda x: x[1]["step"])[:max(top, len(only))]:
-        p, w, ticks = retail[f]
+        sides, ticks = retail[f]
         print(f"  {f}: {r['exact']:.4f} / {r['step']:.4f}  worst {r['worst']:.4f} at {ticks}  {r['identical']}/{r['frames']}"
-              f"; retail {p:.4f} {w:.4f}")
+              f"; retail {' '.join(f'{s:.4f}' for s in sides) or 'not scored'}")
     if propose:
         propose.write_text(json.dumps(films, indent=1, sort_keys=True) + "\n")
         print(f"[write] {propose}: {len(films)} films")

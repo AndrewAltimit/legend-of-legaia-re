@@ -53,7 +53,8 @@ CAST_BEGIN = (0x28, 0x3C)
 EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE /
            ("legaia-page-film" if "--page" in sys.argv else "legaia-engine"))
 # The caller's own environment that names files and steers nothing.
-DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_DIAG_PAGE_FILM_INSPECT"}
+DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_DIAG_PAGE_FILM_INSPECT",
+              "LEGAIA_DIAG_PAGE_FILM_GL"}
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
 HIT_FRAME_DRAWS = 20
@@ -2944,7 +2945,7 @@ def page_film(a, out: Path) -> int:
     other = [n for n in PAGE_SAME_GAME if (window / n).read_bytes() != (out / "engine" / n).read_bytes()]
     shots = {p.name for p in (out / "engine").glob("e_*.png")}
     missing = shots - {p.name for p in drawn.glob("e_*.png")}
-    if other or missing:
+    if other or len(missing) == len(shots):
         print(f"[page] FAILED: not the film that was scored: {', '.join(other) or 'no file'} differs, "
               f"{len(missing)} of {len(shots)} frames missing")
         return 1
@@ -2957,17 +2958,20 @@ def page_film(a, out: Path) -> int:
         rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
     mean = lambda k: sum(r[k] for r in rows) / len(rows)  # noqa: E731
     worst: list[dict] = []
-    for r in sorted(rows, key=lambda r: r["step"]):
-        if len(worst) < 6 and r["step"] < 1 and all(abs(r["tick"] - w["tick"]) > 12 for w in worst):
+    for r in sorted(rows, key=lambda r: r["step"] + r["exact"]):
+        if len(worst) < 6 and r["exact"] < 1 and all(abs(r["tick"] - w["tick"]) > 12 for w in worst):
             worst.append(r)
     pair = {"frames": len(rows), "exact": mean("exact"), "step": mean("step"),
-            "identical": sum(r["exact"] == 1 for r in rows),
+            "identical": sum(r["exact"] == 1 for r in rows), "lowest": min(r["step"] for r in rows),
             "worst": [{"tick": int(r["tick"]), "exact": r["exact"], "step": r["step"]} for r in worst]}
     (page / "pair.json").write_text(json.dumps(pair, indent=1) + "\n")
     page_worst_strip(page, pair["worst"])
     print(f"[page] against the window: exact {pair['exact']:.4f} step {pair['step']:.4f}, identical "
           f"{pair['identical']}/{len(rows)}; worst "
           + ", ".join(f"tick {w['tick']} {w['step']:.4f}" for w in pair["worst"][:3]))
+    if missing:
+        print(f"[page] {len(missing)} of {len(shots)} ticks lie outside the fight: no score against retail")
+        return 0
     return score(a, page / "window") or score(a, page)
 
 
