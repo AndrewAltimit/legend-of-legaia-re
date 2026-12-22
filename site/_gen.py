@@ -452,6 +452,24 @@ def mark_unbreakable_code(body: str) -> str:
     return _NB_CODE_RE.sub(repl, body)
 
 
+# A figure several pages share: `<!--SHARED:disc-path:prot-->` in a fragment is
+# replaced by `_content/_shared/disc-path.html`, with the parts between
+# `<!--[prot]-->` and `<!--[/]-->` kept and the other pages' parts dropped.
+_SHARED_RE = re.compile(r"<!--SHARED:([\w-]+):([\w-]+)-->")
+_SHARED_PART_RE = re.compile(r"<!--\[([\w-]+)\]-->(.*?)<!--\[/\]-->", re.S)
+
+
+def expand_shared(body: str) -> str:
+    def repl(m: re.Match) -> str:
+        name, step = m.group(1), m.group(2)
+        text = (CONTENT / "_shared" / f"{name}.html").read_text(encoding="utf-8")
+        if f"<!--[{step}]-->" not in text:
+            raise SystemExit(f"shared figure {name} has no part for {step!r}")
+        return _SHARED_PART_RE.sub(lambda p: p.group(2) if p.group(1) == step else "", text).strip()
+
+    return _SHARED_RE.sub(repl, body)
+
+
 # ---------------------------------------------------------------------------
 # Glossary auto-linking
 # ---------------------------------------------------------------------------
@@ -2741,6 +2759,7 @@ def main() -> int:
         # Register pages: rows, areas and write-ups render from docs/ here, so
         # the published page cannot drift from its source (site/_registers.py).
         body = _registers.expand(body, site_pages)
+        body = expand_shared(body)
         body = autolink_md_refs(body, md_paths, md_by_basename)
         if "<!--DISC_PATCHING_TABLE-->" in body:
             body = body.replace("<!--DISC_PATCHING_TABLE-->", disc_patching_table)

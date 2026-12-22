@@ -1,8 +1,92 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; cdname.txt - entry name map</div>
   <h1>CDNAME.TXT name map <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede"><code>CDNAME.TXT</code> is a plain-text file at the root of the disc. It is a list of C-style <code>#define</code> lines that give names such as <code>town01</code>, <code>battle_data</code> and <code>music_01</code> to the numbered entries of the main archive, <code>PROT.DAT</code>. The game reads it at boot to open files by name. Its numbers follow the game's own indexing, which is two higher than the numbering used by this project's extraction.</p>
+  <p class="lede"><code>CDNAME.TXT</code> is a plain-text file at the root of the disc. The game's data sits in one archive, <code>PROT.DAT</code>, whose entries have numbers and no names. This list gives names such as <code>town01</code>, <code>battle_data</code> and <code>music_01</code> to runs of those entries, and the game reads it at boot to open files by name. Its numbers are two higher than the numbers on this project's extracted files, which is the usual reason a file's name does not match its content.</p>
 </header>
+
+<section class="doc-section" id="overview">
+  <h2>What the file says</h2>
+  <p>The file looks like the top of a C header. Each line gives a name to the entry where a run begins, and the run lasts until the next line's number:</p>
+<pre><code>#define init_data 0
+#define gameover_data 1
+#define town01 3
+#define town0b 12
+#define town0c 21
+...
+#define vab_01 1072</code></pre>
+  <p>So entries 3 to 11 are <code>town01</code>, because <code>town0b</code> only starts at 12. A run is usually one scene (a town, a dungeon room, a menu) together with the entries reserved for its assets.</p>
+  <p>To find the file for a name, subtract 2: <code>#define town01 3</code> is <code>extracted/PROT/0001_*.BIN</code>. The label in a file name was made without that step, so it can name the previous run:</p>
+  <figure class="diagram dg-lg dg-has-alt">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The same entries under two numberings. The game numbers entries 0 to 12 and up; names are attached to those numbers: init_data at 0, gameover_data at 1 and 2, town01 from 3 to 11, town0b from 12. The extracted files start at the game number 2, so game number 3 is file 0001 and 12 is file 0010. The label in the file name is looked up with the wrong number, so file 0001, the first of town01, is labelled gameover_data, and file 0010, the first of town0b, is labelled town01.">
+      <defs><marker id="cdshift" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-label dg-start" x="8" y="38">CDNAME.TXT</text>
+      <text class="dg-sub dg-start" x="8" y="58">name of the run</text>
+      <text class="dg-label dg-start" x="8" y="108">Game</text>
+      <text class="dg-sub dg-start" x="8" y="128">entry number</text>
+      <text class="dg-label dg-start" x="8" y="178">Extracted file</text>
+      <text class="dg-sub dg-start" x="8" y="198">number</text>
+      <text class="dg-label dg-start" x="8" y="248">Extracted file</text>
+      <text class="dg-sub dg-start" x="8" y="268">name label</text>
+      <rect class="dg-node" x="170" y="10" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="213" y="40.5">init_data</text>
+      <rect class="dg-node" x="256" y="10" width="172" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="342" y="40.5">gameover_data</text>
+      <rect class="dg-node-ok" x="428" y="10" width="328" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="592" y="40.5">town01</text>
+      <rect class="dg-node-accent" x="756" y="10" width="116" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="814" y="40.5">town0b</text>
+      <rect class="dg-node" x="170" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="213" y="110.5">0</text>
+      <rect class="dg-group" x="170" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="213" y="180.5">-</text>
+      <rect class="dg-node" x="256" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="299" y="110.5">1</text>
+      <rect class="dg-group" x="256" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="299" y="180.5">-</text>
+      <rect class="dg-node" x="342" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="385" y="110.5">2</text>
+      <rect class="dg-node" x="342" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="385" y="180.5">0000</text>
+      <rect class="dg-node-ok" x="428" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="471" y="110.5">3</text>
+      <rect class="dg-node-ok" x="428" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="471" y="180.5">0001</text>
+      <rect class="dg-node-ok" x="514" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="557" y="110.5">4</text>
+      <rect class="dg-node-ok" x="514" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="557" y="180.5">0002</text>
+      <rect class="dg-node-ok" x="600" y="80" width="70" height="50" rx="0"/>
+      <text class="dg-label" x="635" y="110.5">...</text>
+      <rect class="dg-node-ok" x="600" y="150" width="70" height="50" rx="0"/>
+      <text class="dg-label" x="635" y="180.5">...</text>
+      <rect class="dg-node-ok" x="670" y="80" width="86" height="50" rx="0"/>
+      <text class="dg-label" x="713" y="110.5">11</text>
+      <rect class="dg-node-ok" x="670" y="150" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="713" y="180.5">0009</text>
+      <rect class="dg-node-accent" x="756" y="80" width="116" height="50" rx="0"/>
+      <text class="dg-label" x="814" y="110.5">12</text>
+      <rect class="dg-node-accent" x="756" y="150" width="116" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="814" y="180.5">0010</text>
+      <rect class="dg-node" x="342" y="220" width="86" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="385" y="250.5">init_data</text>
+      <rect class="dg-node-warn" x="428" y="220" width="172" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="514" y="250.5">gameover_data</text>
+      <rect class="dg-node-ok" x="600" y="220" width="156" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="678" y="250.5">town01</text>
+      <rect class="dg-node-warn" x="756" y="220" width="116" height="50" rx="0"/>
+      <text class="dg-label dg-code" x="814" y="250.5">town01</text>
+    </svg>
+    <figcaption>One column is one entry. The game counts two regions of start-up pictures (its numbers 0 and 1) that the extraction leaves out, so the two numberings differ by 2. The amber labels are wrong: the extractor looks a name up with the file's own number, which should first be raised by 2.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow"><p>The same entries under two numberings. A file's name label is looked up two places too early:</p>
+  <ul class="bullets">
+    <li>Game number 3 is the first entry of <code>town01</code>. Its file is number <code>0001</code>, and the file's label says <code>gameover_data</code>.</li>
+    <li>Game number 11 is the last entry of <code>town01</code>. Its file is number <code>0009</code>, labelled <code>town01</code>.</li>
+    <li>Game number 12 is the first entry of <code>town0b</code>. Its file is number <code>0010</code>, and the file's label says <code>town01</code>.</li>
+  </ul></div>
+  <p>This is where the name list fits among the steps from the disc to an asset:</p>
+<!--SHARED:disc-path:cdname-->
+</section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
@@ -15,16 +99,8 @@
   </dl>
 </section>
 
-<section class="doc-section" id="overview">
-  <h2>File contents</h2>
-  <p>The file looks like the top of a C header:</p>
-<pre><code>#define init_data 0
-#define gameover_data 1
-#define town01 3
-#define town0b 12
-#define town0c 21
-...
-#define vab_01 1072</code></pre>
+<section class="doc-section" id="line-format">
+  <h2>Line format</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Token</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -33,12 +109,12 @@
       <tr><td><code>N</code></td><td>Decimal raw-TOC index at which the block starts</td></tr>
     </tbody>
   </table></div>
-  <p>All three tokens are Confirmed. Each line names a <em>block</em> of consecutive archive entries - usually one scene (a town, a dungeon room, a menu) plus the handful of entries reserved for its assets. Two rules apply:</p>
+  <p>All three tokens are Confirmed. Two rules apply:</p>
   <ul class="bullets">
-    <li>Names inherit forward. <code>#define name N</code> starts a block; every entry after <code>N</code> belongs to it until the next define. Entry 11 is <code>town01</code> because <code>town0b</code> only starts at 12.</li>
-    <li>The numbers are the game's index space. The game counts raw TOC words, header included; extraction counts payload entries, which start two words later. So <code>#define name N</code> names extraction entry <code>N &minus; 2</code>.</li>
+    <li>Names inherit forward. <code>#define name N</code> starts a <em>block</em>; every entry after <code>N</code> belongs to it until the next define.</li>
+    <li>The numbers are the game's index space, so <code>#define name N</code> names extraction entry <code>N &minus; 2</code>.</li>
   </ul>
-  <p><code>prot-extract</code> writes filenames like <code>0148_retock.BIN</code> by applying the define numbers to extraction indices directly, so its filename labels are shifted by 2, as described in the next section.</p>
+  <p><code>prot-extract</code> writes filenames like <code>0148_retock.BIN</code> by applying the define numbers to extraction indices directly, so its filename labels are shifted by 2.</p>
   <h3 id="per-scene-asset-reservations">Per-scene asset reservations</h3>
   <p>Most scene blocks reserve 6-8 PROT slots for asset variants. Unused slots hold the one-sector <a href="pochi.html">pochi filler</a>, a developer placeholder. The <code>edstati3</code> block (likely "ending station 3", possibly cut content) is almost entirely filler.</p>
 </section>
@@ -46,62 +122,8 @@
 <section class="doc-section" id="numbering-space">
   <h2>Numbering space</h2>
   <p>The <code>#define</code> numbers are raw in-RAM PROT-TOC indices, the index space the resolver <code>FUN_8003E8A8</code> consumes. They are not extraction-entry indices.</p>
-  <p>The boot loader copies <code>PROT.DAT</code> verbatim - 8-byte header included - into RAM at <code>0x801C70F0</code> (<a href="prot.html#in-ram-toc">PROT TOC</a>), so <strong>raw index = extraction index + 2</strong>. The extractor's <code>NNNN_&lt;name&gt;.BIN</code> filenames use define numbers as extraction indices and are kept that way for stability. A filename label is therefore always shifted by two.</p>
+  <p>The boot loader copies <code>PROT.DAT</code> verbatim - 8-byte header included - into RAM at <code>0x801C70F0</code> (<a href="prot.html#in-ram-toc">PROT TOC</a>), and the resolver skips the header itself. Raw indices 0 and 1 are the two boot-UI regions, which the extraction does not number, so <strong>raw index = extraction index + 2</strong>. The extractor's <code>NNNN_&lt;name&gt;.BIN</code> filenames use define numbers as extraction indices and are kept that way for stability. A filename label is therefore always shifted by two.</p>
   <p><code>legaia_prot::cdname::block_for_extraction_index</code> resolves the retail-space name for an extraction index, and <code>scripts/asset-investigation/cdname_shift_analysis.py</code> reproduces the full quantitative analysis against a local extraction.</p>
-  <figure class="overlay-strip">
-    <svg viewBox="0 0 760 210" width="100%" style="max-width:760px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three index spaces side by side: the define number, the raw in-RAM TOC index it equals, and the extraction entry two lower where the content lives">
-      <style>
-        .cd-box  { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.3; }
-        .cd-hdr  { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.1; stroke-dasharray: 3 3; }
-        .cd-lab  { font: 12px sans-serif; fill: currentColor; }
-        .cd-mono { font: 12.5px monospace; fill: var(--text-muted); }
-        .cd-line { stroke: var(--border); stroke-width: 1.2; }
-      </style>
-      <!-- row labels -->
-      <text class="cd-lab" x="10" y="52">CDNAME.TXT</text>
-      <text class="cd-lab" x="10" y="112">raw TOC (RAM)</text>
-      <text class="cd-lab" x="10" y="172">extraction file</text>
-      <!-- raw TOC row: header 2 words + entries 3..6 ; columns 80px from x=150 -->
-      <rect class="cd-hdr" x="150" y="90" width="80" height="34"/>
-      <rect class="cd-hdr" x="230" y="90" width="80" height="34"/>
-      <rect class="cd-box" x="310" y="90" width="80" height="34"/>
-      <rect class="cd-box" x="390" y="90" width="80" height="34"/>
-      <rect class="cd-box" x="470" y="90" width="80" height="34"/>
-      <rect class="cd-box" x="550" y="90" width="80" height="34"/>
-      <rect class="cd-box" x="630" y="90" width="80" height="34"/>
-      <text class="cd-mono" x="190" y="111" text-anchor="middle">hdr 0</text>
-      <text class="cd-mono" x="270" y="111" text-anchor="middle">hdr 1</text>
-      <text class="cd-mono" x="350" y="111" text-anchor="middle">raw 3</text>
-      <text class="cd-mono" x="430" y="111" text-anchor="middle">raw 4</text>
-      <text class="cd-mono" x="510" y="111" text-anchor="middle">raw 5</text>
-      <text class="cd-mono" x="590" y="111" text-anchor="middle">...</text>
-      <text class="cd-mono" x="670" y="111" text-anchor="middle">raw 12</text>
-      <!-- define row -->
-      <rect class="cd-box" x="310" y="30" width="240" height="34"/>
-      <rect class="cd-box" x="630" y="30" width="80" height="34"/>
-      <text class="cd-mono" x="430" y="51" text-anchor="middle">#define town01 3</text>
-      <text class="cd-mono" x="670" y="51" text-anchor="middle">town0b 12</text>
-      <!-- extraction row -->
-      <rect class="cd-box" x="310" y="150" width="80" height="34"/>
-      <rect class="cd-box" x="390" y="150" width="80" height="34"/>
-      <rect class="cd-box" x="470" y="150" width="80" height="34"/>
-      <rect class="cd-box" x="550" y="150" width="80" height="34"/>
-      <rect class="cd-box" x="630" y="150" width="80" height="34"/>
-      <text class="cd-mono" x="350" y="171" text-anchor="middle">0001</text>
-      <text class="cd-mono" x="430" y="171" text-anchor="middle">0002</text>
-      <text class="cd-mono" x="510" y="171" text-anchor="middle">0003</text>
-      <text class="cd-mono" x="590" y="171" text-anchor="middle">...</text>
-      <text class="cd-mono" x="670" y="171" text-anchor="middle">0010</text>
-      <!-- connectors -->
-      <line class="cd-line" x1="350" y1="64" x2="350" y2="90"/>
-      <line class="cd-line" x1="670" y1="64" x2="670" y2="90"/>
-      <line class="cd-line" x1="350" y1="124" x2="350" y2="150"/>
-      <line class="cd-line" x1="670" y1="124" x2="670" y2="150"/>
-      <text class="cd-mono" x="350" y="200" text-anchor="middle">town01 .MAP</text>
-      <text class="cd-mono" x="670" y="200" text-anchor="middle">town0b .MAP</text>
-    </svg>
-    <figcaption>The shift comes from the two header words, which the game counts and the extraction does not. Define 3 is raw index 3, which is extraction file 0001.</figcaption>
-  </figure>
   <table>
     <thead><tr><th><code>#define</code></th><th>Raw TOC index</th><th>Extraction entry</th><th>Content</th></tr></thead>
     <tbody>
@@ -118,6 +140,9 @@
 
   <h3 id="evidence">Evidence for the &minus;2 shift</h3>
   <p>Three separate measurements agree. The first is the strongest.</p>
+  <details class="disclosure">
+    <summary>Loader constants, scene-block structure and name scoring</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li><strong>Loader-constant identities.</strong> Retail hard-codes raw-TOC indices for developer-named files, and each constant equals the same-named define (table below).</li>
     <li>Structure of the scene region (defines 3..864). The per-scene <a href="scene-v12-table.html">v12 fixup table</a> recurs once per scene block, and scene block lengths vary (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (the modal slot holds only 41); at &minus;2 all 96 sit at slot 1.</li>
@@ -135,6 +160,8 @@
   <p>Slot constancy alone admits any shift &le; &minus;1; the identity anchors pin &minus;2 exactly, because the same resolver serves every block.</p>
   <p>The rule that a scene's field <code>.MAP</code> is at <code>define &minus; 2</code> follows from the shift. Each scene's <code>.MAP</code> is retail slot 0 of its block, the v12 table slot 1, the event prescript slot 2, and the 7-asset table slot 3.</p>
   <p>The name blocks the semantic score checks are <code>sound_data</code> / <code>sound_data2</code> / <code>level_up</code> / <code>monster_se</code> / <code>music_01</code> / <code>vab_01</code> (expect VAB / SEQ shapes), <code>move_program_no</code> (expect the <code>\DATA\MOV*.STR</code> program table) and <code>other_game</code> (expect <code>OTHER&lt;n&gt;</code> overlay banners).</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="relabelings">
@@ -163,7 +190,9 @@
     </tbody>
   </table>
   </div>
-  <p>Further details:</p>
+  <details class="disclosure">
+    <summary>Notes on single entries</summary>
+    <div class="disclosure-body">
   <ul class="bullets">
     <li><strong>0867.</strong> <code>battle_data</code> (0865 by its define) and the monster archive 0867 are different blocks.</li>
     <li><strong>0870.</strong> <code>etim</code> is the pixel-verified effect-texture source.</li>
@@ -173,6 +202,8 @@
     <li><strong>0970..0971.</strong> A <code>\DATA\MOV*.STR</code> FMV program / path table plus debug strings. The block names movie program numbers, not Tactical-Arts moves (<code>move.mdt</code>); extraction 0972 / 0973, which carry that filename label, are <code>other_game</code> overlays.</li>
     <li><strong>0972..0977.</strong> Extraction 0973 / 0974 open with literal <code>OTHER2</code> / <code>OTHER3</code> banners.</li>
   </ul>
+    </div>
+  </details>
   <p>The <code>music_01</code> block starts at extraction <code>988</code>, two below its define: BGM id <code>2000+k</code> is extraction <code>988+k</code>. The curated sound-test list's entry map skips 1056/1057 (<a href="../reference/music-tracks.html">music tracks</a>).</p>
   
   
