@@ -160,6 +160,8 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
 | Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
+| Large diagram | `figure.diagram.dg-lg` (+ `.dg-code` on a label) | A diagram drawn on a viewBox about 880 units wide: its labels read at 11px or more in the article column. |
+| Stage strip | `figure.diagram.stage-strip` > `ol` > `li` (picture, `b`, `span`) | The stages of a process, each with a picture of the screen at that moment. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
 | Timing strip | `figure.diagram.timing-strip` of `.ts-axis` and `.ts-lane`; `.ts-bar` (`--at`, `--len`) and `.ts-mark` | What happens on which vsync, beat or pass, one lane per thing that runs. HTML, so labels keep their size on a phone. |
 | Wipe slider | `figure.screenshot.wipe-compare` > `.wipe-stage`, with `js/wipe-compare.js` | A before / after divider over one video; the widescreen comparison. |

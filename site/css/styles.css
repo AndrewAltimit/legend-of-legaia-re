@@ -4415,6 +4415,7 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
                      style="--w:N" = its width in bytes (relative flex grow),
                      children .bm-off (offset), .bm-name, .bm-size. Add
                      .bm-accent / .bm-dim / .bm-pad to a cell to tint it.
+   .stage-strip    - numbered stage cards, each with a picture of the screen.
    .dg-note        - muted caption line under a byte-map or table.
    On phones a figure.diagram scrolls inside its frame; .dg-fit opts out.
 
@@ -4480,6 +4481,52 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
 /* Left-aligned label variants, for text that starts at a node's edge. */
 :is(figure.diagram, figure.pipeline) .dg-label.dg-start,
 :is(figure.diagram, figure.pipeline) .dg-sub.dg-start { text-anchor: start; }
+
+/* .dg-lg - for an SVG drawn on a viewBox about 880 units wide. The article
+   column is about 645px at a 1280px window, so a 12-unit label is 9px on
+   screen; this sets the labels in the body face at a size that reads at 11px
+   or more there. .dg-code marks a label that is an address or a name in the
+   code. On a phone the drawing keeps a wider minimum and scrolls. */
+:is(figure.diagram, figure.pipeline).dg-lg svg { font-family: var(--font-body); font-size: 16px; }
+:is(figure.diagram, figure.pipeline).dg-lg .dg-label { font-weight: 600; }
+:is(figure.diagram, figure.pipeline).dg-lg :is(.dg-sub, .dg-edge-label) { font-size: 15px; font-weight: 400; }
+:is(figure.diagram, figure.pipeline).dg-lg .dg-code { font-family: var(--font-mono); font-size: 15px; font-weight: 400; }
+@media (max-width: 720px) {
+  :is(figure.diagram, figure.pipeline).dg-lg:not(.dg-fit) > svg { min-width: 720px; }
+}
+
+/* figure.stage-strip - the stages of a process as numbered cards, each with
+   a picture of the screen at that moment, its name and what happens then.
+   Markup: figure.diagram.stage-strip > ol > li > (img | svg) + b + span,
+   then a figcaption. Three to a row, two on a phone. */
+figure.stage-strip > ol {
+  list-style: none;
+  counter-reset: stage;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.9rem;
+  margin: 0;
+  padding: 0;
+}
+figure.stage-strip > ol > li { counter-increment: stage; margin: 0; padding: 0; line-height: 1.45; font-size: 0.88rem; }
+figure.stage-strip > ol > li::before { content: none; }
+figure.stage-strip > ol > li > :is(img, svg) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #000;
+  margin-bottom: 0.5rem;
+}
+figure.stage-strip > ol > li > b { display: block; color: var(--text-bright); font-size: 0.95rem; }
+figure.stage-strip > ol > li > b::before { content: counter(stage) ". "; color: var(--accent-hi, var(--accent)); }
+figure.stage-strip > ol > li > span { color: var(--text-muted); }
+@media (max-width: 720px) {
+  figure.diagram.stage-strip { overflow-x: visible; }
+  figure.stage-strip > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* figure.screenshot - a captured image of an app (Legaia Explorer, the native
    window) with a caption. The frame and caption take their colours from the
