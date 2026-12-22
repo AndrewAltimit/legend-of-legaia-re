@@ -21,6 +21,32 @@ legaia-patcher verify --input "Legend of Legaia (USA).bin" --patch run.ppf
 
 There is also a [browser build](#in-the-browser), which does not upload the disc.
 
+## Where to start
+
+- To randomize a disc and play it, use the browser patcher on the site's
+  `tooling/rom-patcher.html`. `tooling/rom-patcher-options.html` explains every option in everyday
+  words.
+- To run it from a terminal or a script, read [the CLI reference](randomizer/cli.md).
+- To see how a feature changes the disc, read [randomizer internals](randomizer-internals.md).
+
+## Shuffle, Randomize, None
+
+Most options that move things around take one of three modes. `none` leaves the data alone.
+`shuffle` deals the same values out again, so totals stay the same. `random` draws each one from
+everything that is valid there, so a value can appear twice or not at all. The same chests under
+each mode:
+
+| Chest | `none` | `shuffle` | `random` |
+|---|---|---|---|
+| 1 | Healing Leaf | Phoenix | Life Ring |
+| 2 | Healing Leaf | Magic Leaf | Magic Leaf |
+| 3 | Magic Leaf | Healing Leaf | Life Ring |
+| 4 | Phoenix | Power Ring | Healing Bloom |
+| 5 | Power Ring | Healing Leaf | Fury Boost |
+| 6 | A key | A key | A key |
+
+Quest items never move.
+
 ## At a glance
 
 | | |
@@ -99,8 +125,8 @@ the manual per-record edits of the
 The same patcher runs in the browser. `legaia_web_patcher::rom_patcher` (`patch_rom`) compiles the
 crate to WebAssembly, and the site's `tooling/rom-patcher.html` page takes a disc image and offers
 the randomizer passes, the tuning sliders, the code-hook features, the Delilas features, texture
-replacement and translation packs. It downloads the patched `.bin` with a matching `.cue`; a PPF
-comes from the CLI. The disc is not uploaded. The page's change report avoids spoilers: for a
+replacement and translation packs. It downloads the patched `.bin` with a matching `.cue`, and *Download the
+patch (.ppf) to share* gives the PPF. The disc is not uploaded. The page's change report avoids spoilers: for a
 random starting bag it prints only the number of items, where the CLI lists them.
 
 For the same seed and settings the page writes the same image as `legaia-patcher randomize` with
