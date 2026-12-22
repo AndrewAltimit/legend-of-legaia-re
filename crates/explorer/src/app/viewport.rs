@@ -22,19 +22,28 @@ pub(crate) struct Viewport {
     tex: Option<TextureHandle>,
     /// The camera *Reset* and a double click go back to.
     home: Camera,
+    /// What `home` was framed for: the model's centre and radius, and the
+    /// view's pixel size.
+    framed: Option<([f32; 3], f32, [usize; 2])>,
     /// A place to move over, not an object to turn: the right button (or
     /// Shift) slides the view along the ground.
     over: bool,
 }
 
-/// How a place is first seen: from the south, well above it, near enough to
-/// tell its houses apart.
+/// How a place is first seen: from the south, well above it (the distance
+/// is `raster::fit`'s).
 const PLACE_CAM: Camera = Camera {
     yaw: 0.0,
     pitch: 0.85,
     zoom: 0.5,
     target: [0.0; 3],
 };
+
+/// How much of the view a model fills at first: a clip moves it past its
+/// first pose, and the notes stand in the corners.
+const MODEL_SHARE: f32 = 0.8;
+/// The same for a place, which stands still.
+const PLACE_SHARE: f32 = 0.94;
 
 impl Viewport {
     pub fn new(shading: Shading) -> Self {
@@ -45,6 +54,7 @@ impl Viewport {
             rendered: None,
             tex: None,
             home: Camera::default(),
+            framed: None,
             over: false,
         }
     }
@@ -71,6 +81,26 @@ impl Viewport {
             over: true,
             ..Self::new(Shading::Textured)
         }
+    }
+
+    /// Frame `model` whole at the view's starting angle. A view the user has
+    /// turned or zoomed stays; *Reset* then goes to the new framing.
+    fn fit(&mut self, model: &Model, px: [usize; 2]) {
+        let framed = (model.center, model.radius, px);
+        if self.framed == Some(framed) {
+            return;
+        }
+        self.framed = Some(framed);
+        let share = if self.over { PLACE_SHARE } else { MODEL_SHARE };
+        let start = Camera {
+            target: [0.0; 3],
+            ..self.home
+        };
+        let home = raster::fit(model, start, px[0], px[1], share, self.over);
+        if self.cam == self.home {
+            self.cam = home;
+        }
+        self.home = home;
     }
 
     /// Fill the rest of `ui` with the view of `model` sampling `vram`;
@@ -131,10 +161,11 @@ impl Viewport {
             }
         }
         let ppp = ui.ctx().pixels_per_point();
-        let px = [
+        let px: [usize; 2] = [
             ((rect.width() * ppp) as usize).clamp(16, 1600),
             ((rect.height() * ppp) as usize).clamp(16, 1200),
         ];
+        self.fit(model, px);
         // Semi-transparent prims blend over the backdrop where nothing else
         // is under them, so the frame follows the theme's stage colour.
         let stage = crate::theme::palette(ui).stage;

@@ -243,6 +243,18 @@ impl PanelPage {
         Self::Keys,
     ];
 
+    /// The page's name and which of the pages it is, for its heading: the
+    /// flip hint beside it names one other page, and there are more.
+    pub(super) const fn title(self) -> &'static str {
+        match self {
+            Self::Settings => "Settings 1/5",
+            Self::Cheats => "Cheats 2/5",
+            Self::Scenes => "Scenes 3/5",
+            Self::Tools => "Tools 4/5",
+            Self::Keys => "Keys 5/5",
+        }
+    }
+
     /// The page `dir` pages on, wrapping.
     fn turned(self, dir: i8) -> Self {
         let n = Self::ORDER.len() as i32;
@@ -1276,11 +1288,11 @@ impl PlayWindowApp {
     /// the focused row sits in, so a row deep in the list says where it is.
     pub(super) fn settings_heading(&self) -> String {
         let Some(&row) = settings_rows().get(self.settings_cursor) else {
-            return "Settings".to_string();
+            return PanelPage::Settings.title().to_string();
         };
         match group_of(row) {
-            "" => "Settings".to_string(),
-            g => format!("Settings: {g}"),
+            "" => PanelPage::Settings.title().to_string(),
+            g => format!("{}: {g}", PanelPage::Settings.title()),
         }
     }
 
@@ -1773,6 +1785,14 @@ mod tests {
     }
 
     #[test]
+    fn a_pages_title_counts_it() {
+        for (i, p) in PanelPage::ORDER.iter().enumerate() {
+            let n = format!(" {}/{}", i + 1, PanelPage::ORDER.len());
+            assert!(p.title().ends_with(&n), "{}", p.title());
+        }
+    }
+
+    #[test]
     fn the_pages_turn_both_ways() {
         let mut p = PanelPage::Settings;
         for _ in 0..PanelPage::ORDER.len() {
@@ -1888,7 +1908,7 @@ mod tests {
             // The longest heading leaves room for the flip hint beside it,
             // on the keyboard and under the widest controller label.
             for row in SETTINGS_ROWS {
-                let h = format!("Settings: {}", group_of(row));
+                let h = format!("{}: {}", PanelPage::Settings.title(), group_of(row));
                 for hint in [format!("Tab: {FLIP_TO}"), format!("{a}: {FLIP_TO}")] {
                     assert!(
                         width(&h) + 8 + width(&hint) <= WIDTH - 12,

@@ -315,6 +315,58 @@ pub fn project_point(model: &Model, cam: Camera, w: usize, h: usize, p: [f32; 3]
     ]
 }
 
+/// `cam` at the distance that has `model` fill the share `fill` of a `w * h`
+/// view, at the angle it has. `slide` also moves the view over the ground to
+/// the middle of what it shows, for a place looked down on, whose far side is drawn smaller
+/// than its near one.
+pub fn fit(model: &Model, mut cam: Camera, w: usize, h: usize, fill: f32, slide: bool) -> Camera {
+    // Enough points for the outline of the largest map.
+    let step = model.positions.len().div_ceil(8192).max(1);
+    let half = [w as f32 * 0.5, h as f32 * 0.5];
+    let near = model.radius * 0.01;
+    // The box around the points on the screen, `None` with one behind the eye.
+    let bounds = |cam: Camera| {
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for &p in model.positions.iter().step_by(step) {
+            let [x, y, z] = project_point(model, cam, w, h, p);
+            if z < near {
+                return None;
+            }
+            b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        }
+        Some(b)
+    };
+    let fits = |cam: Camera| {
+        bounds(cam).is_some_and(|b| {
+            (0..2).all(|k| half[k] - b[k] <= half[k] * fill && b[k + 2] - half[k] <= half[k] * fill)
+        })
+    };
+    let nearest = |cam: Camera| {
+        let (mut lo, mut hi) = (0.1, 4.0);
+        for _ in 0..16 {
+            let zoom = (lo + hi) * 0.5;
+            if fits(Camera { zoom, ..cam }) {
+                hi = zoom;
+            } else {
+                lo = zoom;
+            }
+        }
+        Camera { zoom: hi, ..cam }
+    };
+    cam = nearest(cam);
+    for _ in 0..if slide { 4 } else { 0 } {
+        let Some(b) = bounds(cam) else { break };
+        cam.slide(
+            half[0] - (b[0] + b[2]) * 0.5,
+            half[1] - (b[1] + b[3]) * 0.5,
+            h as f32,
+            model.radius,
+        );
+        cam = nearest(cam);
+    }
+    cam
+}
+
 /// One opaque near-white line on the transparent image.
 fn draw_edge(rgba: &mut [u8], w: usize, h: usize, a: [f32; 3], b: [f32; 3]) {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
@@ -681,6 +733,51 @@ fn lit_factor(model: &Model, i: [usize; 3], cam: Camera) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fitted model fills its share of the view and no more, whatever its
+    /// shape and the view's.
+    #[test]
+    fn a_fitted_model_fills_the_view_and_stays_inside_it() {
+        for size in [[400.0, 10.0, 10.0], [10.0, 400.0, 30.0]] {
+            let [x, y, z] = size;
+            let positions = vec![[-x, -y, -z], [x, y, z], [x, -y, z], [-x, y, -z]];
+            let mut m = Model {
+                rest: positions.clone(),
+                object_ids: vec![0; 4],
+                uvs: vec![[0; 2]; 4],
+                cba_tsb: vec![[0; 2]; 4],
+                modulation: vec![[0x80; 3]; 4],
+                fill: vec![[0; 3]; 4],
+                textured: vec![0; 4],
+                indices: vec![0, 1, 2],
+                positions,
+                center: [0.0; 3],
+                radius: 1.0,
+            };
+            m.refit();
+            for (w, h) in [(1600, 400), (300, 900)] {
+                for slide in [false, true] {
+                    // A place is seen from well above; the ground of a
+                    // level view runs away from it.
+                    let start = Camera {
+                        pitch: if slide { 0.85 } else { 0.2 },
+                        ..Camera::default()
+                    };
+                    let cam = fit(&m, start, w, h, 0.8, slide);
+                    let most = m
+                        .positions
+                        .iter()
+                        .map(|&p| {
+                            let [x, y, _] = project_point(&m, cam, w, h, p);
+                            let (w, h) = (w as f32 * 0.5, h as f32 * 0.5);
+                            ((x - w).abs() / w).max((y - h).abs() / h)
+                        })
+                        .fold(0.0, f32::max);
+                    assert!((0.78..=0.801).contains(&most), "{size:?} {w}x{h}: {most}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn empty_model_input_is_rejected() {
