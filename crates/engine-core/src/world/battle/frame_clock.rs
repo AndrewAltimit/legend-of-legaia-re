@@ -2507,12 +2507,7 @@ impl World {
     /// the recorder calls it on the tick its recording begins, the cast's
     /// begin or the capture's gate. A harness seat.
     pub fn arm_retail_step_track(&mut self) {
-        use legaia_engine_battle_vm::battle_action::ActionState as S;
-        let state = self.battle_ctx.action_state;
-        let band = state == S::SummonSustain.as_byte()
-            || state == S::SummonReturn.as_byte()
-            || state == S::MagicCapturePhase2.as_byte();
-        let phase = if band { self.casting.module_phase } else { 0 };
+        let (state, phase) = self.step_track_key();
         let Some(track) = self
             .battle
             .retail_step_track
@@ -2584,6 +2579,33 @@ impl World {
         self.battle_frame_step().max(1)
     }
 
+    /// The key a film's step track counts a pass under: the action state it
+    /// left, with the module phase inside the module bands, and from the end
+    /// signal on the battle-end state the recorder names (`end.csv`: `0xE0`
+    /// the stream hold, `0xE1` the load hold, `0xE2` the results, `0xE3` the
+    /// exit fade, `0xE4` an escape). The action SM stands still through
+    /// those, so keyed on its state the results ran on the last frame's step
+    /// of the band before them. A harness seat.
+    fn step_track_key(&self) -> (u8, u8) {
+        use legaia_engine_battle::victory::VictoryPhase as P;
+        use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleEndCause as C};
+        if let Some(seq) = self.battle.victory.as_ref() {
+            let state = match (seq.cause, seq.phase) {
+                (C::Escaped, _) => 0xE4,
+                (_, P::Loading { .. }) if seq.side_band_request_up() => 0xE0,
+                (_, P::Loading { .. }) => 0xE1,
+                (_, P::Results { .. }) => 0xE2,
+                (_, P::Exit { .. }) => 0xE3,
+            };
+            return (state, 0);
+        }
+        let state = self.battle_ctx.action_state;
+        let band = state == S::SummonSustain.as_byte()
+            || state == S::SummonReturn.as_byte()
+            || state == S::MagicCapturePhase2.as_byte();
+        (state, if band { self.casting.module_phase } else { 0 })
+    }
+
     /// A film's retail step for the frame the next pass opens
     /// ([`legaia_engine_battle_loop::frame_clock::RetailStepTrack`]), the
     /// step that pass drains by and the frame it spans. It goes in as the
@@ -2594,15 +2616,10 @@ impl World {
     /// retail's wall timing and drained a frame late, or drained on time
     /// and moved every step change's frame boundary by a pass.
     fn apply_retail_step_track(&mut self) {
-        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        let (state, phase) = self.step_track_key();
         let Some(track) = self.battle.retail_step_track.as_mut() else {
             return;
         };
-        let state = self.battle_ctx.action_state;
-        let band = state == S::SummonSustain.as_byte()
-            || state == S::SummonReturn.as_byte()
-            || state == S::MagicCapturePhase2.as_byte();
-        let phase = if band { self.casting.module_phase } else { 0 };
         let Some(want) = track.next_step(state, phase) else {
             return;
         };

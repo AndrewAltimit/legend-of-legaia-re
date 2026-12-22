@@ -1333,7 +1333,12 @@ impl World {
             a.move_state.world_z,
         ];
         let facing = a.battle.facing_angle;
-        let red = plan.tint.colour as u8;
+        // The word the draw ran on: a fading body (`+0x21C == 2`) of a
+        // scripted fight with no second monster is stamped `0x808080` ahead
+        // of the draw callback (`sw v0,0x74(s0)` at `0x800482DC`), and `0x80`
+        // is under the red floor. PROT 0903's Gimard fades that way behind
+        // the hit, so against a lone boss it sheds nothing there.
+        let red = plan.draw_colour as u8;
         let lut = legaia_engine_system::rotation_lut::retail_rotation_lut();
         // The draw tick runs the after-image walk `FUN_80049348` ahead of
         // the live draw, and each ghost it draws goes through the same
