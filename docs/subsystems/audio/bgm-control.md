@@ -20,10 +20,20 @@ effect:
 | `3` | `0x801E015C`, sets bit 1 | `FUN_80026740` -> `FUN_8006282C` -> `FUN_8006275C` | **pause**: `FUN_8002657C(0, slot)` first sets the playing sequence's volume to `0`, the sounding notes with it (`FUN_80067E9C`), so they cut at once; then flags `0x1` / `0x8` clear and `0x2` raised; the next calc (`FUN_80062F98`) keys the notes off through `FUN_800638D8`, and the cursor is left alone |
 | `4` | `0x801E0180`, clears bit 1 | `FUN_80026478` -> `FUN_80062880(id, 1, 1)` -> `FUN_800628F0` | **replay**: `FUN_800628F0` resets the read cursor to the sequence start for every mode, then mode `1` raises the play flag |
 
-The replay runs at the header's tempo until the score's first tempo event, as on a first start, so
-its lead-in has the same length as a fresh start's ([an inn
-stay](case-notes.md#replay-in-an-inn-stay) is the measured case). It replays whether or not a
-pause held the slot ([`bubu2`](case-notes.md#replay-after-a-timed-release)).
+What the replay sounds like depends on what came before it, because only the stop puts the score's
+clock and channels back:
+
+| Before the replay | Tempo (`+0x94`) and pending wait (`+0x90`) | Notes and channels |
+|---|---|---|
+| a stop (sub-op `2`, or a timed release running out) | reset to the header's tempo and the first event's wait | notes cut, channels back to their defaults |
+| a pause (sub-op `3`) | kept from the paused position | notes keyed off, channels kept |
+| nothing: the track is still playing | kept from the playing position | sounding notes and channels kept |
+
+Behind a stop the lead-in therefore has the same length as a fresh start's ([an inn
+stay](case-notes.md#replay-in-an-inn-stay) is the measured case). Over a playing track the first
+event comes when the wait already running ends, at the tempo of the moment: `jiji`'s scene of
+`P2[10]` replays its own running track this way. The op replays whether or not a pause held the
+slot ([`bubu2`](case-notes.md#replay-after-a-timed-release)).
 
 The replay also re-applies the audio level. `FUN_80026478` sets the slot's volume to `0` before it
 plays and to `_DAT_8007B910 >> 1` after (`FUN_8002657C` at `0x800264D4` and `0x80026504`, an
@@ -37,12 +47,13 @@ See `ghidra/scripts/funcs/800266e0.txt`, `80064370.txt`, `800641ec.txt`, `800628
 
 ### Port of the control words
 
-- `BgmDirector::pause` (sub-ops `2` and `3`) closes the sequencer gate, which keys off the
-  attached sequencer's notes and holds the playhead. The held playhead is never heard, because
-  every way out of the pause either replays from the top or replaces the track.
-- `BgmDirector::resume` (sub-op `4`) rewinds before it reopens the gate
-  (`AudioOut::rewind_sequencer`, and the browser twin), then sets the sequencer's volume to the
-  ducked level. `Sequencer::restart` resets the tempo with the cursor.
+- `BgmDirector::stop_source` (sub-op `2` and the timed release's expiry) runs
+  `Sequencer::restart`: the owned voices are cut, the cursor goes to the first event, and the tempo
+  and channels go back to their defaults.
+- `BgmDirector::pause` (sub-op `3`) closes the sequencer gate, which keys off the attached
+  sequencer's notes and holds the playhead.
+- `BgmDirector::resume` (sub-op `4`) runs `Sequencer::replay`, which moves the cursor alone,
+  reopens the gate, and sets the sequencer's volume to the ducked level.
 - The frame-cost model's score shadow restarts on every replay (`AudioState::bgm_replays`), and
   the field model charges the replay call's cost to the frame whose tick runs it
   ([measured](case-notes.md#replay-after-a-timed-release)).

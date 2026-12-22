@@ -42,6 +42,7 @@ pub(super) enum HeldCommand {
     StartOwnedFaded(u16, Vec<u8>, u16),
     Stop,
     Pause,
+    StopSource,
     Resume,
     UnhaltPause,
     TimedReleaseFade(i16),
@@ -242,6 +243,7 @@ impl<S: AudioSink> AudioDirector<S> {
                 }
                 HeldCommand::Stop => BgmDirector::stop(self),
                 HeldCommand::Pause => BgmDirector::pause(self),
+                HeldCommand::StopSource => BgmDirector::stop_source(self),
                 HeldCommand::Resume => BgmDirector::resume(self),
                 HeldCommand::UnhaltPause => BgmDirector::unhalt_pause(self),
                 HeldCommand::TimedReleaseFade(d) => BgmDirector::timed_release_fade(self, d),

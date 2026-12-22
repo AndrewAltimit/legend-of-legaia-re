@@ -174,7 +174,7 @@
     <figcaption>One mid-scene start, measured on retail from <code>retock</code> (word <code>2001</code>); <code>town01</code> with <code>2045</code> lands within a vsync of it, and so do a 27-sector and a 101-sector track started from <code>retock</code>. The read sets the length of the wait. A script that commits with sub-op <code>0xA</code> or issues a second sub-op 9 stalls on the same clock.</figcaption>
   </figure>
   <h3 id="pause-replay">Replay with sub-op 4</h3>
-  <p>Sub-op 4 plays the track again from its first event; it does not resume where the pause left off. The pause raises a status flag and keeps the cursor, but libsnd's play core rewinds the cursor to the start for every mode before it plays.</p>
+  <p>Sub-op 4 plays the track again from its first event; it does not resume where the pause left off. The pause raises a status flag and keeps the cursor, but libsnd's play core rewinds the cursor to the start for every mode before it plays. The play core resets nothing else: tempo, the wait before the next event, sounding notes and channel settings go back to their defaults only at a stop (sub-op 2). A replay over a running track keeps all four.</p>
 </section>
 
 <section class="doc-section" id="ssapi">

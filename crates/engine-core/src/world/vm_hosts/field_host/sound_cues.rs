@@ -29,6 +29,11 @@ impl FieldHostImpl<'_> {
             1 | 9 | 4 | 0xA => self.world.audio.bgm_script_paused = false,
             _ => {}
         }
+        // Sub-op 2's stop rewinds the score whole, where the pause keeps it.
+        // REF: FUN_800266E0
+        if sub_op == 2 {
+            self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
+        }
         // The stop (sub-op 2's `FUN_800266E0`), the replay (sub-op 4's
         // `FUN_80026478`) and the commit (sub-op `0xA`'s `FUN_800266E0`)
         // each disarm a timed release (`sw zero,0x808(gp)` at `0x800266F4` /

@@ -325,10 +325,9 @@ impl SceneHost {
     /// clears the pause bit and re-attaches the slot. So the most common
     /// control word in the disc-wide census after the start / commit pair -
     /// sub-op `4` - silenced the score in the port where retail brought it
-    /// back. What the port does not reproduce is where the re-attach resumes:
-    /// `FUN_80026478` plays through `FUN_800628F0` mode `1`, which rewinds the
-    /// sequence to its start (`+0x4` into the cursor words) before it sets the
-    /// play flag, and the port's gate resumes from the playhead.
+    /// back. The re-attach `FUN_80026478` plays through `FUN_800628F0` mode
+    /// `1`, which puts the read cursor on the score's start (`+0x4` into the
+    /// cursor words) before it sets the play flag, whatever held the score.
     ///
     /// # Sub-op 9 selects, sub-op 0xA starts
     ///
@@ -516,9 +515,14 @@ impl SceneHost {
                             started_this_drain |= sub_op == 1;
                         }
                         // 2 / 3 both set pause bit 1 (`0x801E0138`,
-                        // `0x801E015C`); 4 clears it and re-attaches the slot
+                        // `0x801E015C`), 2 through the stop that rewinds the
+                        // score whole; 4 clears it and re-attaches the slot
                         // (`0x801E0180`).
-                        2 | 3 => {
+                        2 => {
+                            director.stop_source();
+                            acted += 1;
+                        }
+                        3 => {
                             director.pause();
                             acted += 1;
                         }

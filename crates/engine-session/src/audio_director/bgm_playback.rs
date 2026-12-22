@@ -288,9 +288,25 @@ impl<S: AudioSink> BgmDirector for AudioDirector<S> {
         self.audio.with_pcm_bus(|b| b.set_music_paused(true));
     }
 
+    /// Sub-op `2` and a timed release's expiry: the slot's stop, which also
+    /// puts the score back at its start, tempo and channels included
+    /// ([`legaia_engine_audio::Sequencer::restart`]). The pause above keeps
+    /// both.
+    ///
+    /// REF: FUN_800266E0, FUN_800641EC
+    fn stop_source(&mut self) {
+        if self.hold_for_switch(|| super::scene_switch::HeldCommand::StopSource) {
+            return;
+        }
+        self.commands.push(super::AudioCommand::BgmPause);
+        self.audio.stop_sequencer();
+        self.audio.with_pcm_bus(|b| b.set_music_paused(true));
+    }
+
     /// Sub-op `4`: retail's re-attach replays the slot's sequence from its
-    /// start (`FUN_800628F0` resets the read cursor before it plays), so the
-    /// track rewinds, then the gate opens.
+    /// first event, then the gate opens. Only the read cursor moves
+    /// (`FUN_800628F0`), so a score still playing keeps its pending wait, its
+    /// tempo and its notes ([`legaia_engine_audio::Sequencer::replay`]).
     ///
     /// The re-attach also re-applies the audio level: `FUN_80026478` ends on
     /// `FUN_8002657C(_DAT_8007B910 >> 1, slot)` (`0x800264F0..0x80026508`),
@@ -306,7 +322,7 @@ impl<S: AudioSink> BgmDirector for AudioDirector<S> {
             return;
         }
         self.commands.push(super::AudioCommand::BgmResume);
-        self.audio.rewind_sequencer();
+        self.audio.replay_sequencer();
         self.audio
             .set_sequencer_master_vol(legaia_engine_audio::duck::ducked_master_vol(
                 self.master_vol,

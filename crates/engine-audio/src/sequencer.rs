@@ -137,6 +137,15 @@ struct VoiceNote {
     staged_mix: Option<(i16, i16)>,
 }
 
+/// Where the delta-time pump stands: the pending wait and the live tempo
+/// ([`Sequencer::pump_clock`]).
+#[derive(Debug, Clone, Copy)]
+pub struct PumpClock {
+    wait: Option<i64>,
+    tempo_us_per_qn: u32,
+    header_tempo: bool,
+}
+
 /// The voice records a closed sequence leaves on its slot
 /// ([`Sequencer::tail_records`], [`Sequencer::adopt_tail_records`]).
 #[derive(Debug, Clone, Copy)]

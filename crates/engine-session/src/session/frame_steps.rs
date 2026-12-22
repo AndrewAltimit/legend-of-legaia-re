@@ -170,7 +170,7 @@ impl<S: AudioSink> BootSession<S> {
                     init::BATTLE_RETURN_DECRESCENDO_TICKS,
                 );
             }
-            A::StopFieldSource if !battle_source => bgm.pause(),
+            A::StopFieldSource if !battle_source => bgm.stop_source(),
             A::Close => bgm.stop(),
             _ => {}
         }

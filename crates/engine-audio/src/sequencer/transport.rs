@@ -320,17 +320,22 @@ impl Sequencer {
         self.jump_to(to);
     }
 
-    /// Put the score back on its first event as a stopped sequence starts
-    /// again: the notes keyed off, the read position at the head and the
-    /// tempo the header's. The stop rewinds the sequence whole, tempo
-    /// included, so the lead-in ahead of the first tempo event runs at the
-    /// header's placeholder tempo as it does on a first start. An inn stay
-    /// (`retock`, track `2015`) replays its track on vsync 356 and keys the
-    /// first chord on 372 on PCSX-Redux, the 16 vsyncs a fresh start takes;
-    /// left on the body's tempo the chord came 51 vsyncs in.
+    /// The stop: the notes keyed off and the whole record put back to its
+    /// start. `FUN_800641EC` clears the play flags, keys the sequence off,
+    /// reloads the pending wait from the score's first delta (`+0x90` from
+    /// `+0x84`) and the live tempo from the header's (`+0x94` from `+0x8C`),
+    /// and rests every channel on its own number's program, pan `0x40` and
+    /// volume `0x7F`. A replay
+    /// behind it therefore runs its lead-in at the header's placeholder
+    /// tempo, as a first start does: an inn stay (`retock`, track `2015`)
+    /// replays its track on vsync 356 and keys the first chord on 372 on
+    /// PCSX-Redux, the 16 vsyncs a fresh start takes; left on the body's
+    /// tempo the chord came 51 vsyncs in.
     ///
-    /// REF: FUN_800266E0, FUN_800628F0
+    /// PORT: FUN_800641EC
+    /// REF: FUN_800266E0, FUN_80064370
     pub fn restart(&mut self, spu: &mut Spu) {
+        self.zero_owned_voices(spu);
         self.rewind_to(0, spu);
         self.tempo_us_per_qn = if self.seq.header.tempo_us_per_qn == 0 {
             DEFAULT_TEMPO_US_PER_QN
@@ -338,6 +343,59 @@ impl Sequencer {
             self.seq.header.tempo_us_per_qn
         };
         self.header_tempo = true;
+        self.channels = std::array::from_fn(|i| ChannelState {
+            program: i as u8,
+            ..ChannelState::default()
+        });
+        self.reprice_tempo();
+    }
+
+    /// The replay: the read position back on the score's first event and
+    /// nothing else. `FUN_800628F0` copies the start (`+0x04`) into the three
+    /// cursor words and drops the finished and stopped flags (`0x200`, `0x4`);
+    /// it writes neither the pending wait (`+0x90`) nor the live tempo
+    /// (`+0x94`), touches no channel and no volume slide, and keys nothing
+    /// off. What that leaves depends on what came
+    /// before it. Behind a stop ([`Self::restart`]) the record is already at
+    /// its start. On a score that is still playing, the event the old
+    /// position waited for is replaced by the first one, which fires when
+    /// that wait runs out, at the tempo the score had reached, over the notes
+    /// it still holds: `jiji` `P2[10]` replays track `2008` on vsync 88 and
+    /// PCSX-Redux fires the first event on 125.
+    ///
+    /// A score that ran out waits one vsync: its stop arm leaves the wait at
+    /// the tempo's own budget (`+0x90` from `+0x54`, `FUN_80063AA8`).
+    ///
+    /// PORT: FUN_800628F0 (mode `1`)
+    /// REF: FUN_80026478, FUN_80062880, FUN_80063AA8
+    pub fn replay(&mut self) {
+        let wait = if self.finished {
+            Some(self.retail_budget())
+        } else {
+            self.pump_wait
+        };
+        let accum = self.accum;
+        self.jump_to(0);
+        self.pump_wait = wait;
+        self.accum = accum;
+    }
+
+    /// Where the pump's clock stands: what a replay keeps
+    /// ([`Self::replay`]).
+    pub fn pump_clock(&self) -> PumpClock {
+        PumpClock {
+            wait: self.pump_wait,
+            tempo_us_per_qn: self.tempo_us_per_qn,
+            header_tempo: self.header_tempo,
+        }
+    }
+
+    /// Stand the pump's clock on an earlier reading of it
+    /// ([`Self::pump_clock`]), for a caller that has run the score ahead.
+    pub fn set_pump_clock(&mut self, clock: PumpClock) {
+        self.pump_wait = clock.wait;
+        self.tempo_us_per_qn = clock.tempo_us_per_qn;
+        self.header_tempo = clock.header_tempo;
         self.reprice_tempo();
     }
 

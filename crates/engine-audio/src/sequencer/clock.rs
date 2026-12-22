@@ -118,7 +118,7 @@ impl Sequencer {
     /// the meta's truncated one after. Floored at `1`; the slow mode
     /// (`+0x52 >= 0`, under one tick a vsync) is not reached by a shipped
     /// track and runs at that floor.
-    fn retail_budget(&self) -> i64 {
+    pub(super) fn retail_budget(&self) -> i64 {
         let bpm = if self.header_tempo {
             crate::seq_calc::header_bpm(self.tempo_us_per_qn)
         } else {
