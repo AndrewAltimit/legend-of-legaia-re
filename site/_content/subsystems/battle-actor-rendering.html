@@ -79,7 +79,7 @@
   <h3 id="model-table">Model table</h3>
   <p>A party mesh has more pieces than the skeleton has parts. Some of them are alternatives, such as a second version of an attached piece that is used during certain swings. A small table for each actor says which object to draw for each part of the skeleton.</p>
   <p>Retail draws a body channel by channel through a per-node model table. <code>FUN_80048A08</code> draws as many channels as the playing stream has parts, each with the object that the render node's table (<code>*(node+0x44)+4</code>) names for that channel.</p>
-  <p>At registration the table is the identity. On every anim tick the mesh-variant swap <code>FUN_8004CCD4</code> writes each attach-bone channel's default or <code>0xFF</code> variant from the entry's <code>+0xA4</code> windows (<a href="../formats/battle-data-pack-animations.html#equipment-variant-track">battle data pack</a>).</p>
+  <p>At registration the table is the identity. On every anim tick the mesh-variant swap <code>FUN_8004CCD4</code> writes each attach-bone channel's default or <code>0xFF</code> variant from the entry's <code>+0xA4</code> windows (<a href="../formats/battle-data-pack-faces.html#equipment-variant-track">battle data pack</a>).</p>
   <details class="disclosure">
     <summary>Details: how both hosts use the table</summary>
     <div class="disclosure-body">

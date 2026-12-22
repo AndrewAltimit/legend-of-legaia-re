@@ -251,7 +251,7 @@
   <p>Two readings that look right and are not:</p>
   <ul class="bullets">
     <li>Comparing vertex positions does not find the added geometry, because the equipped hand shares as few as one vertex position with the bare hand. A radius envelope does: the centroid of the bare object's vertices plus its reach, with equipped primitives classified by whether their corners fall outside it. That leaves 4-31 primitives straddling the boundary per weapon, which belong to both hand and weapon. Presentation aid <code>equip_diff</code>.</li>
-    <li>The <code>200+</code> extras are usually byte-identical <strong>duplicates</strong> of the bone object they attach to, reached only through the <a href="battle-data-pack-animations.html#equipment-variant-track">equipment-variant track</a> at entry <code>+0xA4</code>, so drawing one alongside its host z-fights a limb. For the exceptions  see <a href="battle-data-pack-items.html#item-cut-the-200-surplus-is-a-duplicate-except-when-it-is-not">The <code>200+</code> surplus</a>. The <code>100+</code> extras are ordinary geometry and do draw, on the preceding bone's channel.</li>
+    <li>The <code>200+</code> extras are usually byte-identical <strong>duplicates</strong> of the bone object they attach to, reached only through the <a href="battle-data-pack-faces.html#equipment-variant-track">equipment-variant track</a> at entry <code>+0xA4</code>, so drawing one alongside its host z-fights a limb. For the exceptions  see <a href="battle-data-pack-items.html#item-cut-the-200-surplus-is-a-duplicate-except-when-it-is-not">The <code>200+</code> surplus</a>. The <code>100+</code> extras are ordinary geometry and do draw, on the preceding bone's channel.</li>
   </ul>
   <h3 id="separating-and-moving">Separating an item, or moving it</h3>
   <p>An item can be separated from the body by its palette, and a weapon can be given to another character. Both are on <a href="battle-data-pack-items.html">Player battle files: cutting out an item</a>.</p>
@@ -312,7 +312,7 @@
       <tr><td><code>+0x18</code></td><td>7 words x nobj</td><td>object table</td><td>TMD object entries</td></tr>
     </tbody>
   </table></div>
-  <p><code>FUN_800536BC</code> reads one bone-id byte per object while <code>obj_index &lt; attach_count</code>, then tags the surplus objects <code>0xFF</code> / <code>0xFE</code>: <code>0xFF</code> is the per-clip swap variant and <code>0xFE</code> an extra animated part (see <a href="battle-data-pack-animations.html#equipment-variant-track">Equipment-variant track</a> and <a href="character-mesh.html#battle-form">character mesh &sect; Battle form</a>).</p>
+  <p><code>FUN_800536BC</code> reads one bone-id byte per object while <code>obj_index &lt; attach_count</code>, then tags the surplus objects <code>0xFF</code> / <code>0xFE</code>: <code>0xFF</code> is the per-clip swap variant and <code>0xFE</code> an extra animated part (see <a href="battle-data-pack-faces.html#equipment-variant-track">Equipment-variant track</a> and <a href="character-mesh.html#battle-form">character mesh &sect; Battle form</a>).</p>
   <p><code>FUN_80052FA0</code>'s section loop rebases <code>+0x04</code> (and, for section index 4 only, <code>+0x08</code> - the <code>if (1 &lt; iVar3)</code> / <code>iVar3 == 4</code> guards), splices the records into the runtime action table, and walks <code>+0x10</code>/<code>+0x14</code> as the clip-morph list (<code>ghidra/scripts/funcs/80052fa0.txt</code>). Each record's <code>+0x07</code> byte is its key, matched against action-entry <code>+0x77</code> bytes (see <a href="battle-data-pack-animations.html#clip-morphs">Clip morphs</a>).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Meaning of <code>+0x04</code> / <code>+0x08</code></p>
@@ -345,8 +345,8 @@
     <li><a href="battle-data-pack-animations.html#swing-swing-records-equipment-sections-slots-0xc-0xf">Swing records (equipment sections &rarr; slots <code>0xC..0xF</code>)</a></li>
     <li><a href="battle-data-pack-animations.html#art-bank-art-animation-bank-record-0-0x58">Art-animation bank (<code>record[0] +0x58</code>)</a></li>
     <li><a href="battle-data-pack-animations.html#art-bank-me-stream-archives-readef-dat">"ME" stream archives (<code>readef.DAT</code>)</a></li>
-    <li><a href="battle-data-pack-animations.html#facial-facial-animation-tracks-entry-0x8c-0x98">Facial animation tracks (entry <code>+0x8C</code> / <code>+0x98</code>)</a></li>
-    <li><a href="battle-data-pack-animations.html#equipment-variant-track">Equipment-variant track (entry <code>+0xA4</code>)</a></li>
+    <li><a href="battle-data-pack-faces.html#facial-facial-animation-tracks-entry-0x8c-0x98">Facial animation tracks (entry <code>+0x8C</code> / <code>+0x98</code>)</a></li>
+    <li><a href="battle-data-pack-faces.html#equipment-variant-track">Equipment-variant track (entry <code>+0xA4</code>)</a></li>
     <li><a href="battle-data-pack-animations.html#sweeps-the-0x5c-no-reader-sweep">The <code>+0x5C</code> word</a></li>
     <li><a href="battle-data-pack-animations.html#sweeps-the-me-footprint-sweep">"ME" archives and the player files</a></li>
   </ul>
@@ -402,7 +402,7 @@
     <li><code>data_base = 0x8000</code> is a loader constant (<a href="#file-layout">File layout</a>).</li>
     <li>Slot words <code>+0x04</code>/<code>+0x08</code> are swing records (<a href="battle-data-pack-animations.html#swing-swing-records-equipment-sections-slots-0xc-0xf">Swing records</a>).</li>
     <li>Texture placement is per section (<a href="#texture-pool-vram-placement">placement</a>).</li>
-    <li>The victory counter is advanced by the battle tick (<a href="battle-data-pack-animations.html#facial-victory-override">Victory-celebration override</a>).</li>
+    <li>The victory counter is advanced by the battle tick (<a href="battle-data-pack-faces.html#facial-victory-override">Victory-celebration override</a>).</li>
     <li>The art-archive pick is per battle phase (<a href="battle-data-pack-animations.html#art-bank-which-archive-is-resident">Resident archive</a>).</li>
   </ul>
 </section>

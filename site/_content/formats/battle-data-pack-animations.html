@@ -1,11 +1,34 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="battle-data-pack.html">player battle files</a> &middot; battle animations</div>
   <h1>Player battle files: battle animations (<code>record[0]</code>) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Each of the four <a href="battle-data-pack.html">player battle files</a> (<code>data\battle\PLAYER1..4</code>, one per party member) begins with a record that holds the character's battle animations: the idle, attack and hit clips, the swing records of each equipped weapon, the Tactical Art animations, and the tracks for the face and the equipment variants. This page describes that record and the routines that read it. The file's own layout, the equipment slots and the textures are on the <a href="battle-data-pack.html">format page</a>; its <a href="battle-data-pack.html#file-layout">file layout</a> section defines <code>record[0]</code>, <code>clut_a_off</code> and <code>budget</code>.</p>
+  <p class="lede">Each of the four <a href="battle-data-pack.html">player battle files</a> begins with a record that holds the character&rsquo;s battle animations: standing, being hit, falling, blocking, and a list of the Tactical Arts. The swings of a weapon are stored with the weapon. This page describes the record, the table the game builds from it, and where the movement of an art comes from.</p>
 </header>
 
+<section class="doc-section" id="three-sources">
+  <h2>Where Vahn&rsquo;s animations come from</h2>
+  <p>In a battle each party member has a table of 18 animations. Their number is their meaning: slot 0 is always standing, slot 4 is always falling down. The table is filled from three places:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vahn's table of 18 battle animations. Slots 0 to B come from record 0 of his file: stand 9 frames, walk 12, two flinches of 8, fall 8, get up 25, ready 10, recover 10, defeat 13, block 8, and two empty slots. Slots C to F, the four direction swings, come from the equipment he wears. Slots 10 and 11 are filled with one Tactical Art at a time.">
+      <defs><marker id="ba-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="16" y="24">slot number, clip, and number of frames</text>
+      <rect class="dg-node" x="16" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="37.5" y="54">0</text><text class="dg-sub" x="37.5" y="72" style="font-size:12px">stand</text><text class="dg-sub" x="37.5" y="90">9</text><rect class="dg-node" x="62" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="83.5" y="54">1</text><text class="dg-sub" x="83.5" y="72" style="font-size:12px">walk</text><text class="dg-sub" x="83.5" y="90">12</text><rect class="dg-node" x="108" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="129.5" y="54">2</text><text class="dg-sub" x="129.5" y="72" style="font-size:12px">flinch</text><text class="dg-sub" x="129.5" y="90">8</text><rect class="dg-node" x="154" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="175.5" y="54">3</text><text class="dg-sub" x="175.5" y="72" style="font-size:12px">flinch</text><text class="dg-sub" x="175.5" y="90">8</text><rect class="dg-node" x="200" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="221.5" y="54">4</text><text class="dg-sub" x="221.5" y="72" style="font-size:12px">fall</text><text class="dg-sub" x="221.5" y="90">8</text><rect class="dg-node" x="246" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="267.5" y="54">5</text><text class="dg-sub" x="267.5" y="72" style="font-size:12px">get up</text><text class="dg-sub" x="267.5" y="90">25</text><rect class="dg-node" x="292" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="313.5" y="54">6</text><text class="dg-sub" x="313.5" y="72" style="font-size:12px">-</text><text class="dg-sub" x="313.5" y="90"></text><rect class="dg-node" x="338" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="359.5" y="54">7</text><text class="dg-sub" x="359.5" y="72" style="font-size:12px">ready</text><text class="dg-sub" x="359.5" y="90">10</text><rect class="dg-node" x="384" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="405.5" y="54">8</text><text class="dg-sub" x="405.5" y="72" style="font-size:12px">recover</text><text class="dg-sub" x="405.5" y="90">10</text><rect class="dg-node" x="430" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="451.5" y="54">9</text><text class="dg-sub" x="451.5" y="72" style="font-size:12px">defeat</text><text class="dg-sub" x="451.5" y="90">13</text><rect class="dg-node" x="476" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="497.5" y="54">A</text><text class="dg-sub" x="497.5" y="72" style="font-size:12px">-</text><text class="dg-sub" x="497.5" y="90"></text><rect class="dg-node" x="522" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="543.5" y="54">B</text><text class="dg-sub" x="543.5" y="72" style="font-size:12px">block</text><text class="dg-sub" x="543.5" y="90">8</text><rect class="dg-node-ok" x="568" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="589.5" y="54">C</text><text class="dg-sub" x="589.5" y="72" style="font-size:12px">left</text><rect class="dg-node-ok" x="614" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="635.5" y="54">D</text><text class="dg-sub" x="635.5" y="72" style="font-size:12px">right</text><rect class="dg-node-ok" x="660" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="681.5" y="54">E</text><text class="dg-sub" x="681.5" y="72" style="font-size:12px">down</text><rect class="dg-node-ok" x="706" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="727.5" y="54">F</text><text class="dg-sub" x="727.5" y="72" style="font-size:12px">up</text><rect class="dg-node-accent" x="752" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="773.5" y="54">10</text><text class="dg-sub" x="773.5" y="72" style="font-size:12px">art</text><rect class="dg-node-accent" x="798" y="36" width="43" height="62" rx="3"/><text class="dg-sub dg-code" x="819.5" y="54">11</text><text class="dg-sub" x="819.5" y="72" style="font-size:12px">art</text>
+      <rect class="dg-node" x="150" y="150" width="280" height="66" rx="4"/><text class="dg-label" x="290" y="174">record[0] of his own file</text><text class="dg-sub" x="290" y="194">always the same twelve entries</text>
+      <rect class="dg-node-ok" x="450" y="150" width="210" height="66" rx="4"/><text class="dg-label" x="555" y="174">the worn equipment</text><text class="dg-sub" x="555" y="194">a new weapon swings differently</text>
+      <rect class="dg-node-accent" x="676" y="150" width="176" height="66" rx="4"/><text class="dg-label" x="764" y="174">the art bank</text><text class="dg-sub" x="764" y="194">frames from readef.DAT</text>
+      <path class="dg-edge" d="M290 150 V102" marker-end="url(#ba-a)"/><path class="dg-edge" d="M600 150 C600 128 660 128 660 102" marker-end="url(#ba-a)"/><path class="dg-edge" d="M790 150 V102" marker-end="url(#ba-a)"/>
+    </svg>
+    <figcaption>Vahn&rsquo;s animation table during a battle. The first twelve slots are read from his file once. The four swings change with his equipment. The last two are filled each time an art is performed.</figcaption>
+  </figure>
+  <ul class="bullets dg-alt-narrow">
+    <li>Slots <code>0x0</code> to <code>0xB</code> come from <code>record[0]</code> of his own file: stand (9 frames), walk (12), two flinches (8 each), fall (8), get up (25), ready (10), recover (10), defeat (13), block (8). Two are empty.</li>
+    <li>Slots <code>0xC</code> to <code>0xF</code>, the left, right, down and up swings, come from the equipment he wears.</li>
+    <li>Slots <code>0x10</code> and <code>0x11</code> are filled with one Tactical Art at a time, from the art bank and <code>readef.DAT</code>.</li>
+  </ul>
+  <p>An animation itself is stored as the monsters&rsquo; are: a header, two bytes for the number of parts and frames, and nine bytes per part and frame. <a href="monster-animation.html#gobu-gobu">Monster animation</a> has a decoded example. Vahn&rsquo;s first frame of standing begins with <code>0f 09</code>, 15 parts and 9 frames, at offset <code>0x10C</code> of the unpacked record.</p>
+</section>
+
 <section class="doc-section" id="battle-animations" data-doc-sub="battle-animations-record0">
-  <h2>Battle animations (<code>record[0]</code>)</h2>
+  <h2>Layout of <code>record[0]</code></h2>
   <p>Besides the battle palettes, <code>record[0]</code> (the LZS stream at file <code>+0x10</code>, decoded to <code>budget</code> bytes) holds the party's battle animations. Its layout:</p>
   <div class="byte-map" role="img" aria-label="Decoded record 0: action-offset table, art-bank offset at 0x58, paired word at 0x5C, action entries and art bank, texture block A at clut_a_off, texture block B at clut_b_off ending at budget">
     <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">+0x00</span><span class="bm-name">action-offset table</span><span class="bm-size">12 &times; u32</span></div>
@@ -51,6 +74,10 @@
     </tbody>
   </table></div>
   <p>Slot 0 is the neutral <strong>idle</strong> loop; its frame 0 is the combat-stance rest pose that sockets the assembled battle mesh. The effect-script region carries per-footfall dust on the walk entry, impact flashes on the reactions and per-swing sparks on the equipment records; it is shared by the swing records and the art-bank entries.</p>
+</section>
+
+<section class="doc-section" id="action-table">
+  <h2>The animation table</h2>
   <h3 id="actions-runtime-action-table">Runtime action table</h3>
   <p>The runtime table (rebased copies at <code>0x801C9360 + slot*4</code>, built by <code>FUN_80052FA0</code>) is wider than the 12 disc words:</p>
   <div class="table-wrap"><table>
@@ -86,13 +113,6 @@
     <p>The PROT 1203 ANM bundle is not used for battle poses. No 1203 record is resident in battle RAM, and its banks are authored against PROT 1204's own object order (see <a href="character-mesh-battle.html#assembly-chain">character mesh &sect; Assembly</a>).</p>
   </aside>
   <p>Parsers: <code>legaia_actor_formats::battle_char_assembly::{decode_record0, battle_animations, idle_battle_animation, expand_animation_for_objects, swing_battle_animations, art_animation_bank, art_me_archive, art_animation}</code>. The stream decode is shared with <code>legaia_actor_formats::monster_archive</code>; the <code>"ME"</code> archive and codec live in <code>legaia_actor_formats::me_archive</code>.</p>
-  <h3 id="swing-two-container-encodings-one-pose-format">Container encodings</h3>
-  <p>A character's clips reach the same decoder through two containers that encode them differently, which matters when editing.</p>
-  <ul class="bullets">
-    <li><p>Inline in <code>record[0]</code> - raw. Every entry the action-offset table points at carries its stream <strong>verbatim</strong> at <code>+0xAC</code>: <code>[u8 parts][u8 frames]</code> then <code>parts * frames</code> 9-byte TRS records, exactly <code>2 + parts * frames * 9</code> bytes. The head gives the only length. Entries are laid end to end (word-aligned) in the decoded block, and the retail splice <code>FUN_800557B8</code> copies <code>(parts*frames*9 + 5) &gt;&gt; 2</code> words after the <code>0xAC</code> header, which pins the same arithmetic from the code side.</p><p>No size field, no flag, no compression at this layer - the block's own LZS is the only encoding. This covers the reaction family, the idle and the spliced swing records.</p></li>
-    <li>In a <code>readef.DAT</code> <code>"ME"</code> body - channel-delta. An art record's stream is an archive body whose size word carries a bit-15 compression flag. Every player-art body on the retail disc has that bit set, so it is delta-coded per 12-bit channel by <code>FUN_8002A9CC</code> (see <code>"ME"</code> stream archives).</li>
-  </ul>
-  <p>Both decode to the same <code>[parts][frames][9-byte TRS]</code> bytes and the same absolute-model-space pose model (<a href="monster-animation.html#packed-stream">monster animation &sect; Packed stream</a>), so the two are interchangeable after decoding. A raw inline stream can be rewritten byte-for-byte in place - hold <code>parts</code> and <code>frames</code> and every later offset in the block stays valid. A <code>"ME"</code> body has to be re-encoded, and its encoded length depends on the content.</p>
   <h3 id="swing-swing-records-equipment-sections-slots-0xc-0xf">Swing records (equipment sections &rarr; slots 0xC..0xF)</h3>
   <p>Each selected section's decoded payload carries self-relative offsets to its swing record(s) at <code>+0x04</code> (and <code>+0x08</code> for section 4). A swing record is a standard action entry. The splice helper <code>FUN_800557B8</code> pins the shape: it copies <code>0x2B</code> words (<code>0xAC</code> bytes) of header plus <code>(parts*frames*9 + 5) &gt;&gt; 2</code> words of stream into the persistent buffer.</p>
   <p><code>FUN_80052FA0</code> installs the copy at action-table word <code>0x28 + section*4</code> (slot <code>0xC + section − 2</code>; section 4's <code>+0x08</code> record at word <code>0x3C</code> = slot <code>0xF</code>) and points the entry's <code>+0x88</code> at <code>entry+0xAC</code> (<code>80052fa0.txt</code> / <code>800557b8.txt</code>).</p>
@@ -103,23 +123,11 @@
     <li>The record's <code>+0x00</code> byte is neither the runtime slot nor a class id. It is in the entry head the art bank uses for the per-strike power run, and the observed band (<code>0x0E..0x1F</code>) lies inside that power encoding (<a href="art-data.html#record-damage-power-byte-pinned-to-record0-0x24">art data</a>).</li>
   </ul>
   <p>Parser: <code>legaia_actor_formats::battle_char_assembly::swing_battle_animations</code> (slots <code>0xC..=0xF</code> for a given equipped-id set).</p>
-  <h3 id="clip-morphs">Clip morphs (equipment sections &rarr; entry <code>+0x04</code> / <code>+0x08</code>)</h3>
-  <p>A section's <code>+0x10</code> count and <code>+0x14</code> offsets name its <strong>clip morphs</strong>: per-vertex delta records the battle draw blends onto the assembled mesh while the entry that names them plays. The record is the monster archive's <a href="monster-animation.html#clip-morphs">clip morph</a> byte for byte, with one byte the monster side leaves unread:</p>
-<pre><code>+0x00  u8      unread
-+0x01  u8[4]   k1..k4 envelope keys (clip frames)
-+0x05  u8[2]   unread
-+0x07  u8      key, matched against an entry's +0x77
-+0x08  u32     record_count
-+0x0C  record[record_count]:
-         u32 object, u32 first_vertex, u32 count, count x (x, y, z, pad) i16</code></pre>
-  <p><code>object</code> indexes the <strong>assembled</strong> mesh's object table. <code>FUN_80052FA0</code> links the records at load (<code>0x80053394..0x80053528</code>), section by section and record by record:</p>
-  <ol>
-    <li>Every action-table slot below <code>section + 0xD</code> whose entry holds the record's key at <code>+0x77</code> takes a copy of it (<code>FUN_80055854</code>): in its <code>+0x04</code> lane, or in <code>+0x08</code> when <code>+0x04</code> is already linked. The section's own swing is spliced before its scan, so a weapon's records reach the swing that weapon brings.</li>
-    <li>Only a record no slot took is offered to the art bank, by the same rule over each record's embedded entry (key at record <code>+0x9B</code>, lanes at <code>+0x28</code> / <code>+0x2C</code>).</li>
-  </ol>
-  <p>The copy helper walks the record to find its length (the run count, then each run's count, both signed) and relocates nothing inside it. The per-actor draw <code>FUN_80048A08</code> then runs the blend <code>FUN_800495C8</code> and the restore <code>FUN_80049858</code> over the committed entry's two lanes on a party seat exactly as on a monster's.</p>
-  <p>Disc census: 36 records across the four files. Retail's draw walks them: two lanes of 65 vertices on Noa's seat through her weapon <code>0x11</code>'s left swing, one of 38 or 39 on Gala's through footwear <code>0x69</code>'s down and up swings. Five of Terra's (keys <code>0x0C</code>, <code>0x0D</code>, <code>0x12</code>) match nothing her table holds.</p>
-  <p>Parser: <code>legaia_actor_formats::battle_char_assembly::{section_clip_morphs, party_clip_morphs}</code>. Both play hosts blend a party member's lanes through <code>World::battle_morphed_tmd</code>, as they do a monster's.</p>
+</section>
+
+<section class="doc-section" id="arts">
+  <h2>Tactical Arts</h2>
+  <p>A Tactical Art is split over two files. The player file has the art&rsquo;s record: its name, its button sequence and the frames on which it hits. The movement is in <code>readef.DAT</code>, compressed.</p>
   <h3 id="art-bank-art-animation-bank-record-0-0x58">Art-animation bank (record[0] +0x58)</h3>
   <p>The self-relative word at <code>record[0]</code> <code>+0x58</code> locates the bank: <code>[u32 count]</code> then <code>count</code> <code>0xD0</code>-stride records starting at <code>bank + 4</code>. Each record is a <code>0x24</code>-byte arts-matcher head plus a standard <code>0xAC</code>-byte action entry (<code>0x24 + 0xAC = 0xD0</code> exactly):</p>
   <div class="table-wrap"><table>
@@ -230,88 +238,44 @@
     <li>The scratch is <strong>one shared buffer</strong> (<code>FUN_8004AD80</code> passes the same gp-relative pointer to every materialise; <code>0x800E7EA0</code> in the battle captures), so a later commit by any actor overwrites it under a still-playing clip.</li>
     <li><p>The <strong>Spirit charge</strong> stages the base-archive record <code>0x11</code> <em>mid-battle</em>, outside the window the base archive is resident in, so its commit routinely decodes <strong>main-archive entry 0</strong> under the record's own 59-frame metadata and <code>[+0x85, +0x86)</code> loop window. Retail does this (scratch header read live on a retail disc mid-charge), and it causes no visible error because the loop rows land in the aliased stream's own hold section.</p><p>Rows past the decoded body read whatever the scratch last held, and a never-written tail is zeros - an all-zero pose row seats every part on the model origin, which the charge close-up camera sits on. Consumers that re-author these archives must keep every row the loop window can address inside decoded data (the party swap clamps <code>+0x85</code>/<code>+0x86</code> to the aliased stream - see <a href="../tooling/randomizer.html">randomizer</a>).</p></li>
   </ul>
-  <h3 id="facial-facial-animation-tracks-entry-0x8c-0x98">Facial animation tracks (entry <code>+0x8C</code> / <code>+0x98</code>)</h3>
-  <p>Two fields of the <code>0xAC</code> action-entry header are per-clip <strong>facial keyframe tracks</strong>:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Entry offset</th><th>Track</th><th>Shape</th></tr></thead>
-    <tbody>
-      <tr><td><code>+0x8C</code></td><td>eyes</td><td>Four 3-byte records <code>[frame_id, start, end]</code></td></tr>
-      <tr><td><code>+0x98</code></td><td>mouth</td><td>Same shape</td></tr>
-    </tbody>
-  </table></div>
-  <p>The consumer is the per-frame facial animator <code>FUN_8004C7B4</code>, called from the render-node update <code>FUN_80047430</code> with the node's <code>+0x68</code> anim cursor (in integer keyframes) as the frame counter, for every party member except Terra (char index 3 is skipped). The eye/mouth identity is pinned visually from battle captures: the <code>+0x8C</code> frames are the wide two-eye band (frame 1 a narrowed blink) and the <code>+0x98</code> frames the closed / open mouth shapes.</p>
-  <p>Activity rule: a record is active while <code>start &lt;= clip_frame &lt;= end</code> (<code>end != 0</code>, counter clamped at <code>0xFE</code>). Its <code>frame_id</code> selects a face frame from the static per-character SCUS tables:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Table</th><th>Address</th><th>Shape</th></tr></thead>
-    <tbody>
-      <tr><td>Eye-frame source x/y</td><td><code>DAT_80076824/26</code></td><td>Stride 4, eight frames per character, char stride <code>0x20</code></td></tr>
-      <tr><td>Mouth-frame source x/y</td><td><code>DAT_80076884/86</code></td><td>Six frames per character, char stride <code>0x18</code></td></tr>
-      <tr><td>Eye rect sizes + per-character destination offsets</td><td><code>DAT_800768CC</code></td><td></td></tr>
-      <tr><td>Mouth rect sizes + destination offsets</td><td><code>DAT_800768E4</code></td><td></td></tr>
-      <tr><td>Per-slot origin deltas</td><td><code>DAT_800768FC/FE</code></td><td>3 slots - the member band origins <code>(0x200 + p*0x80, 0x100)</code></td></tr>
-    </tbody>
-  </table></div>
-  <p>No active record selects frame 0 (the neutral face); when no record is active the neutral frame is re-stamped instead. This is the usual state: the idle entries' tracks are empty in all four retail files, and the eye/mouth records live on the flinch / knockdown / recover / defeat and equipment-swing entries. Character-record word <code>+0xF8</code> flag <code>0x2000</code> - ability-bitfield (<code>+0xF4</code>) bit 45, the Rage passive (Evil Medallion) - forces the neutral mouth frame.</p>
-  <p>Each stamp is a libgpu <code>MoveImage</code> (<code>FUN_80058490</code>) from the frame strip (parked in the character's texture band by the normal pool uploads) onto the live face rows of section 1's rect. Vahn in band slot 0: eyes <code>(544,384) 15x17 → (512,272)</code>, mouth <code>(544,452) 7x16 → (516,298)</code>, re-stamped every frame (live-traced across a battle entry with <code>autorun_battle_moveimage_trace.lua</code>).</p>
-  <p>The animator is paused during a summon cast, so a trace taken mid-cast shows no stamps. This is the ~220-byte face-row difference a captured VRAM band shows against the pool default; a character whose stamped frame equals the pool default (Noa in the catalogued captures, Terra always) shows none.</p>
-  <p>Art clips read the same two offsets through a different entry. <code>FUN_8004AD80</code> installs the art-bank record's embedded entry (bank record <code>+0x24</code>) as the slot <code>0x10</code>/<code>0x11</code> pointer, so the track reads land at bank record <code>+0xB0</code> (eyes) / <code>+0xBC</code> (mouth). The art clips are face-rich: 32 of 33 Vahn, 33 of 35 Noa and 30 of 32 Gala bank records carry non-empty tracks; Terra's nine are all empty.</p>
-  <h4 id="facial-victory-override">Victory-celebration override</h4>
-  <p>During the battle-end celebration the mouth source switches. <code>FUN_8004C7B4</code>'s override branch gates on four conditions:</p>
-  <ol class="bullets">
-    <li>the battle-end signal <code>DAT_8007BD71 == 0xFE</code> (the SM's <code>0x5A</code> monster-wipe arm / <code>0x66</code> escape teardown);</li>
-    <li>the victory sequencer <code>FUN_8004E568</code> running (phase halfword <code>ctx+0x6CE != 0</code>);</li>
-    <li>the celebration flag <code>DAT_8007BD60</code> bit <code>0x80</code> (set by the sequencer's asset-load step, explicitly cleared on a party wipe, never set on an escape);</li>
-    <li>the actor's last-staged anim id <code>actor[+0x1DB]</code> in <code>0x11..=0x18</code> - the staged <strong>win pose</strong>, an HP-tier pick from the per-character id tables at <code>DAT_800788A0/A2/A4</code> (a held debug pad combo on <code>_DAT_8007B850</code> substitutes any of <code>0x11..0x18</code> directly).</li>
+  <h3 id="swing-two-container-encodings-one-pose-format">Container encodings</h3>
+  <p>A character's clips reach the same decoder through two containers that encode them differently, which matters when editing.</p>
+  <ul class="bullets">
+    <li><p>Inline in <code>record[0]</code> - raw. Every entry the action-offset table points at carries its stream <strong>verbatim</strong> at <code>+0xAC</code>: <code>[u8 parts][u8 frames]</code> then <code>parts * frames</code> 9-byte TRS records, exactly <code>2 + parts * frames * 9</code> bytes.</p>
+<p>The head gives the only length. Entries are laid end to end (word-aligned) in the decoded block, and the retail splice <code>FUN_800557B8</code> copies <code>(parts*frames*9 + 5) &gt;&gt; 2</code> words after the <code>0xAC</code> header, which pins the same arithmetic from the code side.</p><p>No size field, no flag, no compression at this layer - the block's own LZS is the only encoding. This covers the reaction family, the idle and the spliced swing records.</p></li>
+    <li>In a <code>readef.DAT</code> <code>"ME"</code> body - channel-delta. An art record's stream is an archive body whose size word carries a bit-15 compression flag. Every player-art body on the retail disc has that bit set, so it is delta-coded per 12-bit channel by <code>FUN_8002A9CC</code> (see <code>"ME"</code> stream archives).</li>
+  </ul>
+  <p>Both decode to the same <code>[parts][frames][9-byte TRS]</code> bytes and the same absolute-model-space pose model (<a href="monster-animation.html#packed-stream">monster animation &sect; Packed stream</a>), so the two are interchangeable after decoding. A raw inline stream can be rewritten byte-for-byte in place - hold <code>parts</code> and <code>frames</code> and every later offset in the block stays valid. A <code>"ME"</code> body has to be re-encoded, and its encoded length depends on the content.</p>
+</section>
+
+<section class="doc-section" id="mesh-tricks">
+  <h2>Changes to the mesh during a clip</h2>
+  <p>Besides moving the parts, a clip can bend a mesh, change the face, and show or hide a part.</p>
+  <h3 id="clip-morphs">Clip morphs (equipment sections &rarr; entry <code>+0x04</code> / <code>+0x08</code>)</h3>
+  <p>A section's <code>+0x10</code> count and <code>+0x14</code> offsets name its <strong>clip morphs</strong>: per-vertex delta records the battle draw blends onto the assembled mesh while the entry that names them plays. The record is the monster archive's <a href="monster-animation.html#clip-morphs">clip morph</a> byte for byte, with one byte the monster side leaves unread:</p>
+<pre><code>+0x00  u8      unread
++0x01  u8[4]   k1..k4 envelope keys (clip frames)
++0x05  u8[2]   unread
++0x07  u8      key, matched against an entry's +0x77
++0x08  u32     record_count
++0x0C  record[record_count]:
+         u32 object, u32 first_vertex, u32 count, count x (x, y, z, pad) i16</code></pre>
+  <p><code>object</code> indexes the <strong>assembled</strong> mesh's object table. <code>FUN_80052FA0</code> links the records at load (<code>0x80053394..0x80053528</code>), section by section and record by record:</p>
+  <ol>
+    <li>Every action-table slot below <code>section + 0xD</code> whose entry holds the record's key at <code>+0x77</code> takes a copy of it (<code>FUN_80055854</code>): in its <code>+0x04</code> lane, or in <code>+0x08</code> when <code>+0x04</code> is already linked. The section's own swing is spliced before its scan, so a weapon's records reach the swing that weapon brings.</li>
+    <li>Only a record no slot took is offered to the art bank, by the same rule over each record's embedded entry (key at record <code>+0x9B</code>, lanes at <code>+0x28</code> / <code>+0x2C</code>).</li>
   </ol>
-  <p>Inside the window the mouth pass walks <strong>sixteen</strong> 3-byte records from the static table at <code>0x80077E80</code>, indexed <code>char*0x180 + staged_id*0x30 + i*3</code> with the <em>raw</em> band byte. The addressed rows start at <code>+0x330</code>; char stride <code>0x180</code> is exactly 8 bands &times; <code>0x30</code>, so the 24 rows tile contiguously.</p>
-  <p>The frame counter for both passes (the eye pass still reads the entry's <code>+0x8C</code> records) becomes the global victory counter <code>gp[+0x9EA] &gt;&gt; 1</code>, reset to 0 when the sequencer stages the win pose (<code>sh zero,0x9EA(gp)</code> at <code>0x8004EF18</code>) and clamped at <code>0xFE</code> by the reader. The battle tick <code>FUN_80046A20</code> advances it on entry, every battle frame and with no gate: <code>gp[+0x9EA] += DAT_1F800393</code>, the frame step (<code>0x80046A58..0x80046A7C</code>).</p>
-  <p>The counter therefore runs on vsyncs, and its <code>&gt;&gt; 1</code> is a 30 Hz clock at any frame step. The record shape and mouth-frame indexing are unchanged. The retail rows only ever select non-neutral in-range mouth frames, some held to end <code>0xFF</code> - the win-quote mouth flap.</p>
-  <h4 id="facial-port">Facial tracks in the port</h4>
-  <p><code>legaia_actor_formats::face_anim</code> carries:</p>
-  <ul class="bullets">
-    <li>the track parser (<code>FaceTracks</code> / <code>battle_face_tracks</code>; the swing entries' tracks ride on <code>battle_char_assembly::SwingAnimation::face</code>, the art-bank embedded entries' on <code>ArtAnimRecord::face</code>);</li>
-    <li>the SCUS table parsers (<code>FaceFrameTables::from_scus</code>; the override table as <code>ArtMouthTables::from_scus</code> with an <code>ArtMouthTables::track</code> lookup keyed by the staged id);</li>
-    <li>the retail stamp selection (<code>FaceFrameTables::stamps</code> / <code>stamps_with_art_window</code>, which takes the override track and the raw victory counter and applies the <code>&gt;&gt; 1</code> and the clamp).</li>
-  </ul>
-  <p>Both play hosts (the native play-window and the browser play page) register each assembled member's tracks and re-stamp the current eye/mouth frame per tick through <code>psx_tim::Vram::move_image</code> (the <code>MoveImage</code> port), keyed by the playing clip's <code>action_id</code> and keyframe cursor. A staged id <code>&gt;= 0x10</code> selects the art-bank record's embedded tracks, every other id its action slot's.</p>
-  <p>The override window opens on gate 1 (the world's <code>battle_end</code> latch mirrors the <code>0xFE</code> signal) while a member still plays a dynamic-art-slot clip, and clocks a per-member <code>gp+0x9EA</code> mirror from 0; gates 2 and 3 are not consulted by the stamp tick, and the port uses the condition that the won battle is still on screen instead.</p>
-  <p>Disc-gated validation: <code>crates/actor-formats/tests/face_anim_real.rs</code> (table anchors; track census over <code>record[0]</code>, swing and art-bank entries; override-table census - 40 live records, in-range non-neutral frames, the empty rows where retail has no flap, in-band stamps for every reachable counter) and <code>crates/parity/tests/battle_face_stamp_live.rs</code> (live battle VRAM holds a byte-exact stamped frame at the documented rects).</p>
-  <h3 id="equipment-variant-track">Equipment-variant track (entry <code>+0xA4</code>) + <code>FUN_8004CCD4</code></h3>
-  <p>The last 8 bytes of the <code>0xAC</code> action-entry header are a third per-clip track: two 2-byte <code>[start_frame, end_frame]</code> windows per <strong>variant pair</strong>.</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Entry offset</th><th>Field</th></tr></thead>
-    <tbody>
-      <tr><td><code>+0xA4</code> / <code>+0xA6</code></td><td>Pair 0, windows 0 and 1</td></tr>
-      <tr><td><code>+0xA8</code> / <code>+0xAA</code></td><td>Pair 1, windows 0 and 1</td></tr>
-    </tbody>
-  </table></div>
-  <p>A window is active while <code>start &lt;= clip_frame &lt;= end</code> with <code>end != 0</code> - the facial tracks' activity rule without the <code>frame_id</code> byte. The consumer is <code>FUN_8004CCD4</code>, called back to back with the facial animator from <code>FUN_80047430</code> under the same guards (party render slots, Terra skipped, animator not paused).</p>
-  <p>It swaps meshes: it writes Legaia-TMD object pointers into the render node's per-channel model table (<code>*(node+0x44) + 4 + channel*4</code>, the array the draw pass <code>FUN_80048A08</code> hands to <code>tmd_render</code> once per animation channel).</p>
-  <p>The swappable objects are the sections' <strong>surplus objects</strong> (<code>nobj</code> larger than the loader frame's attach count). The splice <code>FUN_800536BC</code> tags each section's surplus <code>0xFF</code> (the first) / <code>0xFE</code> (the rest); the post-pass <code>FUN_80053898</code> then retags:</p>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Tag</th><th>Retagged into</th><th>Post-sort position</th><th>Role</th></tr></thead>
-    <tbody>
-      <tr><td><code>0xFE</code></td><td><code>0x64</code> band</td><td>Directly after the skeleton bones</td><td><em>Extra animated part</em>, driven by the extra stream channels that exist only in its own section's swing streams (the "+2 channels"). The pair ordinal (count of <code>0xFF</code> objects seen so far) is recorded at <code>ctx+0x240+slot</code></td></tr>
-      <tr><td><code>0xFF</code></td><td><code>0xC8</code> band</td><td>Table indices <code>nobj−2</code> / <code>nobj−1</code>, past every drawn channel</td><td><strong>Never rendered directly.</strong> The preceding object's bone tag is appended to the side table at <code>blob+nobj</code> - the variant's attach-bone channel</td></tr>
-    </tbody>
-  </table></div>
-  <p>At registration <code>FUN_800513F0</code> snapshots, per party slot, the two attach-bone channel indices (<code>ctx+0x23A</code>/<code>+0x23B</code>) and the default-vs-variant object-pointer pairs (<code>ctx+0x1030..0x103C</code>: default = the bone's own object, variant = the <code>0xFF</code> object at <code>nobj−2</code>/<code>nobj−1</code>). Per frame <code>FUN_8004CCD4</code> picks which pointer sits in each attach channel:</p>
-  <ul class="bullets">
-    <li>Extra-channel escape: if the playing stream's part count (first byte at <code>*(entry+0x88)</code>) differs from the idle stream's, the clip is one of the extra-channel swings: the pass force-installs the variant of the pair recorded at <code>ctx+0x240</code> and returns.</li>
-    <li>Window test: Otherwise the <code>ctx+0x240</code> pair is pinned to its default and every other pair follows the entry's <code>+0xA4</code> windows - variant inside a window, default outside.</li>
-  </ul>
-  <p>The arts motion-trail renderer <code>FUN_80049348</code> re-runs the pass per after-image ghost (history entries whose staged-anim-id byte, the actor <code>+0x1FB</code> ring, is <code>&gt; 0x10</code>) with the ghost's historical cursor (<code>+0x17A</code> ring) and entry (<code>+0x234</code> ring), so each translucent trail copy shows the variant state of its own frame.</p>
-  <p>Retail census: live <code>+0xA4</code> windows exist <strong>only in Noa's file</strong> - her reaction entries 1..5/7..9, 28 of her 35 art-bank records (every named art, e.g. <code>Vulture Blade</code> frames 3..47) and her swing records. Vahn / Gala / Terra carry all-zero windows everywhere, so for them the pass writes the defaults every frame.</p>
-  <p>The extra-channel escape fires exactly where the disc has <code>0xFE</code> surplus: Noa's <code>0x1E</code> weapon band (17-part swings vs 16 bones) and Gala's Ra-Seru Ozma high tiers (16/17-part swings vs 15 bones). Decomps <code>8004ccd4.txt</code>, <code>80047430.txt</code>, <code>80049348.txt</code>, <code>800536bc.txt</code>, <code>80053898.txt</code>, <code>800513f0.txt</code>, <code>80048a08.txt</code>.</p>
-  <aside class="callout callout-warn">
-    <p class="callout-title">Effect on section rewrites</p>
-    <p>The <code>0xFF</code> variant replaces the hand, in the hand's own channel, for the frames a window covers. A rebuild that leaves the surplus objects empty therefore deletes the attach bone's whole part whenever a window opens. Retail's own variant is that bone's mesh again: byte-equal vertices and prims on Vahn / Gala / Terra, same topology with alternate vertices on Noa.</p>
-    <p>A <code>0xFE</code> extra has a pose channel of its own and draws <em>alongside</em> the bone, so emptying that one is correct. <code>legaia_party_swap::playerize</code> mirrors the attach bone's geometry into the variant by aliasing its object-table entry, which costs nothing because both the retail splice and the port address the data purely through that entry.</p>
-  </aside>
-  <h4 id="variant-port">Variant swap in the port</h4>
-  <p><code>legaia_engine_battle::battle_attach_swap</code> holds the decision (<code>resolve_attach_swap</code>) and the table it writes (<code>BattleModelTable</code>: object index per channel, identity at registration, pairs from <code>AttachPairs::from_assembly</code>, pinned ordinal = <code>AssembledCharacter::pinned_pair</code>). Each decoded clip carries its entry tail as <code>MonsterAnimation::variant_track</code> (stream part count + <code>+0xA4</code> bytes).</p>
-  <p>The world steps a party seat's table on every battle pose and both play hosts draw only the objects it names for the playing stream's channels (<code>engine-world-views::battle_draws::battle_live_drawn_objects</code>), which also hides the <code>0xFE</code> extras outside surplus-channel streams.</p>
-  <p>The after-image walk re-runs the swap per ghost into the live table, so on a ghosted frame the live body draws the table the last ghost left (<code>FUN_800480D8</code> calls the walk before the live draw and nothing restores the table). Disc sweep: <code>crates/engine-battle/tests/battle_attach_swap_real.rs</code>.</p>
+  <p>The copy helper walks the record to find its length (the run count, then each run's count, both signed) and relocates nothing inside it. The per-actor draw <code>FUN_80048A08</code> then runs the blend <code>FUN_800495C8</code> and the restore <code>FUN_80049858</code> over the committed entry's two lanes on a party seat exactly as on a monster's.</p>
+  <p>Disc census: 36 records across the four files. Retail's draw walks them: two lanes of 65 vertices on Noa's seat through her weapon <code>0x11</code>'s left swing, one of 38 or 39 on Gala's through footwear <code>0x69</code>'s down and up swings. Five of Terra's (keys <code>0x0C</code>, <code>0x0D</code>, <code>0x12</code>) match nothing her table holds.</p>
+  <p>Parser: <code>legaia_actor_formats::battle_char_assembly::{section_clip_morphs, party_clip_morphs}</code>. Both play hosts blend a party member's lanes through <code>World::battle_morphed_tmd</code>, as they do a monster's.</p>
+  <h3 id="faces-and-variants">Faces and equipment variants</h3>
+  <p>An entry also has a track for the eyes, one for the mouth, and one that swaps a weapon part for its second version. They have a page of their own: <a href="battle-data-pack-faces.html">Player battle files: faces and part swaps</a>.</p>
+  <span class="moved-ids" data-moved="battle-data-pack-faces.html"><span id="facial-facial-animation-tracks-entry-0x8c-0x98"></span><span id="facial-victory-override"></span><span id="facial-port"></span><span id="equipment-variant-track"></span><span id="variant-port"></span></span>
+</section>
+
+<section class="doc-section" id="sweeps">
+  <h2>Evidence: what has no reader</h2>
+  <p>Two searches over every routine of the game settle what the record does not contain.</p>
   <h3 id="sweeps-the-0x5c-no-reader-sweep">The <code>+0x5C</code> word</h3>
   <p>The <code>+0x5C</code> word of <code>record[0]</code> is a rebased sibling of the <code>+0x58</code> art-bank pointer. <code>FUN_80052FA0</code> rebases both self-relative &rarr; absolute at load, back to back, with the <code>record[0]</code> base stored at <code>0x801C9360 + char*4</code> (<code>80052fa0.txt</code>):</p>
 <pre><code>800532b4  lw   a0,0x0(v1)         ; v1 = 0x801C9360 + sel*4  -&gt; record[0] base
@@ -321,9 +285,11 @@
 800532d4  lw   v0,0x5c(a0)
 800532e0  addu v0,v0,a0
 800532e4  sw   v0,0x5c(a0)        ; ... and the paired word, same shape</code></pre>
-  <p>In all four retail files <code>+0x5C == clut_a_off − 4</code>, the <strong>zero word immediately before <code>record[0]</code>'s first image block</strong>. <code>+0x58</code> has a reader (<code>FUN_8004AD80</code>, <code>base+0x58+4</code> = the art-bank skip count). <code>+0x5C</code> has none: it is a rebased-at-load paired-relocation field with no reader in any image on the disc. Every action-table consumer indexes <code>base + index*4</code> for its slots or reads <code>+0x58</code>/<code>+0xAC</code>, and <code>+0x5C</code> (= slot <code>0x17</code>) falls outside every consumer's range.</p>
+  <p>In all four retail files <code>+0x5C == clut_a_off − 4</code>, the <strong>zero word immediately before <code>record[0]</code>'s first image block</strong>. <code>+0x58</code> has a reader (<code>FUN_8004AD80</code>, <code>base+0x58+4</code> = the art-bank skip count).</p>
+  <p><code>+0x5C</code> has none: it is a rebased-at-load paired-relocation field with no reader in any image on the disc. Every action-table consumer indexes <code>base + index*4</code> for its slots or reads <code>+0x58</code>/<code>+0xAC</code>, and <code>+0x5C</code> (= slot <code>0x17</code>) falls outside every consumer's range.</p>
   <p>The CLUT upload uses the file-header fields <code>file+0x04</code>/<code>+0x08</code> instead.</p>
-  <p>At run time: a read watch catches any reader, however it forms the address. Over the three party members' <code>+0x5C</code> words (located off <code>0x801C9360 + char*4</code> in the state), two arts-string states and their victories take no read of the word while the battle runs, where the control beside it, <code>+0x58</code>, is read by the anim commit (<code>0x8004B710</code>) and the arts driver (<code>0x801EF2D0</code>). The only accesses come after the teardown hands the heap to the field.</p>
+  <p>At run time: a read watch catches any reader, however it forms the address.</p>
+  <p>Over the three party members' <code>+0x5C</code> words (located off <code>0x801C9360 + char*4</code> in the state), two arts-string states and their victories take no read of the word while the battle runs, where the control beside it, <code>+0x58</code>, is read by the anim commit (<code>0x8004B710</code>) and the arts driver (<code>0x801EF2D0</code>). The only accesses come after the teardown hands the heap to the field.</p>
   <details class="disclosure">
     <summary>Sweep coverage: every word-width access at displacement <code>0x5c</code>, site by site</summary>
     <div class="disclosure-body">
@@ -371,3 +337,4 @@
     <a href="art-data.html">Art data</a>
   </div>
 </section>
+<script src="../js/moved-ids.js"></script>
