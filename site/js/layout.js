@@ -338,6 +338,7 @@ const NAV = [
       { href: 'formats/ringside-still.html', text: 'Ringside stills', key: 'formats/ringside-still' },
       { heading: 'Characters and animation' },
       { href: 'formats/character-mesh.html', text: 'Character meshes', key: 'formats/character-mesh' },
+      { href: 'formats/character-mesh-battle.html', text: 'Character meshes: battle form', key: 'formats/character-mesh-battle', indent: true, kind: 'more' },
       { href: 'formats/battle-data-pack.html', text: 'Player battle files', key: 'formats/battle-data-pack' },
       { href: 'formats/battle-data-pack-animations.html', text: 'Player battle files: animations', key: 'formats/battle-data-pack-animations', indent: true, kind: 'more' },
       { href: 'formats/anm.html', text: 'ANM animation', key: 'formats/anm' },

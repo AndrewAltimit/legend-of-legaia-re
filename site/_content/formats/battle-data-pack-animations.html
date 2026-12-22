@@ -83,7 +83,7 @@
   <p>In a full-party capture every party slot's anim context sits at <code>record0_image + action_table[0]</code> and the whole idle stream byte-matches the disc decode (<code>crates/parity/tests/battle_party_pose_live.rs</code>).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">PROT 1203</p>
-    <p>The PROT 1203 ANM bundle is not used for battle poses. No 1203 record is resident in battle RAM, and its banks are authored against PROT 1204's own object order (see <a href="character-mesh.html#assembly-chain">character mesh &sect; Assembly</a>).</p>
+    <p>The PROT 1203 ANM bundle is not used for battle poses. No 1203 record is resident in battle RAM, and its banks are authored against PROT 1204's own object order (see <a href="character-mesh-battle.html#assembly-chain">character mesh &sect; Assembly</a>).</p>
   </aside>
   <p>Parsers: <code>legaia_actor_formats::battle_char_assembly::{decode_record0, battle_animations, idle_battle_animation, expand_animation_for_objects, swing_battle_animations, art_animation_bank, art_me_archive, art_animation}</code>. The stream decode is shared with <code>legaia_actor_formats::monster_archive</code>; the <code>"ME"</code> archive and codec live in <code>legaia_actor_formats::me_archive</code>.</p>
   <h3 id="swing-two-container-encodings-one-pose-format">Container encodings</h3>
