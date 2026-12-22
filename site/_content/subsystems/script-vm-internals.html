@@ -148,6 +148,7 @@ switch (*pbVar43 &amp; 0x7f) {
     <li>the op-<code>0x4C</code> nibble-C sub-3 script-table teleport.</li>
   </ul>
   <p>Op <code>0x44</code> SPAWN_RECORD handles the index differently. Its operand is also flat, and the dispatcher itself re-bases it into partition 2 (<code>- N0 - N1</code>). Engine: <code>man_field_scripts::flat_record_span</code>.</p>
+  <p>The object sweep <code>FUN_8003A55C</code> takes a flat index but always steps over a partition-0 header (<code>0x8003A87C..0x8003A8B4</code>). An object bound to a partition-1 record gets a context whose PC lies inside the header, so the record&rsquo;s prologue does not run from it. Only <code>urudre3</code> and <code>edbalden</code> bind objects that way. Engine: <code>field_channels::spawn_object_channels</code>.</p>
 
   <h3 id="text-segments-and-pickers-are-strides-of-the-stream">Text segments and pickers</h3>
   <p>Field dialogue has no opcode (<a href="script-vm-dialogue.html#field-dialogue-has-no-opcode">below</a>), but its bytes are still in the script stream, between the ops. Two elements are not instructions:</p>
