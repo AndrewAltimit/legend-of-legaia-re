@@ -306,6 +306,8 @@ const NAV = [
       { href: 'formats/field-map.html', text: 'Field map (.MAP)', key: 'formats/field-map' },
       { href: 'formats/scene-v12-table.html', text: 'Walk-on triggers (.PCH)', key: 'formats/scene-v12-table' },
       { href: 'formats/encounter.html', text: 'Encounter record', key: 'formats/encounter' },
+      { href: 'formats/battle-id-expander.html', text: 'Encounter record: battle-id expander', key: 'formats/battle-id-expander', indent: true, kind: 'notes' },
+      { href: 'formats/camera-regions.html', text: 'Camera regions', key: 'formats/camera-regions' },
       { href: 'formats/man-relocation.html', text: 'MAN relocation', key: 'formats/man-relocation' },
       { href: 'formats/world-map-overlay.html', text: 'World-map animation bank', key: 'formats/world-map-overlay' },
       { href: 'formats/str-fmv-table.html', text: 'FMV dispatch table', key: 'formats/str-fmv-table' },

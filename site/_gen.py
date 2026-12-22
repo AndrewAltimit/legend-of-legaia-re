@@ -1132,6 +1132,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/overlay-ptr-table.html","Overlay pointer-table code", "formats/overlay-ptr-table",  "formats/overlay-ptr-table.html"),
     ("formats/navmesh.html",       "The navmesh that wasn't", "formats/navmesh",       "formats/navmesh.html"),
     ("formats/encounter.html",     "Encounter record",              "formats/encounter",          "formats/encounter.html"),
+    ("formats/battle-id-expander.html", "Encounter record: battle-id expander", "formats/battle-id-expander", "formats/battle-id-expander.html"),
+    ("formats/camera-regions.html", "Camera regions",               "formats/camera-regions",     "formats/camera-regions.html"),
     ("formats/man-relocation.html", "MAN relocation",               "formats/man-relocation",     "formats/man-relocation.html"),
     ("formats/str-fmv-table.html", "STR FMV table",                 "formats/str-fmv-table",      "formats/str-fmv-table.html"),
     ("formats/save-record.html",   "Per-character save record",     "formats/save-record",        "formats/save-record.html"),

@@ -4,6 +4,16 @@ The `XA/XA*.XA` files hold the game's streamed audio: cutscene voice lines and s
 
 Implementation: [`crates/xa`](../../crates/xa/README.md) - `demux.rs` (sector split), `lib.rs` (decoder), `encode.rs` (4-bit encoder for replacement audio).
 
+## A small example
+
+ADPCM predicts each sample from the ones before it and stores a 4-bit correction. With filter 1 and range 4 the rule is `sample = stored * 256 + 0.9375 * previous`. Fourteen invented values, run through the project's XA decoder (`crates/xa`):
+
+| Stored | 4 | 5 | 3 | 0 | 0 | -2 | -4 | -5 | -3 | 0 | 0 | 1 | 3 | 2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Decoded | 1024 | 2240 | 2868 | 2689 | 2521 | 1851 | 711 | -613 | -1343 | -1259 | -1180 | -850 | -29 | 485 |
+
+The third sample is `3 * 256 + 0.9375 * 2240 = 2868`. Where the stored value is 0 the sample still follows the one before it.
+
 ## At a glance
 
 | Property | Value | Confidence |
