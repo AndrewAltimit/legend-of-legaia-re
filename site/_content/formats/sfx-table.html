@@ -320,7 +320,7 @@
   <p>Port: <code>legaia_engine_audio::sfx_ring</code> (<code>SfxCueRing::push_cue</code> / <code>set_last_delay</code> / <code>replace_last</code>). The scheduler's <code>enqueue</code> is a port-side unbounded delay queue, not <code>FUN_80035B50</code>.</p>
 
   <h3 id="ring-value">Ring values</h3>
-  <p><code>FUN_80016B6C</code> indexes <code>&amp;DAT_8006F198 + ring_value * 8</code> directly, so whatever a caller stores in the ring is the table index. Overlay code often skips the dispatcher <code>FUN_8004FCC8</code> (the move-power cue path, which stores <code>id - 1</code> for <code>id &lt; 0x40</code>) and writes the ring itself. The Baka Fighter overlay's cues are plain <code>_DAT_8007b6d8 = 9</code> / <code>0x20</code> / <code>0x21</code> / <code>0x37</code> stores (<a href="../subsystems/minigame-baka-fighter.html#sound">Baka Fighter</a>).</p>
+  <p><code>FUN_80016B6C</code> indexes <code>&amp;DAT_8006F198 + ring_value * 8</code> directly, so whatever a caller stores in the ring is the table index. Overlay code often skips the dispatcher <code>FUN_8004FCC8</code> (the move-power cue path, which stores <code>id - 1</code> for <code>id &lt; 0x40</code>) and writes the ring itself. The Baka Fighter overlay's cues are plain <code>_DAT_8007b6d8 = 9</code> / <code>0x20</code> / <code>0x21</code> / <code>0x37</code> stores (<a href="../subsystems/minigame-baka-fighter-presentation.html#sound">Baka Fighter</a>).</p>
   <h4 id="shared-ui-ids">UI cue ids</h4>
   <p><code>0x20</code> confirm / <code>0x21</code> cursor / <code>0x23</code> disabled-row buzz / <code>0x37</code> cancel are the <strong>shared UI</strong> cues; the Baka Fighter overlay is a co-user, not their source.</p>
   <ul class="bullets">

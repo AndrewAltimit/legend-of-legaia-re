@@ -505,6 +505,8 @@ critical pending on the winner:  dmg = power << 7
 
 The stat pointer is `&DAT_801DC060[slot]` (the roster record). The `atk %d def %d dm %d` debug printf receives the `+0x38`-family value as `atk`, which pins the ATK / DEF labels.
 
+The counter is read before it is raised (`0x801D3E2C..0x801D3E54` against `0x801D3EA0`), and it starts at `0`. The first hit of a streak therefore gets `-0x40`, the second nothing and the third `+0x40`.
+
 Effects of one application:
 
 - Writes the hit cue `0x09` to the cue ring at the top of the routine, before the arithmetic ([Sound](#sound)).

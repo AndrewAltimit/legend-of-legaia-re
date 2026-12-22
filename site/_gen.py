@@ -1047,6 +1047,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/minigame-slot-machine.html", "Casino slot machine", "subsystems/minigame-slot-machine", "subsystems/minigame-slot-machine.html"),
     ("subsystems/minigame-slot-machine-presentation.html", "Slot machine: presentation and code", "subsystems/minigame-slot-machine-presentation", "subsystems/minigame-slot-machine-presentation.html"),
     ("subsystems/minigame-baka-fighter.html", "Baka Fighter minigame", "subsystems/minigame-baka-fighter", "subsystems/minigame-baka-fighter.html"),
+    ("subsystems/minigame-baka-fighter-presentation.html", "Baka Fighter: presentation and code", "subsystems/minigame-baka-fighter-presentation", "subsystems/minigame-baka-fighter-presentation.html"),
     ("subsystems/minigame-dance.html", "Dance minigame", "subsystems/minigame-dance", "subsystems/minigame-dance.html"),
     ("subsystems/minigame-dance-presentation.html", "Dance: presentation and code", "subsystems/minigame-dance-presentation", "subsystems/minigame-dance-presentation.html"),
     ("subsystems/minigame-muscle-dome.html", "Muscle Dome", "subsystems/minigame-muscle-dome", "subsystems/minigame-muscle-dome.html"),

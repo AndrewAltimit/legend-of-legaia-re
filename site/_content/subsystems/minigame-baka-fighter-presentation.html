@@ -1,0 +1,191 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; Baka Fighter: presentation and code</div>
+  <h1>Baka Fighter: presentation and code</h1>
+  <p class="lede">How the <a href="minigame-baka-fighter.html">Baka Fighter cabinet</a> draws its arena, its hits and its HUD, and what it plays. The port&rsquo;s side, the assets, the RAM words and the comparisons with recordings are at the end.</p>
+</header>
+
+<section class="doc-section" id="arena">
+  <h2>Arena and camera</h2>
+  <p>The positions of everything the duel draws in 3D are constants in the overlay&rsquo;s code. The fighters are full battle-form meshes: the party&rsquo;s are the same high-detail TMDs the turn-based battle uses, and each ladder opponent ships its own mesh, 256x256 atlas and 8-clip animation bank.</p>
+  <ul class="bullets">
+    <li><strong>The camera.</strong> Every round opens with an oblique shot that makes a full turn while moving back, then stops side-on. During the round only a special moves it, to that fighter&rsquo;s special framing. The player&rsquo;s framing comes from a table with one entry per party member, and every opponent uses the same fixed record.</li>
+    <li><strong>Positions.</strong> The player is on the left of the screen. The settled camera rotation is the identity and the projection is unmirrored; the player stands at <code>X = -(stand_off + 200)</code>, the opponent at <code>+(stand_off + 200)</code>, where <code>stand_off</code> is the roster record&rsquo;s <code>+0x44</code> (<code>0</code> for the first three ladder rungs, up to <code>140</code>).</li>
+    <li><strong>The room.</strong> One wall model is drawn four times as a closed room; a wall draws only when it lies past depth <code>0x2710</code>, so the wall between the camera and the fighters is not drawn. The floor uses a copy of the battle ground-grid routine in this overlay. Its <a href="../reference/glossary.html#t-depth-cue">depth cue</a> fades toward black. The cabinet&rsquo;s epilogue (the last part of its per-frame tick) sets another far colour, but the warm pool of light is drawn first and its routine leaves black in the GTE&rsquo;s far-colour registers.</li>
+  </ul>
+  <p>In the port, one 3D surface (<code>engine-minigame-scenes::baka_duel_scene</code>) draws the duel on all three hosts: fighters, ghosts, walls, floor, impact parts and the round-start cameo, plus the cabinet&rsquo;s front-end lineup. The floor carries the epilogue&rsquo;s warm pool of light and, in the duel alone, each fighter&rsquo;s subtractive drop shadow: the combat tick is the only caller that draws one, so the title card and the lineup show none.</p>
+</section>
+
+<section class="doc-section" id="effects">
+  <h2>Effects</h2>
+  <h3>Impacts</h3>
+  <p>When an exchange books, two effects appear at the winner&rsquo;s fist on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. A draw spawns both fighters&rsquo; pairs.</p>
+  <h3>Afterimage of the special</h3>
+  <p>The special draws two ghosts of its thrower, three and six frames behind the body. They are translucent: the colour word&rsquo;s mode byte raises the semi-transparency bit with additive blending, so each ghost is the fighter&rsquo;s texture at half, then a quarter, of its weight added over the frame. The ghost farther from the body is the fainter one.</p>
+  <ul class="bullets">
+    <li>The afterimage is a separate actor that runs every frame, whatever the state of the round. The special&rsquo;s last strike decides the round while the ghosts are still in the middle of the clip. They keep playing through the round-over hold until each passes the end of the clip, the nearer one first, and the actor is removed on the next frame. The impact effects finish the same way.</li>
+    <li>The port steps them in the same way and draws them additively on every host: the native window blends the untextured prims through the same colour-mesh blend word it uses for the other minigame surfaces, and the minigames page&rsquo;s fallback builds its ghosts from the same colour word.</li>
+  </ul>
+  <h3>Ring girl</h3>
+  <p>If Triangle is held while a round is being set up, the stage pack&rsquo;s fourth model, a ring girl, walks in, turns to the camera, poses, turns back and walks off. During the pose a VRAM copy replaces her open eye with a closed one, which makes her wink. A capture with and without Triangle held confirms that she appears only when it is held.</p>
+  <p class="provenance">Impact pair <code>FUN_801D4DF8</code>, afterimage <code>FUN_801D49E8</code>, cameo <code>FUN_801D6310</code> + blit <code>FUN_801D65F8</code>; ports in <code>baka_fighter_chrome</code> and <code>baka_impact_fx</code>.</p>
+</section>
+
+<section class="doc-section" id="duel-hud">
+  <h2>HUD and banners</h2>
+  <p>One routine draws the duel HUD every frame, one layer below the round banners.</p>
+  <ul class="bullets">
+    <li><strong>VITAL bars.</strong> One pixel per 32 HP, the player&rsquo;s filling leftward from the centre, the opponent&rsquo;s rightward, inside a three-cell frame (116 pixels round the 100-pixel bar). The bars are textured: each samples a tiny grey patch of a system texture page, so a vertex red of 188 appears as 160, which matches a retail capture.</li>
+    <li><strong>Round-win pips</strong>, filled one per round won.</li>
+    <li><strong>Combo counters</strong> show the other fighter&rsquo;s hits-taken count with &ldquo;HIT!&rdquo;, which is the streak that side is landing.</li>
+    <li><strong>Attack-icon columns.</strong> The row of the attack a fighter just chose brightens, dims for three frames, then brightens again, using a timer that starts when the attack is committed.</li>
+    <li><strong>Top strip:</strong> STAGE and its number, the blinking PRESS SELECT TO MENU prompt, and the running high score.</li>
+  </ul>
+  <h3>Round-result banners</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Round ended with</th><th>Banner</th></tr></thead>
+    <tbody>
+      <tr><td>both HPs down</td><td>DRAW</td></tr>
+      <tr><td>player down</td><td>YOU LOSE...</td></tr>
+      <tr><td>foe down, player hit</td><td>YOU WIN!</td></tr>
+      <tr><td>foe down, player untouched</td><td>PERFECT!!</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Each banner comes with an announcer line. The two halves of the round banner move together, hold, and move apart again; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced.</p>
+  <p>The cabinet's banner states <code>0x33..0x36</code> run the banner on their own clock. The title card and the round banner depend only on frame counters.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">All-clear announcer</p>
+    <p>A third timeline looks like a READY / FIGHT countdown for each round, but only the five all-clear states <code>0xFA..0xFE</code> call it. If it runs together with the round banner, its <code>XA33</code> line cuts off the spoken round number.</p>
+  </aside>
+  <p>The all-clear announcer&rsquo;s lines play one after another. Starting a line sets a word that stays set while the drive is playing it. The announcer waits for that word to clear, and so does the all-clear state that holds the screen black.</p>
+  <p>Both play hosts draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher.  </p>
+  <p class="provenance">HUD renderer <code>FUN_801D2AFC</code> over the 51-record widget table <code>DAT_801D7160</code>; banner draw hook <code>FUN_801D67F0</code>; title card <code>FUN_801D59D4</code>, round banner <code>FUN_801D5C7C</code>, all-clear announcer <code>FUN_801D21FC</code>.</p>
+</section>
+
+<section class="doc-section" id="sound">
+  <h2>Sound</h2>
+  <p>The cabinet uses four sound-effect cues, all static descriptors written straight to the cue ring:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Event</th><th>Cue</th></tr></thead>
+    <tbody>
+      <tr><td>hit: an exchange&rsquo;s damage lands</td><td class="hex">0x09</td></tr>
+      <tr><td>confirm / cursor / cancel</td><td class="hex">0x20 / 0x21 / 0x37</td></tr>
+      <tr><td>score-tally tick</td><td class="hex">0x21</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The hit is the only fight sound effect; a draw, which applies damage twice in one frame, stores it into the same ring slot twice and plays it once. All other sounds in the duel are announcer lines streamed as CD-XA: thirteen call sites, ten in the chrome timelines and three in the cabinet itself (the FIGHT! flash, NEXT GAME, GAME OVER). The SFX bank is the shared battle / minigame bank; the BGM is &ldquo;Sol disco fever&rdquo; (sound-test #55), see <a href="../reference/music-tracks.html">music tracks</a>.</p>
+</section>
+
+<section class="doc-section" id="port">
+  <h2>In the port</h2>
+  <p>The rules crates are written from scratch in Rust and do not depend on a world, scene or renderer. The same cabinet, chrome and 3D duel run on all three hosts. <a href="../minigames.html#play">Play it on the minigames page</a> with your own disc.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Host</th><th>How you get in</th></tr></thead>
+    <tbody>
+      <tr><td>native play window</td><td>the casino door warp, or the <kbd>Ctrl</kbd>+<kbd>B</kbd> chord (the same mode-24 warp; <kbd>Ctrl</kbd>+<kbd>B</kbd> again aborts with no coins)</td></tr>
+      <tr><td>browser play page</td><td>the casino door warp</td></tr>
+      <tr><td>minigames page</td><td>opens the same cabinet directly; the page keeps the winnings accumulator the play hosts keep on the world</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The play hosts run the full ladder in one visit. NEXT GAME loads the next opponent by the same rule as retail, the tally moves the prize into the same accumulator, and the return warp on exit pays it into the coin bank. Leaving the duel before the tally finishes also pays the remainder.</p>
+  <h3>Known differences from retail</h3>
+  <ul class="bullets">
+    <li>The result banners last as long as the round-over hold. Retail takes their duration from a spawn template, which no available capture shows.</li>
+    <li>The play hosts draw the tally&rsquo;s digit strips as font glyphs, and the VITAL bars untextured with the system texel&rsquo;s grey folded into their colour.</li>
+    <li>The minigames page has its own code to draw the duel HUD.</li>
+    <li>The keyframe editor&rsquo;s tick, its slot helpers, the developer menu and the action-table dump are ported, but the editor cannot be opened in normal play.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="internals">
+  <h2>Internals</h2>
+  <p>This section summarises the data layouts and RAM state. The full tables are in the document linked below.</p>
+  <details class="disclosure">
+    <summary>Assets: fighter packs, HUD pack, action and roster records</summary>
+    <div class="disclosure-body">
+      <ul class="bullets">
+        <li><strong>Party pack</strong>: retail loads PROT 1205 raw (1204 is the LZS twin a dev flag would pick). The cabinet has no party meshes of its own and uses the battle-form character pack.</li>
+        <li><strong>Ladder fighters</strong>: PROT 1206..=1219, one per fighter (roster id <code>3 + n</code> is entry <code>1206 + n</code>), each a chain of a 256x256 4bpp TIM, a TMD and an 8-record ANM bank. Entry 1220 is not a fighter pack.</li>
+        <li><strong>HUD and stage</strong>: PROT 1203, a pack of 9 TIMs (banners, digit fonts, icons, logo), 4 stage TMDs (the wall, two impact props, the cameo figure) and a 30-record ANM bank.</li>
+        <li><strong>Action table</strong>: 17 tables of 9 actions, <code>0x60</code> bytes each - idle, three attacks, special, hit, knockdown, win flourish - with clip speed at <code>+0x04</code>, power at <code>+0x18</code> and up to 8 strike keyframes.</li>
+      </ul>
+      <div class="table-wrap">
+      <table class="byte-layout">
+        <thead><tr><th>Roster <code>+</code></th><th>Field</th></tr></thead>
+        <tbody>
+          <tr><td class="hex">0x00</td><td>fighter name, 32 bytes</td></tr>
+          <tr><td class="hex">0x20</td><td>coin prize</td></tr>
+          <tr><td class="hex">0x24</td><td>damage modifier <code>mod</code></td></tr>
+          <tr><td class="hex">0x28 / 0x2C / 0x30</td><td>DEF tiers</td></tr>
+          <tr><td class="hex">0x34</td><td>critical chance, percent</td></tr>
+          <tr><td class="hex">0x38 / 0x3C / 0x40</td><td>ATK tiers</td></tr>
+          <tr><td class="hex">0x44</td><td>duel stand-off</td></tr>
+          <tr><td class="hex">0x4C</td><td>CPU pattern, NUL-terminated bytes</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The roster table is <code>0x801D769C</code>, 17 records of <code>0x6C</code>: ids 0..=2 are Vahn, Noa and Gala, 3..=16 the ladder. Parsers: <code>legaia_minigame_formats::baka_opponents</code> (<code>parse</code>, <code>parse_actions</code>, <code>parse_fighter_pack</code>, <code>parse_baka_hud</code>).</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Developer screens (unreachable on retail)</summary>
+    <div class="disclosure-body">
+      <p>Retail carries a developer menu (<code>0xC8</code>), an in-game action-table keyframe editor (<code>0x190</code> / <code>0x191</code>) and an action-table dump to <code>ot5stat.txt</code>. The pause-menu edge routes to the developer menu only when a word that boots to zero and is only ever cleared is non-zero, so none of them can be opened. The editor is still linked: it is the callback of one of the overlay&rsquo;s eight actor prototypes.</p>
+      <p>The developer menu has five rows: resume (or, with a new stage picked, reload onto that rung), reboot the cabinet, a debug-mode word, the stage pick, and the keyframe editor. Circle confirms a row; Cross resumes from any row. Every pause edge seeds the stage pick from the current stage.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>RAM state and key functions</summary>
+    <div class="disclosure-body">
+      <p>All overlay-resident; per-fighter blocks are <code>0xA8</code> bytes per slot (0 = player, 1 = opponent) from <code>DAT_801DBFBC</code>.</p>
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Global</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td><code>DAT_801DBF44</code></td><td>cabinet state; <code>100</code> is a live round</td></tr>
+          <tr><td><code>DAT_801DBF78</code></td><td>match phase (0 teardown / 1 paused / 2 active)</td></tr>
+          <tr><td><code>DAT_801DC10C</code></td><td>stage counter (seeded 2, wraps at <code>0xE</code>)</td></tr>
+          <tr><td><code>DAT_801DBF06</code></td><td>secret-opponent override (0 / 1 / 2)</td></tr>
+          <tr><td><code>DAT_801DBED0</code></td><td>round-win target, 2</td></tr>
+          <tr><td><code>DAT_801DBEE4</code></td><td>running high score</td></tr>
+          <tr><td><code>DAT_801DBFC4</code> (block <code>+0x08</code>)</td><td>HP</td></tr>
+          <tr><td><code>DAT_801DBFEC</code> (block <code>+0x30</code>)</td><td>consecutive hits taken</td></tr>
+          <tr><td><code>DAT_801DC05C</code> (block <code>+0xA0</code>)</td><td>critical pending</td></tr>
+          <tr><td><code>_DAT_80084440</code></td><td>casino prize accumulator (the pot)</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The two state machines have no <code>jal</code> callers: the init spawns an actor whose tick is the cabinet, which spawns the actor whose tick is the round, and both run through the actor pool walk.</p>
+    </div>
+  </details>
+  <details class="disclosure">
+    <summary>Shared code outside this overlay</summary>
+    <div class="disclosure-body">
+      <p>The 24-instruction tally drain step here and the one in the <a href="minigame-muscle-dome.html">Muscle Dome</a> hub are the same routine linked into two overlays; only the pair of instructions that loads its bypass flag differs. Dumps named <code>overlay_baka_fighter_801f....</code> do not belong to this overlay: those addresses hold resident field-overlay code, including the casino coin counter (which credits coins and debits 100 gold per coin) and the op-<code>0x49</code> submode family.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="case-notes">
+  <h2>Case notes</h2>
+  <h3>Recorded duels</h3>
+  <p>A retail duel recorded from the title card matches the port exchange for exchange through both rounds, including every damage roll, when the port makes the unused random draw of the player select. Against a PCSX-Redux recording of two rounds, every exchange of the first round lands on retail&rsquo;s vsync.</p>
+  <h3>All-clear timing</h3>
+  <p>In a retail capture the announcer&rsquo;s two opening lines play one after the other, and the screen stays black until the second ends. Loading the fighter shown behind &ldquo;IT&rsquo;S NOT OVER YET&rdquo; then stalls the cabinet about half a second before the closing line.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="minigame-baka-fighter.html">Baka Fighter minigame</a>
+    <a href="../formats/character-mesh.html">Character mesh</a>
+    <a href="../formats/battle-data-pack.html">Battle data pack</a>
+    <a href="../formats/sfx-table.html">SFX table</a>
+  </div>
+</section>
