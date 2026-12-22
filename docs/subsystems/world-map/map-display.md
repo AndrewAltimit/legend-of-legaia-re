@@ -119,7 +119,8 @@ kingdom. The other two kingdoms cost more: walk films of `map01_field_door_hop` 
 PCSX-Redux walk film of `map02_field_door_hop` with the display up holds the frame pacer's ring
 cursor `0x8007B758` for five vsyncs a frame, each frame time at the `0x2BC` cap; the timer
 `0x801CF778` steps on that clock (`4 -> 0` at vsyncs `56, 61, 66, 71`, interactive at `76`), and a
-held d-pad pans one tile every five vsyncs. The pad is read once a frame, so a press shorter than
+held d-pad pans one tile every five vsyncs. The pad is read once a frame, on the word
+the frame before latched as its body ended, so a press shorter than
 a frame can fall between two reads and do nothing (a four-vsync Circle tap in the same film).
 Before the first frame, game mode `0x0C` loads PROT 0981 for `25` vsyncs (mode `0x0C` at vsync
 `22`, `0x0D` at `47`) on the black the ramp ended on.

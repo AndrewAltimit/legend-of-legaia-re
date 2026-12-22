@@ -273,9 +273,16 @@ impl World {
 
     /// Whether the open display runs a frame on the next tick, from a retail
     /// recording's own passes: how long a frame of the survey takes is
-    /// retail's drawing cost. A harness seat.
-    pub fn seat_map_display_frame(&mut self, opens: bool) {
-        if self.world_map.map_display.is_some() && self.world_map.map_display_load_hold == 0 {
+    /// retail's drawing cost, and how long its overlay's load is the drive's.
+    /// `loaded` is whether the display has drawn there. A harness seat.
+    pub fn seat_map_display_frame(&mut self, opens: bool, loaded: bool) {
+        if self.world_map.map_display.is_none() {
+            return;
+        }
+        if self.world_map.map_display_load_hold > 0 {
+            // `2` holds through the next tick, `1` ends the load on it.
+            self.world_map.map_display_load_hold = if loaded { 1 } else { 2 };
+        } else {
             self.world_map.map_display_wait = u8::from(!opens);
         }
     }

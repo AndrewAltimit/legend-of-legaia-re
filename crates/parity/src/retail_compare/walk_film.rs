@@ -50,6 +50,8 @@ pub(super) struct WalkFilm {
     /// opened on: the step word alone does not say when a frame that ran
     /// past its step ended. With it a game frame opens on exactly those.
     opens: Vec<u32>,
+    /// The game mode each of those passes ran in.
+    open_modes: Vec<u32>,
     pub(super) ticks: u64,
     out: std::path::PathBuf,
 }
@@ -304,6 +306,7 @@ impl WalkFilm {
             },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
+            open_modes: retail_column("LEGAIA_SEAT_WALK_OPENS", "mode", 10),
             ticks,
             out,
         })
@@ -1678,7 +1681,15 @@ impl FilmDrive {
         self.seat_open(session, t);
         if !self.film.opens.is_empty() {
             let drew = self.film.opens.iter().any(|&v| u64::from(v) + 1 == t);
-            session.host.world.seat_map_display_frame(drew);
+            // The display's passes run in game mode `0x0D`; the first is
+            // drawn on its vsync, and the second opens behind it.
+            let loaded = self
+                .film
+                .opens
+                .iter()
+                .zip(&self.film.open_modes)
+                .any(|(&v, &m)| m == 0x0D && u64::from(v) <= t && t < u64::from(v) + LOAD_VSYNCS);
+            session.host.world.seat_map_display_frame(drew, loaded);
         }
         // Written between two passes, the probe's poke is read by the pass
         // behind its vsync.
