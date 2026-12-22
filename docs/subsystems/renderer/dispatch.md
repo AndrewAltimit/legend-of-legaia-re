@@ -182,9 +182,16 @@ Structural facts, read from the raw table:
   mask. In Cross Beam's close-up (`balden_verial_pre_cross_beam`, Capture 3)
   two of its far quads, `(199, 18)`, `(177, 18)`, `(231, 18)`, `(198, 19)` and
   its neighbour, are missing from retail's table. The port keeps the half that
-  faces the eye and fills one row, some `80` pixels a frame. Not ported: the
-  mirrored copy's quads carry no mark that tells the shaders the mask, and
-  every tag bit of the vertex's `CBA` / `TSB` words is taken.
+  faces the eye and fills one row, some `80` pixels a frame. Not ported.
+  Which quads go depends on whole screen units, so the set moves with the
+  camera and cannot be cut at mesh build. No new vertex field is needed: the
+  corner-count word both hosts' vertex stages already read (`prim_c0.w`) holds
+  `0`, `3` or `4` over its ordinal fraction, and `5` keeps every `> 3.5` test
+  and the fraction's precision. The shared record builder
+  (`prim_near_reject::prim_corner_refs`) can set it from the positions, since
+  `backdrop_shell_mesh` writes each mirrored quad beside its reversed twin. The
+  stages then reject such a primitive when its first half's area on the snapped
+  corners is zero, and the boxed-quad test's `< 4.5` widens to `< 5.5`.
 - The world map swaps the handlers. The bulk-terrain path uses eight
   overlay-resident replacements for kinds 12..19 (`0x801F7644..0x801F8690`,
   PROT 0901), so a sweep bounded to the SCUS span misses them, and on a

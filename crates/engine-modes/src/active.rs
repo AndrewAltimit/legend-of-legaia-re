@@ -874,6 +874,7 @@ fn race_line(e: &RaceEvent, n: &Namer<'_>) -> Option<String> {
             seat,
             kind: crate::racing::PowerKind::Slow,
         } => format!("{} slowed the field", n.name(*seat)),
+        RaceEvent::Blocked { seat, .. } => format!("{}: shield held", n.name(*seat)),
         RaceEvent::RaceOver => "Race over".to_string(),
         _ => return None,
     })
