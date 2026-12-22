@@ -95,6 +95,17 @@ pub const SPLIT_QUAD_LINKED_CYCLES: u32 = 4890;
 /// See [`SPLIT_QUAD_LINKED_CYCLES`].
 pub const SPLIT_QUAD_DROPPED_CYCLES: u32 = 160;
 
+/// One quad's loop pass through the tessellating leaf, back edge in: split
+/// into its sixteen links, or dropped whole ahead of the split.
+pub const fn split_quad_pass_cycles(dropped: bool) -> u32 {
+    PRIM_BACK_EDGE_CYCLES
+        + if dropped {
+            SPLIT_QUAD_DROPPED_CYCLES
+        } else {
+            SPLIT_QUAD_LINKED_CYCLES
+        }
+}
+
 /// How a primitive leaves its leaf, with what decides its cycles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeafPath {
@@ -373,6 +384,62 @@ pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
         _ => (1870, 8900),
     }
 }
+/// Where a battle's end stands, for the passes behind its signal
+/// `DAT_8007BD71`. With the byte off `0xFF` the frame driver `FUN_80046A20`
+/// hands the frame to the results sequencer `FUN_8004E568` (`0x800470D0`) or,
+/// on an escape, to nothing, and runs neither the action machine
+/// `FUN_801E295C` nor the separation driver `FUN_80051078` (`0x80047048` /
+/// `0x80047050`); the draw tick `FUN_800480D8` skips the effect walker behind
+/// the same test (`0x80048114..0x80048128`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndFrame {
+    /// The stream and load holds.
+    Load,
+    /// The results hold of a win.
+    Results,
+    /// The exit fade.
+    Exit,
+    /// A party wipe's results hold and fade.
+    Wipe,
+    /// An escape's run-out.
+    Escape,
+}
+
+/// The fixed part of the tick pass and of the frame driver behind the end
+/// signal, `(tick pass, driver)`, each routine less its seats' shares as in
+/// [`state_fixed_cycles`] with no ordered pair in the driver's: medians over
+/// the interpreter's `33` battle-end states of seven films (one to three
+/// party seats).
+///
+/// REF: FUN_80046A20, FUN_8004E568
+pub const fn end_fixed_cycles(end: EndFrame) -> (u32, u32) {
+    match end {
+        EndFrame::Load => (470, 7550),
+        EndFrame::Results => (1360, 7550),
+        EndFrame::Exit => (2070, 7100),
+        EndFrame::Wipe => (0, 5650),
+        EndFrame::Escape => (0, 4200),
+    }
+}
+
+/// The tick pass's fixed part and the whole frame driver on `w`'s frame,
+/// behind the end signal ([`end_fixed_cycles`]) or ahead of it.
+pub fn driver_cycles_of(w: &GroundedWorld) -> (u32, u32) {
+    match w.end {
+        Some(end) => {
+            let (tick, driver) = end_fixed_cycles(end);
+            (
+                tick,
+                driver + DRIVER_CYCLES.0 * w.actors + DRIVER_CYCLES.1 * w.drawn,
+            )
+        }
+        None => (
+            state_fixed_cycles(w.action_state).0,
+            driver_cycles(w.action_state, w.party_acts, w.actors, w.drawn),
+        ),
+    }
+}
+
 /// The actor render's five list walks `FUN_8001ADA4` outside the draws they
 /// call: a frame and a move-VM part's node at the draw (rms `1.6` hblanks).
 pub const LIST_WALK_CYCLES: (u32, u32) = (3742, 2162);
@@ -659,35 +726,59 @@ pub fn shout_read_hblanks(slot: usize, decode: u64, parked: bool) -> u32 {
 /// What a frame under a clip's polls costs, in hblanks of wall clock: `open`
 /// cycles of its own work and interrupts with no vertical blank in
 /// ([`open_cycles`]), the polls opening `wait` hblanks in and ending `left`
-/// in, and the blanks the frame spans taking their own share of both
-/// stretches. `score` is each blank's calc over a quiet one, where known.
+/// in, and the handler of each blank the frame reaches where it lands
+/// ([`VBLANK_HBLANKS`]). `score` is each blank's calc over a quiet one,
+/// where known.
+///
+/// The polls take [`CLIP_POLL_SHARE_MILLI`] of the wall clock, which is the
+/// share left over the work and the handlers together, so a blank inside them
+/// is stretched as the work is. A short frame ends ahead of its first blank
+/// and pays for none: a summon's `81` hblanks of work under a voice line fill `235` of wall
+/// clock, one vsync, where retail's entries read `207..216`.
 pub fn polled_hblanks(open: u64, wait: u32, left: u32, score: &[Option<u32>; 4]) -> u16 {
-    let period = cycles_of(VBLANK_PERIOD_HBLANKS);
-    let blank = (VBLANK_IRQ_CYCLES.1 - VBLANK_SCORE_MEAN_CYCLES) * 1000 / period;
-    // The work's share of a stretch, polled and not, in thousandths.
-    let slow = 1000 - CLIP_POLL_SHARE_MILLI - blank;
-    let fast = 1000 - blank;
-    let (wait, left) = (
-        cycles_of(u64::from(wait)),
-        cycles_of(u64::from(left.max(wait))),
-    );
-    let ahead = wait * fast / 1000;
-    let mut wall = if open <= ahead {
-        open * 1000 / fast
-    } else {
-        let polled = (left - wait) * slow / 1000;
-        let rest = open - ahead;
-        if rest <= polled {
-            wait + rest * 1000 / slow
+    let share = 1000 - CLIP_POLL_SHARE_MILLI;
+    let wait = cycles_of(u64::from(wait));
+    let left = cycles_of(u64::from(left)).max(wait);
+    // Wall clock at which `work` more cycles are done from `from` on, with
+    // no blank between.
+    let done = |from: u64, work: u64| {
+        let ahead = wait.saturating_sub(from);
+        if work <= ahead {
+            return from + work;
+        }
+        let (at, work) = (from.max(wait), work - ahead);
+        let polled = left.saturating_sub(at) * share / 1000;
+        if work <= polled {
+            at + work * 1000 / share
         } else {
-            left + (rest - polled) * 1000 / fast
+            at.max(left) + (work - polled)
         }
     };
-    for (n, calc) in score.iter().enumerate() {
-        let at = cycles_of(VBLANK_HBLANKS.0 + VBLANK_PERIOD_HBLANKS * n as u64);
-        if wall >= at {
-            wall += u64::from(calc.unwrap_or(0));
+    // The work a stretch of wall clock leaves room for.
+    let room = |from: u64, to: u64| {
+        let polled = to.min(left).saturating_sub(from.max(wait));
+        (to - from) - polled + polled * share / 1000
+    };
+    let (mut wall, mut work) = (0u64, open);
+    for n in 0.. {
+        let at = cycles_of(match n {
+            0 => VBLANK_HBLANKS.0,
+            _ => VBLANK_HBLANKS.1 + VBLANK_PERIOD_HBLANKS * (n - 1),
+        });
+        let end = done(wall, work);
+        if end < at {
+            wall = end;
+            break;
         }
+        work = work.saturating_sub(room(wall, at));
+        wall = at;
+        let handler = if n == 0 {
+            VBLANK_IRQ_CYCLES.0
+        } else {
+            VBLANK_IRQ_CYCLES.1
+        } - VBLANK_SCORE_MEAN_CYCLES;
+        let calc = score.get(n as usize).copied().flatten().unwrap_or(0);
+        work += handler + u64::from(calc);
     }
     dc::hblanks(wall).min(u64::from(u16::MAX)) as u16
 }
@@ -695,7 +786,7 @@ pub fn polled_hblanks(open: u64, wait: u32, left: u32, score: &[Option<u32>; 4])
 /// A frame's own work, its pass level and its DMA interrupts, no vertical
 /// blank in: what [`polled_hblanks`] stretches.
 pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> u64 {
-    let driver = driver_cycles(w.action_state, w.party_acts, w.actors, w.drawn);
+    let driver = driver_cycles_of(w).1;
     t.work() + FRAME_IRQ_CYCLES + dma_irq_cycles(w.table_words, w.party, driver)
 }
 
@@ -812,6 +903,8 @@ pub fn part_path_cycles(walk: u32, p: &PartPaths) -> u64 {
 pub struct GroundedWorld {
     /// The battle's action state as the frame opens (`ctx[+7]`).
     pub action_state: u8,
+    /// The battle's end, once its signal is up; `None` while it runs.
+    pub end: Option<EndFrame>,
     /// A party seat is the one acting.
     pub party_acts: bool,
     /// Seated battle actors (each one's tick `FUN_80047430`).
@@ -982,7 +1075,7 @@ pub const RIBBON_CYCLES: (u32, u32) = (758, 472);
 pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
-    let driver = driver_cycles(w.action_state, w.party_acts, w.actors, w.drawn);
+    let (tick_fixed, driver) = driver_cycles_of(w);
     // The streak ribbon's calls and packets at its own law; the swept
     // bands that are neither a weapon trail's nor a ribbon's (the move-FX
     // afterimage) keep a linked triangle's price a packet.
@@ -1011,7 +1104,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
         floor: dc::floor_walk_cycles(u) + dc::shatter_walk_cycles(u),
         ticks: {
             let t = TICK_PASS_CYCLES;
-            u64::from(state_fixed_cycles(w.action_state).0)
+            u64::from(tick_fixed)
                 + c(w.living, t.live)
                 + c(w.actors.saturating_sub(w.living), t.fallen)
                 + c(w.drawn.min(w.living), t.drawn)
@@ -1037,7 +1130,10 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + u64::from(DRAW_TICKS_CYCLES.0)
             + c(u.bodies, DRAW_TICKS_CYCLES.1)
             + c(g.ghost_draws, DRAW_TICKS_CYCLES.2),
-        walker: walker_cycles(&w.walker),
+        walker: match w.end {
+            Some(_) => 0,
+            None => walker_cycles(&w.walker),
+        },
         hud: template_cycles(w.hud_packets),
         base: u64::from(FRAME_BASE_CYCLES),
         extra: w.extra_cycles,
@@ -1109,6 +1205,33 @@ mod tests {
         );
     }
 
+    /// Behind the end signal the walker, the action machine and the
+    /// separation driver are out: a three-seat win's load hold reads
+    /// `22_300` and `9_100` cycles of tick pass and driver in the
+    /// interpreter, a lone lead's `8_200` and `8_200`.
+    #[test]
+    fn a_battle_ends_frames_drop_the_walker_and_the_action() {
+        let u = DerivedUnits::default();
+        let ticks = |party, retail: u64| {
+            let w = GroundedWorld {
+                action_state: 0x51,
+                end: Some(EndFrame::Load),
+                actors: party + 1,
+                party,
+                living: party,
+                drawn: party,
+                ..Default::default()
+            };
+            let t = frame_terms(&u, &w);
+            assert_eq!(t.walker, 0);
+            assert!(t.ticks.abs_diff(retail) < 2146, "{} / {retail}", t.ticks);
+            let running = frame_terms(&u, &GroundedWorld { end: None, ..w });
+            assert!(running.ticks > t.ticks && running.walker > 0);
+        };
+        ticks(3, 22_300 + 9_100);
+        ticks(1, 8_200 + 8_200);
+    }
+
     /// The test's exits on the runner's own counts: kind 18's off-screen
     /// passes run `226` (top), `232` (bottom, first corner), `256` (left)
     /// and `266` (right) cycles, its linked ones `275`.
@@ -1175,18 +1298,24 @@ mod tests {
         let open = cycles_of(600);
         let at = |wait, left| polled_hblanks(open, wait, left, &[None; 4]);
         let bare = at(0, 0);
-        assert!((625..632).contains(&bare), "{bare}");
+        assert!((622..625).contains(&bare), "{bare}");
         let full = at(0, 10_000);
-        assert!((1980..1992).contains(&full), "{full}");
+        assert!((1968..1980).contains(&full), "{full}");
         let half = at(0, 1000);
         assert!(bare < half && half < full, "{half}");
-        // `1000` hblanks of polls run `302` of work and leave `298`, which
-        // the blanks alone stretch.
-        assert!((1309..1313).contains(&half), "{half}");
+        // `1000` hblanks of polls run `345` of work and three handlers and
+        // leave some `290`, which one more blank stretches: the next is due
+        // at `1303`.
+        assert!((1290..1303).contains(&half), "{half}");
+        // Work that ends ahead of the first blank pays for none.
+        let short = polled_hblanks(cycles_of(81), 0, 10_000, &[None; 4]);
+        assert!((233..237).contains(&short), "{short}");
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
         let mut loud = [Some(0); 4];
         loud[0] = Some(21_463);
         assert_eq!(polled_hblanks(open, 0, 0, &loud), bare + 10);
+        // Under the polls the same calc stretches with the work.
+        assert!(polled_hblanks(open, 0, 10_000, &loud) >= full + 28);
     }
 
     /// Each leaf's shortest paths, as `--mode primhist` reads them.

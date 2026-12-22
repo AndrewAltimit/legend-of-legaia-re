@@ -675,6 +675,16 @@ pub struct HudSurfaces {
     pub move_name: Option<u8>,
     /// The message bar's line, in glyphs.
     pub message: Option<u8>,
+    /// The top banner's line (elements `0x59` / `0x65` / `0x66`: the escape
+    /// line, an absorbed Seru), in glyphs, spaces out.
+    pub banner: Option<u8>,
+    /// The battle end's report window (element `0x41`): its sentences and
+    /// figures, in glyphs, spaces out.
+    pub report_window: Option<u8>,
+    /// The level-up window over it (element `0x44` and up), the same.
+    pub level_window: Option<u8>,
+    /// The loss window (element `0x42`), the same.
+    pub loss_window: Option<u8>,
 }
 
 /// Packets the template tick links with no retained surface up, and a
@@ -698,6 +708,20 @@ pub const HUD_READOUT_PACKETS: u16 = 23;
 pub const HUD_READOUT_DIGIT_PACKETS: u16 = 2;
 /// Packets the message bar adds over its glyphs: its plate.
 pub const HUD_MESSAGE_PACKETS: u16 = 40;
+/// Packets the top banner adds over its glyphs: the window emitter
+/// `FUN_8002C69C`'s frame and fill. The interpreter's battle-end states link
+/// `43` round the escape line and `41` round an absorbed Seru's.
+pub const HUD_BANNER_PACKETS: u16 = 41;
+/// Packets the report window adds over its glyphs: the window emitter's `57`
+/// and the figures' own records. With the two plaques behind it the lone
+/// lead's window links `131`, a party's `152`, one under a level-up window
+/// `194`. The text emitter `FUN_80036888` links nothing for a space.
+pub const HUD_REPORT_WINDOW_PACKETS: u16 = 61;
+/// See [`HUD_REPORT_WINDOW_PACKETS`]: the level-up window, one line high.
+pub const HUD_LEVEL_WINDOW_PACKETS: u16 = 36;
+/// See [`HUD_REPORT_WINDOW_PACKETS`]: the loss window of a party wipe (`140`
+/// linked behind two plaques, `battle_map01_gobu_gobu_strike`'s end).
+pub const HUD_LOSS_WINDOW_PACKETS: u16 = 91;
 /// The packets a census-priced frame's HUD links at the leaves' intercept
 /// ([`LEAF_FRAME_BASE`]), which was fitted over the party-arts,
 /// monster-strike and enemy-cast frames together and so holds their HUD at
@@ -713,7 +737,23 @@ pub const fn hud_template_packets(s: &HudSurfaces) -> u16 {
             None => 0,
         }
     }
-    HUD_PACKETS_EMPTY
+    // The level of an empty HUD is the plaques' own; the banner's frames
+    // with no plaque up link the banner alone.
+    let empty = if s.banner.is_some()
+        && s.panels == 0
+        && !s.readout
+        && s.plaque.is_none()
+        && s.target.is_none()
+    {
+        0
+    } else {
+        HUD_PACKETS_EMPTY
+    };
+    empty
+        + glyphs(s.banner, HUD_BANNER_PACKETS)
+        + glyphs(s.report_window, HUD_REPORT_WINDOW_PACKETS)
+        + glyphs(s.level_window, HUD_LEVEL_WINDOW_PACKETS)
+        + glyphs(s.loss_window, HUD_LOSS_WINDOW_PACKETS)
         + s.panels as u16 * HUD_PANEL_PACKETS
         + if s.readout {
             HUD_READOUT_PACKETS + HUD_READOUT_DIGIT_PACKETS * s.readout_numerals as u16
@@ -2923,6 +2963,40 @@ mod frame_cost_tests {
         assert_eq!(hud_template_work(&single), -2);
         assert_eq!(hud_template_work(&arts), -7);
         assert_eq!(hud_template_work(&HudSurfaces::default()), -10);
+    }
+
+    /// A battle end's HUD against the interpreter's linked counts of
+    /// `FUN_80031D00` on states inside the results: the plaques behind the
+    /// signal, the report window over them, the level-up window over both,
+    /// and the escape line, which stands alone.
+    #[test]
+    fn a_battle_ends_windows_link_their_packets() {
+        let near = |s: &HudSurfaces, retail: u16| {
+            let n = hud_template_packets(s);
+            assert!(n.abs_diff(retail) <= 4, "{n} against {retail}");
+        };
+        let gate = HudSurfaces {
+            plaque: Some(4),
+            target: Some(6),
+            ..HudSurfaces::default()
+        };
+        near(&gate, 27);
+        let solo = HudSurfaces {
+            report_window: Some(42),
+            ..gate
+        };
+        near(&solo, 131);
+        let party = HudSurfaces {
+            report_window: Some(50),
+            level_window: Some(21),
+            ..gate
+        };
+        near(&party, 194);
+        let fled = HudSurfaces {
+            banner: Some(30),
+            ..HudSurfaces::default()
+        };
+        near(&fled, 74);
     }
 
     /// The list walk's share a live part: `.3` hblanks, rounded over the

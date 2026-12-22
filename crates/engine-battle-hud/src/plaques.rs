@@ -1599,6 +1599,7 @@ pub fn battle_hud_surfaces(
         0
     };
     let readout = battle_readout_bar_slot(world);
+    let results = crate::result_windows::result_window_glyphs(world);
     legaia_engine_battle_loop::frame_clock::HudSurfaces {
         panels,
         readout: readout.is_some(),
@@ -1607,5 +1608,13 @@ pub fn battle_hud_surfaces(
         target: battle_target_plaque(world).map(|(n, _)| glyphs(n)),
         move_name: battle_move_name(world).map(glyphs),
         message: battle_message_bar(world).map(glyphs),
+        banner: world
+            .battle
+            .message_banner
+            .as_ref()
+            .map(|b| crate::result_windows::inked(&b.text)),
+        report_window: results.report,
+        level_window: results.level_up,
+        loss_window: results.loss,
     }
 }

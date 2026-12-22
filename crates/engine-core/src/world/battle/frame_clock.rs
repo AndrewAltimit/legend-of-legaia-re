@@ -1000,6 +1000,21 @@ impl World {
         }
     }
 
+    /// The battle's end as the grounded table prices it, once the signal is
+    /// up (`grounded_cost::EndFrame`).
+    fn battle_end_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::EndFrame> {
+        use legaia_engine_battle::victory::VictoryPhase as P;
+        use legaia_engine_battle_loop::grounded_cost::EndFrame as E;
+        use legaia_engine_battle_vm::battle_action::BattleEndCause as C;
+        self.battle.victory.map(|seq| match (seq.cause, seq.phase) {
+            (C::Escaped, _) => E::Escape,
+            (_, P::Loading { .. }) => E::Load,
+            (C::PartyWipe, _) => E::Wipe,
+            (_, P::Results { .. }) => E::Results,
+            (_, P::Exit { .. }) => E::Exit,
+        })
+    }
+
     fn grounded_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -1031,6 +1046,10 @@ impl World {
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
             action_state: self.priced_action_state(),
+            end: self
+                .battle_grounded_in_force()
+                .then(|| self.battle_end_frame())
+                .flatten(),
             party_acts: u32::from(self.battle_ctx.active_actor) < party,
             actors,
             party,
@@ -1234,8 +1253,24 @@ impl World {
     /// Note the HUD's retained surfaces on the frame the census counted
     /// (`legaia_engine_battle_hud::battle_hud_surfaces`, from the scene
     /// host's census). A no-op outside a battle.
-    pub fn note_hud_surfaces(&mut self, s: legaia_engine_battle_loop::frame_clock::HudSurfaces) {
+    ///
+    /// Behind the end signal the name plaques the last action left up stay
+    /// in retail's widget list, off the picture and linked all the same: the
+    /// interpreter's states inside the stream hold, the load hold and the
+    /// results all count them.
+    ///
+    /// REF: FUN_80031D00
+    pub fn note_hud_surfaces(
+        &mut self,
+        mut s: legaia_engine_battle_loop::frame_clock::HudSurfaces,
+    ) {
         if self.mode == legaia_engine_mode::mode::SceneMode::Battle {
+            if self.battle.victory.is_some()
+                && let Some(last) = self.battle.hud_surfaces
+            {
+                s.plaque = s.plaque.or(last.plaque);
+                s.target = s.target.or(last.target);
+            }
             self.battle.hud_surfaces = Some(s);
         }
     }

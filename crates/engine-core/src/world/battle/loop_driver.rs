@@ -436,6 +436,13 @@ impl World {
             // and closed two or three vsyncs ahead of retail's.
             // REF: FUN_80016B6C, FUN_8004AD80
             if step != 0 {
+                // The pass opens here and not in the action SM's claim, so
+                // the blanks it spans are read off the score from this tick:
+                // the track plays on through the end, and its bursts lift
+                // single passes of the results hold over a step's edge.
+                if self.battle_grounded_in_force() {
+                    self.battle.pass_open_score_tick = Some(self.score_tick);
+                }
                 self.stage_pass_frame_cost();
             }
             return None;

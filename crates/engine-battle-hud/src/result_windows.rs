@@ -274,6 +274,56 @@ pub fn battle_defeat_banner(world: &World) -> Option<BattleDefeatBanner> {
     })
 }
 
+/// The packets a line's text links: a glyph each, a space none
+/// (`FUN_80036888`).
+pub(crate) fn inked(line: &str) -> u8 {
+    line.chars()
+        .filter(|c| !c.is_whitespace())
+        .count()
+        .min(usize::from(u8::MAX)) as u8
+}
+
+/// The inked glyphs of each result window up this frame
+/// ([`result_window_glyphs`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ResultWindowGlyphs {
+    pub report: Option<u8>,
+    pub level_up: Option<u8>,
+    pub loss: Option<u8>,
+}
+
+/// What the battle end's windows print, in the glyphs the template tick links
+/// for them (`legaia_engine_battle_loop::frame_clock::HudSurfaces`): the
+/// victory line, the report's words and its two figures, the drop line; the
+/// level-up line; the loss line. The hosts lay the same strings out
+/// (`engine-ui`'s `battle_spoils_windows`).
+pub(crate) fn result_window_glyphs(world: &World) -> ResultWindowGlyphs {
+    let mut out = ResultWindowGlyphs {
+        loss: battle_defeat_banner(world).map(|b| b.line.as_deref().map_or(0, inked)),
+        ..Default::default()
+    };
+    let Some(b) = battle_spoils_banner(world) else {
+        return out;
+    };
+    let words = match world.tables.victory_text.as_ref() {
+        Some(v) => inked(&v.opening(b.subject, &battle_spoils_leader(world)))
+            .saturating_add(inked(&v.report)),
+        // No disc text: the hosts' own English.
+        None => inked(&battle_spoils_leader(world)).saturating_add(36),
+    };
+    let figures = inked(&b.xp.to_string()) + inked(&b.gold.to_string());
+    let drops = b.drops.iter().fold(0u8, |n, d| n.saturating_add(inked(d)));
+    out.report = Some(words.saturating_add(figures).saturating_add(drops));
+    if !b.level_ups.is_empty() {
+        out.level_up = Some(
+            b.level_ups
+                .iter()
+                .fold(0u8, |n, l| n.saturating_add(inked(l))),
+        );
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
