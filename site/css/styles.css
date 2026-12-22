@@ -4823,7 +4823,8 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
    with .ts-accent, .ts-ok, .ts-warn or .ts-dim; .ts-mark is a flag planted on
    one tick. Write the lane's outcome in the caption too: a reader who cannot
    see the strip gets the text in lane order. Up to about 16 ticks fit a phone
-   if the bars hold a number; longer words want bars of three ticks or more. */
+   if the bars hold a number; longer words want bars of three ticks or more, or
+   .ts-words on the figure, which keeps the ticks wide and scrolls on a phone. */
 .timing-strip { --ts-name: 9.5rem; }
 .timing-strip :is(.ts-axis, .ts-lane) {
   display: grid;
@@ -4880,6 +4881,8 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
   .timing-strip .ts-lane .ts-name { position: absolute; grid-area: auto; top: 0.25rem; left: 0; padding: 0; white-space: nowrap; }
   .timing-strip .ts-axis .ts-name { display: none; }
   .timing-strip .ts-axis { margin-left: 0.4rem; }
+  .timing-strip.ts-words { overflow-x: auto; }
+  .timing-strip.ts-words :is(.ts-axis, .ts-lane) { width: calc(var(--ticks) * 3.4rem); }
 }
 
 /* ---------- ul.subject-list: a section index with companion pages ----------

@@ -1,27 +1,53 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle command flow</div>
   <h1>Battle command flow</h1>
-    <p class="lede">The battle command flow is the menu half of a battle. One state byte steps through the intro, the <strong>Begin / Run</strong> prompt, the D-pad command ring and its windows. When every party member has chosen a command, control passes to the <a href="battle-action.html">action state machine</a>. Three stage overlays use the same byte: the sparring tutorial and the two modules of the Cort battle.</p>
+  <p class="lede">In a battle the player first chooses a command for every party member, and only then does the round play out. This page covers the choosing: the Begin / Run prompt, the ring of commands around the D-pad, the item and magic windows and the target cursor. It is one state machine, and its whole position is a single byte. When everyone has chosen, it hands over to the <a href="battle-action.html">action state machine</a>, which carries the commands out.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <p>Two state machines share a battle. The <strong>command flow</strong> on this page collects the party&rsquo;s commands; the <strong>action SM</strong> (the <a href="battle-action.html">action state machine</a>)  then plays them. Each keeps its state in one byte of the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct written <code>ctx</code> below: the flow byte is <code>ctx[+0x06]</code> and the action byte is <code>ctx[+0x07]</code>. A <strong>seat</strong> is a combatant&rsquo;s slot number in the battle&rsquo;s actor table (the party first, then the monsters). Routines are named by their RAM address (<a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></a>); <a href="../reference/glossary.html#t-retail">retail</a> is the shipped game and the <a href="../reference/glossary.html#t-port">port</a>, or engine, is this project&rsquo;s reimplementation.</p>
-  <dl class="kv">
-    <dt>Driver</dt><dd><code>FUN_801D0748</code> in the battle overlay (PROT 0898, base <code>0x801CE818</code>)</dd>
-    <dt>State</dt><dd>One byte, <code>ctx[+0x06]</code>. Dispatched by a comparison tree at <code>0x801D0C84..0x801D0DC8</code> with 22 cases and a default</dd>
-    <dt>Hand-off</dt><dd>State <code>0xFE</code> stores <code>ctx[+0x06] = 0xFF</code> and <code>ctx[+0x07] = 0</code>: the action SM takes the frame</dd>
-    <dt>Hand-back</dt><dd>The action SM's round end stores <code>ctx[+0x06] = 0x14</code> and bumps the round index <code>ctx[+0x28A]</code></dd>
-    <dt>Input</dt><dd>The <em>packed</em> pad word: Left <code>0x8000</code>, Right <code>0x2000</code>, Down <code>0x4000</code>, Up <code>0x1000</code>; confirm and cancel masks at <code>0x800846D0</code> / <code>0x800846D4</code></dd>
-    <dt>Stage overlays</dt><dd>PROT 967 (tutorial hook <code>FUN_801F6B70</code>), 968 (Cort arrival), 969 (Cort form change), all ticked by the SCUS side-band <code>FUN_80056208</code></dd>
-    <dt>Port</dt><dd><code>engine-battle-menus::battle_input</code>, <code>battle_flow</code>, <code>battle_tutorial</code>, <code>battle_stage_module</code>; draw side <code>engine-ui::battle_command_ui</code></dd>
-    <dt>Confidence</dt><dd>Confirmed. Every transition is a constant store read from the disassembly, and the D-pad map was checked against captures</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="flow">
-    <h2>Overview</h2>
-  <p>Each box in the figure is one value of the flow byte, and each arrow is a transition.</p>
+  <h2>One round of choices</h2>
+  <p>The members choose one after the other, each from the same ring of four commands.</p>
+  <figure class="diagram timing-strip ts-words" style="--ticks: 12">
+    <div class="ts-lane"><span class="ts-name">Player</span>
+      <span class="ts-bar" style="--at:0; --len:1">Left</span>
+      <span class="ts-bar" style="--at:1; --len:1">Left</span>
+      <span class="ts-bar" style="--at:2; --len:1">Left</span>
+      <span class="ts-bar" style="--at:3; --len:2">confirm</span>
+      <span class="ts-bar" style="--at:5; --len:1">Up</span>
+      <span class="ts-bar" style="--at:6; --len:2">confirm</span>
+      <span class="ts-bar" style="--at:8; --len:1">Down</span>
+      <span class="ts-bar" style="--at:9; --len:1">Left</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Screen</span>
+      <span class="ts-bar" style="--at:0; --len:1">Begin / Run</span>
+      <span class="ts-bar ts-accent" style="--at:1; --len:1">ring</span>
+      <span class="ts-bar ts-accent" style="--at:2; --len:1">Attack mode</span>
+      <span class="ts-bar ts-accent" style="--at:3; --len:2">target cursor</span>
+      <span class="ts-bar ts-ok" style="--at:5; --len:1">ring</span>
+      <span class="ts-bar ts-ok" style="--at:6; --len:2">items, then target</span>
+      <span class="ts-bar ts-warn" style="--at:8; --len:1">ring</span>
+      <span class="ts-bar" style="--at:9; --len:1">confirm</span>
+      <span class="ts-bar" style="--at:10; --len:2">the round plays</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Chosen for</span>
+      <span class="ts-bar ts-accent" style="--at:1; --len:4">Vahn: attack</span>
+      <span class="ts-bar ts-ok" style="--at:5; --len:3">Noa: use an item</span>
+      <span class="ts-bar ts-warn" style="--at:8; --len:1">Gala: Spirit</span>
+    </div>
+    <div class="ts-lane"><span class="ts-name">Flow byte</span>
+      <span class="ts-bar" style="--at:0; --len:1">1E</span>
+      <span class="ts-bar" style="--at:1; --len:1">28</span>
+      <span class="ts-bar" style="--at:2; --len:1">78</span>
+      <span class="ts-bar" style="--at:3; --len:2">5A</span>
+      <span class="ts-bar" style="--at:5; --len:1">28</span>
+      <span class="ts-bar" style="--at:6; --len:2">3C, then 5B or 64</span>
+      <span class="ts-bar" style="--at:8; --len:1">28</span>
+      <span class="ts-bar" style="--at:9; --len:1">6E</span>
+      <span class="ts-bar" style="--at:10; --len:2">FE, then FF</span>
+    </div>
+    <figcaption>One round of choices with three party members, as an example. Widths show the order and not the time. The flow byte is in hexadecimal. The attack mode prompt is the Auto / Command prompt. The fighters do not act until the last column.</figcaption>
+  </figure>
+  <p>The next figure shows every path through the menus. Each box is one value of the flow byte, and each arrow is a transition.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle command flow: init and intro timer lead to round start 0x14, then the Begin or Run prompt 0x1E. Begin opens the command ring 0x28, whose four D-pad arms open the item window, the magic window, the attack-mode prompt or commit Spirit. Attack leads through the arts entry screen and the target cursor. Each member returns to the ring until the last, which raises the commit-confirm screen 0x6E; Begin there arms the round at 0xFE and the action state machine runs it, returning to 0x14.">
       <defs><marker id="bcf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -96,45 +122,6 @@
   </ul>
 </section>
 
-<section class="doc-section" id="states" data-doc-sub="flow-states">
-  <h2>State table</h2>
-    <p>The table lists each value of the flow byte, the address of its handler, what the player sees and the states that can follow.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th><code>ctx[+0x06]</code></th><th>Arm</th><th>On screen</th><th>Leaves to</th></tr></thead>
-    <tbody>
-      <tr><td><code>0x00</code></td><td><code>0x801D0DD0</code></td><td>init</td><td><code>0x0A</code></td></tr>
-      <tr><td><code>0x0A</code> / <code>0x0B</code></td><td><code>0x801D0DE0</code> / <code>0x801D0E3C</code></td><td>party plates, formation banner, intro timer <code>ctx[+0x6D6]</code></td><td><code>0x14</code>, or <code>0xFE</code> on a back attack</td></tr>
-      <tr><td><code>0x14</code></td><td><code>0x801D0EC4</code></td><td>one-frame round setup</td><td><code>0x1E</code>, unconditionally</td></tr>
-      <tr><td><code>0x1E</code></td><td><code>0x801D102C</code></td><td>Begin / Run prompt</td><td><code>0x28</code>, <code>0x32</code>, <code>0x6E</code></td></tr>
-      <tr><td><code>0x28</code></td><td><code>0x801D1188</code></td><td>command ring</td><td><code>0x1E</code>, <code>0x3C</code>, <code>0x46</code>, <code>0x50</code>, <code>0x5A</code>, <code>0x6E</code>, <code>0x78</code></td></tr>
-      <tr><td><code>0x32</code></td><td><code>0x801D10F8</code></td><td>run confirm: <code>Escape</code> / <code>Reselect</code>, Left commits, Right or cancel returns</td><td><code>0x1E</code>, <code>0xFE</code></td></tr>
-      <tr><td><code>0x3C</code></td><td><code>0x801D17DC</code></td><td>item window</td><td><code>0x28</code>, <code>0x5B</code>, <code>0x5D</code>, <code>0x64</code></td></tr>
-      <tr><td><code>0x46</code></td><td><code>0x801D19F8</code></td><td>magic window</td><td><code>0x28</code>, <code>0x5C</code>, <code>0x5E</code>, <code>0x65</code>, <code>0x67</code></td></tr>
-      <tr><td><code>0x50</code></td><td><code>0x801D1D84</code></td><td>arts command entry</td><td><code>0x28</code>, <code>0x5A</code>, <code>0x78</code></td></tr>
-      <tr><td><code>0x5A</code></td><td><code>0x801D21CC</code></td><td>target cursor</td><td><code>0x28</code>, <code>0x50</code>, <code>0x6E</code>, <code>0x78</code></td></tr>
-      <tr><td><code>0x64</code></td><td><code>0x801D2A00</code></td><td>item window's target confirm</td><td><code>0x28</code>, <code>0x3C</code>, <code>0x6E</code></td></tr>
-      <tr><td><code>0x6E</code></td><td><code>0x801D3024</code></td><td>all members committed - Begin / Reselect</td><td><code>0x1E</code>, <code>0x28</code>, <code>0xFE</code></td></tr>
-      <tr><td><code>0x78</code></td><td><code>0x801D16E8</code></td><td>Auto / Command prompt</td><td><code>0x28</code>, <code>0x50</code>, <code>0x5A</code></td></tr>
-      <tr><td><code>0xFE</code></td><td><code>0x801D31E8</code></td><td>round armed</td><td><code>0xFF</code> (idle while the action SM runs)</td></tr>
-    </tbody>
-  </table>
-  </div>
-    <p class="provenance">The &ldquo;leaves to&rdquo; column lists all byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
-
-    <h3 id="the-window-target-sub-cursors">Target cursors of the item and magic windows</h3>
-  <p>These cursors use the states <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. The values between them, <code>0x5F..0x63</code>, are not used. The target flags of the selected item or spell decide which state is entered: <code>0x40</code> means the enemy side, and <code>0x20</code> means every target on that side.</p>
-  <p>Entering an all-target state writes a group code to the member's target byte <code>+0x1DD</code>: <code>9</code> for every monster, <code>8</code> for the whole party. Cancelling selects the first living monster again. The Spikefish Flute is the only consumable that uses the all-enemies state <code>0x5D</code>.</p>
-  <h4 id="the-one-ally-cursors-open-on-the-caster">Single-ally cursor</h4>
-  <p><code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</p>
-    <h3 id="0xff-is-not-a-case">Idle value</h3>
-  <p>While the action state machine runs, the flow byte is <code>0xFF</code>. The dispatcher has no case for this value, so it goes to the default and does nothing. The round is started by <code>0xFE</code>.</p>
-  <aside class="callout callout-trap">
-        <p class="callout-title">Overlapping state numbers</p>
-    <p>The flow byte and the action SM's <code>ctx[+0x07]</code> use the same numbers for different states. <code>ctx[7] == 0x64</code> is the start of a party run, and <code>ctx[6] == 0x64</code> is a target confirmation. State which byte is meant when quoting a number.</p>
-  </aside>
-</section>
-
 <section class="doc-section" id="dpad">
     <h2>D-pad menus</h2>
   <p>The command UI consists of three small menus. Each has up to four plates placed around a D-pad symbol, and the player chooses a plate by pressing its direction. Face buttons do not select commands; they only confirm and cancel.</p>
@@ -185,6 +172,42 @@
   <p>The magic window opens for a character with no spells, but shows a "no magic" message. Cross and Circle both play the cancel sound and return to the ring. The engine does the same.</p>
 </section>
 
+<section class="doc-section" id="commit-log">
+  <h2>Commit log and confirm</h2>
+    <p>The screen lists the command each member has chosen. After the last one, a confirmation screen opens.</p>
+  <h3>Log rows</h3>
+  <p>Each row has three screen elements (name, command and target), from placement records <code>0x2B + 3n</code>, where <code>n</code> is the step counter.</p>
+    <p>The helper <code>FUN_801D388C</code> moves them into place, sets their positions from the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
+
+    <h3 id="the-commit-confirm-screen-0x6e">Confirmation screen</h3>
+  <p>The confirmation screen (<code>0x6E</code>) opens after the last member who can act has chosen, whatever the party size. No option turns it off. Begin starts the round (<code>0xFE</code>), and Reselect reopens the ring.</p>
+  <h3 id="the-cursors-opening-and-the-fifth-seat" data-doc-sub="battle-target-picker">Target selection</h3>
+  <p>The target is stored in actor <code>+0x1DD</code>. The value is the target's slot number, <code>8</code> for the whole party or <code>9</code> for all enemies. A self-target stores the caster's own slot.</p>
+  <p>The single-enemy cursor works as follows:</p>
+  <ul class="bullets">
+    <li>Left and Right move to the living monster that is nearest by angle. <code>FUN_801D8A88</code> builds a ring of the monsters and <code>FUN_801D8D00</code> steps through it.</li>
+    <li>The cursor starts on the member's previous target if that monster is alive. The single-enemy cursor of the magic window does the same.</li>
+    <li>The ring contains only the first four monster seats. A fifth monster, such as a clone created by Divide, can be selected only after the other four are down.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="commit">
+    <h2>Item use</h2>
+  <p>An item is removed from the bag when the player confirms it in the item window. Its effect is applied when the member's turn comes. Until then the item is stored on the actor (category <code>+0x1DE == 1</code>, id <code>+0x1DF</code>).</p>
+  <p>If the turn cannot run, the item is returned to the bag through <code>FUN_800421D4</code>. This happens in four places:</p>
+  <ul class="bullets">
+    <li>the ring's cancel stepping back onto the member;</li>
+    <li>the turn picker's dead-slot sweep (<code>0x801DAC58</code>);</li>
+    <li>the Stone applier;</li>
+    <li>the win arm of <code>FUN_8004E568</code> (<code>0x8004F380</code>), for a battle won  before the member's turn came, because an earlier actor killed the last monster or the last monster fled.</li>
+  </ul>
+  <aside class="callout callout-warn">
+        <p class="callout-title">Items without effect</p>
+    <p>State <code>0x64</code> does not check whether the item can help the selected member (<code>0x801D2A64..0x801D2AA4</code>). A revival item used on a living member, or a leaf used at full HP, is spent together with the turn and has no effect.</p>
+    <p>The Items screen in the field does check, through the validator <code>FUN_8003FB10</code>, and refuses such a use with an error sound.</p>
+  </aside>
+</section>
+
 <section class="doc-section" id="timing">
     <h2>Input and frame timing</h2>
   <p>The menus run as part of the ordinary battle frame. Times below are in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs and frame steps</a>: a vsync is one screen refresh, and the frame step is how many vsyncs one pass of the game logic spans.</p>
@@ -206,40 +229,43 @@
     <p>The engine estimates the cost of menu frames in the same way, so a prompt runs at the same step as in retail.</p>
 </section>
 
-<section class="doc-section" id="commit">
-    <h2>Item use</h2>
-  <p>An item is removed from the bag when the player confirms it in the item window. Its effect is applied when the member's turn comes. Until then the item is stored on the actor (category <code>+0x1DE == 1</code>, id <code>+0x1DF</code>).</p>
-  <p>If the turn cannot run, the item is returned to the bag through <code>FUN_800421D4</code>. This happens in four places:</p>
-  <ul class="bullets">
-    <li>the ring's cancel stepping back onto the member;</li>
-    <li>the turn picker's dead-slot sweep (<code>0x801DAC58</code>);</li>
-    <li>the Stone applier;</li>
-    <li>the win arm of <code>FUN_8004E568</code> (<code>0x8004F380</code>), for a battle won  before the member's turn came, because an earlier actor killed the last monster or the last monster fled.</li>
-  </ul>
-  <aside class="callout callout-warn">
-        <p class="callout-title">Items without effect</p>
-    <p>State <code>0x64</code> does not check whether the item can help the selected member (<code>0x801D2A64..0x801D2AA4</code>). A revival item used on a living member, or a leaf used at full HP, is spent together with the turn and has no effect.</p>
-    <p>The Items screen in the field does check, through the validator <code>FUN_8003FB10</code>, and refuses such a use with an error sound.</p>
+<section class="doc-section" id="states" data-doc-sub="flow-states">
+  <h2>State table</h2>
+    <p>The table lists each value of the flow byte, the address of its handler, what the player sees and the states that can follow.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th><code>ctx[+0x06]</code></th><th>Arm</th><th>On screen</th><th>Leaves to</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td><code>0x801D0DD0</code></td><td>init</td><td><code>0x0A</code></td></tr>
+      <tr><td><code>0x0A</code> / <code>0x0B</code></td><td><code>0x801D0DE0</code> / <code>0x801D0E3C</code></td><td>party plates, formation banner, intro timer <code>ctx[+0x6D6]</code></td><td><code>0x14</code>, or <code>0xFE</code> on a back attack</td></tr>
+      <tr><td><code>0x14</code></td><td><code>0x801D0EC4</code></td><td>one-frame round setup</td><td><code>0x1E</code>, unconditionally</td></tr>
+      <tr><td><code>0x1E</code></td><td><code>0x801D102C</code></td><td>Begin / Run prompt</td><td><code>0x28</code>, <code>0x32</code>, <code>0x6E</code></td></tr>
+      <tr><td><code>0x28</code></td><td><code>0x801D1188</code></td><td>command ring</td><td><code>0x1E</code>, <code>0x3C</code>, <code>0x46</code>, <code>0x50</code>, <code>0x5A</code>, <code>0x6E</code>, <code>0x78</code></td></tr>
+      <tr><td><code>0x32</code></td><td><code>0x801D10F8</code></td><td>run confirm: <code>Escape</code> / <code>Reselect</code>, Left commits, Right or cancel returns</td><td><code>0x1E</code>, <code>0xFE</code></td></tr>
+      <tr><td><code>0x3C</code></td><td><code>0x801D17DC</code></td><td>item window</td><td><code>0x28</code>, <code>0x5B</code>, <code>0x5D</code>, <code>0x64</code></td></tr>
+      <tr><td><code>0x46</code></td><td><code>0x801D19F8</code></td><td>magic window</td><td><code>0x28</code>, <code>0x5C</code>, <code>0x5E</code>, <code>0x65</code>, <code>0x67</code></td></tr>
+      <tr><td><code>0x50</code></td><td><code>0x801D1D84</code></td><td>arts command entry</td><td><code>0x28</code>, <code>0x5A</code>, <code>0x78</code></td></tr>
+      <tr><td><code>0x5A</code></td><td><code>0x801D21CC</code></td><td>target cursor</td><td><code>0x28</code>, <code>0x50</code>, <code>0x6E</code>, <code>0x78</code></td></tr>
+      <tr><td><code>0x64</code></td><td><code>0x801D2A00</code></td><td>item window's target confirm</td><td><code>0x28</code>, <code>0x3C</code>, <code>0x6E</code></td></tr>
+      <tr><td><code>0x6E</code></td><td><code>0x801D3024</code></td><td>all members committed - Begin / Reselect</td><td><code>0x1E</code>, <code>0x28</code>, <code>0xFE</code></td></tr>
+      <tr><td><code>0x78</code></td><td><code>0x801D16E8</code></td><td>Auto / Command prompt</td><td><code>0x28</code>, <code>0x50</code>, <code>0x5A</code></td></tr>
+      <tr><td><code>0xFE</code></td><td><code>0x801D31E8</code></td><td>round armed</td><td><code>0xFF</code> (idle while the action SM runs)</td></tr>
+    </tbody>
+  </table>
+  </div>
+    <p class="provenance">The &ldquo;leaves to&rdquo; column lists all byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
+
+    <h3 id="the-window-target-sub-cursors">Target cursors of the item and magic windows</h3>
+  <p>These cursors use the states <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. The values between them, <code>0x5F..0x63</code>, are not used. The target flags of the selected item or spell decide which state is entered: <code>0x40</code> means the enemy side, and <code>0x20</code> means every target on that side.</p>
+  <p>Entering an all-target state writes a group code to the member's target byte <code>+0x1DD</code>: <code>9</code> for every monster, <code>8</code> for the whole party. Cancelling selects the first living monster again. The Spikefish Flute is the only consumable that uses the all-enemies state <code>0x5D</code>.</p>
+  <h4 id="the-one-ally-cursors-open-on-the-caster">Single-ally cursor</h4>
+  <p><code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</p>
+    <h3 id="0xff-is-not-a-case">Idle value</h3>
+  <p>While the action state machine runs, the flow byte is <code>0xFF</code>. The dispatcher has no case for this value, so it goes to the default and does nothing. The round is started by <code>0xFE</code>.</p>
+  <aside class="callout callout-trap">
+        <p class="callout-title">Overlapping state numbers</p>
+    <p>The flow byte and the action SM's <code>ctx[+0x07]</code> use the same numbers for different states. <code>ctx[7] == 0x64</code> is the start of a party run, and <code>ctx[6] == 0x64</code> is a target confirmation. State which byte is meant when quoting a number.</p>
   </aside>
-</section>
-
-<section class="doc-section" id="commit-log">
-  <h2>Commit log and confirm</h2>
-    <p>The screen lists the command each member has chosen. After the last one, a confirmation screen opens.</p>
-  <h3>Log rows</h3>
-  <p>Each row has three screen elements (name, command and target), from placement records <code>0x2B + 3n</code>, where <code>n</code> is the step counter.</p>
-    <p>The helper <code>FUN_801D388C</code> moves them into place, sets their positions from the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
-
-    <h3 id="the-commit-confirm-screen-0x6e">Confirmation screen</h3>
-  <p>The confirmation screen (<code>0x6E</code>) opens after the last member who can act has chosen, whatever the party size. No option turns it off. Begin starts the round (<code>0xFE</code>), and Reselect reopens the ring.</p>
-  <h3 id="the-cursors-opening-and-the-fifth-seat" data-doc-sub="battle-target-picker">Target selection</h3>
-  <p>The target is stored in actor <code>+0x1DD</code>. The value is the target's slot number, <code>8</code> for the whole party or <code>9</code> for all enemies. A self-target stores the caster's own slot.</p>
-  <p>The single-enemy cursor works as follows:</p>
-  <ul class="bullets">
-    <li>Left and Right move to the living monster that is nearest by angle. <code>FUN_801D8A88</code> builds a ring of the monsters and <code>FUN_801D8D00</code> steps through it.</li>
-    <li>The cursor starts on the member's previous target if that monster is alive. The single-enemy cursor of the magic window does the same.</li>
-    <li>The ring contains only the first four monster seats. A fifth monster, such as a clone created by Divide, can be selected only after the other four are down.</li>
-  </ul>
 </section>
 
 <section class="doc-section" id="tutorial">
@@ -279,6 +305,22 @@
   <p>In the evolved-Cort battle the intro sets the flow byte to <code>0x0C</code>, which the comparison tree does not handle, so the menu waits. The stage module writes <code>0x0B</code> when its arrival sequence is done, and the flow continues from there. A port that does not run the module would wait forever.</p>
   <p>The sequence begins after the camera's entry sweep, since the frame driver does not run the state that sets <code>0x0C</code> until the sweep is over. Before that, the boss is not visible.</p>
   <p>The module also creates effect parts with meshes at the boss's position. Two crystal columns rise around him as he drops. They are still there when round one begins, and fade to black shortly afterwards.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>Reference</h2>
+  <p>Two state machines share a battle. The <strong>command flow</strong> on this page collects the party&rsquo;s commands. The <strong>action SM</strong> (the <a href="battle-action.html">action state machine</a>) then plays them. Each keeps its state in one byte of the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct written <code>ctx</code> below: the flow byte is <code>ctx[+0x06]</code> and the action byte is <code>ctx[+0x07]</code>.</p>
+  <p>A <strong>seat</strong> is a combatant&rsquo;s slot number in the battle&rsquo;s actor table (the party first, then the monsters). Routines are named by their RAM address (<a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></a>); <a href="../reference/glossary.html#t-retail">retail</a> is the shipped game and the <a href="../reference/glossary.html#t-port">port</a>, or engine, is this project&rsquo;s reimplementation.</p>
+  <dl class="kv">
+    <dt>Driver</dt><dd><code>FUN_801D0748</code> in the battle overlay (PROT 0898, base <code>0x801CE818</code>)</dd>
+    <dt>State</dt><dd>One byte, <code>ctx[+0x06]</code>. Dispatched by a comparison tree at <code>0x801D0C84..0x801D0DC8</code> with 22 cases and a default</dd>
+    <dt>Hand-off</dt><dd>State <code>0xFE</code> stores <code>ctx[+0x06] = 0xFF</code> and <code>ctx[+0x07] = 0</code>: the action SM takes the frame</dd>
+    <dt>Hand-back</dt><dd>The action SM's round end stores <code>ctx[+0x06] = 0x14</code> and bumps the round index <code>ctx[+0x28A]</code></dd>
+    <dt>Input</dt><dd>The <em>packed</em> pad word: Left <code>0x8000</code>, Right <code>0x2000</code>, Down <code>0x4000</code>, Up <code>0x1000</code>; confirm and cancel masks at <code>0x800846D0</code> / <code>0x800846D4</code></dd>
+    <dt>Stage overlays</dt><dd>PROT 967 (tutorial hook <code>FUN_801F6B70</code>), 968 (Cort arrival), 969 (Cort form change), all ticked by the SCUS side-band <code>FUN_80056208</code></dd>
+    <dt>Port</dt><dd><code>engine-battle-menus::battle_input</code>, <code>battle_flow</code>, <code>battle_tutorial</code>, <code>battle_stage_module</code>; draw side <code>engine-ui::battle_command_ui</code></dd>
+    <dt>Confidence</dt><dd>Confirmed. Every transition is a constant store read from the disassembly, and the D-pad map was checked against captures</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">
