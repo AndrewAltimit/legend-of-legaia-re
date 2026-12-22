@@ -793,3 +793,35 @@ fn the_module_pager_leaves_a_silent_drive_alone() {
     w.battle_pager_stops_clip();
     assert!(!w.take_battle_xa_stop());
 }
+
+/// The event cut commits behind the outgoing clip's own walks
+/// (`0x800478E4` ahead of `0x80047A3C`): a cue authored between the clip's
+/// last beat and its cut frame still sounds on the cut's pass.
+#[test]
+fn a_cue_due_on_the_cut_pass_sounds_before_the_cut() {
+    use crate::world::SfxRingOp;
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let cut = |walks_owed: bool| {
+        let mut w = duel();
+        play_clip_with_beat(&mut w, 1, 8);
+        let gates = w.battle_node_walk_gates();
+        let a = &mut w.actors[1];
+        let head = a.battle_effect_script.as_mut().unwrap();
+        head[0x54..0x58].copy_from_slice(&[11, 0, 0x30, 0]);
+        a.battle_animation.as_mut().unwrap().seat_cursor(11 * 16);
+        a.battle_staged_anim = Some(7);
+        a.battle.queued_anim = 7;
+        // The beat's own hit has landed.
+        a.battle.input_cursor = 1;
+        a.battle.flag_bits.set(ActorFlags::ADVANCE_DONE);
+        let _ = w.take_sfx_ring_ops();
+        let walked = w.tick_battle_hit_events_seat(1, walks_owed.then_some((11, gates)));
+        assert!(walked.is_some(), "the cut's commit ran");
+        w.take_sfx_ring_ops()
+            .iter()
+            .filter(|op| !matches!(op, SfxRingOp::ReleaseSustained))
+            .count()
+    };
+    assert_eq!(cut(true), 1, "the outgoing clip's cue");
+    assert_eq!(cut(false), 0, "its walk was made already");
+}

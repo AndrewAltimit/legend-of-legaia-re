@@ -401,6 +401,10 @@ element-tinted; the full band table is on the
 The ring itself is the scheduled-delay pair documented in
 [`sfx-table.md`](sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another).
 
+The walk runs ahead of the tick's mid-clip cut (`0x800478E4` before the commit call at
+`0x80047A3C`), so a cue due on the cut's own pass still sounds: monster 165's clip `7` has a
+third cue on frame `11`, and a chained swing cuts that clip at frame `12`.
+
 The anim commit `FUN_8004AD80` seeds the cursor. Every commit stores `0`
 (`0x8004AFD0`); a commit that re-stages the clip already playing
 (`+0x1DA == +0x1D9`, `0x8004AFCC`) while the juggle byte `+0x1F7` is up

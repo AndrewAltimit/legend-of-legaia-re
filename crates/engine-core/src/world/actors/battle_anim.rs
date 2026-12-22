@@ -956,10 +956,18 @@ impl World {
                 hits && frame.is_some() && !(commit_after && self.battle_commit_may_land(i));
             let commits = self.actors[i].battle_clip_commits;
             if hit_first {
-                self.walk_battle_node_hits(i, &mut foreign);
+                // The event cut commits behind the outgoing clip's effect and
+                // cue walks, so the hit walk is handed their frame (a loop's
+                // crossing has walked its ending cycle already).
+                let outgoing = (!looped_recommit)
+                    .then(|| walk_frame.or(frame))
+                    .flatten()
+                    .map(|f| (f, walks));
+                self.walk_battle_node_hits(i, outgoing, &mut foreign);
             }
-            // A hit that committed its own attacker's next clip leaves the walk
-            // to the post-commit re-walk.
+            // A hit walk that committed its own attacker's next clip made the
+            // outgoing clip's walks ahead of the cut; the new clip's are the
+            // post-commit re-walk's.
             let cut = self.actors[i].battle_clip_commits != commits;
             if let Some(frame) = frame.filter(|_| !cut) {
                 // A loop's crossing walked its ending cycle above; this walk
@@ -1116,7 +1124,7 @@ impl World {
             }
         }
         if hits {
-            self.walk_battle_node_hits(i, foreign);
+            self.walk_battle_node_hits(i, None, foreign);
         }
         if let (Some(a), Some(c)) = (
             self.actors.get(i),
@@ -1268,7 +1276,15 @@ impl World {
 
     /// One seat's hit walk inside its slice; a commit it made on another seat
     /// is that seat's foreign commit, not its own slice's.
-    fn walk_battle_node_hits(&mut self, i: usize, foreign: &mut [u32]) {
+    ///
+    /// `outgoing` is the clip's own walk frame and gates where the slice has
+    /// not made its effect and cue walks yet.
+    fn walk_battle_node_hits(
+        &mut self,
+        i: usize,
+        outgoing: Option<(i16, NodeWalkGates)>,
+        foreign: &mut [u32],
+    ) {
         // The seats ahead of the walker have made their tail copy this pass.
         // Into a kept buffer: this runs for every seat of every pass.
         let mut headings = std::mem::take(&mut self.battle_heading_scratch);
@@ -1278,7 +1294,7 @@ impl World {
                 .iter()
                 .map(|a| a.battle.facing_angle),
         );
-        let walked = self.tick_battle_hit_events_seat(i);
+        let walked = self.tick_battle_hit_events_seat(i, outgoing);
         self.hold_turned_node_yaws(&headings);
         self.battle_heading_scratch = headings;
         if let Some(before) = walked {
