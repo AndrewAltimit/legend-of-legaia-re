@@ -28,6 +28,10 @@ pub(crate) struct Viewport {
     /// A place to move over, not an object to turn: the right button (or
     /// Shift) slides the view along the ground.
     over: bool,
+    /// *Copy* was pressed: the next picture drawn goes to the clipboard too.
+    copy: bool,
+    /// When a picture was last copied, for the button to say so.
+    copied: Option<std::time::Instant>,
 }
 
 /// How a place is first seen: from the south, well above it (the distance
@@ -56,6 +60,8 @@ impl Viewport {
             home: Camera::default(),
             framed: None,
             over: false,
+            copy: false,
+            copied: None,
         }
     }
 
@@ -171,10 +177,15 @@ impl Viewport {
         let stage = crate::theme::palette(ui).stage;
         let backdrop = [stage.0, stage.1, stage.2];
         let state = (self.cam, self.shading, px, self.version, backdrop);
-        if self.rendered != Some(state) || self.tex.is_none() {
+        let copy = std::mem::take(&mut self.copy);
+        if self.rendered != Some(state) || self.tex.is_none() || copy {
             let rgba =
                 raster::render_on(model, vram, self.cam, self.shading, px[0], px[1], backdrop);
             let img = ColorImage::from_rgba_unmultiplied(px, &rgba);
+            if copy {
+                ui.ctx().copy_image(img.clone());
+                self.copied = Some(std::time::Instant::now());
+            }
             match &mut self.tex {
                 Some(t) => t.set(img, TextureOptions::LINEAR),
                 None => {
@@ -243,8 +254,34 @@ impl Viewport {
         {
             self.cam = self.home;
         }
+        if copy_button(ui, &mut self.copied).clicked() {
+            self.copy = true;
+        }
     }
 }
+
+/// How long a copy button says that it copied.
+const COPIED_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The button that puts the picture on show on the clipboard; it says
+/// *Copied* for a moment after `copied`, which the caller sets.
+pub(crate) fn copy_button(
+    ui: &mut egui::Ui,
+    copied: &mut Option<std::time::Instant>,
+) -> egui::Response {
+    let left = copied.and_then(|at| COPIED_FOR.checked_sub(at.elapsed()));
+    match left {
+        Some(left) => ui.ctx().request_repaint_after(left),
+        None => *copied = None,
+    }
+    // Both labels take the longer one's width: the row does not shift.
+    let label = if copied.is_some() { "Copied" } else { "Copy" };
+    ui.add(egui::Button::new(label).min_size(egui::vec2(COPY_BUTTON_W, 0.0)))
+        .on_hover_text("Copy this picture to the clipboard")
+}
+
+/// The copy button's width, with *Copied* on it.
+const COPY_BUTTON_W: f32 = 58.0;
 
 /// The interaction hint drawn in the view's bottom-left corner.
 pub(crate) const VIEW_HINT: &str = "Drag to orbit, scroll to zoom, double-click to reset";

@@ -58,8 +58,13 @@ need the disc image.
 
 The search over the list narrows songs, movies and voice files by any word of
 their names and notes. *Browse*'s search looks there as well: under its match
-count it links the characters, monsters and songs the words name
-(`App::found_elsewhere`), which no archive entry is called after.
+count it links the characters, monsters, songs and places with people the
+words name (`App::found_elsewhere`), which no archive entry is called after.
+With no entry picked, `App::first_look` offers a few things to open instead.
+
+Each picture (a texture, a model, a place) has a *Copy* button beside its
+other controls (`viewport::copy_button`), which puts it on the clipboard at
+the size it is drawn.
 
 ## Kinds
 

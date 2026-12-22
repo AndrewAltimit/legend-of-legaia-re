@@ -177,6 +177,25 @@ impl ActorsState {
         }
     }
 
+    /// Show the people of `place` in the list.
+    pub(crate) fn show_people(&mut self, lib: &Arc<crate::Library>, place: &'static str) {
+        self.list = Some(List::People);
+        self.people_filter.clear();
+        self.open_place(lib, place);
+    }
+
+    /// The places of `lib` with people in them whose name or scene label
+    /// holds `query`.
+    pub(crate) fn places_named(&mut self, lib: &crate::Library, query: &str) -> Vec<Place> {
+        let q = query.to_lowercase();
+        self.places
+            .get_or_insert_with(|| people::places(lib))
+            .iter()
+            .filter(|p| p.name.to_lowercase().contains(&q) || p.id.contains(&q))
+            .copied()
+            .collect()
+    }
+
     /// The party members and monsters of `lib` whose name holds `query`.
     pub(crate) fn named(&mut self, lib: &crate::Library, query: &str) -> Vec<(String, Pick)> {
         let q = query.to_lowercase();

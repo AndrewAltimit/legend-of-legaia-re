@@ -81,7 +81,7 @@ pub fn not_a_source(path: &Path) -> Option<String> {
     if is_pack {
         return Some(format!(
             "{name} is an expansion pack. Legaia Explorer reads the disc itself; play the pack \
-             from the game (drop it on the Legend of Legaia window, or its Mods... button), \
+             from the game (drop it on the Legend of Legaia window, or its Mods button), \
              or edit it in the site's expansion workbench."
         ));
     }
