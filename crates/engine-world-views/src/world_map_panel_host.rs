@@ -63,7 +63,10 @@ pub fn field_hud_suppressed(
         // and that arm reads the bit a frame late
         // ([`FieldPartyHud::rearm_term`]), so the frame a record first
         // engages the player still draws it (`keikoku_chest_open`).
-        || world.cutscene.text_balloon.is_some()
+        // Nor is a text balloon: its actor `FUN_801DA7F0` writes neither the
+        // global nor any rearm word, and the readout comes up beside the
+        // place-name plate of a door out of `map01` once the player has stood
+        // for the idle.
         || world.cutscene_timeline_active()
         // The naming prompt is modal on both hosts and neither had it in its
         // copy, so the readout sat behind the name-entry overlay wherever the

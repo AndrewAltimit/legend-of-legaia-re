@@ -546,3 +546,19 @@ fn submode_panels_are_layout_windows_with_their_slide() {
     assert!(home[0].side.is_none());
     assert_eq!(home[0].home, sliding[0].home);
 }
+
+/// The field readout stands beside a place-name plate: a text balloon is no
+/// term of the suppress gate, nor of the rearm arm.
+#[test]
+fn a_text_balloon_leaves_the_field_readout_up() {
+    use legaia_engine_world_views::world_map_panel_host::{
+        field_hud_rearm_held, field_hud_suppressed,
+    };
+    let mut w = legaia_engine_core::world::World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.cutscene.text_balloon = Some(legaia_engine_dialog::text_balloon::TextBalloon::spawn(
+        b"Ancient Wind Cave",
+    ));
+    assert!(!field_hud_suppressed(&w, false));
+    assert!(!field_hud_rearm_held(&w));
+}
