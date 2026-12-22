@@ -247,7 +247,8 @@ The launcher and the game open where you last closed them, at the size you
 last gave the game window. A fullscreen game opens fullscreen on the monitor
 it was last on. If the position is no longer on a connected monitor, the
 desktop chooses one, and on Wayland the desktop always chooses. Neither window
-opens larger than 90% of the monitor.
+opens larger than 90% of the monitor. On Wayland with several monitors, the size
+is judged against the first one the desktop lists.
 
 Changing *Window size* in the launcher, or passing `--window-scale`, replaces
 the remembered size. Changing *Aspect* reshapes the window if you have not
@@ -461,7 +462,7 @@ next time. The last column is the matching option for a terminal.
 | `Home` | Ambient occlusion: soft contact shadows where walls meet floors and at characters’ feet | on, remembered | `--no-ssao` |
 | `Insert` | Temporal anti-aliasing: off, TAA, DLSS (DLSS needs a DLSS build and an NVIDIA RTX card, and runs TAA otherwise; the play page offers off and TAA) | off, remembered | `--temporal-aa` |
 | `R` | Free-angle movement. Off uses the original's four or eight directions. | on, remembered | - |
-| `T` | Camera distance preset: retail, far (1.35x), farther (1.8x) | far, remembered | - |
+| `T` | Camera distance preset: retail, far (up to 1.35x), farther (up to 1.8x); shorter where scenery stands behind the camera | far, remembered | - |
 | `F3` | Wide debug orbit camera instead of the field camera | off | - |
 | `F2` | Mute audio | off, remembered | `--no-audio` |
 | `F1` | Diagnostic text: scene, mode, frame, position, sound, music, lighting, camera and changed enhancements. On the play page it is in the bar under the picture. | off | - |
