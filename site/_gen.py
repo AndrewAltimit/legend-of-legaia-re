@@ -2484,7 +2484,7 @@ def build_sample_pack_contents() -> str:
 
 def build_disc_patching_table() -> str:
     """Render the mod -> technique-tier master table for the disc-patching
-    write-up index from `mods.toml`, grouped by tier in ladder order. Returns
+    write-up index from `mods.toml`, grouped by tier. Returns
     the HTML substituted for the `<!--DISC_PATCHING_TABLE-->` placeholder, or ""
     if the catalog is absent. A tier title links to its page only when that page
     is published (`published = true`), so the internal-link gate stays green
@@ -2525,7 +2525,13 @@ def build_disc_patching_table() -> str:
             target = _esc(m.get("target", ""))
             notes = m.get("notes")
             if notes:
-                target += f'<span class="dp-note">{_esc(notes)}</span>'
+                # `more` is the mod's section id on the randomizer page.
+                more = m.get("more")
+                link = (
+                    f' <a href="../../tooling/randomizer.html#{_esc(more)}">Full entry</a>'
+                    if more else ""
+                )
+                target += f'<span class="dp-note">{_esc(notes)}{link}</span>'
             gap = "shared gap" if m.get("gap") else "-"
             status = m.get("status", "")
             status_cls = "tag-done" if status == "shipped" else "tag-planned"

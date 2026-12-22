@@ -9,19 +9,13 @@
   Find the routine that <em>reads</em> a stat at runtime, walk back to the table it indexes, recover the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched <a href="../../reference/glossary.html#t-sector-edc-ecc">sector</a> (its error-detection and error-correction fields cover the payload, so they are recomputed). Structural bytes - ids, masks, slot types, progression gates - never move.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier A, number 1 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image. Every later tier ends in the same kind of write.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 1 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image. This is the bottom rung: every later tier ends in the same in-place write</dd>
     <dt>Lets you change</dt><dd>Any value the game keeps uncompressed in a fixed-width table: what a monster yields to Steal, a spell's MP cost, an equipment bonus, a price, a move's power, an element matchup, a casino prize</dd>
-    <dt>Costs first</dt><dd>No new tooling beyond the sector write-back. The reverse engineering is per table: find the routine that reads it, recover base, stride and field offset, and validate every record</dd>
-    <dt>Cannot reach</dt><dd>A value inside a compressed record (<a href="b-lzs-slots.html">tier B</a>), a value written into a scene script (<a href="c-field-vm-operands.html">tier C</a>), or behaviour the game has no table for (<a href="e-rodata-gap-code.html">tier E</a>)</dd>
-    <dt>Target</dt><dd>Fixed-width tables in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable, always resident) or in the data section of a raw <a href="../../reference/glossary.html#t-overlay">overlay</a>, a block of code the game loads into RAM for one mode (entries 0898 battle and 0899 menu of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive)</dd>
-    <dt>Edit class</dt><dd>In place, same size - no compression, no relocation, no new code</dd>
-    <dt>Mods</dt><dd><code>--steals</code> &middot; <code>--spell-cost</code> &middot; <code>--equip-bonus</code> &middot; <code>--move-power</code> &middot; <code>--element-affinity</code> &middot; item prices &middot; <code>--casino</code> &middot; <code>--starting-level</code> (variant: stamp) &middot; <code>--unused-items</code> (variant: string)</dd>
-    <dt>Ground truth</dt><dd>The <a href="../../reference/gamedata.html">curated game-data tables</a> - every located table is byte-validated against them before it is trusted</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - each table pinned from its reader and cross-checked field-by-field</dd>
-    <dt>Oracles</dt><dd><code>cross_table_integrity_real.rs</code> plus one disc-round-trip test per feature</dd>
+    <dt>Needs first</dt><dd>No new tooling beyond the sector write-back. The reverse engineering is per table: find the routine that reads it, recover base, stride and field offset, and validate every record</dd>
+    <dt>Cannot change</dt><dd>A value inside a compressed record (<a href="b-lzs-slots.html">tier B</a>), a value written into a scene script (<a href="c-field-vm-operands.html">tier C</a>), or behaviour the game has no table for (<a href="e-rodata-gap-code.html">tier E</a>)</dd>
   </dl>
 </section>
 
@@ -88,6 +82,18 @@
   <p>Tier A composes with everything: every edit is same-size and self-contained, so none can disturb another's offsets.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Target</dt><dd>Fixed-width tables in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable, always resident) or in the data section of a raw <a href="../../reference/glossary.html#t-overlay">overlay</a>, a block of code the game loads into RAM for one mode (entries 0898 battle and 0899 menu of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive)</dd>
+    <dt>Edit class</dt><dd>In place, same size - no compression, no relocation, no new code</dd>
+    <dt>Mods</dt><dd><code>--steals</code> &middot; <code>--spell-cost</code> &middot; <code>--equip-bonus</code> &middot; <code>--move-power</code> &middot; <code>--element-affinity</code> &middot; item prices &middot; <code>--casino</code> &middot; <code>--starting-level</code> (variant: stamp) &middot; <code>--unused-items</code> (variant: string)</dd>
+    <dt>Ground truth</dt><dd>The <a href="../../reference/gamedata.html">curated game-data tables</a> - every located table is byte-validated against them before it is trusted</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - each table pinned from its reader and cross-checked field-by-field</dd>
+    <dt>Oracles</dt><dd><code>cross_table_integrity_real.rs</code> plus one disc-round-trip test per feature</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table>
@@ -126,7 +132,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
+    <a href="index.html">All seven tiers</a>
     <a href="b-lzs-slots.html">Tier B &middot; editing inside LZS</a>
     <a href="e-rodata-gap-code.html">Tier E &middot; the rodata gap</a>
     <a href="../../formats/move-power.html">Move-power table</a>

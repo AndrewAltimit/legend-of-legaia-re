@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier E</div>
   <h1>Tier E - code injection via the rodata gap</h1>
-  <p class="lede">A monster drops a second piece of gear. Running away banks a slice of the EXP. An enemy turns on its own side. A captured <a href="../../reference/glossary.html#t-seru">Seru</a> (one of the creatures the party absorbs to learn magic) keeps a permanent +35% for the rest of the game. None of those is a value that exists on the disc to be changed - they are <em>behaviour</em>, and behaviour needs instructions. This tier parks hand-assembled <a href="../../reference/glossary.html#t-mips-ghidra">MIPS</a> (the instruction set of the PlayStation's CPU) in bytes the executable never uses and detours the game into it.</p>
+  <p class="lede">A monster drops a second piece of gear. Running away earns a share of the EXP. An enemy turns on its own side. No number on the disc says any of that, so there is nothing to change: it takes new instructions. This tier puts them in bytes the executable never uses, and makes the game jump there.</p>
 </header>
 
 <div class="notice">
@@ -9,20 +9,13 @@
   Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The difficult part is the first step, because bytes that are zero may still be read by the game.
 </div>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+<section class="doc-section" id="what-for">
+  <h2>What it is for</h2>
+  <p>This is tier E, number 5 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 5 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
-    <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally or an EXP grant when the party escapes</dd>
-    <dt>Costs first</dt><dd>Hand-assembled MIPS, a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature on this rung</dd>
+    <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally, an EXP grant when the party escapes, or a captured <a href="../../reference/glossary.html#t-seru">Seru</a> that keeps a permanent +35%</dd>
+    <dt>Needs first</dt><dd>Hand-assembled <a href="../../reference/glossary.html#t-mips-ghidra">MIPS</a> (the instruction set of the PlayStation's CPU), a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature of this tier</dd>
     <dt>Beyond tier D</dt><dd>Tiers A-D change the data and script operands that existing logic consumes. None of them can add logic the game does not have</dd>
-    <dt>Host</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
-    <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
-    <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
-    <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
-    <dt>Guards</dt><dd>Hook-site words must match the USA build; every target must be all-zero; no target may overlap a catalogued table; routine VAs must be word-aligned</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - byte/disassembly oracles plus emulator playtests; no engine runtime oracle (the from-scratch engine cannot execute injected MIPS)</dd>
-    <dt>Oracles</dt><dd><code>equipment_drops_real.rs</code> &middot; <code>flee_exp_real.rs</code> &middot; <code>enemy_ally_real.rs</code> &middot; <code>shiny_seru_real.rs</code></dd>
   </dl>
 </section>
 
@@ -90,7 +83,7 @@
   <h2>Checking that zero bytes are unused</h2>
   <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader returns the injected bytes.</p>
   <figure class="overlay-strip">
-    <svg viewBox="0 0 880 250" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
+    <svg viewBox="0 0 880 272" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
       <title>A zero run that passes an all-zero check but is still read as table padding</title>
       <style>
         .zd-lab  { font: 12.5px var(--font-body), sans-serif; fill: var(--text-muted); }
@@ -98,8 +91,8 @@
         .zd-bad  { fill: var(--bg-raised); stroke: var(--warn); stroke-width: 1.4; }
         .zd-ok   { fill: var(--bg-raised); stroke: var(--accent); stroke-width: 1.4; }
         .zd-cell { font: 12.5px var(--font-mono), monospace; fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
-        .zd-warn { font: 600 11px var(--font-body), sans-serif; fill: var(--warn); }
-        .zd-good { font: 600 11px var(--font-body), sans-serif; fill: var(--accent); }
+        .zd-warn { font: 600 12px var(--font-body), sans-serif; fill: var(--warn); }
+        .zd-good { font: 600 12px var(--font-body), sans-serif; fill: var(--accent); }
         .zd-ar   { fill: none; stroke: var(--warn); stroke-width: 1.6; }
       </style>
       <defs>
@@ -117,7 +110,7 @@
 
       <text x="20" y="196" class="zd-lab">actually dead: read-watch verified</text>
       <rect x="20" y="206" width="660" height="40" class="zd-ok"/><text x="350" y="226" class="zd-cell">injected routine</text>
-      <text x="700" y="230" class="zd-good">no instruction ever reads it</text>
+      <text x="680" y="264" class="zd-good" text-anchor="end">no instruction ever reads it</text>
     </svg>
     <figcaption>An all-zero check is satisfied either way. The only safe home is one a read-watchpoint in a live emulator never fires on.</figcaption>
   </figure>
@@ -144,6 +137,19 @@
   <p>Shiny Seru alone occupies 618 of the 652 bytes across the four verified-dead regions, which is why it is mutually exclusive with the features that need the same arenas.</p>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>Facts and tests</h2>
+  <dl class="kv">
+    <dt>Host</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
+    <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
+    <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
+    <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
+    <dt>Guards</dt><dd>Hook-site words must match the USA build; every target must be all-zero; no target may overlap a catalogued table; routine VAs must be word-aligned</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - byte/disassembly oracles plus emulator playtests; no engine runtime oracle (the from-scratch engine cannot execute injected MIPS)</dd>
+    <dt>Oracles</dt><dd><code>equipment_drops_real.rs</code> &middot; <code>flee_exp_real.rs</code> &middot; <code>enemy_ally_real.rs</code> &middot; <code>shiny_seru_real.rs</code></dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
   <table>
@@ -163,14 +169,16 @@
 <details class="disclosure">
   <summary>History: the three tables that read the injected bytes</summary>
   <div class="disclosure-body">
-    <p>Three earlier homes passed the all-zero check and were still read at runtime as table padding: the victory mouth-override table at <code>0x80077E80</code> (a garbled mouth during the victory pose), the battle-overlay move-power table at <code>0x801F4F5C</code> (six attack ids read code as power and texture values), and the SsAPI sound tables around <code>0x800794F0</code> (an item-use sound never reported done, so the tutorial fight froze on a Healing Leaf). The first two were caught by the table-overlap guard; the third table was not yet catalogued. Read-watch verification replaced "is it in a known table" as the acceptance test.</p>
+    <p>Three earlier homes passed the all-zero check and were still read at runtime as table padding: the victory mouth-override table at <code>0x80077E80</code> (a garbled mouth during the victory pose), the battle-overlay move-power table at <code>0x801F4F5C</code> (six attack ids read code as power and texture values), and the SsAPI sound tables around <code>0x800794F0</code> (an item-use sound never reported done, so the tutorial fight froze on a Healing Leaf). </p>
+    <p>The first two were caught by the table-overlap guard; the third table was not yet catalogued. Read-watch verification replaced "is it in a known table" as the acceptance test.</p>
   </div>
 </details>
 
 <details class="disclosure">
   <summary>History: the shiny flag in the level byte</summary>
   <div class="disclosure-body">
-    <p>Retail keeps a captured Seru as an <code>(id, level)</code> pair with no spare field. An early design hid the shiny flag in the unused high bit of the level byte; one shared routine (<code>FUN_800402F4</code>, spell level-up + display) read the level unmasked and rendered the "grew to level N" box blank. The flag moved to a parallel per-Seru byte array in a reclaimed run of the character record, with a small hook mirroring the game's insert-at-front spell-list shift. A free bit in a live field is free only if you control every reader - and on a sealed disc you usually do not.</p>
+    <p>Retail keeps a captured Seru as an <code>(id, level)</code> pair with no spare field. An early design hid the shiny flag in the unused high bit of the level byte; one shared routine (<code>FUN_800402F4</code>, spell level-up + display) read the level unmasked and rendered the "grew to level N" box blank. </p>
+    <p>The flag moved to a parallel per-Seru byte array in a reclaimed run of the character record, with a small hook mirroring the game's insert-at-front spell-list shift. A free bit in a live field is free only if you control every reader, and on a finished disc you usually do not.</p>
   </div>
 </details>
 
@@ -202,7 +210,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="index.html">Series index &middot; the ladder</a>
+    <a href="index.html">All seven tiers</a>
     <a href="f-overlay-dead-region.html">Tier F &middot; overlay dead-region</a>
     <a href="../../subsystems/battle-action.html">Battle action state machine</a>
     <a href="../../formats/mips-overlay.html">MIPS overlay</a>

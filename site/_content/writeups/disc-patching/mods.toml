@@ -5,7 +5,7 @@
 # the grouped HTML table in place of the <!--DISC_PATCHING_TABLE--> placeholder,
 # so adding a mod is a one-row edit here, never a hand-maintained table.
 #
-# Tiers A-F are the sophistication ladder (each gets its own page). G-J are
+# Tiers A-F are the technique tiers (each gets its own page). G-J are
 # *variants* - specializations of a parent tier - shown as a tag on the row.
 #
 # Fields per [[mod]]:
@@ -22,7 +22,7 @@
 #   notes     optional one-liner
 
 # ---------------------------------------------------------------------------
-# Technique tiers (the ladder). `published` gates whether the table links to
+# Technique tiers. `published` gates whether the table links to
 # the tier's page - flip to true as each page lands so the link-check stays green.
 # ---------------------------------------------------------------------------
 
@@ -76,7 +76,7 @@ published = true
 summary = "A payload that targets free RAM no overlay covers cannot be hosted - it must be streamed: parked in annex sectors and read to its address at load time by an injected stub calling the game's own CD reader. Also the rung where a third-party mod's bytes ride the disc verbatim."
 
 # ---------------------------------------------------------------------------
-# Variant specializations (shown as tags, not ladder rungs).
+# Variant specializations (shown as tags, not tiers).
 # ---------------------------------------------------------------------------
 
 [[variant]]
@@ -302,12 +302,13 @@ key = "fortress_encounter_fix"
 name = "Fortress encounter fix"
 flag = "--fortress-encounter-fix"
 tier = "C"
-target = "Encounter condition list of the deroa (PROT 606) and chitei2 (PROT 706) scene MANs: condition 0's flag id and its one region row, 14 decoded bytes per scene"
+target = "Encounter condition list of the deroa (PROT 606) and chitei2 (PROT 706) scene scripts, 14 decoded bytes per scene"
 edit = "in-place"
 gap = false
 status = "shipped"
 test = "fortress_encounter_fix_real.rs"
-notes = "A retail bug fix. Leaving Zora's Floating Castle with under a minute on the escape clock leaves its 'no battles' flag set for good, and both Absolute Fortress scenes still open their encounter tables with a copy of the castle's flag-gated silent group. The fix turns that group into a duplicate of the scene's own post-Jette group, so the Fortress never reads the flag - which heals a save that already carries it. Seedless."
+notes = "Brings random battles back to Jette's Absolute Fortress on a save where the castle escape left its 'no battles' flag set. Fixes a retail bug, and heals a save that already has it."
+more = "fortress-encounter-fix"
 
 [[mod]]
 key = "house_door"
@@ -403,12 +404,13 @@ key = "shiny_seru"
 name = "Shiny Seru"
 flag = "--shiny-seru"
 tier = "E"
-target = "9 detours across the battle / menu / capture paths; routines + data in four read-watch-verified-dead SCUS regions outside every live table (gap1 0x80077728, arena1 0x8007AE00, arena2 0x8007AFF8, slot6 0x80078A88)"
+target = "Nine detours across the battle, menu and capture paths; code and data in four read-watch-verified dead regions of SCUS"
 edit = "in-place"
 gap = true
 status = "shipped"
 test = "shiny_seru_real.rs"
-notes = "A per-battle chance that a capturable enemy spawns shiny (+35% stats, translucent); the Seru you capture from it keeps a permanent +35% damage bonus, stored in a spare per-Seru byte so it survives saving. The Tier E page tells the placement story (the 'zero is not dead' trap that bit this three times)."
+notes = "Some capturable enemies appear with +35% stats, and the Seru captured from one keeps +35% damage for good."
+more = "shiny-seru"
 
 # ---------------------------------------------------------------------------
 # Tier F - overlay dead-region injection
@@ -432,12 +434,13 @@ key = "enemy_hp_bar"
 name = "Enemy HP bars"
 flag = "--enemy-hp-bar"
 tier = "F"
-target = "Two-word detour at the damage-popup renderer (PROT 0898, 0x801DF6B8); the routine laid over four routines nothing on the disc references: 0x801F2D54 / 0x801F463C / 0x801DBB2C in the battle overlay and FUN_8005126C in SCUS"
+target = "Two-word detour at the damage-popup renderer (PROT 0898, 0x801DF6B8); the routine is laid over four routines nothing on the disc references: 0x801F2D54, 0x801F463C and 0x801DBB2C in the battle overlay, FUN_8005126C in SCUS"
 edit = "in-place"
 gap = false
 status = "shipped"
 test = "enemy_hp_bar_real.rs"
-notes = "A red HP gauge over every living monster, drawn every frame from the roster panel's HP label and the AP meter's gauge primitive (red meter + percentage numeral, no blue chrome), fed by the displayed-HP mirror so it steps per hit inside a combo; one row per monster slot along the top of the screen, tracking each monster's screen X through the game's own billboard projector. Hosts are unreferenced code, not zero padding, so 'zero is not dead' does not apply and no arena byte is claimed."
+notes = "A red HP gauge for every living monster along the top of the screen."
+more = "enemy-hp-bars"
 
 # --- Roadmap (planned) -----------------------------------------------------
 
@@ -491,12 +494,13 @@ name = "Delilas party swap"
 flag = "--delilas-party V,N,G"
 tier = "B"
 variant = "structural rebuild"
-target = "monster archive slots 162-164 + player battle files PROT 863-865 + field pack PROT 0874 + nilboa NPC pack PROT 0639 + battle voice bank PROT 0869 + readef.DAT art slots + XA arts-voice banks + SCUS arts-name table + new-game template names + PROT 0898 element/camera rows"
+target = "Monster archive slots 162-164, player battle files PROT 863-865, field packs PROT 0874 and 0639, voice bank PROT 0869, readef.DAT art slots, XA arts-voice banks, and the name and camera rows in SCUS and PROT 0898"
 edit = "cross-rig battle-model rebuild both directions (anatomy permutation + rest-pose bake + 4bpp texel re-layout), monster-block renames, template name writes"
 gap = false
 status = "shipped"
 test = "delilas_party_real + party_swap_real + delilas_cast_stage_real + delilas_cast_remap_real + enemy_anim_mirror_real + nivora_field_real"
-notes = "play as Gi / Lu / Che (any assignment); duels + dome Master legs field Vahn / Noa / Gala; arts shouts follow --delilas-arts-voice (default original; adjusted = pitch/formant re-voice); save-select/card-icon/load-screen portraits + sibling-name dialog follow the mapping; menu portraits / HUD faces stay retail; the cast route yields the SCUS gap to any hard consumer"
+notes = "Play as Gi, Lu and Che; the duels and the Master course then field Vahn, Noa and Gala."
+more = "delilas-party-swap"
 
 [[mod]]
 key = "super_art_list"
