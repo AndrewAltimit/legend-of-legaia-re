@@ -134,6 +134,26 @@ pub fn passes_back_for(ram: &[u8], newest: u32) -> u8 {
     if newest == ot(cur ^ 1) { 1 } else { 2 }
 }
 
+/// The start of a scanned table as the double-buffer record holds it.
+/// `prim_pool::find_ot_arrays` reads a table's extent off its links, and a
+/// packet word ahead of the array that looks like one starts the run early
+/// (`battle_jou_nova_v3_scythe_wind_displayed_pass`: `0x800F098C` against
+/// the record's `0x800F099C`, the array under the record the flip had moved
+/// off, which then read as the current one). A scanned start a few words
+/// ahead of a record's array is that array.
+pub(super) fn table_record_start(ram: &[u8], scanned: u32) -> u32 {
+    const STRAY_WORDS: u32 = 16;
+    (0..2)
+        .map(|i| {
+            game_anchors::u32_at(
+                ram,
+                DOUBLE_BUFFER + i * DOUBLE_BUFFER_STRIDE + DOUBLE_BUFFER_OT,
+            )
+        })
+        .find(|&ot| (scanned..=scanned.saturating_add(STRAY_WORDS * 4)).contains(&ot))
+        .unwrap_or(scanned)
+}
+
 /// The OT bucket a screen fade links at: `FUN_80024EE4` adds its quad at
 /// `ot + id * 4`, and the summon fades carry id `1`.
 const FADE_BUCKET: u32 = 1;
