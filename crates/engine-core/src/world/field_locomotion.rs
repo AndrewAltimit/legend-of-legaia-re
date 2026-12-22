@@ -416,10 +416,6 @@ pub struct FieldLocomotion {
     /// (post-warp pad hold) and the destination pair - see
     /// [`legaia_engine_field::field_warp_tile`].
     pub(crate) warp: legaia_engine_field::field_warp_tile::WarpTimer,
-    /// Frames left before the warp's fade-in (the second `FUN_801D58F0`,
-    /// delayed `0x29` frames from the crossing) replaces the fade-out in the
-    /// one fade slot the port has.
-    pub(crate) warp_fade_in_in: Option<i32>,
     /// Tuning of the action-movement enhancement
     /// ([`crate::world::WorldToggles::action_movement`]); the kernel's
     /// default until a mode or a host writes its own.
@@ -489,7 +485,6 @@ impl FieldLocomotion {
             player_rig_dirty: false,
             player_rig_bound: None,
             warp: legaia_engine_field::field_warp_tile::WarpTimer::default(),
-            warp_fade_in_in: None,
             arrival_facing: 0,
             action_params: legaia_engine_field::action_movement::ActionParams::default(),
             action_body: None,

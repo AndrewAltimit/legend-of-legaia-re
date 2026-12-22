@@ -932,9 +932,20 @@ impl World {
     /// spawns between two is not on retail's grid, and the pass that follows
     /// is less than a frame away.
     ///
+    /// Not for a touched actor's own record, a prop's or a placement's: the
+    /// tween is linked onto the head list `0x8007C34C` (`lw a1,-0x3cb4(v0)`
+    /// at `0x801DE2CC`), beside the system script, the spawned records and
+    /// the player, and the walk is through with that list when it reaches the
+    /// placements' `0x8007C354`. A tween spawned from there ticks first in
+    /// the next frame: a film of Rim Elm's house door (`town01`, the door
+    /// object's record) shows the full picture for one frame more.
+    ///
     /// REF: FUN_8002519C (the walk), FUN_801DDC20 (the handler)
     pub(crate) fn tick_spawned_colour_tween(&mut self, slot: usize) {
-        if !(self.clock.game_tick_live && self.clock.game_tick_fired) {
+        if !(self.clock.game_tick_live && self.clock.game_tick_fired)
+            || self.dialog.stepping_inline
+            || self.dialog.stepping_prop
+        {
             return;
         }
         let delta = self.clock.frame_step.max(1);

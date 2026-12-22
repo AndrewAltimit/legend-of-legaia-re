@@ -421,26 +421,18 @@ impl World {
         // In battle on retail's cadence the fade actors (`FUN_80025000`,
         // whose ramp `FUN_80020C14` drains `DAT_1F800393` a call) tick with
         // the battle pass, a frame step at a time
-        // (`World::battle_anim_pass_vsyncs`); between passes they hold.
+        // (`World::battle_anim_pass_vsyncs`); between passes they hold. The
+        // field's take their step below, once the tick knows whether it opens
+        // a game frame.
         let pass_vsyncs = if self.mode == SceneMode::Battle {
             self.battle_anim_pass_vsyncs()
         } else {
             1
         };
         self.battle.anim_pass_vsyncs = pass_vsyncs;
-        if pass_vsyncs > 0 {
-            if let Some(fade) = &mut self.presentation.fade
-                && !fade.step_vsyncs(pass_vsyncs)
-                && !fade.holds_at_end()
-            {
-                self.presentation.fade = None;
-            }
-            self.presentation.join_next_pass_fades();
-            self.presentation
-                .module_fades
-                .retain_mut(|f| f.step_vsyncs(pass_vsyncs) || f.holds_at_end());
-            self.step_battle_entry_fade(pass_vsyncs);
-            self.casting.step_cast_hook_fades(pass_vsyncs);
+        let field = matches!(self.mode, SceneMode::Field | SceneMode::WorldMap);
+        if !field {
+            self.step_screen_fades(pass_vsyncs);
         }
         // Step the scripted global multiply tint (op `0x4C 0x12`). A ramp
         // that lands on a non-neutral target HOLDS there (a screen faded to
@@ -608,6 +600,9 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        if field {
+            self.step_screen_fades(self.field_fade_vsyncs());
+        }
         if self.mode == SceneMode::Field {
             self.draw_player_shake_pair();
         }

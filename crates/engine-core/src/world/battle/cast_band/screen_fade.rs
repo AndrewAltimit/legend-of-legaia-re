@@ -42,7 +42,11 @@ impl World {
     /// RAM than the rest of its frame, since the fade actor links its quad
     /// into the table of the pass it steps for.
     pub fn lead_screen_fades(&mut self, vsyncs: u16) {
-        let n = u8::try_from(vsyncs).unwrap_or(u8::MAX);
+        self.step_screen_fades(u8::try_from(vsyncs).unwrap_or(u8::MAX));
+    }
+
+    /// Step every live screen fade `n` vsyncs on; `0` holds them.
+    pub(crate) fn step_screen_fades(&mut self, n: u8) {
         if n == 0 {
             return;
         }
@@ -58,6 +62,21 @@ impl World {
             .retain_mut(|f| f.step_vsyncs(n) || f.holds_at_end());
         self.step_battle_entry_fade(n);
         self.casting.step_cast_hook_fades(n);
+    }
+
+    /// How far this tick steps the field's fades. The fade actor
+    /// (`FUN_80025000`) is a node of the actor lists: it takes the frame's
+    /// whole `DAT_1F800393` on the game frame and holds between two. Under
+    /// the smooth field actors ([`crate::world::WorldToggles::smooth_actors`])
+    /// it takes one a vsync, as the bodies it covers are drawn.
+    pub(crate) fn field_fade_vsyncs(&self) -> u8 {
+        if self.toggles.smooth_actors || !self.clock.game_tick_live {
+            1
+        } else if self.clock.game_tick_fired {
+            self.clock.frame_step.max(1)
+        } else {
+            0
+        }
     }
 
     /// Seat a fade a battle-pass caller spawned into [`ScreenFxState::fade`]

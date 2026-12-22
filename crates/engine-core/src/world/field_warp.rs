@@ -62,19 +62,29 @@ impl World {
     /// back in. Also clears the player's movement lock, as the arm does
     /// after its two fades (`0x801D2254..0x801D2264`).
     ///
-    /// The port has one fade slot where retail spawns two fade actors, so
-    /// the fade-in is held back until its `0x29`-frame start delay has run
-    /// and then replaces the fade-out, which by then is holding black.
+    /// Both fades are actors from this pass on: the fade-in runs its
+    /// `0x29`-vsync start delay beside the ramp that takes the screen down.
+    /// The lists' walk reaches them behind the dispatcher in the pass that
+    /// spawns them, so the pass that crosses already draws the first step: a
+    /// PCSX-Redux film of Rim Elm's house door (`town01`) loses `18` of `255`
+    /// on the first frame that stands the player past the crossing, and the
+    /// fade-in's first step shows `40` vsyncs behind it.
     ///
     /// REF: FUN_801D1EC4 (ported as [`warp_tile::arm_warp`]), FUN_801D58F0
     pub fn arm_field_warp(&mut self, dest: (u8, u8)) {
-        let [out, fade_in] = warp_tile::arm_warp(&mut self.locomotion.warp, dest);
-        legaia_engine_system::fade::spawn_fade(
-            &mut self.presentation.fade,
-            &warp_fade_template(&out, out.delay),
-            0,
-        );
-        self.locomotion.warp_fade_in_in = Some(i32::from(fade_in.delay));
+        let step = if self.toggles.smooth_actors {
+            0
+        } else {
+            self.field_fade_vsyncs()
+        };
+        for f in warp_tile::arm_warp(&mut self.locomotion.warp, dest) {
+            let mut seat = None;
+            legaia_engine_system::fade::spawn_fade(&mut seat, &warp_fade_template(&f, f.delay), 0);
+            if let Some(fade) = seat.as_mut().filter(|_| step > 0) {
+                fade.step_vsyncs(step);
+            }
+            self.presentation.module_fades.extend(seat);
+        }
         if let Some(slot) = self.player_actor_slot
             && let Some(actor) = self.actors.get_mut(slot as usize)
         {
@@ -87,10 +97,10 @@ impl World {
         self.locomotion.warp.timer > 0
     }
 
-    /// One frame of the warp: run the held-back fade-in's delay, count the
-    /// timer down, and on the landing frame apply the landing - the
-    /// encounter step counter re-rolled when it is spent (`0x801D1F64` /
-    /// `0x801D1F6C`), the movement lock cleared, the player seated at
+    /// One frame of the warp: count the timer down, and on the landing frame
+    /// apply the landing - the encounter step counter re-rolled when it is
+    /// spent (`0x801D1F64` / `0x801D1F6C`), the movement lock cleared, the
+    /// player seated at
     /// `(dest_x * 64 + 64, (dest_z + 1) * 64)` on the floor there, and a
     /// player `MoveTo` event so the hosts' camera re-pins the way retail's
     /// `FUN_801DAA50` call does.
@@ -117,17 +127,6 @@ impl World {
 
     fn tick_field_warp_timer(&mut self) -> FieldWarpTick {
         let delta = self.move_vm.ramp_ratio.max(1);
-        if let Some(left) = self.locomotion.warp_fade_in_in.as_mut() {
-            *left -= i32::from(delta);
-            if *left <= 0 {
-                self.locomotion.warp_fade_in_in = None;
-                legaia_engine_system::fade::spawn_fade(
-                    &mut self.presentation.fade,
-                    &warp_fade_template(&warp_tile::WARP_FADE_IN, 0),
-                    0,
-                );
-            }
-        }
         // The timer-running half opens by tagging the live `4C E1` text
         // balloon (the first pool actor whose handler is `0x801DA7F0`, found
         // through `FUN_8003CF04`) for tear-down: `ori v0, v0, 8` into its
@@ -224,7 +223,10 @@ impl World {
     /// `sw zero, _DAT_8007B6AC`) - both inside the map init `FUN_8003AEB0`.
     pub fn reset_field_warp_and_clip(&mut self) {
         self.locomotion.warp = legaia_engine_field::field_warp_tile::WarpTimer::default();
-        self.locomotion.warp_fade_in_in = None;
+        // The load frees the old scene's actors, a warp's fades with them.
+        self.presentation
+            .module_fades
+            .retain(|f| f.mode[2] == MAP_INSTALL_FADE_ID);
         self.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_IDLE;
         self.locomotion.player_party_bank = true;
         self.locomotion.clip_override = 0;
@@ -626,7 +628,7 @@ mod tests {
         w.set_encounter_step_counter(300);
         w.arm_field_warp((21, 40));
         assert!(w.field_warp_in_flight());
-        assert!(w.presentation.fade.is_some(), "the fade to black is up");
+        assert_eq!(w.presentation.module_fades.len(), 2, "both fades are up");
         let mut landed = None;
         for frame in 0..warp_tile::WARP_TIMER_FRAMES {
             match w.tick_field_warp() {
@@ -680,17 +682,34 @@ mod tests {
         );
     }
 
+    /// Smooth, the ramp starts from clear on the vsync behind the crossing.
+    /// On retail's cadence the crossing's own frame draws the first step, and
+    /// the fade-in's first shows forty vsyncs on.
     #[test]
-    fn the_fade_in_replaces_the_fade_out_after_its_delay() {
+    fn the_crossing_pass_draws_the_fades_first_step() {
         let mut w = world_with_player();
         w.arm_field_warp((0, 0));
-        let out_kind = w.presentation.fade.as_ref().unwrap().rgb();
-        assert_eq!(out_kind, [0, 0, 0], "the fade-out starts at black");
-        for _ in 0..warp_tile::WARP_FADE_IN.delay {
-            w.tick_field_warp();
+        assert_eq!(w.presentation.module_fades[0].rgb(), [0; 3]);
+        assert!(!w.presentation.module_fades[1].visible(), "still delayed");
+
+        let mut w = world_with_player();
+        w.toggles.smooth_actors = false;
+        w.clock.game_tick_live = true;
+        w.clock.game_tick_fired = true;
+        w.clock.frame_step = 2;
+        w.arm_field_warp((0, 0));
+        let level = |w: &World| w.presentation.module_fades.last().unwrap().rgb()[0];
+        assert_eq!(w.presentation.module_fades[0].rgb(), [18; 3]);
+        for _ in 0..19 {
+            w.step_screen_fades(w.field_fade_vsyncs());
         }
-        let f = w.presentation.fade.as_ref().expect("fade-in live");
-        assert_eq!(f.rgb(), [0xFF; 3], "the fade-in starts from the held black");
-        assert!(w.locomotion.warp_fade_in_in.is_none());
+        assert!(!w.presentation.module_fades.last().unwrap().visible());
+        w.step_screen_fades(w.field_fade_vsyncs());
+        assert_eq!(level(&w), 236, "the delay's last pass ramps too");
+        w.clock.game_tick_fired = false;
+        w.step_screen_fades(w.field_fade_vsyncs());
+        assert_eq!(level(&w), 236, "held between two frames");
+        w.reset_field_warp_and_clip();
+        assert!(w.presentation.module_fades.is_empty(), "a load drops them");
     }
 }

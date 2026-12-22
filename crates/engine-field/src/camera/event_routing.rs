@@ -75,6 +75,8 @@ impl Camera {
         self.clamp_ahead_of_spawn_slice(world);
         let mut applied = 0usize;
         let mut leftover = Vec::new();
+        // Zone arms this frame's events passed with no script holding the shot.
+        let mut unheld_arms = 0usize;
         for ev in world.drain_field_events() {
             match ev {
                 FieldEvent::CameraConfigure {
@@ -218,6 +220,16 @@ impl Camera {
                     apply_trigger,
                     mode,
                 } => {
+                    // The arms the script ran ahead of this op have run in
+                    // retail: a door object's record (`town01`'s house door,
+                    // `A3 F8 .. / 4C 38 / 45 C0 00 00`) queries the landing
+                    // tile's block and composes from it in one slice. Left
+                    // for the follow tick, the shot composed from the block
+                    // the player came from until the record let him go.
+                    // REF: FUN_801DE3E0, FUN_801DAB90
+                    for _ in 0..std::mem::take(&mut unheld_arms) {
+                        self.run_zone_request_under_script(world);
+                    }
                     let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
                     let at = world.take_apply_player();
                     let fresh = self.mover.is_none();
@@ -236,6 +248,8 @@ impl Camera {
                     // REF: FUN_801DE3E0, FUN_801DE084
                     if self.scripted_shot_held(world) || self.next_zone_request_is_a_query() {
                         self.run_zone_request_under_script(world);
+                    } else {
+                        unheld_arms += 1;
                     }
                     applied += 1;
                 }

@@ -1864,9 +1864,16 @@ pub(in crate::world) fn step_npc_word_op(
 /// The actor-word ops a prop run routes onto another placed object
 /// ([`World::cross_context_object_prop`]): the clip-control word `+0x62`
 /// (`2B` / `2C` / `2D`, `4C 35` / `4C 36`), the flag word `+0x10` (`31` /
-/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`) and the
-/// model `+0x64` (`4C 50`). Any other op on an object keeps the stand-in
-/// context.
+/// `32` / `33`), the rate `+0x6A` (`4C 41`), the move `+0x5C` (`22`), the
+/// model `+0x64` (`4C 50`) and the tests that read those words: the clip
+/// cursor (`4C 8C`, `+0x68`) and the bits of `+0x10` and `+0x62` (`4C A0`,
+/// `4C A1`). Any other op on an object keeps the stand-in context.
+///
+/// The tests are how a house shuts its street doors: the inner door's record
+/// ends on `CC <id> A0 00 05 00` / `26 1D 00` / `CC <id> 8C 18 00` for each,
+/// which skips the shutting run unless that door stands open (its exempt bit
+/// `+0x10 & 1` up). Asked of the inner door's own words the answer was always
+/// no, and the door the player came through stayed open behind him.
 ///
 /// The last two arms run on the resolved actor like the rest (`s5`:
 /// `0x801DEA88..0x801DEAB8`, `0x801E1818`). `korb3`'s two big switches re-stage a
@@ -1876,7 +1883,10 @@ pub(in crate::world) fn step_npc_word_op(
 fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
     match bytecode.get(pc).map(|b| b & 0x7F) {
         Some(0x22 | 0x2B..=0x2D | 0x31..=0x33) => true,
-        Some(0x4C) => matches!(bytecode.get(pc + 2), Some(0x35 | 0x36 | 0x41 | 0x50)),
+        Some(0x4C) => matches!(
+            bytecode.get(pc + 2),
+            Some(0x35 | 0x36 | 0x41 | 0x50 | 0x8C | 0xA0 | 0xA1)
+        ),
         _ => false,
     }
 }
