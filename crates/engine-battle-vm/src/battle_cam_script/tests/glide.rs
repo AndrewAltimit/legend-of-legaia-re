@@ -571,6 +571,24 @@ fn a_step_one_overrun_steps_the_camera_once() {
     );
 }
 
+/// A frame that runs past its step steps the walker once, at step `1` as at
+/// `2`: the recording of `battle_noaru_songi_genocidal_cannon_mid_cast` holds
+/// `ctx[+0x6DA]` on `1920` through the three vsyncs of a step-`1` pass.
+#[test]
+fn an_overrun_vsync_steps_no_camera() {
+    for step in [1u8, 2] {
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_pass_granular(true);
+        cam.set_frame_step(step);
+        let span = 3u64;
+        for t in 1..=2 * span {
+            cam.sync_step_phase((t - 1) % span);
+            cam.advance_to(t);
+        }
+        assert_eq!(cam.action_yaw_base(), 2 * i32::from(step), "step {step}");
+    }
+}
+
 /// The sweep hands over to the far framing at the flow's `0x14`, not at its
 /// own park: under the battle open's name hold the camera stays on the close-in.
 #[test]

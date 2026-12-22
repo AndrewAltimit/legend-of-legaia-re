@@ -83,10 +83,10 @@ impl BattleCamera {
             glides: std::collections::VecDeque::new(),
             last_frames: frames_now,
             frame_accum: 0,
-            inside_frame: false,
             yaw_frac: 0,
             frame_step: DEFAULT_CAMERA_FRAME_STEP,
             pass_granular: false,
+            overrun_tick: false,
             results_sequencer: false,
             results_yaw_held: false,
             actor,
@@ -1662,12 +1662,13 @@ impl BattleCamera {
         self.last_frames = frames_now;
         let step = u64::from(self.frame_step.max(1));
         if self.pass_granular {
-            // Retail's cadence: the counters move on the pass, a frame's
-            // worth at once, and hold between passes.
-            if std::mem::take(&mut self.inside_frame) {
+            // A vsync the frame runs past its step opens no pass.
+            if std::mem::take(&mut self.overrun_tick) {
                 self.land_yaw_seed();
                 return;
             }
+            // Retail's cadence: the counters move on the pass, a frame's
+            // worth at once, and hold between passes.
             self.frame_accum += elapsed;
             while self.frame_accum >= step {
                 self.frame_accum -= step;
@@ -1799,8 +1800,11 @@ impl BattleCamera {
     /// so an overrun's later ticks are marked instead.
     pub fn sync_step_phase(&mut self, ticks_into_frame: u64) {
         let step = u64::from(self.frame_step.max(1));
-        self.inside_frame = step == 1 && ticks_into_frame > 0;
         self.frame_accum = (ticks_into_frame.min(step - 1) + step - 1) % step;
+        // At step `1` the remainder cannot tell an overrun's tick from the
+        // one that opens the frame. Genocidal Cannon's step-`1` pass of `532`
+        // hblanks spans three vsyncs and steps retail's `ctx[+0x6DA]` once.
+        self.overrun_tick = ticks_into_frame >= step;
     }
 
     /// Run the camera on a frame step of `vsyncs` from here on: a step every
