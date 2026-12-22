@@ -10,11 +10,11 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the summed last-op lag is `11` vsyncs, the summed widest lag `33`, and the camera is off on `1814` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+Over the set the summed last-op lag is `10` vsyncs, the summed widest lag `32`, and the camera is off on `1805` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|
-| `korb3` `P2[2]` | `+7` | `9` | `479` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+9` at `+0xC46`; yaw and pitch from vsync `545` |
+| `korb3` `P2[2]` | `+6` | `8` | `470` of `5500` | `+3` at `+0x1CD` (vsync `495`), then by ones to `+8` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `547` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
 | `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8` |
@@ -47,9 +47,26 @@ States saved on the film's own core at vsyncs `744..777` and `3764..3788` (`LEGA
 | `777..786` | `478..489` | `495..499` | |
 | `3764..3788` | `707..712` | past the clamp | `698` |
 
-So the port's work is `2` to `11` hblanks low, not high: the actor pass is `7` of the `11` in the second band (`407` against `400`, the effect actors the cast adds). What stood over retail in the first band was the score's volume fade, charged at `13.5` hblanks a vblank where the calc costs `7.9` ([the fade term](../engine/frame-cost-terms.md)); it is now charged at the calc's own cycles. A one-vblank frame outside the fade samples `10..11` over the interpreter's work on this film, against the `13.8` the model charges.
+So the port's work is `2` to `11` hblanks low, not high: the actor pass is `7` of the `11` in the second band (`407` against `400`), and that is [one placed object](#the-actor-pass-of-korb3), since priced. What stood over retail in the first band was the score's volume fade, charged at `13.5` hblanks a vblank where the calc costs `7.9` ([the fade term](../engine/frame-cost-terms.md)); it is now charged at the calc's own cycles. A one-vblank frame outside the fade samples `10..11` over the interpreter's work on this film, against the `13.8` the model charges.
 
 The decoration pass is not short: the interpreter's `208..211` hblanks include the ground emitter's `14`, which the port prices apart (`194..197` without it). The CLUT-cell cycler's `41` hblanks run inside the tick pass on both sides.
+
+## The actor pass of `korb3`
+
+The `7` hblanks are two placed objects, not the effect actors. On the film state at vsync `3760` (`retail-exec actor-draws`) the seven effect parts cost `287071` cycles against the port's `285422`, and the port's price of each placed object is within `350` cycles of retail's except for these:
+
+| Object | Retail | Port, at its spawn values | Cause |
+|---|---|---|---|
+| `(4800, 0, 3520)`, `72` primitives | `24764` | `12519` | Its script has set the render scale `+0x72` to `0`. Every corner lands on one point, no winding rejects a quad, and all `72` primitives link unseen. |
+| `(4800, 0, 2752)`, `82` quads | `15864` | `13030` | Its colour word reads `0x10808080`. The mode byte sends its quads through the depth-cued leaves. |
+
+`WorldToggles::field_cost_placed_live` reads both words off the actor ([derived model](../engine/derived-frame-cost.md)). With it the actor pass reads `311` against `312` at vsync `3930`, where it read `304`. Grade `capture` for the costs, `disassembly` for the two branches (`0x8001B240`, `0x8001B46C`).
+
+## Price against the film states
+
+Set pass by pass against `retail-exec frame-cost` on the hundred-odd states kept inside these films, the port's decoration, ground, fog and actor passes stand within `1` to `3` hblanks of the interpreter on frames that stand at the same place in the scene. `uru`'s tinted bodies read `4` to `6` over. What moves by more is the tick pass: a frame on which several scripts run their ops costs `5` to `20` hblanks over its neighbours, where the port charges every waiting or running script actor one mean (`350` or `551` cycles). Grade `capture`.
+
+A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes (`field_cost_placed_static_arm`, opt-in) moves a frame by about one hblank and brings each object to within `92` cycles of retail's. Alone among these terms it sends `bubu2` `P2[2]` from `3` camera vsyncs off to `228` and `conc2` `P2[12]` from `0` to `40`, because both films hold frames within a hblank of a threshold, and it takes `uru` `P2[34]` from `547` to `460`. Grade `capture`.
 
 ## The emitter beat in `uru`
 
@@ -110,5 +127,6 @@ Questions the films have answered are in the settled register ([scripts](../../r
 
 In this order:
 
-1. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Read the step-`4` band's actor pass first: `retail-exec actor-draws` on the states at `3764..3788` against the port's price of each effect actor, for the `7` hblanks the pass is short. The work outside the passes is `1.5..2.3` short on every frame.
-2. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
+1. The tick pass: a script actor's tick by the ops it runs, as the system script's is priced, in place of one mean an actor. It is the largest difference left on `conc2`, `bubu2` and `uru`.
+2. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Its passes now stand at retail's, so what is left is the state's anchor and the frames within a few hblanks of a threshold, which the recompiler's own frame times decide.
+3. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.

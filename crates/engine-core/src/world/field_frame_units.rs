@@ -401,6 +401,28 @@ pub fn onscreen_probe_cycles(first: Option<u32>) -> i32 {
         None => 414,
     }
 }
+/// A placed object the static arm draws (draw kind `5`), its own path
+/// outside its mesh, by the branches it takes: `724` cycles, the on-screen
+/// probe's exit, the scaled set-up and the camera-relative matrix. Read off
+/// `korb3` `P2[2]`'s film state at vsync `3760` (`retail-exec actor-draws`),
+/// where the class mean [`PLACED_CYCLES`] is `48..54` cycles over an object
+/// that fails all nine probe points and `328..334` over one that leaves on
+/// the first.
+const PLACED_STATIC_CYCLES: i32 = 724;
+pub fn placed_static_arm_cycles(probe: Option<u32>, scaled: bool, facing: bool) -> u32 {
+    (PLACED_STATIC_CYCLES
+        + onscreen_probe_cycles(probe)
+        + if scaled {
+            STATIC_ARM_SCALED_CYCLES as i32
+        } else {
+            0
+        }
+        + if facing {
+            STATIC_ARM_FACING_CYCLES as i32
+        } else {
+            0
+        }) as u32
+}
 const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
@@ -1148,7 +1170,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
         + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
-        + n(f.placed_draws) * PLACED_CYCLES
+        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws)) * PLACED_CYCLES
+        + n(f.placed_static_cycles)
         + n(f.placed_objects) * PLACED_MESH_CYCLES
         + n(f.placed_groups) * GROUP_CYCLES
         // The primitives priced by their leaf outcome

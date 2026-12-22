@@ -265,6 +265,23 @@ impl World {
             })
     }
 
+    /// Every object-bind channel's `(draw key, +0x72, +0x74)`: the render
+    /// scale and the colour word the draw walk hands the dispatcher for the
+    /// placed object it drives, appended to `out`.
+    // REF: FUN_8001ADA4 (0x8001B240..0x8001B2C0, the colour word at 0x8001B46C)
+    pub fn object_draw_words_into(&self, out: &mut Vec<(usize, u16, u32)>) {
+        out.extend(
+            self.field_vm
+                .channels
+                .iter()
+                .filter(|c| c.object_bind)
+                .flat_map(|c| {
+                    self.object_draw_keys(c.placement_index)
+                        .map(move |k| (k, c.ctx.field_72, c.ctx.field_74))
+                }),
+        );
+    }
+
     /// The placed-object draw keys whose bound actor stands at render scale
     /// `0` (an object-bind channel's `+0x72`, a `4C 40 00` prologue write).
     /// The draw walk's static arm takes its depth test only on a scaled

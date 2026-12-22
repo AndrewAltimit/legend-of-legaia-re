@@ -693,6 +693,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_STATIC_ARM_PATHS",
             &mut toggles.field_cost_static_arm_paths,
         ),
+        // Placed objects priced off their actors' live scale and colour word
+        // (`WorldToggles::field_cost_placed_live`).
+        (
+            "LEGAIA_FIELD_COST_PLACED_LIVE",
+            &mut toggles.field_cost_placed_live,
+        ),
+        // Placed objects' own path by the static arm's branches
+        // (`WorldToggles::field_cost_placed_static_arm`).
+        (
+            "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
+            &mut toggles.field_cost_placed_static_arm,
+        ),
         // Plain parts' ticks by their passes, children charged at the spawn
         // (`WorldToggles::field_cost_plain_part_vm`).
         (

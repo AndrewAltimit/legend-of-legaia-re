@@ -1889,6 +1889,7 @@ pub fn field_cost_table(
                     radius: d.cull_radius,
                     posed: d.anim_id != 0,
                     near_exempt: d.near_reject_exempt,
+                    facing: d.view_skip != 0,
                     window: field_env::placed_window_key(d, binds.as_ref()),
                     object: field_env::placed_object_key(d, binds.as_ref()),
                     bind: binds

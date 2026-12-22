@@ -149,6 +149,9 @@ pub struct CostPlaced {
     /// The record's `+0x12 & 0x20` (actor `+0x52 & 0x20`): the walk's near
     /// reject passes over it.
     pub near_exempt: bool,
+    /// The record's camera-facing bits (`+0x12 & 0x380`, actor
+    /// `+0x52 & 0x380`): the draw builds its matrix in `FUN_8001CF50`.
+    pub facing: bool,
     /// The window sweep's key for a placement it owns (no object bind on the
     /// anchor tile, `field_env::placed_window_key`); `None` for the
     /// scene-init sweep's, whose actor lives for the whole scene.
@@ -533,8 +536,14 @@ struct PlacedOutcomeView<'a> {
     gte: &'a legaia_render_kernels::gte::FieldGteView,
     turns: std::collections::HashMap<usize, [u16; 3]>,
     moves: std::collections::HashMap<usize, [i32; 3]>,
-    /// The draw keys at a render scale other than `0` and `1.0`.
+    /// The draw keys at a render scale other than `0` and `1.0`, which keep
+    /// the pooled figure off [`Self::live`].
     scales: &'a [usize],
+    /// The draw keys at render scale `0`.
+    zero_scales: &'a [usize],
+    /// Each bound object's `(draw key, +0x72, +0x74)`, under
+    /// [`WorldToggles::field_cost_placed_live`](super::WorldToggles::field_cost_placed_live).
+    live: Option<&'a [(usize, u16, u32)]>,
 }
 
 /// What one field frame draws ([`World::field_frame_features`]).
@@ -630,6 +639,11 @@ pub struct FieldFrameFeatures {
     pub placed_outcome_kinds: [u32; 12],
     pub placed_offtest_outcome_kinds: [u32; 12],
     pub placed_outcome_cycles_x10: u64,
+    /// Of [`Self::placed_draws`], those the static arm draws priced by the
+    /// branches they take (`field_frame_units::placed_static_arm_cycles`),
+    /// and what those cost.
+    pub placed_static_draws: u32,
+    pub placed_static_cycles: u32,
     /// The field models' depth-cued primitives priced by their leaf outcome
     /// ([`WorldToggles::field_cost_actor_outcomes`](super::WorldToggles::field_cost_actor_outcomes)),
     /// by kind, and what their paths cost, x 10.
@@ -1907,7 +1921,27 @@ impl World {
         geom: &super::field_deco_outcomes::DecoGeom,
         scratch: &mut Vec<(i32, i32, i64)>,
     ) {
-        if p.object.is_some_and(|k| view.scales.contains(&k)) {
+        let word = view
+            .live
+            .and_then(|l| l.iter().find(|w| Some(w.0) == p.object));
+        if self.toggles.field_cost_placed_static_arm && !p.posed {
+            let scaled = p
+                .object
+                .is_some_and(|k| view.scales.contains(&k) || view.zero_scales.contains(&k));
+            let d = p
+                .object
+                .and_then(|k| view.moves.get(&k).copied())
+                .unwrap_or([0; 3]);
+            let c = |v: i16, d: i32| (i32::from(v) + d).clamp(-0x8000, 0x7FFF) as i16;
+            let at = [c(p.x, d[0]), c(p.y, d[1]), c(p.z, d[2])];
+            f.placed_static_draws += 1;
+            f.placed_static_cycles += super::field_frame_units::placed_static_arm_cycles(
+                actor_box_first_on_screen(view.gte, at, i16::from(p.radius)),
+                scaled,
+                p.facing,
+            );
+        }
+        if view.live.is_none() && p.object.is_some_and(|k| view.scales.contains(&k)) {
             return;
         }
         let angles = p
@@ -1923,19 +1957,26 @@ impl World {
             i32::from(p.y) + d[1],
             i32::from(p.z) + d[2],
         ];
-        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles);
-        let offtest = p.radius != 0;
-        let cued = offtest || p.far;
+        // The colour word the actor holds now, not the spawn's: a script's
+        // op `4C 1A` rewrites its top byte, which picks the leaf bank, the
+        // off-screen test and the far-corner sort (`0x800433C0..0x800433D8`).
+        let mode = word.map_or(0, |w| w.2 >> 24);
+        let scale = word.map_or(0x1000, |w| w.1);
+        let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles).scaled(scale);
+        let offtest = p.radius != 0 || mode & 0x40 != 0;
+        let far = p.far || mode & 0x10 != 0;
+        let cued = offtest || far || mode != 0;
         let (c, k) = super::field_deco_outcomes::price_decoration(
             geom,
             &t,
             cued,
             offtest,
-            self.toggles.field_cost_exact_paths.then_some(p.far),
+            self.toggles.field_cost_exact_paths.then_some(far),
             scratch,
         );
         f.placed_outcome_cycles_x10 += c as u64;
-        let bank = if offtest {
+        // The bank the counts went in under (`FieldFrameFeatures::add_placed`).
+        let bank = if p.radius != 0 {
             &mut f.placed_offtest_outcome_kinds
         } else {
             &mut f.placed_outcome_kinds
@@ -2100,6 +2141,7 @@ impl World {
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
             .flatten();
+        let mut live_words = std::mem::take(&mut self.field_cost_scratch.borrow_mut().live_words);
         let (mut scratch, mut posed_verts, mut bones, mut bound_seen, mut zero_scale, mut scaled) = {
             let mut s = self.field_cost_scratch.borrow_mut();
             (
@@ -2228,6 +2270,16 @@ impl World {
         if placed_outcomes_on && outcome_gte.is_some() {
             self.object_scaled_keys_into(&mut scaled);
         }
+        live_words.clear();
+        if placed_outcomes_on && self.toggles.field_cost_placed_live {
+            self.object_draw_words_into(&mut live_words);
+        }
+        // A bound object at render scale `0` skips the static arm's depth
+        // test (`0x8001B1A8..0x8001B1E0`): `uru`'s hidden one-primitive
+        // props (`+0x72 = 0`) behind the camera at vsync `1394` of
+        // `uru_p2_32` each cost `2524` cycles on retail's walk.
+        zero_scale.clear();
+        self.object_zero_scale_keys_into(&mut zero_scale);
         let placed_outcomes = outcome_gte
             .as_ref()
             .filter(|_| placed_outcomes_on)
@@ -2236,6 +2288,11 @@ impl World {
                 turns: self.object_draw_turns(),
                 moves: self.object_draw_displacements(),
                 scales: &scaled,
+                zero_scales: &zero_scale,
+                live: self
+                    .toggles
+                    .field_cost_placed_live
+                    .then_some(live_words.as_slice()),
             });
         let sw = &self.terrain.static_window;
         // The draw walk's tests read the actor where it stands: a script
@@ -2247,12 +2304,6 @@ impl World {
         // `-2458` / `-6273`), which retail's walk drops for `61` cycles each;
         // priced at their record seats they read `26` hblanks a frame.
         let moves = (!table.overworld).then(|| self.object_draw_displacements());
-        // A bound object at render scale `0` skips the static arm's depth
-        // test (`0x8001B1A8..0x8001B1E0`): `uru`'s hidden one-primitive
-        // props (`+0x72 = 0`) behind the camera at vsync `1394` of
-        // `uru_p2_32` each cost `2524` cycles on retail's walk.
-        zero_scale.clear();
-        self.object_zero_scale_keys_into(&mut zero_scale);
         // A re-staged placed object draws the mesh the re-stage loaded: op
         // `4C 50` from the object's own script, or a bound stream's op
         // `0x0E`, both through `FUN_80024E08`, which writes the id to `+0x64`,
@@ -3077,6 +3128,7 @@ impl World {
             bound_seen,
             zero_scale,
             scaled,
+            live_words,
         };
         Some(f)
     }
@@ -3136,6 +3188,7 @@ pub struct FieldCostScratch {
     pub bound_seen: Vec<u16>,
     pub zero_scale: Vec<usize>,
     pub scaled: Vec<usize>,
+    pub live_words: Vec<(usize, u16, u32)>,
 }
 
 /// The interrupt time a field vsync takes on PCSX-Redux while a clip's
@@ -3212,6 +3265,7 @@ mod tests {
                 radius: 0,
                 posed: false,
                 near_exempt: false,
+                facing: false,
                 window: None,
                 object: None,
                 bind: None,
@@ -3442,6 +3496,7 @@ mod tests {
             radius: 0,
             posed: false,
             near_exempt: false,
+            facing: false,
             window: None,
             object: None,
             bind: None,
@@ -3467,6 +3522,7 @@ mod tests {
         // `+0x52 & 0x20` exempts it.
         let exempt = CostPlaced {
             near_exempt: true,
+            facing: false,
             ..placed(1408, 0, 960, 91)
         };
         assert!(!placed_near_rejected(&exempt, &g));

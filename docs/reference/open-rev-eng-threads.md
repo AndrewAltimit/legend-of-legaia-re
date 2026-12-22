@@ -92,7 +92,7 @@ compared in [emulator timing](../tooling/emulator-timing.md).
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed scenes, `62` end within `4` vsyncs of retail, and the camera differs on `1.0%` of the set's vsyncs. What differs is in frames whose cost is close to a step threshold, where a few hblanks decide the length. The films are `korb3` `P2[2]` and three of `uru`'s. Grade `capture`. | The `7` hblanks that `korb3`'s effect actors cost over the port's price, then the part ticks in `uru`'s emitter beat ([measurements](../subsystems/cutscene/film-pacing-notes.md)). |
+| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed scenes, `62` end within `4` vsyncs of retail, and the camera differs on `0.9%` of the set's vsyncs. The port's drawing passes stand within `1` to `3` hblanks of retail's on the states kept inside the films. What differs is in frames whose cost is close to a step threshold, where a few hblanks decide the length. The films are `korb3` `P2[2]` and three of `uru`'s. Grade `capture`. | The tick pass, where retail charges a script actor for the ops it runs and the port charges a mean, then the part ticks in `uru`'s emitter beat ([measurements](../subsystems/cutscene/film-pacing-notes.md)). |
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 

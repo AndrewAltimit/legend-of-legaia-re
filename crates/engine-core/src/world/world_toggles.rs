@@ -995,6 +995,21 @@ pub struct WorldToggles {
     /// the native session takes `LEGAIA_FIELD_COST_STATIC_ARM_PATHS=0` /
     /// `=1` over the default.
     pub field_cost_static_arm_paths: bool,
+    /// Under [`Self::field_cost_placed_outcomes`], price a placed object
+    /// off its actor's live words rather than its record's spawn values: the
+    /// render scale `+0x72` its vertices are projected at (`0` links every
+    /// primitive) and the colour word `+0x74` that picks its leaves. A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_PLACED_LIVE=0` / `=1` over the default.
+    pub field_cost_placed_live: bool,
+    /// Under [`Self::field_cost_placed_outcomes`], price a placed object's
+    /// own path by the static arm's branches
+    /// (`field_frame_units::placed_static_arm_cycles`: the on-screen probe's
+    /// exit, the scaled set-up, the camera-relative matrix) rather than one
+    /// mean an object. A timing model, so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_PLACED_STATIC_ARM=0`
+    /// / `=1` over the default.
+    pub field_cost_placed_static_arm: bool,
     /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
     /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
     /// first run to the frame whose tick spawns it, rather than one mean
@@ -1600,6 +1615,8 @@ impl WorldToggles {
             field_cost_sprite_vm: true,
             field_cost_default_arm_vm: false,
             field_cost_static_arm_paths: true,
+            field_cost_placed_live: true,
+            field_cost_placed_static_arm: false,
             field_cost_plain_part_vm: false,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,
