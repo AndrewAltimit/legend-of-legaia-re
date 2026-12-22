@@ -1358,9 +1358,10 @@ fn split_quad_colour(
     let t = fragment_tri(in, host, own);
     let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
         && !(all(t.x == vec3<i32>(in.quad_x.xyz)) && all(t.y == vec3<i32>(in.quad_y.xyz)));
-    let host_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
-    let host_first = in.prim_bary.w == 0.0 && in.prim_bary.x != 0.0;
-    if !((second && host_first) || (!second && host_second)) {
+    // A fragment on the shared edge itself weighs neither lone corner, so its
+    // host triangle is unknown: the packet's corners serve it too.
+    let own_half = select(in.prim_bary.x, in.prim_bary.w, second) != 0.0;
+    if own_half {
         return prim;
     }
     let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, widened);
@@ -1371,8 +1372,12 @@ fn split_quad_colour(
         let shift = u32(16 - 8 * i);
         let pc = vec3<i32>((words >> vec3<u32>(shift)) & vec3<u32>(0xFFu));
         let a = prim_corner_bytes(at, in.prim_color[i], dx[i], dy[i], host);
-        // Only where the corners both halves share read back the packet's.
-        if a[both.x] != pc[both.x] || a[both.y] != pc[both.y] {
+        // Only where the corners both halves share read back the packet's, to
+        // the host's own precision: it snaps a corner to `1/256` of a pixel,
+        // so a sliver one or two pixels wide reads its corners off by that
+        // share of a gradient that runs its whole colour across a pixel.
+        let slack = i32((abs(dx[i]) + abs(dy[i])) * PCSX_EDGE_MARGIN) + 1;
+        if abs(a[both.x] - pc[both.x]) > slack || abs(a[both.y] - pc[both.y]) > slack {
             return prim;
         }
         out[i] = f32(clamp(prim_interp(t, pc, frag, z), 0, 255));
@@ -1442,10 +1447,9 @@ fn fragment_sample_uv(
             // backdrop) keeps its own.
             let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
             // A host triangle's corner weights hold a zero for the corner it
-            // lacks: `v3` on the first half, `v0` on the second.
-            let host_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
-            let host_first = in.prim_bary.w == 0.0 && in.prim_bary.x != 0.0;
-            let crossed = (second && host_first) || (!second && host_second);
+            // lacks: `v3` on the first half, `v0` on the second. A fragment
+            // on the shared edge weighs neither and may be either half's.
+            let crossed = select(in.prim_bary.x, in.prim_bary.w, second) == 0.0;
             if crossed && cu[both.x] == pu[both.x] && cu[both.y] == pu[both.y]
                 && cv[both.x] == pv[both.x] && cv[both.y] == pv[both.y] {
                 cu = pu;
