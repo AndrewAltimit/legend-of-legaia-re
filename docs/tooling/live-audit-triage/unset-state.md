@@ -220,14 +220,14 @@ ends one fight by a flee and by a win, enters a second, and holds every
 |---|---|---|
 | `CameraRig::register_ramps`, `registers` | the MAN loader's sweep of `FUN_80037018` nodes (`0x8003B414`); the zone query rewrites the four registers (`FUN_801DBC20`) | after Ratayu, the next scene landed on its projection ramp's last `H` |
 | `CameraRig::scene_offset` | the control-block reset's `sh zero,0x4a` (`0x8003A0D4`) | a scene with no `4C 49` eased the fog toward the last scene's offset |
-| `CameraRig::offset_ease` | the field initialiser's `0x3C` (`0x801D67B8`) | the same, from the accumulator's side |
+| `CameraRig::offset_ease` | `0`, the MAN load's store (`0x8003B4B0`) over the field initialiser's `0x3C` | the same, from the accumulator's side |
 | `FieldVmState::object_glide_legs` | object actors re-spawn with the bind list | a leg in flight walked the next scene's object of the same record and cleared its halt |
 | `FieldNpcState::tilts` | the actor's own `+0x24` / `+0x28` | a `juui1` tilt drew on the next scene's NPC in that slot |
 | `FieldLocomotion::eased_mirror_y` | the fresh player (`0x801D6D68`) carries no `+0x8E` mirror | a lift cut short by a door held the player's height in every later scene |
 | `FieldTerrain::floor_ladder_ramps`, `CameraRig::offset_ramps` | the MAN loader's inlined pool reset on an ordinary scene change (`0x8003B854..0x8003B898`, a copy of `FUN_8003CDA8` that respawns the driver) | a floor-rung or timed `4C 49` ramp running at the door wrote on into the next scene |
 | `BattleState` context mirrors (`BattleState::reset_context_mirrors`) | battle init zeroes the whole battle block, context included (`0x80055F14..0x80055F24`) | a second fight priced its first hit with the last strike's guard ramp and held its first prompt a pass on the last glide gate |
 | `BattleState::frame_cost_ring` | the frame driver's ring is the one global history field frames rewrite (`FUN_80016B6C`) | a second fight opened at step `3` on the first one's battle costs |
-| `CameraRig::offset_ease` on a fight's return | the field initialiser's seed runs ahead of its warp test (`0x801D67B8`), so the return from a fight takes it too | the field came back from every fight with the fog's offset at `0` |
+| `CameraRig::offset_ease` on a fight's return | the MAN load's store (`0x8003B4B0`) runs on this entry too, so the return from a fight opens at `0` | the field came back from a fight on whatever the ease had reached during it |
 | `AmbientFxState::pending_game_ticks` through a fight or a minigame | the mode switch re-seeds the lists (`FUN_8001E1B4`) and the return brings the parked pool back whole (`0x8001E308`): the parts stand still | the first field frame after a fight ran up to 600 of the parts' passes at once, `rand()` ops included |
 | A minigame's return (`World::minigame_return_warp`) | MAIN INIT's warp arm, the same field-back load a fight's end makes (`World::seat_warp_field_return`) | a cabinet left by Start put the player straight back under the pad on a fully lit field |
 | `FieldTerrain::step_tile` | the entry installer `FUN_8003AB2C` retires the region reader's actor, spawns a fresh one (`0x8003ABAC`) and zeroes its tile cache `+0x8E` / `+0x8F` (`sh zero,0x8e` at `0x8003ACFC`) | an arrival one tile from the last scene's last sampled tile could count as a region step |

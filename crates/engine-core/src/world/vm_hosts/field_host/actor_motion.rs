@@ -44,9 +44,11 @@ impl FieldHostImpl<'_> {
                 let (x, z) = slot
                     .and_then(|s| w.npcs.positions.get(&s).copied())
                     .unwrap_or(own);
-                let h = slot
-                    .and_then(|s| w.npcs.headings.get(&s).copied())
-                    .unwrap_or(0x800);
+                // An object's heading is its own context's `+0x26`.
+                let h = match slot {
+                    Some(s) => w.npcs.headings.get(&s).copied().unwrap_or(0x800),
+                    None => (ch.ctx.field_26 as i16).wrapping_add(0x800),
+                };
                 let y = slot.map_or(ch.ctx.world_y as i16, |s| {
                     w.field_npc_render_y(s, x, z) as i16
                 });
@@ -85,6 +87,11 @@ impl FieldHostImpl<'_> {
         ctx.world_x = x as u16;
         ctx.world_y = src_y as u16;
         ctx.world_z = z as u16;
+        // `lhu v0,0x26(a0)` / `sh v0,0x26(s5)` at `0x801E3144`: a placed object is drawn at
+        // the heading in its context (`World::object_draw_turns`). `conc3`
+        // `P2[10]` stands prop `0x47` on the actor it replaces with
+        // `CC 47 E3 0C`, turned as he was.
+        ctx.field_26 = (heading as u16).wrapping_sub(0x800);
         if ctx.flags & HELD_HEIGHT_FLAG != 0 {
             ctx.field_8e = src_y.wrapping_neg();
         }

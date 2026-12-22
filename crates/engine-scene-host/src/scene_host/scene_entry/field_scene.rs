@@ -166,6 +166,8 @@ impl SceneHost {
         self.world.field_vm.helper_contexts.clear();
         self.world.field_vm.pending_record_spawns.clear();
         self.world.field_vm.late_record_spawns.clear();
+        self.world.field_vm.load_record_spawns.clear();
+        self.world.field_vm.ambient_emitter_linked = false;
         // So is a conversation or prop record run: the talker or the touched
         // object is an actor of the departing scene's list, which the load
         // retires with the dialog SM context stepping its record. Carried
@@ -278,11 +280,11 @@ impl SceneHost {
         // capture hands it the capture's step (`World::seed_frame_step`).
         // REF: FUN_801D6704, FUN_80016B6C
         self.world.clock.frame_step_floor = 2;
-        // The same initialiser seeds the camera offset accumulator
-        // `_DAT_8007BCAC` (`li v0,0x3c` / `sw v0,-0x4354(v1)` at
-        // `0x801D67B8`, before its warp test), and the player it allocates
-        // carries no previous footing for the ease's settle test.
-        // REF: FUN_801D6704
+        // The same initialiser re-seats the camera offset accumulator
+        // `_DAT_8007BCAC` (the MAN load it calls zeroes it, `0x8003B4B0`),
+        // and the player it allocates carries no previous footing for the
+        // ease's settle test.
+        // REF: FUN_801D6704, FUN_8003AEB0
         self.world.camera.offset_ease = legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED;
         self.world.camera.ease_prev_yz = None;
         // The step the departing field's pacer left behind: retail's step

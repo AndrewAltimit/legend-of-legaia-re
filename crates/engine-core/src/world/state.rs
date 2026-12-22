@@ -1084,6 +1084,7 @@ impl World {
         self.cutscene.entering_town01_opening = false;
         self.field_vm.pending_record_spawns.clear();
         self.field_vm.late_record_spawns.clear();
+        self.field_vm.load_record_spawns.clear();
         self.cutscene.opening_chain_active = false;
         // The seed's entry operand (`0x80073EF4` / `0x80073EF8`): the prologue
         // scene's entry seats the player here, and its region selector reads

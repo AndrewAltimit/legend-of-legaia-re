@@ -226,7 +226,15 @@ impl Camera {
                     applied += 1;
                 }
                 FieldEvent::CameraZoneArm => {
-                    if self.scripted_shot_held(world) {
+                    // Retail runs the arm inside the op whoever holds the
+                    // shot. A free frame leaves a snap to the follow tick,
+                    // which makes it later the same pass, but a bare query
+                    // has to load its block here: `doman`'s entry script
+                    // moves the player, queries (`4C 38`) and cuts to the
+                    // follow shot (`45 C0 00 00`) in one slice, and the cut
+                    // composes from the block the query loaded.
+                    // REF: FUN_801DE3E0, FUN_801DE084
+                    if self.scripted_shot_held(world) || self.next_zone_request_is_a_query() {
                         self.run_zone_request_under_script(world);
                     }
                     applied += 1;

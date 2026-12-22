@@ -682,6 +682,14 @@ impl Camera {
         }
     }
 
+    /// Whether the oldest queued zone arm loads a block and snaps nothing.
+    pub(super) fn next_zone_request_is_a_query(&self) -> bool {
+        matches!(
+            self.zone.pending.first(),
+            Some(CameraZoneRequest::QueryAtPlayer | CameraZoneRequest::QueryAtTile { .. })
+        )
+    }
+
     fn run_zone_requests<W: CameraWorld + ?Sized>(
         &mut self,
         world: &W,

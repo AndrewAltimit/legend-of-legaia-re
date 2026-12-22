@@ -669,6 +669,7 @@ impl SceneHost {
     fn install_pending_record_spawns(&mut self, spawn_pass: bool) {
         let pending_spawns = std::mem::take(&mut self.world.field_vm.pending_record_spawns);
         let late_spawns = std::mem::take(&mut self.world.field_vm.late_record_spawns);
+        let load_spawns = std::mem::take(&mut self.world.field_vm.load_record_spawns);
         if !pending_spawns.is_empty()
             && let Some(Ok(Some(man_bytes))) = self
                 .scene
@@ -687,6 +688,9 @@ impl SceneHost {
                             .world
                             .install_spawned_record(&man_file, &man_bytes, global_index)
                     {
+                        if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+                            tl.ahead_of_emitter = load_spawns.contains(&global_index);
+                        }
                         log::info!(
                             "opening: op-0x44 spawned P2 record (global index {global_index}) as the cutscene timeline",
                         );
@@ -702,6 +706,7 @@ impl SceneHost {
                     // REF: FUN_8003BDE0 (0x8003C0C0..0x8003C0CC)
                     if let Some(tl) = self.world.field_vm.helper_contexts.last_mut() {
                         tl.held_from_install = true;
+                        tl.ahead_of_emitter = load_spawns.contains(&global_index);
                         tl.waits_next_walk = spawn_pass && late_spawns.contains(&global_index);
                     }
                     if spawn_pass && !late_spawns.contains(&global_index) {

@@ -999,9 +999,26 @@ impl World {
                     crate::world::prop_interact::is_talk_object_word_op(&id.bytecode, id.pc)
                 })
                 .and_then(|t| host.world.cross_context_object_prop(t));
+            // A clip-word op on another placement whose clip the world plays
+            // moves that actor's own `+0x62`, and an `AD <id> 08` waits on
+            // the latch its own clip raises. The bank's stand-in cursor
+            // skips a re-bind of the id it holds, while op `0x22` always
+            // restarts (`+0x5E = 0xFFFE`, `0x801DEAAC`): the Genesis Tree
+            // talk (`vozz` `P1[7]`) takes actor `6` from party clip `9` to
+            // scene clip `9` (`B2 06 18`, `A2 06 09`), and on the stand-in
+            // its gesture was over as it began, then took twice its length
+            // on the way back.
+            // REF: FUN_801DE840 (0x801DEA9C..0x801DEAB8), FUN_800204F8
+            let clip_word_target = (matches!(b, 0xAB..=0xAD)
+                && morph_target.is_none()
+                && object_target.is_none())
+            .then(|| crate::world::prop_interact::npc_word_op_slot(host.world, &id.bytecode, id.pc))
+            .flatten()
+            .filter(|&slot| Some(slot) != id.npc_slot && host.world.npc_clip_cursor_bound(slot));
             let mut saved_local_flags = id.ctx.local_flags;
             let bound = ext_target
                 .filter(|_| morph_target.is_none() && object_target.is_none())
+                .filter(|_| clip_word_target.is_none())
                 .filter(|_| matches!(b & 0x7F, 0x2B..=0x2D))
                 .filter(|&target| {
                     let hint = host.world.player_clip_frames_hint();
@@ -1320,7 +1337,12 @@ impl World {
             } else if let Some(ci) = own_actor_op {
                 let caller = id.ctx.script_id;
                 crate::world::step_on_resolved_channel(&mut host, ci, caller, &id.bytecode, id.pc)
-            } else if let Some(slot) = reseat.or(actor_target).or(seat_target).or(clip_target) {
+            } else if let Some(slot) = reseat
+                .or(actor_target)
+                .or(seat_target)
+                .or(clip_target)
+                .or(clip_word_target)
+            {
                 host.world.dialog.stepping_inline_npc = None;
                 crate::world::prop_interact::step_npc_word_op(&mut host, &mut id, slot)
             } else if let Some(ci) = target_word_test {
@@ -1702,6 +1724,7 @@ impl World {
                             || bound.is_some()
                             || morph_target.is_some()
                             || object_target.is_some()
+                            || clip_word_target.is_some()
                             || (npc_clip_bound
                                 && ext_target.is_none()
                                 && id.bytecode.get(final_pc + 1 + usize::from(b >> 7))

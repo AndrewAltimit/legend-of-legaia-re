@@ -97,6 +97,9 @@ impl<'a> FieldActorSpawnHost for FieldHostImpl<'a> {
         // REF: FUN_8003BDE0
         if self.world.field_vm.pending_record_spawns.len() < crate::world::SPAWNED_CONTEXT_SLOTS {
             self.world.field_vm.pending_record_spawns.push(global_index);
+            if !self.world.field_vm.ambient_emitter_linked {
+                self.world.field_vm.load_record_spawns.push(global_index);
+            }
             if self.world.record_spawn_waits_a_walk() {
                 self.world.field_vm.late_record_spawns.push(global_index);
             }

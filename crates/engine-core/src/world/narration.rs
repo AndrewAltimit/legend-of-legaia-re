@@ -308,6 +308,7 @@ impl World {
             Some(p) => roller.with_parent(p),
             None => roller,
         });
+        self.field_vm.roller_linked_tick = Some(self.frame);
         // Monotonic "which crawl block is showing" counter. Because a
         // non-blocking crawl lets the next block open the very tick the prior
         // one scrolls out (continuous crawl, no blank frame), a rising-edge
@@ -1243,6 +1244,11 @@ impl World {
             self.field_vm.dead_mover_slices = self.field_vm.dead_mover_slices.saturating_sub(1);
             self.field_vm.dead_arc_slices = self.field_vm.dead_arc_slices.saturating_sub(1);
             self.field_vm.dead_pool_slices = self.field_vm.dead_pool_slices.saturating_sub(1);
+            // A roller that retired its last page lingers as a pool actor does.
+            if self.field_vm.roller_linked_tick.is_some() && !self.cutscene_narration_active() {
+                self.field_vm.roller_linked_tick = None;
+                self.field_vm.dead_pool_slices = 2;
+            }
         }
         self.field_vm.slice_pad = None;
     }
@@ -2154,6 +2160,7 @@ impl World {
             .iter()
             .flat_map(|t| t.halted_targets())
             .collect();
+        let mut cut_short = false;
         for i in 0..contexts.len() {
             if contexts[i].done {
                 continue;
@@ -2207,6 +2214,7 @@ impl World {
                 && !tl.done
             {
                 tl.done = true;
+                cut_short = true;
                 let cap = crate::world::CappedTimeline {
                     scene: self.active_scene_label.clone(),
                     modal: false,
@@ -2224,7 +2232,6 @@ impl World {
             }
         }
         self.field_vm.halted_elsewhere.clear();
-        let dropped = contexts.iter().any(|tl| tl.done);
         for tl in contexts.iter().filter(|tl| tl.done) {
             self.restore_owed_player_scale(&tl.bytecode, tl.pc, &tl.visited);
         }
@@ -2241,13 +2248,15 @@ impl World {
         // part of its choreography (izumi's first-visit record parks the
         // party at the spring pocket, a spot the base collision grid walls
         // in; retail plays the whole modal cutscene there and leaves the
-        // scene through the record's closing `0x3F`). If the engine's
-        // concurrent rendition ends - completed or frame-capped - with the
-        // player left standing inside a wall / off the floor (walk component
-        // size 0), re-seat them at the scene's resolved cold spawn so a
-        // partially-executed record can never strand the player where no
-        // direction unblocks.
-        if dropped
+        // scene through the record's closing `0x3F`). If the frame cap cuts
+        // the engine's rendition short with the player left inside a wall /
+        // off the floor (walk component size 0), re-seat them at the scene's
+        // resolved cold spawn so a partially-executed record can never
+        // strand the player where no direction unblocks. A record that
+        // reached its own end is left alone, as retail leaves it: `town0e`'s
+        // epilogue record parks the party off the map for its last shot and
+        // stops on a `21`, and a re-seat there turned that shot around.
+        if cut_short
             && self.field_vm.helper_contexts.is_empty()
             && matches!(self.mode, legaia_engine_mode::mode::SceneMode::Field)
             // A record that ended by leaving the scene (`chitei2`'s rescue

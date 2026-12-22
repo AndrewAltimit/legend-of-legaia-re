@@ -1731,6 +1731,7 @@ impl World {
             legaia_engine_field::field_warp_tile::clear_landed_sentinel(&mut self.locomotion.warp);
         }
         self.field_vm.system_install_pass = false;
+        self.field_vm.ambient_emitter_linked = true;
         self.audio.bgm_entry_latch = false;
         self.audio.bgm_field_init_open = false;
         last
@@ -2036,6 +2037,11 @@ impl World {
             let result = self.step_field();
             if op == Some(0x44) {
                 spawned = true;
+                if passes == 0
+                    && let Some(tl) = self.cutscene.timeline.as_mut()
+                {
+                    tl.ahead_of_emitter = true;
+                }
             }
             if op == Some(0x21) {
                 // The executed `0x21` ends the pass - and the first pass is
@@ -2044,6 +2050,7 @@ impl World {
                 self.audio.bgm_entry_latch = false;
                 self.audio.bgm_field_init_open = false;
                 passes += 1;
+                self.field_vm.ambient_emitter_linked = true;
                 if spawned || passes >= ENTRY_SCRIPT_PASS_LIMIT {
                     break;
                 }

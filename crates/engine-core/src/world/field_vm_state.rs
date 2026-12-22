@@ -315,6 +315,19 @@ pub struct FieldVmState {
     /// spawner stood last on the actor list: the record waits for the next
     /// frame's walk ([`crate::world::World::record_spawn_waits_a_walk`]).
     pub late_record_spawns: Vec<u8>,
+    /// The global indices among [`Self::pending_record_spawns`] the scene's
+    /// cold load spawned, ahead of the ambient emitter
+    /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::ahead_of_emitter`]).
+    pub load_record_spawns: Vec<u8>,
+    /// The scene's ambient emitter is linked on list `0`. A cold load links
+    /// it behind the entry script's install slice (`0x801D6FD8`); a battle's
+    /// return keeps the one it had (`0x801D6FB0`).
+    pub ambient_emitter_linked: bool,
+    /// The record executing now stands ahead of the emitter.
+    pub emitter_behind_stepping: bool,
+    /// The world tick a record's narration roller was linked on
+    /// (`FUN_80037174`, on list `0`'s tail), while it is up.
+    pub roller_linked_tick: Option<u64>,
     /// Another record context is linked behind the one executing now.
     pub record_behind_stepping: bool,
     /// The player's engaged bit as the system node reads it: before this
@@ -433,6 +446,10 @@ impl FieldVmState {
             actor_tints: std::collections::HashMap::new(),
             pending_record_spawns: Vec::new(),
             late_record_spawns: Vec::new(),
+            load_record_spawns: Vec::new(),
+            ambient_emitter_linked: true,
+            emitter_behind_stepping: false,
+            roller_linked_tick: None,
             record_behind_stepping: false,
             engaged_ahead_of_records: false,
             clone_serial: 0,

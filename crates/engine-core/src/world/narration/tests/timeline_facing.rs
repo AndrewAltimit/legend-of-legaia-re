@@ -489,6 +489,96 @@ fn position_copy_onto_the_player_takes_the_source_height() {
     assert_eq!(w.locomotion.player_8e, 64, "+0x8E = -src Y");
 }
 
+/// The copy takes the source's `+0x26` for every destination
+/// (`0x801E3144..0x801E314C`): `conc3` `P2[10]` stands prop `0x47` on an
+/// actor with `CC 47 E3 0C`, and the prop draws at the heading in its own
+/// context.
+#[test]
+fn position_copy_onto_an_object_takes_the_source_heading() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut w = World {
+        mode: legaia_engine_mode::mode::SceneMode::Field,
+        ..World::default()
+    };
+    let ch = |slot: usize, id: u16, object_bind: bool| FieldChannel {
+        placement_index: slot,
+        ctx: FieldCtx {
+            script_id: id,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind,
+    };
+    w.field_vm.channels = vec![ch(2, 0x0C, false), ch(0x47, 0x47, true)];
+    w.npcs.positions.insert(2, (3904, 4032));
+    w.npcs.headings.insert(2, 0x400 + 0x800);
+    let bc = vec![0xCC, 0x47, 0xE3, 0x0C, 0x4A, 0xFF, 0x7F];
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    w.step_cutscene_timeline();
+    let prop = &w.field_vm.channels[1].ctx;
+    assert_eq!((prop.world_x, prop.world_z), (3904, 4032));
+    assert_eq!(prop.field_26 & 0xFFF, 0x400);
+}
+
+/// A turn onto an actor the same slice moved aims at where the move put him,
+/// walking or not: `opdeene` `P2[18]` seats flat 10 mid-flight
+/// (`B2 0A 0A`, `A3 0A 4F 4A`) and turns the people below up to him (`CC xx 85 00 00 0A`).
+#[test]
+fn a_turn_onto_a_walker_the_slice_moved_aims_at_his_new_seat() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let run = |walking: bool| {
+        let mut w = World {
+            mode: legaia_engine_mode::mode::SceneMode::Field,
+            ..World::default()
+        };
+        let ch = |slot: usize, id: u16| FieldChannel {
+            placement_index: slot,
+            ctx: FieldCtx {
+                script_id: id,
+                ..FieldCtx::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: false,
+        };
+        w.field_vm.channels = vec![ch(4, 0x09), ch(5, 0x0A)];
+        w.npcs.positions.insert(4, (8640, 10560));
+        w.npcs.positions.insert(5, (7544, 3704));
+        let mut bc = Vec::new();
+        if walking {
+            bc.extend_from_slice(&[0xC1, 0x0A, 0x05, 0xBC]);
+        }
+        bc.extend_from_slice(&[
+            0x4A, 0x04, 0x00, 0xB2, 0x0A, 0x0A, 0xA3, 0x0A, 0x4F, 0x4A, 0xCC, 0x09, 0x85, 0x00,
+            0x00, 0x0A, 0x4A, 0xFF, 0x7F,
+        ]);
+        w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+        let mut walked = false;
+        for _ in 0..12 {
+            w.step_cutscene_timeline();
+            walked |= !matches!(
+                w.npcs.positions.get(&5),
+                Some(&(7544, 3704) | &(10176, 9536))
+            );
+            if w.npcs.positions.get(&5) == Some(&(10176, 9536)) {
+                return (walked, w.npcs.headings.get(&4).copied());
+            }
+        }
+        panic!("the record never moved him");
+    };
+    let (still, moving) = (run(false), run(true));
+    assert!(!still.0 && moving.0, "only the second walks him first");
+    assert!(still.1.is_some());
+    assert_eq!(moving.1, still.1);
+}
+
 /// A placement's spawn section that turns its own actor toward another
 /// (`4C 85 00 00 16` in `rikuroa` `P1[3]`, Noa facing the placement she
 /// is seated beside) arms the walk kernel's FaceTarget leg on that

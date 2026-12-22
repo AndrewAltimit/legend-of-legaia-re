@@ -216,6 +216,26 @@ impl World {
         {
             return true;
         }
+        // So does the scene's ambient emitter, behind any record the load
+        // itself spawned: `FUN_801D6704` links it after the entry script's
+        // install slice. `juui1` `P2[0]` and `vozz` `P2[17]` stand ahead of
+        // it (`autorun_actor_list_order.lua`), and every glide they arm
+        // first moves on the arming frame.
+        if self.field_vm.emitter_behind_stepping {
+            return true;
+        }
+        // And a narration roller linked on an earlier frame: `opdeene`'s
+        // vignette record holds one behind it through each crawl, and its
+        // `45 07 .. C0 12` glide moves on the arming frame (vsync `1576` of
+        // a New Game).
+        // REF: FUN_80037174
+        if self
+            .field_vm
+            .roller_linked_tick
+            .is_some_and(|t| t != self.frame)
+        {
+            return true;
+        }
         // A pool actor a record spawned (an op-`0x34` colour tween, say)
         // links at the tail of list `0` behind the records, so while one
         // lives the walk goes on past the record and reaches the new mover
@@ -1514,6 +1534,71 @@ mod tests {
             assert_eq!(c.globals, composed, "APPLY snaps to the follow shot");
             assert!(c.zone.active);
         }
+    }
+
+    /// The scene's ambient emitter stands behind a record the load spawned,
+    /// and a narration roller behind the record that opened it: either gives
+    /// the walk a link to follow to a mover the record arms, so the glide
+    /// steps on the arming frame. A roller linked this very frame does not.
+    #[test]
+    fn the_emitter_and_an_earlier_roller_carry_the_walk_to_a_fresh_mover() {
+        let mut w = World::new();
+        w.field_vm.in_spawned_record_slice = true;
+        w.frame = 9;
+        assert!(w.glide_armed_after_walk(), "the record stands last");
+        w.field_vm.emitter_behind_stepping = true;
+        assert!(!w.glide_armed_after_walk());
+        w.field_vm.emitter_behind_stepping = false;
+        w.field_vm.roller_linked_tick = Some(9);
+        assert!(w.glide_armed_after_walk(), "linked behind the read link");
+        w.field_vm.roller_linked_tick = Some(8);
+        assert!(!w.glide_armed_after_walk());
+    }
+
+    /// `[A3 F8 ..][4C 38][45 C0 00 00]` in one free slice cuts to the shot of
+    /// the zone the player was moved into, as `doman`'s entry script does.
+    #[test]
+    fn a_zone_query_ahead_of_an_apply_loads_the_block_the_cut_composes_from() {
+        use legaia_engine_field::field_regions::ZONE_RECORD_STRIDE;
+        let zone = |x: [u8; 2], pitch: i16| {
+            let mut rec = [0u8; ZONE_RECORD_STRIDE];
+            rec[0] = 1;
+            rec[1..5].copy_from_slice(&[x[0], 0, x[1], 0x7F]);
+            rec[5..10].copy_from_slice(&[0x10, 0x10, 0x30, 0, 0x20]);
+            rec[14..16].copy_from_slice(&0x3000i16.to_le_bytes());
+            rec[12..14].copy_from_slice(&pitch.to_le_bytes());
+            rec[16..18].copy_from_slice(&512i16.to_le_bytes());
+            rec
+        };
+        let mut w = World {
+            mode: SceneMode::Field,
+            ..World::default()
+        };
+        // One vsync a pass, so a single tick is a whole ease step.
+        w.clock.frame_step_floor = 1;
+        w.clock.frame_step = 1;
+        w.spawn_actor(0);
+        w.player_actor_slot = Some(0);
+        w.actors[0].move_state.world_x = 0x1040;
+        w.actors[0].move_state.world_z = 0x2040;
+        let mut table = vec![2u8];
+        table.extend_from_slice(&zone([0, 0x3F], 420));
+        table.extend_from_slice(&zone([0x40, 0x7F], 510));
+        w.load_field_region_tables(&[], &table);
+        let mut c = Camera::default();
+        c.reset_globals_for_scene_entry();
+        w.tick();
+        c.tick(&w);
+        assert_eq!(c.globals.angles()[0], 420, "the arrival's zone");
+
+        w.actors[0].move_state.world_x = 0x3040;
+        w.push_camera_zone_request(CameraZoneRequest::QueryAtPlayer);
+        w.pending_field_events.push(FieldEvent::CameraApply {
+            apply_trigger: 0,
+            mode: 0,
+        });
+        c.route_camera_events(&mut w);
+        assert_eq!(c.globals.angles()[0], 510, "the zone he was moved into");
     }
 
     /// A zero-trigger APPLY spends its snap inside the op, and a snap zone arm

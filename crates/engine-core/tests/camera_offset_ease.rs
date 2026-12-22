@@ -30,14 +30,11 @@ fn sub9_default(target: i16) -> Vec<u8> {
     vec![0x4C, 0x49, t[0], t[1], 0x00, 0x00]
 }
 
-/// The accumulator starts where the per-scene initialiser leaves it
-/// (`FUN_801D6704` `0x801D67B8`: `li v0,0x3c` / `sw v0,-0x4354(v1)`).
+/// The accumulator starts where a field entry leaves it: `FUN_801D6704`
+/// stores `0x3C` and the MAN load it calls zeroes the word (`0x8003B4B0`).
 #[test]
-fn the_accumulator_starts_at_the_initialisers_seed() {
-    assert_eq!(
-        World::new().camera.offset_ease,
-        legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED
-    );
+fn the_accumulator_starts_at_zero() {
+    assert_eq!(World::new().camera.offset_ease, 0);
 }
 
 /// Sub-9's default arm posts the scene offset, and the per-frame easing then

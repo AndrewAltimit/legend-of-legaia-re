@@ -405,9 +405,8 @@ impl World {
     ///   the latch in `frame_step::camera_after_world_tick`.
     /// - The MAN installer's tail: the post-load pad hold and the entry fade
     ///   (`FUN_8003ADAC`).
-    /// - The initialiser's camera-offset seed, stored ahead of its warp test
-    ///   (`li v0,0x3c` / `sw v0,-0x4354(v1)` at `0x801D67B8`). The engine's
-    ///   ease walked the accumulator on whatever stood in the player's slot
+    /// - The camera offset back at `0`: the MAN load the initialiser calls
+    ///   zeroes it on this entry too (`0x8003B4B0`). The engine's ease walked the accumulator on whatever stood in the player's slot
     ///   while the field was away.
     /// - The screen's colour tween gone: the initialiser's teardown sweep
     ///   retires every `0x801DDC20` actor on this entry (`FUN_801D7518`,

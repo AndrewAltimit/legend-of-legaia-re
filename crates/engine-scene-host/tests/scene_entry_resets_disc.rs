@@ -7,9 +7,8 @@
 //! the ramp ends at the door, and the next scene's zone query rewrites the
 //! four registers it fed. The same scene authors op `4C 49`, the camera
 //! vertical offset in the scene control block's `+0x4A`, which the block's
-//! re-allocation zeroes (`FUN_8003A024`, `0x8003A0D4`); the field initialiser
-//! re-seeds the offset accumulator `_DAT_8007BCAC` to `0x3C` (`FUN_801D6704`,
-//! `0x801D67B8`).
+//! re-allocation zeroes (`FUN_8003A024`, `0x8003A0D4`); the MAN load's
+//! tail zeroes the offset accumulator `_DAT_8007BCAC` too (`0x8003B4B0`).
 //!
 //! `town01` authors neither op, so whatever it holds after the entry is
 //! what the scene change left.

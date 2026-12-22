@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// A placement slot, where its compass walk stood before the step and where
+/// the step left it.
+type GlideStep = (u8, (i16, i16), (i16, i16));
+
 impl World {
     pub(super) fn run_spawned_record_slice(
         &mut self,
@@ -48,6 +52,7 @@ impl World {
         tl.player_latch_lowered = false;
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
+        self.field_vm.emitter_behind_stepping = tl.ahead_of_emitter;
         let mut channels = std::mem::take(&mut self.field_vm.channels);
         // Host hooks resolve cross-context ids against the channel set while
         // one of these is executing; the live vector is moved out for the
@@ -298,8 +303,9 @@ impl World {
             Glide(legaia_engine_field::cutscene_timeline::TimelineNpcGlide),
             Face(legaia_engine_field::cutscene_timeline::TimelineNpcFace),
         }
-        // Where each compass walk stepped below stood before its step.
-        let mut glided_from: Vec<(u8, (i16, i16))> = Vec::new();
+        // Where each compass walk stepped below stood before its step, and
+        // where the step left it.
+        let mut glided_from: Vec<GlideStep> = Vec::new();
         // The face-at legs on the player stepped below, as they stood before
         // the step, with where the player stood.
         let mut faced_player: Vec<(
@@ -328,13 +334,17 @@ impl World {
                         continue;
                     }
                     glide.state.speed = grid;
-                    if let Some(&at) = self.npcs.positions.get(&glide.slot) {
-                        glided_from.push((glide.slot, at));
-                    }
+                    let slot = glide.slot;
+                    let from = self.npcs.positions.get(&slot).copied();
                     if self.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
-                        tl.npc_landed_hold.push(glide.slot);
+                        tl.npc_landed_hold.push(slot);
+                    }
+                    if let Some(from) = from
+                        && let Some(&to) = self.npcs.positions.get(&slot)
+                    {
+                        glided_from.push((slot, from, to));
                     }
                 }
                 Leg::Face(mut face) => {
@@ -1222,15 +1232,17 @@ impl World {
                     // frame (the player arm does the same).
                     tl.npc_glides.retain(|g| g.slot != slot);
                     glide.state.speed = grid;
-                    if grid != 0
-                        && let Some(&at) = host.world.npcs.positions.get(&slot)
-                    {
-                        glided_from.push((slot, at));
-                    }
+                    let from = host.world.npcs.positions.get(&slot).copied();
                     if grid == 0 || host.world.step_npc_glide(&mut glide) {
                         tl.npc_glides.push(glide);
                     } else {
                         tl.npc_landed_hold.push(slot);
+                    }
+                    if grid != 0
+                        && let Some(from) = from
+                        && let Some(&to) = host.world.npcs.positions.get(&slot)
+                    {
+                        glided_from.push((slot, from, to));
                     }
                     npc_glide_hold.push(slot);
                     tl.pc = operands + 2;
@@ -2385,13 +2397,23 @@ impl World {
         // flat 39 (`C1 27 04 41`, seated to the tail by `A3 27 ..`) and turns
         // flat 38 onto it (`CC 26 85 13 00 27`), and retail's first step
         // aims at the walker's seat before its step (`+16` against `+15`).
+        // A bind the record then moved itself reads where the move put it:
+        // `opdeene` `P2[18]` ends flat 10's flight, seats him over the camp
+        // (`A3 0A 4F 4A`) and turns the eight people below up to him (`CC xx
+        // 85 00 00 0A`) in one slice.
         // REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C
         if !armed_faces.is_empty() {
             for mut face in std::mem::take(&mut tl.npc_faces) {
                 let behind = self
                     .talk_face_bind_slot(face.ramp.program[4])
                     .filter(|&b| self.actor_list_key(b) > self.actor_list_key(face.slot))
-                    .and_then(|b| glided_from.iter().find(|g| g.0 == b).map(|g| g.1));
+                    .and_then(|b| {
+                        let walked_to = self.npcs.positions.get(&b).copied();
+                        glided_from
+                            .iter()
+                            .find(|g| g.0 == b && Some(g.2) == walked_to)
+                            .map(|g| g.1)
+                    });
                 if armed_faces.contains(&face.slot)
                     && self.step_npc_face_leg_toward(face.slot, &mut face.ramp, arm_step, behind)
                 {

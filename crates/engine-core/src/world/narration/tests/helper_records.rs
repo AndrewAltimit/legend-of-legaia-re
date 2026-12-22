@@ -232,3 +232,40 @@ fn an_ordinary_line_takes_the_rows_a_card_left_up() {
     }
     panic!("the line never opened and closed (held {held}, boxed {boxed})");
 }
+
+/// A record that reaches its own end leaves the player where it put him, off
+/// the walkable floor or not: `town0e`'s epilogue parks the party there for
+/// the last shot. Only a record the frame cap cuts short re-seats him.
+#[test]
+fn a_finished_record_leaves_the_player_inside_a_wall() {
+    use crate::world::{FIELD_GRID_LEN, FIELD_GRID_STRIDE};
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &[0x2E, 0x1A])], 0, 0);
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    let mut grid = vec![0u8; FIELD_GRID_LEN];
+    for row in 60..70 {
+        for col in 60..70 {
+            grid[row * FIELD_GRID_STRIDE + col] = 0xF0;
+        }
+    }
+    w.load_field_collision_grid(&grid);
+    w.load_field_object_cells(&[0x00u8, 0x10].repeat(FIELD_GRID_LEN));
+    w.player_actor_slot = Some(0);
+    w.actors[0].active = true;
+    let parked = (65 * 128 + 64, 65 * 128 - 64);
+    (
+        w.actors[0].move_state.world_x,
+        w.actors[0].move_state.world_z,
+    ) = parked;
+    let spawn = (0xA40, 0xA40);
+    w.props.resolved_cold_spawn = Some(spawn);
+    assert_eq!(w.field_walk_component_size(parked.0, parked.1), 0);
+    assert!(w.field_collision_boxed_in(parked.0, parked.1, 64));
+    assert!(w.field_walk_component_size(spawn.0, spawn.1) > 0);
+
+    assert!(w.install_helper_record(&mf, &man, 0));
+    w.step_helper_contexts();
+    assert!(w.field_vm.helper_contexts.is_empty(), "the record ended");
+    let ms = &w.actors[0].move_state;
+    assert_eq!((ms.world_x, ms.world_z), parked);
+}
