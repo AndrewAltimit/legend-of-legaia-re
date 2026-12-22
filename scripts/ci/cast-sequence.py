@@ -1522,20 +1522,21 @@ def pass_starts(rows: list[dict], frames: list[tuple]) -> list[int | None]:
     return out
 
 
-def wall_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
+def wall_vsyncs(rows: list[dict], frames: list[tuple], over: list[int] | None = None) -> list[int]:
     """Vsyncs each frame's pass ran past its step on the wall clock, which a
     CD-XA clip plays by (`wall=n`, `RetailStepTrack::take_wall_vsyncs`).
     Counted off the running total, so a start read a vsync late is given back
-    by the frame after it."""
+    by the frame after it. The film runs a frame's `over` vsyncs itself, and
+    the clip plays through them, so they are not counted here again."""
     if not rows or "rand" not in rows[0]:
         return [0] * len(frames)
     starts = pass_starts(rows, frames)
     out, base, steps, given = [], None, 0, 0
-    for (_, l, _), a, b in zip(frames, starts, starts[1:] + [None]):
+    for (_, l, _), ran, a, b in zip(frames, over or [0] * len(frames), starts, starts[1:] + [None]):
         n = 0
         if a is not None and b is not None:
             base = a if base is None else base
-            steps += int(l["step"])
+            steps += int(l["step"]) + ran
             n = max(0, b - base - steps - given)
             given += n
         out.append(n)
@@ -1557,6 +1558,38 @@ def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
     for (f, l, _), a, b in zip(frames, starts, starts[1:] + [None]):
         timed = f["c276"] != "0" and a is not None and b is not None
         out.append(max(0, b - a - int(l["step"])) if timed else 0)
+    return out
+
+
+def over_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
+    """Vsyncs each frame's pass ran past its step because its own work did.
+
+    `VSync(n)` waits on the step the frame before stored (`0x8001719C`), so a
+    pass still running at that step's last blank ends on the first blank
+    behind its work: it spans `max(step, (cost + 6) / 263 + 1)` vsyncs, the
+    engine's `frame_clock::frame_span`. The cost is the ring entry the next frame's
+    rows hold. The span is read off the frame driver's `rand()` draw, as in
+    [`late_vsyncs`]; a row's own frame number cannot time it, because the
+    counter moves at the pacer's head, ahead of the wait, and at every step
+    change two neighbouring frames read a vsync long and a vsync short.
+
+    A pass is marked where cost and span agree. The ring clamps an entry of
+    `0x2D0` or more to `0x2BC`, which hides the cost: such a pass is marked
+    where it ran one vsync over a step under `4` (Eye Beam's `814` hblanks at
+    step `3`), and a clip's polls, which run a frame several over, are not."""
+    if not rows or "rand" not in rows[0] or not rows[0].get("cost"):
+        return [0] * len(frames)
+    moved = [int(b["vsync"]) for a, b in zip(rows, rows[1:]) if a["rand"] != b["rand"]]
+    starts = [next((v for v in moved if int(f["vsync"]) < v <= int(l["vsync"]) + 1), None) for f, l, _ in frames]
+    out = [0] * len(frames)
+    for i, (_, l, _) in enumerate(frames[:-1]):
+        cost, step = int(frames[i + 1][1]["cost"]), max(1, int(l["step"]))
+        a, b = starts[i], starts[i + 1]
+        if cost <= 0 or a is None or b is None:
+            continue
+        seen = max(0, b - a - step)
+        agrees = seen == 1 and step < 4 if cost == 0x2BC else seen == max(0, (cost + 6) // 263 + 1 - step)
+        out[i] = seen if agrees else 0
     return out
 
 
@@ -1722,8 +1755,10 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
     and ran the close-up's second pass on `3` for retail's `4` (`.890`, `.997`
     rekeyed)."""
     frames = row_frames(rows)
-    walls = [f" wall={w}\n" if w else "\n" for w in wall_vsyncs(rows, frames)]
-    lines = [_step_row(f, l)[:-1] + w for (f, l, _), w in zip(frames, walls)]
+    over = over_vsyncs(rows, frames)
+    walls = wall_vsyncs(rows, frames, over)
+    marks = [(f" over={n}" if n else "") + (f" wall={w}" if w else "") + "\n" for n, w in zip(over, walls)]
+    lines = [_step_row(f, l)[:-1] + m for (f, l, _), m in zip(frames, marks)]
     if frames and frames[0][2] is not None and "rand" in frames[0][0]:
         f0, _, nxt = frames[0]
         run0 = [r for r in rows if r["frame"] == f0["frame"]]
@@ -1733,7 +1768,7 @@ def frame_step_rows(rows: list[dict], state_word: int | None = None,
                 lines = lines[1:]
             elif key is not None:
                 st7, phase = key
-                lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])[:-1] + walls[0]
+                lines[0] = _step_row({"st7": st7, "phase": phase}, frames[0][1])[:-1] + marks[0]
     return "".join(lines)
 
 

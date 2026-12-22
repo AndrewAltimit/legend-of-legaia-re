@@ -182,12 +182,15 @@ The driver sets these for the engine child. They are listed for running the chil
 A `--retail-steps` track counts from the cast's begin: a Seru recording opens on the round
 before it, whose Done band shares the keys `0x50` / `0x51`. A pass that outlasts its step under a
 side-band read is marked `late=n`, and the read's clock takes the vsyncs
-(`RetailStepTrack::late_vsyncs`). A frame the track marks `over=n` (the Mednafen tracks timed off `VSync`'s return,
-[`vsync-step-track.py`](../../../scripts/mednafen/vsync-step-track.py)) runs its step and those
-vsyncs (`RetailStepTrack::last_over`).
+(`RetailStepTrack::late_vsyncs`). A pass that outlasts its step by its own work is marked
+`over=n`, and runs its step and those vsyncs (`RetailStepTrack::last_over`). The driver reads the
+marks off the recording ([the
+rule](../../subsystems/battle-stage-camera/frame-cost-summon-films.md#frames-that-outlast-their-step)).
+A Mednafen track timed off `VSync`'s return
+([`vsync-step-track.py`](../../../scripts/mednafen/vsync-step-track.py)) carries the same mark.
 
 `wall=n` marks a frame that outlasted its step on the recording's wall clock. The film spends the
 step alone on it, and the modelled drive takes the `n` vsyncs off the clip it is playing
-(`RetailStepTrack::take_wall_vsyncs`). Neo Star Slash's capture arms run six to fifteen vsyncs a
+(`RetailStepTrack::take_wall_vsyncs`). Vsyncs already marked `over=n` are left out of it. Neo Star Slash's capture arms run six to fifteen vsyncs a
 step-`4` frame: without the word the cast's opening line still held the drive at Noa's KO, and her
 shout fell back to the ring cue `0x62` where retail plays the clip.

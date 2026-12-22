@@ -138,7 +138,9 @@ Two films show it on an ordinary frame. Costs are in hblanks. Grade `capture`.
 | Songi's Genocidal Cannon | the pass that leaves `0x70` | `1` | `532` | `3` |
 | | the pass that leaves `0x71` | `2` | `545` | `3` |
 
-A step track names each such frame with `over=n`. The tracks `cast-sequence.py` writes leave the word out, so the films of both casts run two or three vsyncs short of the recording. Their pictures still pair, because the score pairs frames on the game clock. With the law's `over=n` on these frames, every state from `0x2B` to `0x51` of Eye Beam and from `0x71` to `0x51` of Genocidal Cannon lasts retail's vsyncs, every pass of Genocidal Cannon from `0x71` on starts on retail's vsync, and both films read `1.0000`.
+A step track names each such frame with `over=n`. `cast-sequence.py` writes the word (`over_vsyncs`) where the frame's cost and its length on the recording agree. The length has to be timed off the frame driver's `rand()` draw, which follows the wait: the frame counter moves ahead of the wait, so a length read off the counter shows a vsync long and then a vsync short at every change of step. The ring clamps an entry of `0x2D0` or more to `0x2BC`, which hides its cost. Such a frame is marked where it ran one vsync over a step under `4`, as Eye Beam's second does.
+
+With the marks, Eye Beam's `0x2B` runs retail's `113` vsyncs, every pass of Genocidal Cannon from `0x71` on starts on retail's vsync, and both films read `1.0000`. None of the `148` gate films that gain a mark falls.
 
 The camera counter `ctx[+0x6DA]` steps once in a frame however long the frame lasts: over the three vsyncs of Genocidal Cannon's `532` it holds `1920`, and the next pass stores `1924`. The port holds it on a step-`1` frame's later vsyncs too (`BattleCamera::sync_step_phase`).
 
