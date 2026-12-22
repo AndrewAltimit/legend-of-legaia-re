@@ -126,26 +126,34 @@ pub fn curtain_packets(level: i32) -> Vec<CurtainPacket> {
 /// `stage_h` is the stage bottom: a bar retail ends on its `0xE0` literal
 /// runs on to the engine's taller stage, as the shutter bars do
 /// ([`crate::screen_prim::cinematic_bar_prims`]), so no line of field shows
-/// under a closed curtain. The draw-mode packets carry no pixels; the
+/// under a closed curtain. Just under [`CURTAIN_BARS_FROM`] there is no bar to
+/// run on while the bottom band's black edge already stands inside the taller
+/// stage, so a bar fills the lines past it. The draw-mode packets carry no pixels; the
 /// subtractive blend they select travels on each band.
 pub fn curtain_prims(level: i32, stage_h: i16) -> Vec<ScreenPrim> {
     let bottom = stage_h.max(CURTAIN_RETAIL_H);
     let quad = |y0: i16, y1: i16| [(0, y0), (CURTAIN_W, y0), (0, y1), (CURTAIN_W, y1)];
+    let bar = |y0: i16, y1: i16| {
+        ScreenPrim::Flat(FlatQuad {
+            xy: quad(y0, y1),
+            color: [0, 0, 0, 0xFF],
+            gouraud: None,
+            semi_transparent: false,
+            abr_mode: 0,
+            ot_index: CURTAIN_OT,
+            depth: None,
+        })
+    };
+    let past_band = 0x160 - level;
+    let fill = (level > 0 && level < CURTAIN_BARS_FROM && past_band < i32::from(bottom))
+        .then(|| bar(past_band as i16, bottom));
     let rgba = |c: u32| [(c & 0xFF) as u8, (c >> 8) as u8, (c >> 16) as u8, 0xFF];
     curtain_packets(level)
         .into_iter()
         .filter_map(|p| match p {
             CurtainPacket::Bar { y0, y1 } => {
                 let y1 = if y1 == CURTAIN_RETAIL_H { bottom } else { y1 };
-                Some(ScreenPrim::Flat(FlatQuad {
-                    xy: quad(y0, y1),
-                    color: [0, 0, 0, 0xFF],
-                    gouraud: None,
-                    semi_transparent: false,
-                    abr_mode: 0,
-                    ot_index: CURTAIN_OT,
-                    depth: None,
-                }))
+                Some(bar(y0, y1))
             }
             CurtainPacket::DrawMode { .. } => None,
             CurtainPacket::Band {
@@ -166,6 +174,7 @@ pub fn curtain_prims(level: i32, stage_h: i16) -> Vec<ScreenPrim> {
                 }))
             }
         })
+        .chain(fill)
         .collect()
 }
 
@@ -227,6 +236,19 @@ mod tests {
             }
         );
         assert_eq!(curtain_packets(0xF2), p);
+    }
+
+    /// At every level the stage's last line is under a bar or under the band,
+    /// never past the band's black edge.
+    #[test]
+    fn no_line_shows_past_the_bottom_band() {
+        for level in 1..=0x100 {
+            let covered = curtain_prims(level, 240).iter().any(|p| {
+                let ScreenPrim::Flat(q) = p else { return false };
+                q.xy[0].1 <= 239 && q.xy[2].1 >= 240
+            });
+            assert!(covered, "level {level} leaves the last line bare");
+        }
     }
 
     /// The prims: bars opaque and stretched to the stage, bands subtractive
