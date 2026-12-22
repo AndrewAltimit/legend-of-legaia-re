@@ -39,7 +39,7 @@
   </ul>
   <p class="provenance">Rod actor <code>FUN_801D1C5C</code>, lead <code>FUN_801D2050</code> / <code>FUN_801D2278</code>, flanking members <code>FUN_801D70EC</code>, line / landed-fish actor <code>FUN_801D4948</code>, sky <code>FUN_801D24EC</code>, floor pass <code>FUN_801D6BBC</code>, ground solver <code>FUN_801D6028</code>, pond swell <code>FUN_801D03B0</code> (ramp at <code>0x1F80035C</code>, angle <code>0x801D9118</code>).</p>
   <h3 id="hud">HUD</h3>
-  <p>The persistent HUD draws the best catch, the point total (capped at 999,999), the equipped lure&rsquo;s label and the number of that lure left. While a cast is out, the catch HUD adds the line length, the cast-power bar, the depth gauge and, once hooked, the tension gauge. The catch HUD is last drawn on the landing frame and is hidden during the close-up and the plate.</p>
+  <p>The persistent HUD draws the best catch, the point total (capped at 999,999), the equipped lure&rsquo;s label and the number of that lure left. While a cast is out, the catch HUD adds the line length, the cast-power bar, the depth gauge and, once hooked, the tension gauge. The catch HUD is drawn before the lure moves, so its line and depth are the previous frame&rsquo;s. It is last drawn on the landing frame and is hidden during the close-up and the plate.</p>
 <pre><code>length  = max(record - 300, 0) * 100 &gt;&gt; 9  +  max(lure_height &gt;&gt; 9, 0)
           drawn as  length / 10 . length % 10
 power % = power * 100 &gt;&gt; 12</code></pre>

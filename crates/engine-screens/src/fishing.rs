@@ -13,15 +13,30 @@ use legaia_engine_ui::{FishingBanners, HudDraw};
 /// With no fishing session the timers are dropped with it and the list is
 /// empty, so a half-run banner cannot reappear on the next visit.
 ///
-/// The frame step is the engine's fixed one per sim tick; retail reads
-/// `DAT_1F800393`, its frame-rate compensation word. Both play hosts call
-/// this from their frame path and cache the result for a draw pass that
-/// cannot advance the timers itself.
-pub fn fishing_banner_frame(world: &World, banners: &mut FishingBanners) -> Vec<HudDraw> {
-    if world.minigames.fishing.is_none() {
+/// Under the smooth motion toggle (`WorldToggles::smooth_actors`) the timers
+/// step one a sim tick. Off, they step as retail's do: once a game frame of
+/// the pond by its step `DAT_1F800393`, serviced in the driver's tail ahead
+/// of the lure tick that seeds them, so a banner first draws the frame after
+/// its event. Both play hosts call this from their frame path and cache the
+/// result for a draw pass that cannot advance the timers itself; `None` on a
+/// tick that runs no game frame, whose picture keeps the last draws.
+pub fn fishing_banner_frame(world: &World, banners: &mut FishingBanners) -> Option<Vec<HudDraw>> {
+    let Some(pond) = world.minigames.fishing.as_ref() else {
         *banners = FishingBanners::default();
-        return Vec::new();
+        return Some(Vec::new());
+    };
+    if world.toggles.smooth_actors {
+        seed_banners(world, banners);
+        return Some(banners.service_frame(1));
     }
+    let step = pond.vsync_step();
+    let draws = (step > 0).then(|| banners.service_frame(step));
+    seed_banners(world, banners);
+    draws
+}
+
+/// Start the timer each of this tick's pond events owns.
+fn seed_banners(world: &World, banners: &mut FishingBanners) {
     for event in &world.minigames.fishing_events {
         match event {
             PondEvent::Splash => banners.splash.start(),
@@ -32,7 +47,6 @@ pub fn fishing_banner_frame(world: &World, banners: &mut FishingBanners) -> Vec<
             PondEvent::LureRing(..) => {}
         }
     }
-    banners.service_frame(1)
 }
 
 /// This frame's fishing HUD draw list, the one both play hosts' text and

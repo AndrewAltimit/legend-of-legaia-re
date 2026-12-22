@@ -1688,3 +1688,54 @@ fn a_return_to_the_shore_fades_in_before_it_takes_the_pad() {
     p.tick(cast, 3, CAST_POWER_STEP);
     assert_eq!(p.phase(), PondPhase::WindUp, "the shore takes the press");
 }
+
+/// The driver's tail draws the catch HUD ahead of the actor list
+/// (`0x801D0304`), so a frame the lure's tick moves the line on still shows
+/// the record and the height it found; the camera's in-water pose reads the
+/// same words. The power word is the driver's own and is current.
+#[test]
+fn the_catch_hud_shows_the_words_the_frame_found() {
+    let mut p = pond();
+    let press = PondInput {
+        cast_edge: true,
+        ..Default::default()
+    };
+    p.tick(press, 3, CAST_POWER_STEP);
+    for _ in 0..40 {
+        p.tick(PondInput::default(), 3, CAST_POWER_STEP);
+        assert_eq!(p.catch_hud().cast_power, p.cast_power());
+        assert_eq!(p.in_water_from(), None);
+    }
+    p.tick(press, 3, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::Flight);
+    // The driver spawned the rod before the list ran.
+    assert!(p.rod_actor().is_some());
+    let (mut moved, mut posed) = (false, false);
+    for _ in 0..400 {
+        let entry = p.phase();
+        let found = (p.line_record(), p.cast_power());
+        p.tick(PondInput::default(), 3, CAST_POWER_STEP);
+        if entry == PondPhase::Flight {
+            assert_eq!((p.catch_hud().record, p.catch_hud().cast_power), found);
+            moved |= p.line_record() != found.0;
+            assert_eq!(p.in_water_from(), None, "the landing frame poses nothing");
+        } else if entry == PondPhase::Waiting && p.phase() == PondPhase::Waiting {
+            assert_eq!(p.in_water_from().map(|(r, _)| r), Some(found.0));
+            posed = true;
+        }
+    }
+    assert!(moved && posed);
+}
+
+/// A harness's frame word replaces the pacer's: a held vsync runs nothing, an
+/// opened one runs on the step it names.
+#[test]
+fn a_seated_frame_opens_on_its_own_step() {
+    let mut p = pond();
+    p.seat_frame(None);
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 0);
+    p.seat_frame(Some(5));
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 5);
+    p.seat_frame(None);
+    assert_eq!(p.vsync(PondInput::default(), 0x20), 0);
+}

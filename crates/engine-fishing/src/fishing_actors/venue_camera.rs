@@ -359,6 +359,13 @@ pub struct VenueCameraFrame {
     pub lead: (i16, i16, i16, i16),
     /// The live line record (`0x801D927C`).
     pub record: i32,
+    /// The line record and sideways drift the lure's tick found, on a frame
+    /// that opened with the lure in the water: its pose reads both ahead of
+    /// its own move (the yaw at `0x801D29E8..0x801D2A80`, the pitch off the
+    /// record at `0x801D3084`), and stores the new record from its tail
+    /// (`0x801D3A40`). `None` on the landing frame, whose arm jumps past the
+    /// pose to that tail (`0x801D29E0`).
+    pub in_water: Option<(i32, i32)>,
     /// The lure's 24.8 height accumulator (`0x801D9178`), while a lure is
     /// out: where the catch close-up's lift starts ([`CatchLift::from_height`]).
     pub lure_height: Option<i32>,
@@ -459,8 +466,10 @@ impl VenueCameraDriver {
             }
             P::Flight | P::Snapped => {}
             P::Waiting | P::Hooked => {
-                let heading = lure_heading(lx, lz, facing, f.record, f.lure_drift);
-                self.camera.in_water(facing, heading, f.record, step);
+                if let Some((record, drift)) = f.in_water {
+                    let heading = lure_heading(lx, lz, facing, record, drift);
+                    self.camera.in_water(facing, heading, record, step);
+                }
             }
             P::Landed => self.landed(f, step),
         }
@@ -637,6 +646,7 @@ mod tests {
             phase,
             lead: (5888, -64, 4480, 0x800),
             record: 349,
+            in_water: Some((349, 0)),
             lure_height: None,
             lure_drift: 0,
             venue: 1,

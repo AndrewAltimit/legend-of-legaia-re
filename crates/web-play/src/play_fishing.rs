@@ -83,8 +83,11 @@ impl LegaiaRuntime {
             self.fishing_banner_draws.clear();
             return;
         };
-        self.fishing_banner_draws =
-            legaia_engine_screens::fishing_banner_frame(&host.world, &mut self.fishing_banners);
+        if let Some(draws) =
+            legaia_engine_screens::fishing_banner_frame(&host.world, &mut self.fishing_banners)
+        {
+            self.fishing_banner_draws = draws;
+        }
     }
 
     /// The fishing venue's actor-side frame - the browser twin of the native

@@ -172,6 +172,12 @@ impl PondPacer {
         self.step
     }
 
+    /// Stand on `step` for the frame about to run
+    /// ([`super::PondSession::seat_frame`]).
+    pub(super) fn seat_step(&mut self, step: u8) {
+        self.step = step;
+    }
+
     /// The newest ring entry: what the last frame stored.
     pub fn newest(&self) -> u16 {
         self.ring[usize::from(self.cursor.wrapping_sub(1) & 0xF)]

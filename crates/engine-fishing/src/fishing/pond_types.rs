@@ -268,6 +268,14 @@ pub struct PondSession {
     /// Run each frame on the step its cost gives ([`super::PondPacer`]);
     /// off, every frame runs on the floor ([`VENUE_FRAME_STEP`]).
     pub(super) frame_cost: bool,
+    /// A harness's word on the next vsync ([`PondSession::seat_frame`]).
+    pub(super) seated_frame: Option<Option<u8>>,
+    /// The catch HUD's words as the last frame found them
+    /// ([`PondSession::catch_hud`]).
+    pub(super) driver_hud: Option<super::PondCatchHud>,
+    /// The line record and the lure's `x` as the last frame found them
+    /// ([`PondSession::in_water_from`]).
+    pub(super) lure_found: Option<(i32, i16)>,
     /// Frames on the plate since the lift seated it.
     pub(super) plate_frame: u32,
     /// The edges of the vsyncs the current game tick has not run yet.

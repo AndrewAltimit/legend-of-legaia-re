@@ -569,6 +569,12 @@ impl FishingVenue {
             .apply(&mut self.floor_ladder);
     }
 
+    /// Stand the swell's clock on `angle`, the word the next venue frame
+    /// reads: a film's seat, which the water then runs on from.
+    pub fn seat_swell_clock(&mut self, angle: i32) {
+        self.swell_angle = angle;
+    }
+
     /// One frame of the ripple parts' tick `FUN_80021DF4` (the move VM and
     /// the channel / motion blocks), retiring the parts whose program halted.
     fn tick_ripples(&mut self) {
@@ -1088,6 +1094,12 @@ pub fn tick_venue_actors(
                 phase,
                 lead: (w.x, w.y, w.z, w.facing),
                 record: session.line_record(),
+                in_water: session.in_water_from().map(|(record, x)| {
+                    let spawn = session.lure_actor().map_or(x, |l| l.spawn.0);
+                    let mapped = session.venue_map().is_some();
+                    let drift = i32::from(x) - i32::from(spawn);
+                    (record, if mapped { drift } else { 0 })
+                }),
                 lure_height: session.lure_actor().map(|l| l.y_fixed),
                 lure_drift,
                 venue: session.venue,

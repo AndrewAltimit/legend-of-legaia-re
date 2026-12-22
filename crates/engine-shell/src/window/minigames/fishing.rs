@@ -11,10 +11,12 @@ impl PlayWindowApp {
     /// this tick seed the timers, each timer retires itself, and leaving the
     /// minigame drops any half-run banner with the session.
     pub(in crate::window) fn tick_fishing_banners(&mut self) {
-        self.fishing_banner_draws = legaia_engine_screens::fishing_banner_frame(
+        if let Some(draws) = legaia_engine_screens::fishing_banner_frame(
             &self.session.host.world,
             &mut self.fishing_banners,
-        );
+        ) {
+            self.fishing_banner_draws = draws;
+        }
     }
 }
 
