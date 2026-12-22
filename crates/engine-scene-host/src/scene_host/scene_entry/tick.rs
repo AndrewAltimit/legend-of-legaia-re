@@ -146,6 +146,14 @@ impl SceneHost {
             })
     }
 
+    /// Whether the field init's poll finds the track word level with the
+    /// loaded one: the door kept its music, or the entry slice parked the slot
+    /// ([`legaia_engine_core::world::BGM_PARK_SENTINEL`]).
+    fn door_polls_no_track(&self) -> bool {
+        self.door_track_read == 0
+            || self.world.audio.current_bgm == Some(legaia_engine_core::world::BGM_PARK_SENTINEL)
+    }
+
     /// Arm the field MAIN INIT hold behind a committed door
     /// ([`legaia_engine_core::world::World::field_init_hold`]): the scene is
     /// loaded and nothing of it runs, under a black frame, for the vsyncs
@@ -182,6 +190,7 @@ impl SceneHost {
         let (poll, side_band) =
             legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
         self.world.field_init_side_band = side_band;
+        self.door_track_read = poll.saturating_sub(side_band);
         // An entry slice that ran with the commit and parked the side-band
         // slot leaves the poll nothing to read on that slot: one pass finds
         // the pair level, a vsync, and the init returns. The scripted scene
@@ -198,6 +207,9 @@ impl SceneHost {
                 .world
                 .field_init_hold
                 .saturating_sub(side_band.saturating_sub(1));
+            if self.door_polls_no_track() {
+                self.world.note_idle_init_poll();
+            }
         }
         if self.world.field_init_hold > 0 {
             self.world.park_load_install_cues();
@@ -769,6 +781,7 @@ impl SceneHost {
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
             self.step_battle_return_bgm();
+            let latched = self.world.audio.credits_latch;
             // The entry script's install slice runs inside the init, and the
             // track it starts is read and attached ahead of the side-band
             // bank's read: the new scene's music plays under the last of the
@@ -781,6 +794,17 @@ impl SceneHost {
                 )
                 && self.world.run_install_slice_in_load()
             {
+                // The slice that names the ending theme takes the init past
+                // the poll loop and through the theme's own reads.
+                // REF: FUN_801D6704 (0x801D7198..0x801D72D0)
+                if !latched && self.world.audio.credits_latch {
+                    self.world.field_init_hold =
+                        legaia_engine_system::mode_entry_init::ending_theme_hold_vsyncs(
+                            self.world.field_init_hold,
+                            self.world.field_init_side_band,
+                            self.door_track_read,
+                        );
+                }
                 // A record the slice spawns is on the actor list when the
                 // field's first frame walks it, and that walk is its first
                 // slice: the init runs the slice from the MAN loader, with
@@ -799,6 +823,9 @@ impl SceneHost {
                 // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x800244C0..0x800244F0)
                 if !self.world.audio.credits_latch && self.world.field_init_side_band_parked() {
                     self.world.field_init_hold = 0;
+                    if self.door_polls_no_track() {
+                        self.world.note_idle_init_poll();
+                    }
                 }
             }
             if self.world.field_init_hold == 0
@@ -833,6 +860,17 @@ impl SceneHost {
         self.world.battle.pass_close_after_census = self.world.toggles.battle_poly_frame_cost;
         self.refresh_battle_prestage_plan();
         self.seat_walk_on_spawn_tiles();
+        // A record an opening scene's load spawned (`World::pre_run_entry_script`)
+        // is on the actor list when the field's first frame walks it, so its
+        // first slice is that frame's. Installed behind the tick, `opstati`'s
+        // record armed its opening glide a vsync late, and the glide ran a
+        // step behind retail's to its end.
+        // REF: FUN_8003AB2C, FUN_8002519C
+        if self.world.cutscene.opening_chain_active
+            && !self.world.field_vm.pending_record_spawns.is_empty()
+        {
+            self.install_pending_record_spawns(false);
+        }
         let _ = self.world.tick();
         self.measure_fog_volume_light();
         // The arena hub's screens run every tick, including the ones after a

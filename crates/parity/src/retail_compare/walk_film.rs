@@ -90,7 +90,8 @@ pub(super) fn retail_column(var: &str, name: &str, radix: u32) -> Vec<u32> {
 /// waited on a vblank of its own ahead of its measured work: its scripts ran
 /// on `f` and it is that much longer (`dohaty` `P2[10]`, vsync `525`). The
 /// ring clamps a time to `700`, which dates nothing: a stretch that starts on
-/// one (the first frame after a load) is seated from the frame behind it.
+/// one (the first frame after a load) is seated from the frame behind it,
+/// whose own opening the stretch's first measured sample settles.
 fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<SeatedFrame>> {
     /// Past the longest field frame a CD read loads.
     const LONGEST: usize = 12;
@@ -101,6 +102,49 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
     const VSYNC: u32 = 263;
     const START: u32 = 25;
     let rows = ring.len().min(cost.len()).min(step.len());
+    let step_at = |i: usize| step[i - 1].clamp(1, 4) as usize;
+    let date = |i: usize| (i + 1).saturating_sub(((cost[i] + START) / VSYNC) as usize);
+    // The opening behind a stretch's first frame when its sample is clamped.
+    // The work ran `700` or longer, so the frame opened on `dated` or before
+    // it (before the recording's own first row, for a state saved late in a
+    // heavy frame) and the next one opens between the row after the sample
+    // and `dated + step`. The stretch's first measured sample dates its own
+    // frame, and the opening that leads there is the one; the latest where
+    // nothing measured follows.
+    let opening_behind_clamp = |first: usize| -> usize {
+        let latest = (date(first) + step_at(first)).max(first + 2);
+        let leads = |mut open: usize| -> bool {
+            for i in first + 1..rows {
+                if ring[i] == ring[i - 1] {
+                    continue;
+                }
+                if !(open..open + LONGEST).contains(&(i + 1)) {
+                    return false;
+                }
+                if cost[i] != CLAMP {
+                    return date(i) == open;
+                }
+                open = (open + step_at(i)).max(i + 2);
+            }
+            false
+        };
+        let earliest = first + 2;
+        // Several lead there when a later frame hides the difference by
+        // running past its own step. The frame behind then says which kind
+        // this one is: `rugi`'s first frames under a running CD read take ten
+        // vsyncs each at step `4`, so none waits and the next opens on the row
+        // after the sample.
+        let runs_past_step = (first + 1..rows)
+            .find(|&i| ring[i] != ring[i - 1])
+            .is_some_and(|i| cost[i] == CLAMP && i - first > step_at(i));
+        if runs_past_step && leads(earliest) {
+            return earliest;
+        }
+        (earliest..=latest)
+            .rev()
+            .find(|&o| leads(o))
+            .unwrap_or(latest)
+    };
     let mut out = vec![None; if rows == 0 { 0 } else { rows + 1 }];
     let mut open: Option<usize> = None;
     for i in 1..rows {
@@ -109,8 +153,12 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
         }
         // Row `i` is vsync `i + 1`.
         let (sample, step) = (i + 1, step[i - 1].clamp(1, 4) as u8);
-        let dated = sample.saturating_sub(((cost[i] + START) / VSYNC) as usize);
+        let dated = date(i);
         let from = open.filter(|&f| (f..f + LONGEST).contains(&sample));
+        if from.is_none() && cost[i] == CLAMP {
+            open = Some(opening_behind_clamp(i));
+            continue;
+        }
         let f = from.unwrap_or(dated);
         let waited = if cost[i] == CLAMP {
             0
@@ -410,6 +458,12 @@ impl WalkFilm {
         // A state inside the credits holds the latch the entry before it
         // raised; without it every scene of the chain loads as a door does.
         session.host.world.audio.credits_latch |= retail.credits_latch;
+        // The track word parked over a track still open: the next door closes
+        // it, which costs its load two vsyncs.
+        let audio = &mut session.host.world.audio;
+        if audio.current_bgm == Some(legaia_engine_core::world::BGM_PARK_SENTINEL) {
+            audio.bgm_parked_over_track = retail.field_bgm_open;
+        }
         // Every drawn actor's clip where the RAM holds it: a placement's
         // idle phase is the history of the passes since its clip started,
         // which the seed's scene entry does not replay, so a film left on the
@@ -2178,6 +2232,33 @@ mod tests {
         assert_eq!((got[2], got[12]), (None, None));
         assert!(got[4].is_some_and(|s| !s.opens && s.cost == Some(90)));
         assert!(super::recorded_frames(&[], &[], &[2, 2]).is_empty());
+    }
+
+    /// A film that opens on clamped samples takes its phase from its first
+    /// measured one: work of three vsyncs at step `4` shows its samples a
+    /// vsync before the next opening, and `543` hblanks shown on vsync `15`
+    /// opened on `13` (`conc3_ceremony`'s opening: samples on `4`, `8` ..,
+    /// openings on `5`, `9` ..).
+    #[test]
+    fn a_clamped_opening_is_dated_by_the_first_measured_frame() {
+        let mut ring = [0u32; 18];
+        let mut cost = [700u32; 18];
+        let step = [4u32; 18];
+        for (i, r) in ring.iter_mut().enumerate() {
+            let vsync = i + 1;
+            *r = [4, 8, 12, 15].iter().filter(|&&s| vsync >= s).count() as u32;
+        }
+        cost[14..].fill(543);
+        let opens = |cost: &[u32]| -> Vec<usize> {
+            let got = super::recorded_frames(&ring, cost, &step);
+            (0..got.len())
+                .filter(|&t| got[t].is_some_and(|s| s.opens))
+                .collect()
+        };
+        assert_eq!(opens(&cost), [5, 9, 13]);
+        // With nothing measured behind it the clamp dates the frame as
+        // closely as it can.
+        assert_eq!(opens(&[700; 18])[0], 6);
     }
 
     use super::*;

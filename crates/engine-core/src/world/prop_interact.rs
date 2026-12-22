@@ -492,9 +492,10 @@ impl World {
         }
         ch.ctx.move_id = u16::from(clip);
         ch.ctx.local_flags = flags;
+        let rate = ch.ctx.field_6a;
         self.npcs.anim_cues.insert(slot, (1, clip, Vec::new()));
         self.npcs.poked_cues.insert(slot);
-        self.npcs.poke_flags.insert(slot, flags);
+        self.npcs.poke_flags.insert(slot, (flags, rate));
         self.script_npc_move(slot, clip);
         true
     }
@@ -1813,6 +1814,14 @@ pub(in crate::world) fn step_npc_word_op(
             .placement_morph_spin(slot, id.bytecode.get(id.pc + 2).copied())
     {
         return FieldStepResult::Advance { next_pc: id.pc + 3 };
+    }
+    if b == 0xAD
+        && id.bytecode.get(id.pc + 2) == Some(&8)
+        && id
+            .npc_slot
+            .is_some_and(|caller| host.world.npc_clip_latch_behind(caller, slot))
+    {
+        return FieldStepResult::Halt { final_pc: id.pc };
     }
     let Some(ci) = host
         .world

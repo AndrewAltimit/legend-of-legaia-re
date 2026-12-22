@@ -2962,7 +2962,14 @@ impl World {
             || self.input.just_pressed(input::PadButton::Circle);
         let up = self.input.just_pressed(input::PadButton::Up);
         let down = self.input.just_pressed(input::PadButton::Down);
+        // A clip the slice binds on a placement linked behind the talker takes
+        // that placement's own tick later in the same walk, as well as the
+        // bind's step.
+        let talker = self.dialog.inline.as_ref().and_then(|d| d.npc_slot);
+        self.npcs.owed_frame_ticks = Some(Default::default());
         self.step_inline_dialogue(confirm, up, down);
+        let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
+        self.tick_owed_clips_behind(talker, owed);
         if self.dialog.inline.as_ref().is_some_and(|d| d.is_done()) {
             // A talk that ended on a parking post-box byte leaves the actor's
             // cursor there (retail `actor[+0x9E]`), and the next talk on the

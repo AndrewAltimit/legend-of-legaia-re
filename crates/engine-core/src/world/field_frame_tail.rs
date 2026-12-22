@@ -337,10 +337,17 @@ impl World {
                 // alone.
                 let grid = self.clock.script_frame_delta();
                 let mut at_op = 0;
+                let r_step = r.player.step();
                 if was != now && grid > 0 && self.field_npc_clips_advance() {
                     if poked.contains(&slot) {
                         match poke_flags.get(&slot) {
-                            Some(&f) => self.tick_npc_clip_slot_under(slot, grid, f),
+                            Some(&(f, r)) => {
+                                // A rate word no op has written is the
+                                // clip's own step.
+                                let own = i16::try_from(r_step).unwrap_or(i16::MAX);
+                                let r = if r > 0 { r } else { own };
+                                self.tick_npc_clip_slot_under(slot, grid, f, r)
+                            }
                             None => self.tick_npc_clip_slot(slot, grid),
                         }
                     }
@@ -714,31 +721,29 @@ impl World {
     }
 
     /// One anim tick of NPC `slot`'s clip cursor ([`Self::tick_npc_clips_scaled`]).
-    /// [`Self::tick_npc_clip_slot`] under the control word `flags` in place
-    /// of the channel's live one, which neither the cursor nor the channel
-    /// keeps: the step a poke's own consumer call took before the record's
-    /// later ops changed the word.
-    fn tick_npc_clip_slot_under(&mut self, slot: u8, scale: u16, flags: u16) {
+    /// [`Self::tick_npc_clip_slot`] under the control word `flags` and the
+    /// rate `rate` in place of the channel's live ones, which neither the
+    /// cursor nor the channel keeps: the step a poke's own consumer call took
+    /// before the record's later ops changed them. `rugi` `P2[72]` binds
+    /// flat 13's clip `9` at rate `8` (`A2 0D 09`) and quadruples the rate
+    /// four ops on (`CC 0D 41 40`): retail's cursor reads `80` on the frame,
+    /// `16` of it the poke's.
+    fn tick_npc_clip_slot_under(&mut self, slot: u8, scale: u16, flags: u16, rate: i16) {
         if self.npcs.clip_held.contains(&slot) {
             return;
         }
         self.adopt_live_clip_rate(slot);
-        let live_rate = self
-            .npcs
-            .clip_rate_live
-            .contains(&slot)
-            .then(|| self.npc_channel_clip_rate(slot))
-            .flatten();
+        let live_rate = self.npcs.clip_rate_live.contains(&slot) && rate > 0;
         let Some(c) = self.npcs.clip_cursors.get_mut(&slot) else {
             return;
         };
-        let keep = c.flags;
+        let keep = (c.flags, c.rate);
         c.flags = flags;
-        if let Some(rate) = live_rate {
+        if live_rate {
             c.rate = rate;
         }
         c.tick_scaled(scale);
-        c.flags = keep;
+        (c.flags, c.rate) = keep;
     }
 
     /// A model re-stage (`FUN_80024E08`) on NPC `slot`: `+0x5C = 0`, so the
@@ -761,6 +766,83 @@ impl World {
         }
     }
 
+    /// Whether NPC `slot`'s end latch (`+0x62 & 0x100`) rose on its last anim
+    /// tick, this game frame's, out of sight of the context `caller`: list
+    /// `2` is walked in link order, placements as they were seated with a
+    /// respawned one at the tail, which is the order of the channel set. A
+    /// caller linked ahead of `slot` has run its slice by the time the tick
+    /// raises the bit, and reads it a game frame later: the Genesis Tree's
+    /// talk (`vozz` `P1[7]`, flat `11`) waits on flat `6`, which the scene
+    /// respawned behind it; the latch is up on vsync `89` and the talk goes
+    /// on at `91`.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8 (0x800206E4..0x8002072C)
+    pub(crate) fn npc_clip_latch_behind(&self, caller: u8, slot: u8) -> bool {
+        use legaia_engine_vm::actor_tick::CLIP_END;
+        self.placement_linked_behind(caller, slot)
+            && self
+                .npcs
+                .clip_tick_undo
+                .get(&slot)
+                .zip(self.npcs.clip_cursors.get(&slot))
+                .is_some_and(|((_, before), now)| {
+                    before.flags & CLIP_END == 0 && now.flags & CLIP_END != 0
+                })
+    }
+
+    /// Whether placement `slot` is linked behind placement `caller` on actor
+    /// list `2`.
+    fn placement_linked_behind(&self, caller: u8, slot: u8) -> bool {
+        let at = |s: u8| {
+            self.field_vm
+                .channels
+                .iter()
+                .position(|c| !c.object_bind && c.placement_index == usize::from(s))
+        };
+        matches!((at(caller), at(slot)), (Some(a), Some(b)) if a < b)
+    }
+
+    /// The frame's anim tick of every clip in `owed` a talk's slice bound on
+    /// a placement linked behind the talker: the walk reaches it after the
+    /// slice. The Genesis Tree's talk (`vozz` `P1[7]`) binds clip `10` on
+    /// flat `6` behind it, and retail's cursor reads `32`, two steps, on the
+    /// frame of the poke.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8
+    pub(crate) fn tick_owed_clips_behind(
+        &mut self,
+        talker: Option<u8>,
+        owed: std::collections::BTreeSet<u8>,
+    ) {
+        let grid = self.clock.script_frame_delta();
+        let Some(talker) = talker.filter(|_| grid > 0 && self.field_npc_clips_advance()) else {
+            return;
+        };
+        for slot in owed {
+            if self.placement_linked_behind(talker, slot) {
+                self.tick_npc_clip_slot(slot, grid);
+            }
+        }
+    }
+
+    /// Put the placement channels in the link order `order` (placement
+    /// slots) a captured state's actor list holds: a seed seats them in
+    /// record order, the scene's own respawns moved some to the tail.
+    pub fn seat_placement_link_order(&mut self, order: &[usize]) {
+        let n = self
+            .field_vm
+            .channels
+            .iter()
+            .position(|c| c.object_bind)
+            .unwrap_or(self.field_vm.channels.len());
+        self.field_vm.channels[..n].sort_by_key(|c| {
+            order
+                .iter()
+                .position(|&i| i == c.placement_index)
+                .unwrap_or(usize::MAX)
+        });
+    }
+
     pub(crate) fn tick_npc_clip_slot(&mut self, slot: u8, scale: u16) {
         // A model re-stage left `+0x5C = 0`: the consumer leaves the cursor
         // where it stood (`blez a0,0x80020730` at `0x8002052C`).
@@ -779,10 +861,10 @@ impl World {
         let Some(c) = self.npcs.clip_cursors.get_mut(&slot) else {
             return;
         };
-        self.npcs.clip_tick_undo.insert(slot, (frame, *c));
         if let Some(f) = flags {
             c.flags = f;
         }
+        self.npcs.clip_tick_undo.insert(slot, (frame, *c));
         if let Some(rate) = live_rate {
             c.rate = rate;
         }

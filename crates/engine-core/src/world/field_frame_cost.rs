@@ -4035,7 +4035,7 @@ mod tests {
             w.set_bgm_install_cycles(400_000);
             w.audio.bgm_swap.start(1);
             for _ in 0..80 {
-                w.tick_bgm_swap(1);
+                w.step_bgm_swap_vsync();
             }
             assert!(!w.audio.bgm_swap.in_flight(), "the walk installed");
             w.toggles.field_frame_cost = true;

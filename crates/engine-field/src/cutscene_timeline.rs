@@ -479,6 +479,9 @@ pub struct CutsceneTimeline {
     /// `0x801D6FD8`.
     /// REF: FUN_801D6704, FUN_8003AB2C
     pub ahead_of_emitter: bool,
+    /// The world tick the record was linked on actor list `0`: a widget
+    /// linked on it or later stands behind the record.
+    pub installed_tick: u64,
     /// The record was spawned past the end of the actor-list walk (its
     /// spawner stood last, `FUN_8002519C`): its first slice is the next
     /// game frame's.
@@ -675,6 +678,7 @@ impl CutsceneTimeline {
             stepped: false,
             held_from_install: false,
             ahead_of_emitter: false,
+            installed_tick: 0,
             waits_next_walk: false,
             tile_dispatch_spawn: false,
             interaction_slot: None,

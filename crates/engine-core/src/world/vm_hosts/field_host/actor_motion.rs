@@ -502,7 +502,10 @@ impl FieldHostImpl<'_> {
             self.restart_run_clip(ctx, slot, move_id, true);
             self.world.seat_npc_run_anim(slot, move_id);
             if move_id != 0 {
-                self.world.npcs.poke_flags.insert(slot, ctx.local_flags);
+                self.world
+                    .npcs
+                    .poke_flags
+                    .insert(slot, (ctx.local_flags, ctx.field_6a));
             }
             self.world.script_npc_move(slot, move_id);
             let party_bank =

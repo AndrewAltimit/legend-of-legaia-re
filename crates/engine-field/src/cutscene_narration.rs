@@ -452,6 +452,18 @@ impl CutsceneNarration {
         self.tick(vsyncs)
     }
 
+    /// The roller's pass of a game frame that runs at `step`: one handler
+    /// call, whatever the frame's length. A frame whose work overran its step
+    /// adds the step alone (`0x8003723C..0x80037250`): `opstati`'s first block
+    /// opens under a CD read, whose frames last `8` or `9` vsyncs at step `4`.
+    /// Returns as [`Self::tick`].
+    pub fn pass_at_step(&mut self, step: u16) -> bool {
+        self.frame_step = step.max(1);
+        self.vsyncs = 0;
+        self.frame();
+        !self.complete
+    }
+
     /// The frame step this roller runs at.
     pub fn frame_step(&self) -> u16 {
         self.frame_step
@@ -584,6 +596,22 @@ mod tests {
         assert_eq!(c.line_bytes, 3 * (6 + 1));
         n.force_finish();
         assert_eq!(n.pass_census(), None);
+    }
+
+    /// One pass a game frame at the frame's step, however long the frame ran:
+    /// as many passes as the handler makes, not as many as its vsyncs hold.
+    #[test]
+    fn a_pass_adds_the_frames_step_and_nothing_for_its_length() {
+        let mut by_pass = CutsceneNarration::with_seed(pages(2), RollerSeed::SCENE_RESET, 4);
+        let mut by_frame = by_pass.clone();
+        let mut n = 0;
+        while by_pass.pass_at_step(4) {
+            by_frame.frame();
+            n += 1;
+            assert_eq!(by_pass.retired(), by_frame.retired());
+        }
+        by_frame.frame();
+        assert!(n > 0 && by_frame.is_complete());
     }
 
     #[test]

@@ -328,6 +328,16 @@ pub struct FieldVmState {
     /// The world tick a record's narration roller was linked on
     /// (`FUN_80037174`, on list `0`'s tail), while it is up.
     pub roller_linked_tick: Option<u64>,
+    /// The world tick the last screen-effect widget was linked on list `0`'s
+    /// tail (a mask, sprite, panel or letterbox, `FUN_80020DE0(..,
+    /// _DAT_8007C34C)` at `0x801F891C` and its three siblings), while one is
+    /// up. `u64::MAX` for one a captured state holds.
+    pub widget_linked_tick: Option<u64>,
+    /// The tick the widget before that one was linked on.
+    pub widget_linked_before: Option<u64>,
+    /// A widget linked on an earlier frame stands behind the record executing
+    /// now.
+    pub widget_behind_stepping: bool,
     /// Another record context is linked behind the one executing now.
     pub record_behind_stepping: bool,
     /// The player's engaged bit as the system node reads it: before this
@@ -395,6 +405,23 @@ pub struct FieldVmState {
 }
 
 impl FieldVmState {
+    /// A screen-effect widget was linked on list `0`'s tail on tick `now`.
+    pub(crate) fn link_widget(&mut self, now: u64) {
+        if self.widget_linked_tick != Some(now) {
+            self.widget_linked_before = self.widget_linked_tick;
+        }
+        self.widget_linked_tick = Some(now);
+    }
+
+    /// Whether a widget linked before tick `now` stands behind a record
+    /// linked on tick `installed`.
+    pub(crate) fn widget_behind(&self, installed: u64, now: u64) -> bool {
+        [self.widget_linked_tick, self.widget_linked_before]
+            .into_iter()
+            .flatten()
+            .any(|t| t != now && t >= installed)
+    }
+
     pub fn new() -> Self {
         Self {
             mode_flags: 0,
@@ -450,6 +477,9 @@ impl FieldVmState {
             ambient_emitter_linked: true,
             emitter_behind_stepping: false,
             roller_linked_tick: None,
+            widget_linked_tick: None,
+            widget_linked_before: None,
+            widget_behind_stepping: false,
             record_behind_stepping: false,
             engaged_ahead_of_records: false,
             clone_serial: 0,
@@ -468,5 +498,24 @@ impl FieldVmState {
 impl Default for FieldVmState {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod widget_link_tests {
+    use super::*;
+
+    /// A widget stands behind the records linked before it, from the frame
+    /// after its own link; one ahead of a later record does not count for it.
+    #[test]
+    fn a_widget_stands_behind_the_records_linked_before_it() {
+        let mut f = FieldVmState::default();
+        assert!(!f.widget_behind(0, 9));
+        f.link_widget(5);
+        assert!(!f.widget_behind(3, 5), "linked this frame");
+        assert!(f.widget_behind(3, 6));
+        assert!(!f.widget_behind(6, 7), "a record linked after it");
+        f.link_widget(9);
+        assert!(f.widget_behind(3, 9), "the one before still stands");
     }
 }

@@ -104,7 +104,7 @@ mod tests {
         assert!(w.audio.bgm_swap_in_flight());
         let due = (1..=100u16)
             .find(|_| {
-                w.tick_bgm_swap(1);
+                w.step_bgm_swap_vsync();
                 w.take_bgm_install_due()
             })
             .unwrap();
@@ -126,19 +126,19 @@ mod tests {
         assert!(matches!(op35(&mut w, 2040, 9), StepResult::Halt { .. }));
         let mut passes = 0;
         while matches!(op35(&mut w, 0, 0xA), StepResult::Halt { .. }) {
-            w.tick_bgm_swap(1);
+            w.step_bgm_swap_vsync();
             passes += 1;
             assert!(
                 !w.take_bgm_install_due(),
                 "nothing installs before the commit"
             );
         }
-        // The read to the stage word's `4`, then the stage-4 pass a frame on
-        // that raises bit 3.
-        assert_eq!(passes, World::BGM_SWAP_READ_VSYNCS + 2);
+        // Three frames to the kick, the read to the stage word's `4`, then
+        // the stage-4 pass a frame on that raises bit 3.
+        assert_eq!(passes, 3 * 2 + World::BGM_SWAP_READ_VSYNCS + 2);
         let due = (1..=10u16)
             .find(|_| {
-                w.tick_bgm_swap(1);
+                w.step_bgm_swap_vsync();
                 w.take_bgm_install_due()
             })
             .unwrap();

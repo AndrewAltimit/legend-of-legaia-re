@@ -53,6 +53,8 @@ impl World {
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
         self.field_vm.emitter_behind_stepping = tl.ahead_of_emitter;
+        self.field_vm.widget_behind_stepping =
+            self.field_vm.widget_behind(tl.installed_tick, self.frame);
         let mut channels = std::mem::take(&mut self.field_vm.channels);
         // Host hooks resolve cross-context ids against the channel set while
         // one of these is executing; the live vector is moved out for the

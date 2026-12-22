@@ -740,6 +740,8 @@ impl World {
         // next scene's VRAM at `(512, 0)` over it.
         self.presentation.fx.clear();
         self.presentation.fx_frame = Default::default();
+        self.field_vm.widget_linked_tick = None;
+        self.field_vm.widget_linked_before = None;
         self.field_vm.eased_moves.clear();
         // The second sweep's own class: `FUN_80037018` is the camera-register
         // zone ramp's handler (op `43 03..06`), whose records the engine holds

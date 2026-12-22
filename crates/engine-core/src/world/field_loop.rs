@@ -1921,7 +1921,15 @@ impl World {
         }
         let (bgm, events) = std::mem::take(&mut self.pending_field_events)
             .into_iter()
-            .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+            .partition(|e| {
+                // The ending theme is no poller's track: the init reads it
+                // and starts it as the last thing it does (`0x801D72BC`), so
+                // it waits for the field with the rest.
+                // REF: FUN_801D6704 (0x801D71A0..0x801D72D0)
+                matches!(e, FieldEvent::Bgm { text_id, .. }
+                    if u32::from(*text_id)
+                        != legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_ID)
+            });
         self.pending_field_events = bgm;
         self.field_vm.load_slice_queues = Some(Box::new(crate::world::LoadSliceQueues {
             events,

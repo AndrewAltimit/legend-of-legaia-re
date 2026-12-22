@@ -241,6 +241,16 @@ pub struct ZoneFollow {
     /// engaged player (see [`Self::arm_arrival`]); `None` once it snapped or
     /// retired.
     pub(super) arrival: Option<i16>,
+    /// The arrival snap ran inside the field's load, ahead of the frame the
+    /// arrival actor first ticks on: that frame snaps again, on the player as
+    /// its player tick left him.
+    pub(super) arrival_frame_owed: bool,
+    /// The arrival snap's focus stands unclamped. `FUN_801DBE9C` stores
+    /// `-player` and calls `FUN_801DB8EC`, with no `FUN_801DAA50` behind it
+    /// (`0x801DC01C..0x801DC070`), and it ticks behind the player's own
+    /// clamp, so the first clamp is the next pass's, and none comes while a
+    /// record that took the player on the first frame holds him.
+    pub(super) arrival_unclamped: bool,
     /// The next tick re-runs the zone query even on the same tile.
     pub(super) reload_pending: bool,
     /// The op-`0x43` ramp register values already folded into the block,
@@ -376,6 +386,8 @@ impl Default for ZoneFollow {
             prev_player: None,
             snap_pending: false,
             arrival: None,
+            arrival_frame_owed: false,
+            arrival_unclamped: false,
             reload_pending: true,
             ramp_seen: crate::register_ramp::CameraRegisterFile::DEFAULTS,
             prev_scripted: false,
@@ -529,6 +541,8 @@ impl ZoneFollow {
     pub fn arm_arrival(&mut self) {
         self.snap_pending = true;
         self.arrival = None;
+        self.arrival_frame_owed = false;
+        self.arrival_unclamped = false;
         self.reload_pending = true;
         self.tile = None;
         self.prev_player = None;

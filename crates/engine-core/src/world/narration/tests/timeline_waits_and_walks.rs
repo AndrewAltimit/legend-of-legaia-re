@@ -834,15 +834,18 @@ fn a_timeline_commit_waits_for_the_swap_poller_instead_of_stepping_past() {
     assert!(w.audio.start_pending_commit, "the select owes its commit");
     let mut vsyncs = 0u16;
     while pc(&w) == 4 {
-        w.tick_bgm_swap(1);
+        w.step_bgm_swap_vsync();
         vsyncs += 1;
         assert!(vsyncs <= 200, "the commit never ran");
         w.step_cutscene_timeline();
     }
     assert_eq!(pc(&w), 8, "past the commit onto the wait");
-    // The read to the stage word's `4`, then the stage-4 pass that raises
-    // bit 3 a frame on.
-    assert_eq!(vsyncs, crate::world::World::BGM_SWAP_READ_VSYNCS + 2);
+    // Three frames to the kick, the read to the stage word's `4`, then the
+    // stage-4 pass that raises bit 3 a frame on.
+    assert_eq!(
+        vsyncs,
+        3 * 2 + crate::world::World::BGM_SWAP_READ_VSYNCS + 2
+    );
     assert!(!w.audio.start_pending_commit, "the commit ran");
     // The poller installs and goes idle, so a later select is not held.
     for _ in 0..10 {

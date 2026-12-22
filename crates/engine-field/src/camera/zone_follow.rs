@@ -79,6 +79,28 @@ impl Camera {
         }
         apply_zone_requests(zone, world, pending, tile, load_at);
 
+        // The pass after the arrival snap clamps again; the frame that
+        // follows a load takes the snap itself (`FUN_801DBE9C`), on the
+        // player as the tick left him, ahead of every record slice: `edlast`
+        // `P2[1]` moves the player off `(16320, 16320)` on that frame, and
+        // retail's focus stays at `-16320` for the whole crawl.
+        let new_pass = world.credited_frames() != zone.pass_credited;
+        let mut spawn_pass = spawn_pass;
+        let mut arrived = false;
+        if zone.arrival_unclamped && new_pass && !world.field_load_held() {
+            zone.arrival_unclamped = false;
+            if std::mem::take(&mut zone.arrival_frame_owed)
+                && !zone.script_snapped
+                && (zone.snap_pending || !world.field_player_locked_at_walk_gate())
+            {
+                // Over the snap an arm of the load's install slice left: that
+                // ran inside the init, ahead of this frame, whether or not a
+                // record the slice spawned holds the player by now.
+                arrived = true;
+                spawn_pass = spawn_pass.or_else(|| world.player_pos_at_player_tick());
+            }
+        }
+
         // On the frame a walk-on record spawned, the ease is the player
         // tick's and reads the player where the tick left him, ahead of
         // every record slice (`garmel` `P2[0]`: focus at the tick's `z`
@@ -158,7 +180,9 @@ impl Camera {
         if let Some(cd) = zone.arrival.as_mut() {
             if !engaged {
                 zone.arrival = None;
-                zone.snap_pending = true;
+                // A script's own snap arm queued on the same pass clamps.
+                arrived = !zone.snap_pending;
+                zone.arrival_frame_owed = arrived && world.field_load_held();
             } else {
                 for _ in 0..passes {
                     *cd = cd.wrapping_sub(1);
@@ -171,6 +195,9 @@ impl Camera {
                     zone.active = true;
                 }
             }
+        }
+        if arrived {
+            zone.snap_pending = true;
         }
         let awaiting = zone.arrival.is_some();
         let gated = locked
@@ -366,8 +393,13 @@ impl Camera {
             world.scene_save_allowed(),
             world.script_focus_override(),
         );
-        g[6] = clamped[0];
-        g[8] = clamped[1];
+        if snapped {
+            zone.arrival_unclamped = arrived;
+        }
+        if !zone.arrival_unclamped {
+            g[6] = clamped[0];
+            g[8] = clamped[1];
+        }
         // A seat stands the player on the spot before its footing has
         // conformed, so the seat's own snap can compose at a height the
         // player leaves on the next tick (`deene_field_card_walk`: seated at
@@ -604,12 +636,12 @@ impl Camera {
     pub(super) fn prime_zone_before_script<W: CameraWorld + ?Sized>(&mut self, world: &W) {
         if self.zone.arrival.is_some()
             && self.mode == CameraMode::Follow
+            && zone_camera_scene(world)
             && !world.field_player_movement_locked()
         {
             // The arrival actor's tick, run ahead of the script beat: a free
             // player is snapped (an engaged one keeps the countdown).
-            self.zone.arrival = None;
-            self.zone.snap_pending = true;
+            self.zone_follow_tick(world, 1);
         }
         if self.zone.snap_pending && self.mode == CameraMode::Follow && zone_camera_scene(world) {
             self.zone_follow_tick(world, 1);

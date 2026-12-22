@@ -263,8 +263,9 @@ impl World {
     /// flight, `FUN_8003DE7C(1)`), `2` (issue the seek, `FUN_8003EAE4`) and
     /// `3` (the seek settled, `FUN_8003F2B8(1)`) each answer `1` and step on;
     /// stage `4` answers `0` and stays, so a second seek with no clip start
-    /// between runs straight through. The engine has no drive: stage `1`'s
-    /// wait is met on arrival, and under PCSX-Redux's CD timing stage `3`
+    /// between runs straight through. Stage `1`
+    /// waits on the reads the engine models (the battle pre-stage's, a track
+    /// swap's), and under PCSX-Redux's CD timing stage `3`
     /// holds until the seek settles ([`FIELD_XA_SEEK_SETTLE_VSYNCS`]); under
     /// a console's the seek settles on arrival, and the hold is the
     /// starter's own four passes.
@@ -274,6 +275,13 @@ impl World {
     pub fn field_xa_seek_ahead(&mut self) -> bool {
         if self.audio.field_xa_seek_stage >= 4 {
             return false;
+        }
+        // Stage 1 waits on the drive (`FUN_8003DE7C(1)`), which a read of the
+        // battle pre-stage or of a track swap holds busy.
+        if self.audio.field_xa_seek_stage == 1
+            && (self.battle_prestage_reading() || self.audio.bgm_swap.reading())
+        {
+            return true;
         }
         // Stage 3 steps on only once the seek has settled.
         if self.audio.field_xa_seek_stage == 3 && self.audio.field_xa_seek_settle > 0 {

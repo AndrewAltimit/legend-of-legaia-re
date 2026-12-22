@@ -46,18 +46,16 @@ impl World {
     ///
     /// REF: FUN_801DD310, FUN_8003CF04, FUN_8002519C
     pub(crate) fn armed_glide_frames(&self, apply: i32) -> i32 {
-        // A fresh mover behind a reached arc pair (live, or landed and still
-        // linked) steps on the arming walk as one behind a dead mover does:
+        // A fresh mover steps on the arming walk too when any node stands
+        // behind the record ([`Self::node_linked_behind_records`]):
         // `deroa_field_route_walk`'s `P2[9]` arms a `220`-frame glide at pass
         // `7028` with flat `23` arcing, and its `4C CD` lets the record on at
-        // `7249`, the pass after the mover's last step.
-        let arc_behind =
-            self.field_vm.dead_arc_slices > 0 || self.script_actors.arcs.iter().any(|a| !a.fresh);
+        // `7249`, the pass after the mover's last step. `opstati` `P2[0]`
+        // arms its `1000`-frame glide ahead of the ambient emitter and moves
+        // on at `5111` of a New Game, not a game frame later.
         let rearm_on_frame = apply > 0
-            && (self.camera.state.glide_frames > 0
-                || self.field_vm.dead_mover_slices > 0
-                || arc_behind)
-            && self.field_vm.in_spawned_record_slice;
+            && self.field_vm.in_spawned_record_slice
+            && (self.camera.state.glide_frames > 0 || self.node_linked_behind_records());
         if rearm_on_frame {
             apply - 1
         } else {
@@ -236,6 +234,15 @@ impl World {
         if self.field_vm.emitter_behind_stepping {
             return true;
         }
+        // So does a screen-effect widget linked on an earlier frame. The
+        // ending's `edbylon` `P2[19]` holds its mask (`43 11`,
+        // `FUN_801F811C`) behind it for the whole vignette, and each glide it
+        // arms with no mover up moves on the arming frame (vsyncs `68` and
+        // `286` of `credits_edbylon_fullscreen_pcsx`).
+        // REF: FUN_801F811C, FUN_801F8D4C
+        if self.field_vm.widget_behind_stepping {
+            return true;
+        }
         // And a narration roller linked on an earlier frame: `opdeene`'s
         // vignette record holds one behind it through each crawl, and its
         // `45 07 .. C0 12` glide moves on the arming frame (vsync `1576` of
@@ -341,6 +348,10 @@ impl CameraWorld for World {
 
     fn credited_frames(&self) -> u64 {
         self.clock.credited_frames
+    }
+
+    fn field_load_held(&self) -> bool {
+        self.field_init_hold > 0
     }
 
     fn take_glide_arm_after_walk(&mut self) -> bool {
@@ -862,6 +873,14 @@ mod tests {
             "a live mover steps on the arm"
         );
         assert_eq!(w.armed_glide_frames(0), 0, "a snap leaves no glide");
+        w.camera.state.glide_frames = 0;
+        w.field_vm.widget_behind_stepping = true;
+        assert_eq!(
+            w.armed_glide_frames(60),
+            59,
+            "a fresh mover steps on the arm behind a widget's link"
+        );
+        w.field_vm.widget_behind_stepping = false;
         w.field_vm.in_spawned_record_slice = false;
         assert_eq!(
             w.armed_glide_frames(60),

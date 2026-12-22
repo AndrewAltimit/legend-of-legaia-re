@@ -396,6 +396,26 @@ pub const DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS: u16 =
 /// and reads only the side-band bank. `map03` -> `son` reads it in `55`.
 pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
 
+/// Vsyncs the init spends loading the ending theme in the poll loop's place
+/// (`0x801D71A0..0x801D72CC`, the first scene that asks for id `0x814`): three
+/// reads one after another, `0x39800` bytes of the score, `0x39800` of the
+/// bank and the bank's rest, each waited out (`FUN_8003DE7C(0)`). The drive's
+/// law gives `115`, `115` and `98` sectors `169` vsyncs; the rest is the two
+/// uploads to sound memory. `map01` -> `edteien` on PCSX-Redux, behind a
+/// step-`4` frame, ends its floor on vsync `131` of mode `2`, closes the old
+/// source, starts the theme on `306` and stores mode `3` on `307`.
+pub const ENDING_THEME_LOAD_VSYNCS: u16 = 174;
+
+/// Vsyncs a field init whose entry slice asked for the ending theme has left,
+/// where [`field_init_track_settled`] let the slice run with `hold` left of a
+/// door's poll: the theme's load ([`ENDING_THEME_LOAD_VSYNCS`]) stands in the
+/// poll loop's place, of which `track_read` vsyncs are behind.
+///
+/// REF: FUN_801D6704 (`0x801D7190..0x801D72D0`)
+pub fn ending_theme_hold_vsyncs(hold: u16, side_band: u16, track_read: u16) -> u16 {
+    (hold + ENDING_THEME_LOAD_VSYNCS).saturating_sub(side_band + track_read)
+}
+
 /// Whether a field init with `hold` vsyncs of its load left has settled its
 /// track: only the side-band bank's read is still to come (`side_band`,
 /// [`DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS`] or a seeking drive's
@@ -1570,6 +1590,34 @@ impl LaunchFade {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `map01` -> `edteien` behind a step-`4` frame: the poll that lets the
+    /// slice run has `side_band` left of it, and the whole of mode `2` lasts
+    /// the `307` vsyncs PCSX-Redux shows.
+    #[test]
+    fn the_ending_theme_takes_the_place_of_the_poll() {
+        let (step, zero) = (4, DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS);
+        let mode = field_init_hold_vsyncs(
+            false,
+            false,
+            DoorFieldInit {
+                keeps_music: false,
+                source_open: true,
+                departure_step: step,
+                pack_read_vsyncs: 0,
+                decode_steps: 0,
+                overlay_swap: false,
+                player_pack_read: false,
+                field_overlay_read: false,
+                seeking: false,
+            },
+        );
+        let (poll, side_band) = door_poll_vsyncs(false, false);
+        let run = mode - side_band;
+        let left = ending_theme_hold_vsyncs(side_band, side_band, poll - side_band);
+        assert_eq!(run + left, mode - poll + ENDING_THEME_LOAD_VSYNCS);
+        assert!(zero > 0 && left < ENDING_THEME_LOAD_VSYNCS);
+    }
 
     /// The credits chain holds in every mode, its committing tick the first
     /// of the mode's 130 vsyncs; an ordinary door only with the

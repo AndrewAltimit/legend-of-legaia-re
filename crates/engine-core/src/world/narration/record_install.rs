@@ -176,6 +176,7 @@ impl World {
         let mut tl =
             legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(body.to_vec(), pc0);
         tl.narration_blocks = narration_blocks;
+        tl.installed_tick = self.frame;
         self.field_vm.helper_contexts.push(tl);
         // The same spawn tail as `Self::install_gated_p2_record`: the kick at
         // `0x8003C0D4` and the four-tick roll hold at `0x8003C0E4`.
@@ -292,6 +293,7 @@ impl World {
         if trace || std::env::var_os("LEGAIA_DIAG_TIMELINE").is_some() {
             tl = tl.with_trace();
         }
+        tl.installed_tick = self.frame;
         self.cutscene.timeline = Some(tl);
         // Spawn the per-actor channels (one per partition-1 placement,
         // retail `FUN_8003AEB0`'s spawn loop) so the timeline's cross-context

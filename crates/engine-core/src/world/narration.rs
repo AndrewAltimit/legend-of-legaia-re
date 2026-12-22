@@ -1249,6 +1249,16 @@ impl World {
                 self.field_vm.roller_linked_tick = None;
                 self.field_vm.dead_pool_slices = 2;
             }
+            if self
+                .field_vm
+                .widget_linked_tick
+                .is_some_and(|t| t != u64::MAX)
+                && !self.presentation.fx.is_active()
+            {
+                self.field_vm.widget_linked_tick = None;
+                self.field_vm.widget_linked_before = None;
+                self.field_vm.dead_pool_slices = 2;
+            }
         }
         self.field_vm.slice_pad = None;
     }

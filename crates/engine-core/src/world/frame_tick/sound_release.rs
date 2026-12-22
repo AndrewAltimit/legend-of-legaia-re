@@ -39,9 +39,9 @@ impl World {
         ));
     }
 
-    /// Vsyncs from a start to the swap poller's stage-4 pass on retail:
-    /// stages `0..=2` (three game frames) and the payload read stage 3 waits
-    /// on. `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
+    /// Vsyncs from the swap poller's stage-2 pass, three game frames behind a
+    /// start, to its stage-4 pass on retail: the payload read stage 3 waits
+    /// on. From the start itself `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
     /// entry 989 of 78 sectors) and 63 (`town01`, word `2045`, entry 1033 of
     /// 74 sectors) at frame step 2, and 62 again for words `2022` (27 sectors)
     /// and `2044` (101 sectors) from `retock`: the read takes 56 vsyncs
@@ -55,7 +55,7 @@ impl World {
     /// `4` on `93`, bit 3 on `95`, and its sub-op `0xA` commits on that frame
     /// (`walk_film.csv`'s `sflags` and `stage`); timed to the word, the
     /// port's commit ran a frame early.
-    pub const BGM_SWAP_READ_VSYNCS: u16 = 62;
+    pub const BGM_SWAP_READ_VSYNCS: u16 = 56;
 
     /// One vsync of the swap poller's clock (`FUN_800243F0`, see
     /// [`legaia_engine_system::sound_state::BgmSwapPoller`]): stages `4..=6`
@@ -118,12 +118,26 @@ impl World {
     /// The poller runs it ahead of the frame's scripts, from the same call
     /// as the second slot and the pre-stage.
     pub(crate) fn bgm_swap_drive_pass(&mut self) {
-        if self.clock.game_tick_live && !self.clock.game_tick_fired {
+        let opens = if self.clock.game_tick_live {
+            self.clock.game_tick_fired
+        } else {
+            self.clock
+                .display_frames
+                .is_multiple_of(u64::from(self.clock.frame_step.max(1)))
+        };
+        if !opens {
             return;
         }
         let busy = self.battle_prestage_reading();
-        let step = u16::from(self.clock.frame_step.max(1));
-        self.audio.bgm_swap.drive_pass(busy, step);
+        self.audio.bgm_swap.drive_pass(busy);
+    }
+
+    /// A vsync of the swap poller alone, for tests that run no world tick.
+    #[cfg(test)]
+    pub(crate) fn step_bgm_swap_vsync(&mut self) {
+        self.clock.display_frames += 1;
+        self.tick_bgm_swap(1);
+        self.bgm_swap_drive_pass();
     }
 
     /// Disarm the timed release, as the BGM slot's stop `FUN_800266E0`

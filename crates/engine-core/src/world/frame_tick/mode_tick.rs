@@ -704,13 +704,20 @@ impl World {
         // page has scrolled off so the suspended cutscene timeline resumes.
         // The roller is an actor: the walk runs one handler pass a game
         // frame, which adds that frame's step (`FUN_80037174`,
-        // `0x80037228..0x80037250`). It counts vsyncs and runs a pass every
-        // `frame_step` of them at the world's step, which follows the step
-        // as it changes under the crawl (`cutscene_narration`).
+        // `0x80037228..0x80037250`). The pass of the frame that spawned it is
+        // the walk's behind its record; here it runs with the next frame's
+        // opening, ahead of the records, so a record waiting on the crawl
+        // reads the retirement on retail's frame. Off the game-frame clock it
+        // counts vsyncs and runs a pass every `frame_step` of them.
         let step = u16::from(self.clock.frame_step);
         let vsyncs = self.clock.display_frame_step as u32;
+        let (live, opened) = (self.clock.game_tick_live, self.clock.game_tick_fired);
         if let Some(narration) = &mut self.cutscene.narration
-            && !narration.tick_at_step(vsyncs, step)
+            && !match (live, opened) {
+                (true, true) => narration.pass_at_step(step),
+                (true, false) => true,
+                (false, _) => narration.tick_at_step(vsyncs, step),
+            }
         {
             self.cutscene
                 .crawl_released

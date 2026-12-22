@@ -453,12 +453,12 @@ pub struct FieldNpcState {
     /// The frame's ambient streams wait behind the walk-on dispatch
     /// ([`crate::world::World::run_owed_field_npc_ambient`]).
     pub(crate) ambient_owed: bool,
-    /// The anim-control word `+0x62` an `A2` poke's own consumer call saw
-    /// (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
+    /// The anim-control word `+0x62` and the rate `+0x6A` an `A2` poke's own
+    /// consumer call saw (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
     /// bind at the cue drain: the bind's step runs under it, ahead of the
-    /// `AC` / `AB` ops the record runs after the poke
+    /// `AC` / `AB` / `4C 41` ops the record runs after the poke
     /// ([`crate::world::World::drain_field_anim_cues`]).
-    pub(crate) poke_flags: std::collections::BTreeMap<u8, u16>,
+    pub(crate) poke_flags: std::collections::BTreeMap<u8, (u16, i16)>,
     /// The bone count each animated NPC's clip was first bound with, keyed
     /// by placement slot - the count the hosts cut its mesh to. A re-target
     /// to a clip of another count is refused

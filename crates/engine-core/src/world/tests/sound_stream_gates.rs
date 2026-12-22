@@ -395,7 +395,7 @@ fn the_side_band_walk_waits_behind_a_bgm_swap() {
     let mut bgm_done = None;
     let mut landed = None;
     for v in 0..300u32 {
-        w.tick_bgm_swap(1);
+        w.step_bgm_swap_vsync();
         w.tick_side_band_load(1);
         if bgm_done.is_none() && !w.audio.bgm_swap.in_flight() {
             bgm_done = Some(v);

@@ -503,6 +503,9 @@ pub struct SceneHost {
     /// ([`scene_entry::DoorBgmClose`]). `None` outside such a hold, where the
     /// close is immediate.
     pub(crate) bgm_door_close: Option<scene_entry::DoorBgmClose>,
+    /// Vsyncs of the held door's poll loop that read the scene's track, ahead
+    /// of the side-band bank's share (`0` where the door keeps the music).
+    pub(crate) door_track_read: u16,
     /// A battle's return holds the frame in the retail-faithful mode, and the
     /// close of the battle score and the field track's start wait for the
     /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.
