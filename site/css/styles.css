@@ -4825,7 +4825,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
    see the strip gets the text in lane order. Up to about 16 ticks fit a phone
    if the bars hold a number; longer words want bars of three ticks or more, or
    .ts-words on the figure, which keeps the ticks wide and scrolls on a phone
-   (--ts-tick sets their width there, 3.4rem by default). */
+   (--ts-tick sets their width there, 4rem by default). */
 .timing-strip { --ts-name: 9.5rem; }
 .timing-strip :is(.ts-axis, .ts-lane) {
   display: grid;
@@ -4884,7 +4884,7 @@ figure.screenshot .wipe-stage img.wipe-poster { border-radius: 0; }
   .timing-strip .ts-axis { margin-left: 0.4rem; }
   .timing-strip.ts-words { overflow-x: auto; }
   .timing-strip.ts-words .ts-axis { white-space: nowrap; }
-  .timing-strip.ts-words :is(.ts-axis, .ts-lane) { width: calc(var(--ticks) * var(--ts-tick, 3.4rem)); }
+  .timing-strip.ts-words :is(.ts-axis, .ts-lane) { width: calc(var(--ticks) * var(--ts-tick, 4rem)); }
 }
 
 /* ---------- ul.subject-list: a section index with companion pages ----------
