@@ -176,10 +176,6 @@ fn town01_kind0_exit_lands_after_the_warp_timer() {
         let ms = &host.world.actors[s].move_state;
         (ms.world_x, ms.world_z)
     };
-    assert!(
-        host.world.presentation.fade.is_some(),
-        "the fade to black is up"
-    );
     let walk_slot = slot(&host);
     assert_eq!(walk_slot, Some(0), "the crossing frame is a walk frame");
     assert_eq!(
@@ -200,6 +196,10 @@ fn town01_kind0_exit_lands_after_the_warp_timer() {
             (ms.world_x, ms.world_z),
             at_cross,
             "frame {f}: the pad is off mid-warp"
+        );
+        assert!(
+            !host.world.screen_fade_draws().is_empty(),
+            "frame {f}: the fade to black is drawn"
         );
         assert_eq!(slot(&host), Some(1), "frame {f}: the player idles mid-warp");
         assert_eq!(host.world.locomotion.clip_base, 2, "frame {f}: idle base");
