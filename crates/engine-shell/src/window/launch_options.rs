@@ -536,6 +536,13 @@ pub struct ScreenshotConfig {
     /// never met its gate. Set by the cast-sequence oracle on request;
     /// `false` in play.
     pub leadin_span_law: bool,
+    /// `LEGAIA_LEADIN_SEEK=1`: the replay's lead-in waits out the battle
+    /// voice's seek in state `0x0A` on every action, where the drive
+    /// otherwise finds the seek over when it lands the command band's read.
+    /// The shorter wait is retail's, and the lead-in's rounds under it
+    /// re-deal: `taiku_approach_m112_06`'s replay won its fight before its
+    /// gate. Set by the cast-sequence oracle; `false` in play.
+    pub leadin_seek: bool,
     /// What the session asked of the census and the span law before the
     /// lead-in holds took them, read on the holds' first tick.
     pub leadin_census_wanted: Option<bool>,
@@ -1924,6 +1931,7 @@ impl ScreenshotConfig {
                 .and_then(|v| v.trim().parse().ok()),
             leadin_table_cost: std::env::var_os("LEGAIA_LEADIN_TABLE_COST").is_some(),
             leadin_span_law: std::env::var_os("LEGAIA_LEADIN_SPAN_LAW").is_some(),
+            leadin_seek: std::env::var_os("LEGAIA_LEADIN_SEEK").is_some_and(|v| v != "0"),
             leadin_census_wanted: None,
             leadin_surface_wanted: None,
             leadin_opening_wanted: None,

@@ -2282,9 +2282,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # default overrun and the action-state table, and the census and the span
     # law (on by default) take over where the film starts. Under them the
     # lead-in re-deals: Warhalf's replay won its fight before its gate. A
-    # harness seat; `--engine-env` overrides either.
+    # harness seat; `--engine-env` overrides any. The battle voice's seek is
+    # held the same way: the wait ahead of an action is part of the frame grid
+    # the replay's rounds are dealt on.
     env.setdefault("LEGAIA_LEADIN_TABLE_COST", "1")
     env.setdefault("LEGAIA_LEADIN_SPAN_LAW", "1")
+    env.setdefault("LEGAIA_LEADIN_SEEK", "1")
     # The still stands a seat on the displayed frame's pair; a film runs on
     # from the gate on the RAM's clip cursors, so a physical recording stands
     # it on the RAM's pair (`LEGAIA_BATTLE_GROUND_SNAP_RAM`, which the child

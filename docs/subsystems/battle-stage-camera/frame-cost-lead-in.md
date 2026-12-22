@@ -33,6 +33,15 @@ A film no gate seeds a ring on (the seeded spells and the casts filmed from a ga
 strike loop) runs on from the capture state's own ring instead of the lead-in's table entries: the
 driver reads it off the state (`0x80084098`, cursor `0x8007B758`) as `LEGAIA_FILM_COST_RING`.
 
+### Voice seek in the lead-in
+
+Action state `0x0A` waits for the battle voice's seek. A capture drive crosses the command band
+in a few ticks and lands its side-band read there, and the drive then finds the seek over, as
+retail's captures do. The replayed rounds of a film were found on the longer wait, so
+`LEGAIA_LEADIN_SEEK=1` keeps that wait up to the gate. Without it the fight is dealt differently:
+three reaction films win or lose it before the recorded action, and
+`map03_acid_slime_strike` records another attack.
+
 ### Span law in the lead-in
 
 The span law is held off in the lead-in in the same way (`LEGAIA_LEADIN_SPAN_LAW=1`), because its

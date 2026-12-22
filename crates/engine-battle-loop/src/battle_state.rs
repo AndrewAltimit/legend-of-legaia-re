@@ -1247,6 +1247,10 @@ pub struct BattleState {
     /// the port's arm (`World::charge_selector_seek_ahead`), which then
     /// charges no other.
     pub selector_seek_charged: bool,
+    /// A film's lead-in leaves the selector's seek to state `0x0A` where a
+    /// capture drive lands the command band's read
+    /// (`LEGAIA_LEADIN_SEEK`, a harness seat; `false` in play).
+    pub leadin_seek_unparked: bool,
     /// The drive has read (a battle clip, a side-band slot) since the
     /// selector last sent a seek: its next seek's commands take the longer
     /// of their two times.
@@ -2548,6 +2552,7 @@ impl BattleState {
             me_decode_cycles: 0,
             selector_seek_cycles: 0,
             selector_seek_charged: false,
+            leadin_seek_unparked: false,
             selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,

@@ -207,16 +207,20 @@ impl PlayWindowApp {
         let Some(sc) = self.screenshot.as_ref() else {
             return;
         };
-        if !sc.leadin_span_law && !sc.leadin_table_cost {
+        if !sc.leadin_span_law && !sc.leadin_table_cost && !sc.leadin_seek {
             return;
         }
         let met = self.capture_gate_met()
             || self.capture_band_opened()
             || super::redraw_present::CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed);
-        let toggles = &mut self.session.host.world.toggles;
         let Some(sc) = self.screenshot.as_mut() else {
             return;
         };
+        if sc.leadin_seek {
+            self.session.host.world.battle.leadin_seek_unparked = !met;
+            sc.leadin_seek = !met;
+        }
+        let toggles = &mut self.session.host.world.toggles;
         if sc.leadin_span_law {
             let wanted = *sc
                 .leadin_span_wanted
