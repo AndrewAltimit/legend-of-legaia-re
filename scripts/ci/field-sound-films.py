@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The field sound film set: `walk-film.py --audio` over every film a set names.
+r"""The field sound film set: `walk-film.py --audio` over every film a set names.
 
     scripts/ci/field-sound-films.py --iso <scratch copy of the disc> --out captures/films/field-sound
     scripts/ci/field-sound-films.py --only korout_to_kor,nivora_intro
@@ -20,6 +20,12 @@ The set is also a ratchet, held to `scripts/ci/field-sound-baseline.json`:
     scripts/ci/field-sound-films.py --bless                            # write the committed baseline
     scripts/ci/field-sound-films.py --self-test
 
+`--set`, `--cache` and `--baseline` name another set the same way. The doors'
+(`film-sets/door-sound.txt`) is held to `scripts/ci/door-sound-baseline.json`:
+
+    scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt \
+        --cache captures/film-retail/door-sound --baseline scripts/ci/door-sound-baseline.json --check
+
 A film's row is five groups, and three more where a film has them - `cues` (the cue ring's pushes), `heard` (close,
 stop, attach, first key), `word` (track word, swap, side-band request and
 acknowledge), `emitter` (a placed emitter's loop on and off) and `cuekey` (the
@@ -39,7 +45,8 @@ film, an engine film shorter than the set's length, or one that never
 reaches a scene the retail film reaches (retail's scene sequence must sit
 inside the engine's) fails, and so does a film scored against another
 recording than the baseline's (a digest of the retail `walk_film.csv`).
-Prints `[skip]` when no recording of the set is on this machine. A lower
+Prints `[skip]` when no recording of the set is on this machine, or the
+baseline is not committed. A lower
 value needs a `scripts/ci/baseline-loosenings.toml` entry, which
 `check-baseline-loosening.py` enforces.
 See `docs/tooling/walk-film.md`, "The music's columns".
@@ -256,6 +263,7 @@ def main():
     ap.add_argument("--out", default=str(REPO / "captures/films/field-sound"))
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
     ap.add_argument("--cache", default=str(CACHE), help="where the retail films are kept")
+    ap.add_argument("--baseline", default=str(BASELINE), help="the set's committed baseline")
     ap.add_argument("--only", help="comma list of film names")
     ap.add_argument("--no-retail", action="store_true", help="never record: a film with no cached retail side is skipped")
     ap.add_argument("--jobs", type=int, default=4, help="engine films at once (headless)")
@@ -268,11 +276,16 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         return self_test()
-    if a.propose and Path(a.propose).resolve() == BASELINE.resolve():
+    baseline = Path(a.baseline)
+    label = baseline.stem.removesuffix("-baseline") + "-films"
+    if a.propose and Path(a.propose).resolve() == baseline.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
     ratchet = a.check or a.propose or a.bless
     if ratchet:
         a.no_retail = True
+    if a.check and not baseline.exists():
+        print(f"[skip] {baseline.name} is not committed; --propose writes a candidate")
+        return 0
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films(a.set) if not only or f[0] in only]
     names = [f[0] for f in todo]
@@ -317,17 +330,17 @@ def main():
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     if not ratchet:
         return 0
-    full = json.loads(BASELINE.read_text())["films"] if BASELINE.exists() else {}
+    full = json.loads(baseline.read_text())["films"] if baseline.exists() else {}
     base = {k: v for k, v in full.items() if k in names}
     failures, rises = compare(base, rows, errors, names)
-    print(f"[field-sound-films] {len(rows)} of {len(names)} films measured, {len(base)} baselined; "
+    print(f"[{label}] {len(rows)} of {len(names)} films measured, {len(base)} baselined; "
           f"{len(failures)} below baseline or owed, {len(rises)} above")
     for line in failures:
         print(f"  [below] {line}")
     for line in rises:
         print(f"  [above] {line}")
     if a.propose or a.bless:
-        target = BASELINE if a.bless else Path(a.propose)
+        target = baseline if a.bless else Path(a.propose)
         target.write_text(json.dumps({"films": propose(full, rows)}, indent=2) + "\n")
         print(f"[{'bless' if a.bless else 'propose'}] {target}")
     return 1 if (a.check and failures) else 0

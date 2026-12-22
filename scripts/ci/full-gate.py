@@ -707,6 +707,20 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "door-sound-films",
+            "retail",
+            "python3 scripts/ci/field-sound-films.py --set scripts/ci/film-sets/door-sound.txt "
+            "--cache captures/film-retail/door-sound --baseline scripts/ci/door-sound-baseline.json "
+            f"--check --no-build --jobs {a.jobs} --out \"{drop('door-sound-films')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:door-sound-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "minigame-sound-films",
             "retail",
             f"python3 scripts/ci/minigame-sound-films.py --check --no-build --out \"{drop('minigame-sound-films')}\"",

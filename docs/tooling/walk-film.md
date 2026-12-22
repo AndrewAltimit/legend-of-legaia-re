@@ -963,6 +963,10 @@ scripts/ci/field-sound-films.py --propose /tmp/fs.json             # a candidate
 scripts/ci/field-sound-films.py --self-test
 ```
 
+The doors' set ([`door-sound.txt`](../../scripts/ci/film-sets/door-sound.txt)) runs as
+`door-sound-films`, the same command with its own `--set`, `--cache` and `--baseline`
+(`scripts/ci/door-sound-baseline.json`). Without that file the check prints `[skip]`.
+
 A film's row has the groups below (`level` only where an emitter sounds on a recording with the
 `av` column). Each group holds the edges that retail made, how many the
 engine paired (`paired`, which may not fall), the widest offset of a pair in vsyncs, and the edges

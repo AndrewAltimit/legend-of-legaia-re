@@ -108,9 +108,15 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/states/*/gap", "down"),
         ("films/*", "up"),
     ],
-    # A field sound film: per edge group, the paired count rises, the widest
+    # A field or door sound film: per edge group, the paired count rises, the widest
     # offset and the engine-only count fall; retail's count is the recording's.
     "scripts/ci/field-sound-baseline.json": [
+        ("films/*/retail", "skip"),
+        ("films/*/paired", "up"),
+        ("films/*/widest", "down"),
+        ("films/*/engine_only", "down"),
+    ],
+    "scripts/ci/door-sound-baseline.json": [
         ("films/*/retail", "skip"),
         ("films/*/paired", "up"),
         ("films/*/widest", "down"),
