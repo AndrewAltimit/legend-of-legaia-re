@@ -911,7 +911,24 @@ scripts/ci/cutscene-films.py --record --iso DISC              # record the retai
 ```
 
 The set is [`film-sets/cutscene.txt`](../../scripts/ci/film-sets/cutscene.txt), with the retail
-side in `captures/film-retail/cutscene/<film>/`. The report has one row per film:
+side in `captures/film-retail/cutscene/<film>/`. `--set FILE` scores another list, with its
+recordings under `--cache DIR`:
+[`cutscene-story.txt`](../../scripts/ci/film-sets/cutscene-story.txt) holds the long story scenes.
+A line of a list may end with a pad schedule, which both sides press. `--library` and `--manifest`
+name another save-state library and its manifest, for a state that is not catalogued yet. A list
+other than the set is a measurement and has no baseline.
+
+`--seat step,rand` runs the engine on the recording's own frames, to tell what a mismatch comes
+from:
+
+- `step` opens every engine game frame on the vsync retail opened it, dated by the pacer's ring
+  cursor, at the recorded length. It also ends a movie, and the load behind it, on retail's vsyncs.
+- `rand` writes retail's random seed before each tick.
+
+A mismatch that goes away is a frame-cost or a random-stream error. One that stays is in the script
+order, the camera or the actors. `--check` refuses a seated run.
+
+The report has one row per film:
 
 | Column | Counts |
 |---|---|

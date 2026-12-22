@@ -10,7 +10,7 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the summed last-op lag is `10` vsyncs, the summed widest lag `32`, and the camera is off on `1805` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+Over the set the summed last-op lag is `11` vsyncs, the summed widest lag `33`, and the camera is off on `1814` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|

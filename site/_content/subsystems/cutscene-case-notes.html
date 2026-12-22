@@ -155,6 +155,12 @@
   <p>Retail uses two display buffers. With a single buffer stepped every frame, the port doubled the accumulated light of the additive patches and the starburst. With both buffers, a pixel that a patch has left fades 31, 31, 25, 25, 19, 19, as in the film.</p>
 </section>
 
+<section class="doc-section" id="rim-elm-attack">
+  <h2>The attack on Rim Elm</h2>
+  <p>The attack runs as one scene over a movie and a scene change. The Elder&rsquo;s talk at the Wall starts <code>town01</code> <code>P2[25]</code>, in which Zeto appears; the record plays <code>MV2.STR</code>, and the movie hands over to <code>town0b</code>, whose entry script starts <code>P2[26]</code> and the fight with Gimard.</p>
+  <p>A record that a door or a talk starts first runs a game frame later. The game steps the scripts of touched objects and talks after every scene record, so a record they add has already been passed over for that frame.</p>
+</section>
+
 <section class="doc-section" id="rim-elm-day">
   <h2>Rim Elm event order</h2>
   <p>After the naming, <code>town01</code> plays its story events in a fixed order. Each is a scene record that starts only when the flags set by the previous one are present. <code>P2[n]</code> is record <code>n</code> of the scene MAN&rsquo;s partition 2.</p>
