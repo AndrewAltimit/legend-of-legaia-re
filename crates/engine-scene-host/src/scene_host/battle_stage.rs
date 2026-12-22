@@ -227,6 +227,11 @@ pub fn backdrop_copy_nclip(second: SecondCopy, copy_b: bool) -> u32 {
 /// mirrored copy's crystal behind Koru draws both its faces, copy A's only the
 /// ones facing the camera (`koru_strip_forced`).
 ///
+/// Both twins carry [`legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`]. Retail links
+/// one packet for the two, so the shaders keep one twin even where a body's
+/// own quad would keep both sides, and the bit tells them the primitive is
+/// drawn under the lowered winding mask.
+///
 /// REF: FUN_8001ADA4, FUN_80043390
 pub fn backdrop_shell_mesh(
     first: &legaia_tmd::mesh::VramMesh,
@@ -241,6 +246,9 @@ pub fn backdrop_shell_mesh(
         }
         out.append_scaled(&reversed, second.scale());
         interleave_both_sided_copy(&mut out.indices, first.indices.len());
+        for w in &mut out.cba_tsb[first.cba_tsb.len()..] {
+            w[0] |= legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT;
+        }
     }
     out
 }
@@ -405,9 +413,16 @@ fn interleave_both_sided_copy(indices: &mut Vec<u32>, n: usize) {
 }
 
 /// The NCLIP word the fixed backdrop shell ([`backdrop_shell_mesh`]) draws
-/// under: copy A's, which keeps front faces only.
+/// under: copy A's, which keeps front faces only, with
+/// [`legaia_engine_core::world::NCLIP_MASKED_PAIRS`] added where copy B is
+/// drawn under the lowered winding mask.
 pub fn backdrop_shell_nclip(second: SecondCopy) -> u32 {
-    backdrop_copy_nclip(second, false)
+    let word = backdrop_copy_nclip(second, false);
+    if backdrop_copy_nclip(second, true) == 0 {
+        word | legaia_engine_core::world::NCLIP_MASKED_PAIRS
+    } else {
+        word
+    }
 }
 
 /// The CDNAME block a Muscle Dome leg's battle stage comes from: the arena
@@ -668,6 +683,11 @@ mod tests {
         assert_eq!(half.indices.len(), 6, "copy A and copy B, both one-sided");
         let mirror = backdrop_shell_mesh(&first, SecondCopy::MirrorX);
         assert_eq!(mirror.indices.len(), 9, "the mirrored copy twice");
+        // Copy B's corners are marked as twins, copy A's are not.
+        let bit = legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT;
+        assert!(mirror.cba_tsb[..3].iter().all(|w| w[0] & bit == 0));
+        assert!(mirror.cba_tsb[3..].iter().all(|w| w[0] & bit != 0));
+        assert!(half.cba_tsb.iter().all(|w| w[0] & bit == 0));
         // Copy B's two triangles wind opposite ways over the same corners.
         let b = &mirror.indices[3..6];
         let b_rev = &mirror.indices[6..9];
@@ -678,6 +698,11 @@ mod tests {
         );
         assert_eq!(
             backdrop_shell_nclip(SecondCopy::MirrorX),
+            legaia_engine_core::world::BATTLE_BODY_NCLIP
+                | legaia_engine_core::world::NCLIP_MASKED_PAIRS
+        );
+        assert_eq!(
+            backdrop_shell_nclip(SecondCopy::HalfTurn),
             legaia_engine_core::world::BATTLE_BODY_NCLIP
         );
     }

@@ -507,7 +507,7 @@ impl Renderer {
                 }
             }
             if let Some(mode) = nclip {
-                flags[0] = (mode & !crate::DRAW_WORD_MEAN_DEPTH).min(2) as f32;
+                flags[0] = (mode & !crate::DRAW_WORD_MEAN_DEPTH).min(6) as f32;
                 if mode & crate::DRAW_WORD_MEAN_DEPTH != 0 && psx_params[2] >= 0.5 {
                     flags[3] = -1.0;
                 }

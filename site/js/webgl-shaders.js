@@ -1895,6 +1895,27 @@ float quadTurn(vec2 a, vec2 b, vec2 c) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+/* Whether the packet is a GT4 with a half of no area on the snapped stage
+ * (engine-render's gt4_half_edge_on). The Gouraud quad leaves drop a quad only
+ * when both halves face away (bltz / bgtz), so an edge-on half keeps the
+ * packet whichever way the other faces. */
+bool gt4HalfEdgeOn(uint tsb) {
+  if (u_psx.z < 0.5 || v_prim_n != 4 || (tsb & 0x4400u) != 0x4000u) return false;
+  vec2 a = vec2(v_corner_x.x, v_corner_y.x), b = vec2(v_corner_x.y, v_corner_y.y);
+  vec2 c = vec2(v_corner_x.z, v_corner_y.z), d = vec2(v_corner_x.w, v_corner_y.w);
+  return quadTurn(a, b, c) == 0.0 || quadTurn(b, d, c) == 0.0;
+}
+
+/* Whether the packet is a flat quad of a mirrored backdrop copy whose first
+ * half has no area (engine-render's masked_flat_quad_edge_on): the copy's
+ * winding mask leaves no NCLIP negative, and the flat leaf drops such a quad. */
+bool maskedFlatQuadEdgeOn(uint cba, uint tsb) {
+  if (u_nclip_cull < 6 || u_psx.z < 0.5 || v_prim_n != 4) return false;
+  if ((cba & 0x8000u) == 0u || (tsb & 0x4000u) != 0u) return false;
+  return quadTurn(vec2(v_corner_x.x, v_corner_y.x), vec2(v_corner_x.y, v_corner_y.y),
+    vec2(v_corner_x.z, v_corner_y.z)) == 0.0;
+}
+
 /* Whether a folded walk-ground cell's second half covers this fragment of its
  * first (engine-render's folded_cell_covered): the console draws the halves in
  * turn, so the second is on top, where the depth test keeps the first of two
@@ -2499,7 +2520,9 @@ void main() {
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
-  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
+  if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()
+      && !gt4HalfEdgeOn(tsb)) discard;
+  if (maskedFlatQuadEdgeOn(cba, tsb)) discard;
   if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so

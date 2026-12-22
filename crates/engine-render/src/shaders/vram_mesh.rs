@@ -1150,7 +1150,7 @@ fn pcsx_odd_pixel(in: VsOut) -> bool {
 // and PCSX-Redux's walk of a flat one fills only its outline, the first half
 // less the fold.
 fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
-    let back = (in.wound.x & 0xFFu) != WOUND_KEPT
+    var back = (in.wound.x & 0xFFu) != WOUND_KEPT
         && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
             || (u.flags.x >= 1.5 && front_facing));
     if tri_walked(in) {
@@ -1166,6 +1166,9 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         );
     }
     if !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        if masked_flat_quad_edge_on(in) {
+            return true;
+        }
         // Halves of no area. A Gouraud group's leaf links the quad on one,
         // whichever way the other faces (`bltz` / `bgtz` at
         // `0x80045A38..0x80045A6C`), and so its flat-bank `FT4`; a flat group's
@@ -1178,6 +1181,20 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
             }
             if all(none) {
                 return true;
+            }
+        }
+        // A real `GT4` with a half of no area is linked on the same test
+        // (`gt4_half_edge_on`): neither half is turned away, and the walk below
+        // decides the pixels.
+        if gt4_half_edge_on(in) {
+            // The half with no area keeps the host's verdict: widened, it offers
+            // some of the walk's pixels too. The first half holds no weight of
+            // the last corner. (A quad closed to a triangle has two corners in
+            // one place, and both carry the first one's weight.)
+            let none = quad_halves_edge_on(in.quad_x, in.quad_y);
+            let first = in.prim_bary.w == 0.0 && in.prim_bary.x != 0.0;
+            if !((none.x && first) || (none.y && in.prim_bary.w != 0.0)) {
+                back = false;
             }
         }
         // The spans the packet's walk fills, of the pixels `pcsx_widened` offers.
@@ -1242,6 +1259,31 @@ fn quad_halves_edge_on(qx: vec4<f32>, qy: vec4<f32>) -> vec2<bool> {
     let c = vec2<f32>(qx.z, qy.z);
     let d = vec2<f32>(qx.w, qy.w);
     return vec2<bool>(quad_turn(a, b, c) == 0.0, quad_turn(b, d, c) == 0.0);
+}
+
+// Whether the fragment's packet is a flat quad of a mirrored backdrop copy (a
+// twin of a draw under the NCLIP word 6) whose first half has no area. The copy
+// is drawn under the mask `0x7FFFFFFF`, which leaves no `NCLIP` negative: the
+// flat leaf keeps a quad whose first half has any area, and drops the others on
+// their second half's `bgez` (`0x80044E78..0x80044EAC`).
+fn masked_flat_quad_edge_on(in: VsOut) -> bool {
+    return u.flags.x >= 5.5 && u.psx_params.z >= 0.5 && in.prim_n == 4u
+        && (in.cba_tsb.x & 0x8000u) != 0u
+        && (in.cba_tsb.y & 0x4000u) == 0u
+        && quad_halves_edge_on(in.quad_x, in.quad_y).x;
+}
+
+// Whether the fragment's packet is a `POLY_GT4` one of whose halves has no area
+// on the snapped stage. The Gouraud quad leaves drop a quad only when its first
+// half faces away and its second one does too (`bltz` / `bgtz` at
+// `0x80045A38..0x80045A6C`, `0x80045634..0x80045668`), so either half standing
+// edge-on keeps the packet, whichever way the other faces: the two sides of a
+// double-faced sheet are then both drawn. The backdrop's twins are one packet,
+// and the pair rule in `fs_main` keeps one of them.
+fn gt4_half_edge_on(in: VsOut) -> bool {
+    return u.psx_params.z >= 0.5 && in.prim_n == 4u
+        && (in.cba_tsb.y & 0x4400u) == 0x4000u
+        && any(quad_halves_edge_on(in.quad_x, in.quad_y));
 }
 
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
