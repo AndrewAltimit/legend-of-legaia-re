@@ -208,7 +208,7 @@
   <p>The module drives clips through the actor anim channel (<a href="battle-actor-rendering.html#clips">the battle actor rendering page</a>): store the action id to <code>+0x1DA</code> and bump <code>+0x1DC</code>.</p>
   <p>Victim reactions are staged from the victim&rsquo;s own reaction map (<code>lbu +0x1F1</code> stored back to its <code>+0x1DA</code>), with Block (<code>+0x1F3</code>'s id) held through build-up phases.</p>
   <p>Two caster idioms appear, literal (<code>li &lt;id&gt;</code>) and stepper (<code>lbu +0x1DA; addiu; sb</code>).</p>
-  <p>The per-module walks are on <a href="../formats/monster-animation.html#chain">the monster animation page</a>.</p>
+  <p>The per-module walks are on <a href="../formats/monster-animation-playback.html#chain">the monster animation page</a>.</p>
   <h4 id="paired-stage-confirm-gates">Paired stage / confirm gates</h4>
   <p>Some staging literals are tested again later. 960's phase-5 arm stages id <code>0x0D</code> per tick and holds the phase until <code>lbu caster+0x1D9</code> equals the same literal (compare at file <code>+0x118C</code>, VA <code>0x801F7B64</code>), ANDed with a progress check (<code>ctx[+0x22C]-&gt;+0x68 &gt;= 0x90</code>).</p>
   <p>An edit that remaps the stage without the compare therefore stalls phase 5 permanently (probe-measured on a natural duel cast).</p>

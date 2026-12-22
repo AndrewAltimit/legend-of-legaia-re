@@ -1137,6 +1137,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/mes-pager.html",    "MES: dialogue window",          "formats/mes-pager",          "formats/mes-pager.html"),
     ("formats/anm.html",           "ANM animation",                 "formats/anm",                "formats/anm.html"),
     ("formats/monster-animation.html","Monster animation",           "formats/monster-animation",  "formats/monster-animation.html"),
+    ("formats/monster-animation-playback.html", "Monster animation: playback", "formats/monster-animation-playback", "formats/monster-animation-playback.html"),
     ("formats/character-mesh.html","Player-character mesh pack",     "formats/character-mesh",     "formats/character-mesh.html"),
     ("formats/character-mesh-battle.html", "Character meshes: battle form", "formats/character-mesh-battle", "formats/character-mesh-battle.html"),
     ("formats/mdt.html",           "MDT - the MOVE clip bank",                "formats/mdt",                "formats/mdt.html"),

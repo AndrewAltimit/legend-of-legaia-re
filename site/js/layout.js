@@ -344,6 +344,7 @@ const NAV = [
       { href: 'formats/anm.html', text: 'ANM animation', key: 'formats/anm' },
       { href: 'formats/mdt.html', text: 'MDT clip bank', key: 'formats/mdt' },
       { href: 'formats/monster-animation.html', text: 'Monster animation', key: 'formats/monster-animation' },
+      { href: 'formats/monster-animation-playback.html', text: 'Monster animation: playback', key: 'formats/monster-animation-playback', indent: true, kind: 'more' },
       { href: 'formats/art-data.html', text: 'Art data', key: 'formats/art-data' },
       { heading: 'Sound' },
       { href: 'formats/vab.html', text: 'VAB sound bank', key: 'formats/vab' },
