@@ -195,6 +195,7 @@ const NAV = [
       { heading: 'Battle: rules' },
       { href: 'subsystems/battle.html', text: 'Battle overview', key: 'subsystems/battle' },
       { href: 'subsystems/battle-internals.html', text: 'Battle: records and memory', key: 'subsystems/battle-internals', indent: true, kind: 'ref' },
+      { href: 'subsystems/battle-frame-step.html', text: 'Battle: how long a frame lasts', key: 'subsystems/battle-frame-step', indent: true, kind: 'more' },
       { href: 'subsystems/history-battle.html', text: 'Battle: capture notes', key: 'subsystems/history-battle', indent: true, kind: 'notes' },
       { href: 'subsystems/battle-round-loop.html', text: 'Battle round loop', key: 'subsystems/battle-round-loop' },
       { href: 'subsystems/battle-command-flow.html', text: 'Battle command flow', key: 'subsystems/battle-command-flow' },

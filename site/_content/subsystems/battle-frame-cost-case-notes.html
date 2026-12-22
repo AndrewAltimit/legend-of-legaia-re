@@ -376,7 +376,7 @@
   <h3 id="frames-at-a-step-boundary">Frames at a step boundary</h3>
   <p>Some films depend on a single frame. In Dragon Fangs, the pass after the slow motion&rsquo;s last single ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. A film otherwise on retail's steps scores <code>.950</code>, and <code>.905</code> with that one frame set to the port&rsquo;s step.</p>
   <p>The port's counts for that frame are correct. A recording that saves states inside the strike lets the retail interpreter run the same pass, and its primitive dispatcher links, culls and rejects within a few primitives of the port's count. The difference is in the price per primitive, which no model that prices a frame from its counts holds to four hblanks.</p>
-  <p>The same comparison found one wrong cost in the opt-in <a href="#a-second-derived-price-table">derived pricing</a>. A draw-kind-4 effect node is built by one of three emitters selected by its flag word. The twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, where the ring builder costs <code>6386</code>. Details are on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
+  <p>The same comparison found one wrong cost in the opt-in <a href="#a-second-derived-price-table">derived pricing</a>. A draw-kind-4 effect node is built by one of three emitters selected by its flag word. The twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, where the ring builder costs <code>6386</code>. Details are on <a href="battle-frame-step.html#frame-step">battle internals</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

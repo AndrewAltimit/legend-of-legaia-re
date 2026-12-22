@@ -506,7 +506,8 @@ The persistent party record: stride `0x414` per character at `0x80084708 + n*0x4
 | `+0xF4..+0x100` | "Active abilities" 16-byte block, ORed into the global mask `0x80074358..0x80074368`. |
 | `+0x104..+0x10E` | HP / MP / AP as `(max, cur)` u16 pairs: maxima at `+0x104` / `+0x108` / `+0x10C`, currents at `+0x106` / `+0x10A` / `+0x10E`. AP is the arts gauge; the AGL stat is the adjacent `+0x110` / `+0x122`. |
 | `+0x110..+0x11A` | Stat maxima capped by the aggregator (`+0x110` at `280`, `+0x112..+0x11A` at `999`). |
-| `+0x11C..+0x122` | Six stat bytes, raised by small deltas on level-up. |
+| `+0x11C..+0x12C` | Recorded values, u16 each: maximum HP / MP / AP (`+0x11C` / `+0x11E` / `+0x120`), then AGL, ATK, UDF, LDF, SPD, INT (`+0x122..+0x12C`). A level-up raises them; the aggregator rebuilds `+0x104..+0x11A` from them. |
+| `+0x12E` | Status word, mirrored from actor `+0x16E`. |
 | `+0x130` | Displayed character level ([`save-record.md`](../formats/save-record.md#0x130-is-the-displayed-character-level)). |
 | `+0x13C` | Spell-list count. |
 | `+0x13D..+0x160` | Spell ids (up to 36). |

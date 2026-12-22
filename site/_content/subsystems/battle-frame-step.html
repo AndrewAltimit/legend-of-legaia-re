@@ -1,0 +1,177 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle.html">battle</a> &middot; battle: length of a frame</div>
+  <h1>Battle: how long a frame lasts <span class="tag tag-done">Confirmed</span></h1>
+  <p class="lede">A battle frame does not last a fixed time. When there is much to draw, the console needs two, three or four screen refreshes for one, and the game then moves everything further in that frame, so that the fight does not slow down. This page covers how the game measures the last frame, how it picks the next step, and how the port, which has no such delays, works out the step the console would have taken.</p>
+</header>
+
+<section class="doc-section" id="frame-step">
+  <h2>Frame step</h2>
+  <p>A battle frame does not last a fixed time. The <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>frame step</strong></a> is a byte, <code>DAT_1F800393</code>, that counts how many vertical syncs (display refreshes, "vsyncs") one pass of the battle logic spans. Every per-frame battle path scales by it, including the camera walker, the effect waits and the root-motion term, so a heavier frame moves everything further in one pass.</p>
+
+  <h3>Computing the step</h3>
+  <p>The frame driver <code>FUN_80016B6C</code> rebuilds the byte every frame. The measure of cost is the frame time in <strong>hblanks</strong> (horizontal blanking intervals, one per scanline).</p>
+  <ol class="seq">
+    <li>The newest frame time (an hblank count) is stored in a sixteen-entry ring at <code>0x80084098</code>.</li>
+    <li>The ring's maximum is binned at <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> into step <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</li>
+    <li>The step is raised to the floor at <code>0x8007B9D8</code>.</li>
+  </ol>
+  <p>A frame of <code>0x2D0</code> hblanks or more is stored as <code>0x2BC</code> but compared raw, so <code>0x2D0</code> still reads <code>3</code> and anything longer <code>4</code>.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 900 415" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One battle pass and the frame end that paces it. The pass runs, in order: the action state machine FUN_801E295C draining its timers by the step, the separation pass FUN_80051078, the stage colour pass FUN_80050120, the camera walker scaling each increment by the step, the anim tick FUN_80047430 advancing each clip by the step, then with the draw the cast tick FUN_801E09F8 (census and effect children) and the pose decoder FUN_8004998C storing the bodies from the pose. Then the frame end FUN_80016B6C puts the frame's hblank cost into a sixteen-entry ring at 0x80084098, bins the ring's maximum at 0xF1, 0x1FF and 0x2D1 into steps 1, 2, 3 or else 4, raises it to the floor at 0x8007B9D8, which is 1 in battle, and stores the new step to 0x1F800393. It waits VSync on 0x1F800392, the step the pass just ran at, and only then copies the new step into 0x1F800392, so the next pass both drains its timers by the new step and is waited out on it.">
+      <defs><marker id="bfs-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub dg-start" x="16" y="18">one battle pass, in order - it runs once a battle frame, which spans step vsyncs</text>
+      <rect class="dg-group" x="12" y="28" width="876" height="92" rx="6"/>
+      <rect class="dg-node-accent" x="24" y="44" width="108" height="62" rx="4"/>
+      <text class="dg-label" x="78" y="64">action SM</text><text class="dg-sub" x="78" y="81">FUN_801E295C</text><text class="dg-sub" x="78" y="96">timers -= step</text>
+      <path class="dg-edge" d="M132 75 L142 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="144" y="44" width="100" height="62" rx="4"/>
+      <text class="dg-label" x="194" y="64">separation</text><text class="dg-sub" x="194" y="81">FUN_80051078</text><text class="dg-sub" x="194" y="96">push apart</text>
+      <path class="dg-edge" d="M244 75 L254 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="256" y="44" width="100" height="62" rx="4"/>
+      <text class="dg-label" x="306" y="64">stage colour</text><text class="dg-sub" x="306" y="81">FUN_80050120</text><text class="dg-sub" x="306" y="96">dt = step</text>
+      <path class="dg-edge" d="M356 75 L366 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="368" y="44" width="124" height="62" rx="4"/>
+      <text class="dg-label" x="430" y="64">camera</text><text class="dg-sub" x="430" y="81">walker</text><text class="dg-sub" x="430" y="96">increment x step</text>
+      <path class="dg-edge" d="M492 75 L502 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node-accent" x="504" y="44" width="108" height="62" rx="4"/>
+      <text class="dg-label" x="558" y="64">anim tick</text><text class="dg-sub" x="558" y="81">FUN_80047430</text><text class="dg-sub" x="558" y="96">advance x step</text>
+      <path class="dg-edge" d="M612 75 L622 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="624" y="44" width="124" height="62" rx="4"/>
+      <text class="dg-label" x="686" y="64">cast tick</text><text class="dg-sub" x="686" y="81">FUN_801E09F8</text><text class="dg-sub" x="686" y="96">census, children</text>
+      <path class="dg-edge" d="M748 75 L758 75" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="760" y="44" width="106" height="62" rx="4"/>
+      <text class="dg-label" x="813" y="64">draw</text><text class="dg-sub" x="813" y="81">FUN_8004998C</text><text class="dg-sub" x="813" y="96">pose -&gt; bodies</text>
+      <path class="dg-edge" d="M813 106 L813 150 L124 150 L124 186" marker-end="url(#bfs-ah)"/>
+      <text class="dg-edge-label" x="300" y="144">frame end, FUN_80016B6C</text>
+      <rect class="dg-node" x="24" y="188" width="200" height="72" rx="4"/>
+      <rect class="dg-node" x="32.00" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="43.75" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="55.50" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="67.25" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="79.00" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="90.75" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="102.50" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="114.25" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="126.00" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node-warn" x="137.75" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="149.50" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="161.25" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="173.00" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="184.75" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node" x="196.50" y="196" width="9" height="20" rx="1"/>
+      <rect class="dg-node-accent" x="208.25" y="196" width="9" height="20" rx="1"/>
+      <text class="dg-label" x="124" y="234">frame-cost ring</text><text class="dg-sub" x="124" y="251">0x80084098, hblanks</text>
+      <path class="dg-edge" d="M224 224 L240 224" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="242" y="188" width="190" height="72" rx="4"/>
+      <text class="dg-label" x="337" y="210">maximum, binned</text><text class="dg-sub" x="337" y="228">vs 0xF1 / 0x1FF / 0x2D1</text><text class="dg-sub" x="337" y="244">-&gt; 1 / 2 / 3, else 4</text>
+      <path class="dg-edge" d="M432 224 L448 224" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node" x="450" y="188" width="124" height="72" rx="4"/>
+      <text class="dg-label" x="512" y="210">floor</text><text class="dg-sub" x="512" y="228">0x8007B9D8</text><text class="dg-sub" x="512" y="244">battle: 1</text>
+      <path class="dg-edge" d="M574 224 L590 224" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node-accent" x="592" y="188" width="136" height="72" rx="4"/>
+      <text class="dg-label" x="660" y="218">store new step</text><text class="dg-sub" x="660" y="236">-&gt; 0x1F800393</text>
+      <path class="dg-edge" d="M728 224 L744 224" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node-warn" x="746" y="188" width="130" height="72" rx="4"/>
+      <text class="dg-label" x="811" y="210">VSync(old)</text><text class="dg-sub" x="811" y="228">0x1F800392: the</text><text class="dg-sub" x="811" y="244">step it ran at</text>
+      <path class="dg-edge" d="M811 260 L811 290" marker-end="url(#bfs-ah)"/>
+      <rect class="dg-node-accent" x="746" y="292" width="130" height="50" rx="4"/>
+      <text class="dg-label" x="811" y="313">copy new step</text><text class="dg-sub" x="811" y="330">-&gt; 0x1F800392</text>
+      <path class="dg-edge" d="M746 317 L6 317 L6 75 L22 75" marker-end="url(#bfs-ah)"/>
+      <text class="dg-edge-label" x="24" y="336">next pass: drains its timers by the new step, and is waited out on it</text>
+      <rect class="dg-node-warn" x="12" y="356" width="876" height="48" rx="4"/>
+      <text class="dg-sub dg-start" x="26" y="376">A pass's step and its frame's length are one value, read off the ring through the frame before it,</text>
+      <text class="dg-sub dg-start" x="26" y="393">so the first frame of an expensive draw runs on the cheaper step.</text>
+    </svg>
+    <figcaption>One pass and the frame end that paces it. A pass's own cost sets the step of the next pass. The port ticks once a vsync; with retail battle cadence on (the default on both hosts) the whole pass runs, in this order, on the first tick of each <code>BattleFrameClock</code> frame, and the ticks between hold. Addresses and the captures that establish the order: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/frame-step.md">battle stage and camera</a>.</figcaption>
+  </figure>
+
+  <h3>Typical values</h3>
+  <p>The floor in battle is <code>1</code>, so the step depends only on how long frames take and not on the game state. Most battle captures read <code>2</code>, while summon close-ups, module casts and the arts input read <code>3</code>.</p>
+  <p>The port ticks once a vsync, which keeps every per-vsync rate whatever the step. It groups the ticks into frames (<code>BattleFrameClock</code>, two vsyncs by default) for the root-motion carry and the camera; a tween armed over <em>n</em> frames lands in <em>n</em> / step steps.</p>
+  <p>A replay that knows retail&rsquo;s step for a state installs it, which is how the retail comparison drives summon close-ups.</p>
+
+  <h3>Frame cost in the port</h3>
+  <p>The port estimates how long retail would take to run a frame and applies the same step calculation. Outside the summon states the estimate is a measured base for the current state plus a cost for what the frame draws:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>What the frame draws</th><th>Cost in hblanks</th></tr></thead>
+    <tbody>
+      <tr><td>Each live effect part</td><td>about <code>2</code></td></tr>
+      <tr><td>Each live effect-pool sprite</td><td>about <code>1.6</code></td></tr>
+      <tr><td>Each after-image ghost of a monster</td><td>a whole re-draw of its body: about <code>.092</code> a triangle of the monster&rsquo;s mesh</td></tr>
+      <tr><td>Each after-image ghost of a party member</td><td>a whole re-draw of its body: about <code>90</code> flat</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three rules decide which frame a cost belongs to:</p>
+  <ul class="bullets">
+    <li>The step computed from one pass applies to the next frame.</li>
+    <li>The cost of a pass is measured after its effect and actor nodes have ticked, so it includes their changes.</li>
+    <li>The port counts what a frame draws (the <em>census</em>). The step is computed only after the scene host has counted the frame of the pass being measured.</li>
+  </ul>
+  <p>The estimate also includes work that draws nothing: the tick of each live effect part, the step of each effect-pool child, and the full TMD walk of a defeated body while it sinks through the floor.</p>
+
+  <h3>Primitive counts</h3>
+  <p>The census accepts or rejects each primitive with the same tests as retail&rsquo;s drawing routines: the winding test, the near limit and the off-screen test, applied to bodies as well. When a Super Art&rsquo;s camera closes in, it leaves out the body primitives retail stops drawing, and the result is within a few primitives of retail&rsquo;s.</p>
+  <p>Each kind of work has its own cost: primitives by outcome, objects, ghost draws, grid cells, swept bands and shadows. The costs are fitted on PCSX-Redux recordings of the arts, strike and enemy films.</p>
+  <h3>Arts keyframe decoding</h3>
+  <p>The commit of an art decodes the art's keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame and <code>2.275</code> cycles an instruction on PCSX-Redux's timing (a console's timing keeps an unfitted two).</p>
+  <p>A <code>28</code>-frame Vahn art therefore adds about <code>228</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>106</code>. The decode draws nothing, so the port adds its cost to the commit pass separately. The effect on one Super Art is in the <a href="#frame-step-notes">case notes</a>.</p>
+
+  <h3>Differences between emulators and consoles</h3>
+  <p>The frame end reads the hblanks since its last <code>VSync</code> wait twice: once when the CPU has finished (<code>gp+0x3A8</code>) and once after <code>DrawSync</code> (<code>gp+0x3AC</code>, the ring&rsquo;s entry). The GPU spends that time drawing the table the pass before built, so the entry is the longer of the CPU&rsquo;s work and the GPU&rsquo;s.</p>
+  <ul class="bullets">
+    <li>PCSX-Redux does not charge any time for drawing, so the entry measures the CPU only.</li>
+    <li>Mednafen models drawing time. A model of the GPU built on the v2 GPU's measured costs, with no constant fitted to either emulator, reproduces its waits to within <code>8</code> hblanks at the median.</li>
+  </ul>
+  <p>The GPU is the slower of the two mostly when a single member is on screen and in the less complex states of a summon.</p>
+  <p>The two emulators also disagree on CPU time: PCSX-Redux charges two cycles an instruction, and with its CD command waits Guilty Cross's arms cost about <code>1650</code> hblanks, against <code>650</code> on mednafen.</p>
+
+  <h3>CD polling during voice clips</h3>
+  <p>While a voice clip plays, the clip sequencer polls the drive from inside the CD interrupt, issuing the next position query the moment the last one answers, until the head passes the clip&rsquo;s end. How much CPU those polls take depends on how fast the drive answers:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Machine</th><th>A command is answered after</th><th>Share of the CPU the polls take</th></tr></thead>
+    <tbody>
+      <tr><td>PCSX-Redux</td><td><code>0x800</code> cycles, every command</td><td>about two thirds - a voiced summon arm costs three times its own work, step <code>4</code></td></tr>
+      <tr><td>A console</td><td><code>0xC4E1</code> cycles on average</td><td>about a ninth</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Both play hosts use the console timing. The comparison films, stills and test harnesses use PCSX-Redux&rsquo;s, because the recordings they are scored against come from that emulator, and because changing the timing changes the random rolls of the full-game ladder. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> selects it in play. The measured agreement and the casts affected are in the <a href="#frame-step-notes">case notes</a>.</p>
+  <p>Clips differ in how they affect the ring. On PCSX-Redux, a CD-XA clip started by an item or by Spirit keeps the ring at its maximum value for as long as the clip is being read. A clip started by a summon module does not.</p>
+  <p>The summon films have frames of <code>250</code> to <code>460</code> hblanks while such a clip plays, so the summon states without a measured step, and the cleanup states after them, run at step <code>2</code> or <code>3</code> as in retail.</p>
+  <h3>Seek time before a clip</h3>
+  <p>Between clips the battle parks the idle drive on the acting member's own voice bank. An art's shout from that bank starts reading at once and adds its cost to its own frame. A shout from another file waits on PCSX-Redux's seek, about three vsyncs whatever the distance, and its polls start part way into the next frame.</p>
+  <p>The port includes that seek. Without it, the first frames of an art&rsquo;s finish run one step too low and every shot change of the per-art camera is a frame late. With it, the camera in the arts films is within about two pixels of retail&rsquo;s.</p>
+  <h3>Optional GPU cost model</h3>
+  <p>An opt-in switch (<code>LEGAIA_BATTLE_GPU_COST=1</code>) has the native window cost every triangle and screen primitive it drew on that GPU model and store the longer of that and the CPU estimate in the ring. It is off by default for two reasons:</p>
+  <ul class="bullets">
+    <li>Compared with the PCSX-Redux films it can only add error, since that emulator charges nothing for drawing. The error appears at the summon flash, where the close-up of a lone caster stays at step <code>2</code>.</li>
+    <li>Compared with mednafen's steps it agrees less, because the port draws geometry retail never links (the stage and bodies under the summon flash, <code>626</code> polygons against retail's <code>48</code>) and this pushes light arms over the step-<code>2</code> line.</li>
+  </ul>
+  <p>The remaining difference between the port and mednafen on summons is in CPU time.</p>
+</section>
+
+<section class="doc-section" id="frame-step-notes">
+  <h2>Frame-step measurements</h2>
+  <p>Arts and strikes on the PCSX-Redux recordings:</p>
+  <ul class="bullets">
+    <li>When a lone member is struck by a special clip with two ghosts and a four-hit spark burst, the step reaches <code>3</code>, as in retail.</li>
+    <li>Caruban&rsquo;s body has <code>842</code> triangles. In his Fire Breath against a lone Vahn, the after-image ghosts bring the frames close to the step-<code>3</code> threshold and the flames push them over it. The camera then turns at retail&rsquo;s rate, and the stage&rsquo;s horizon mist crosses the view at the end of the turn as it does in retail.</li>
+    <li>In Tri-Somersault, the first slow-motion frame with one ghost must be counted on its own pass. Counted a pass late, it is charged for both ghosts and runs at step <code>4</code> where retail runs at <code>3</code>.</li>
+    <li>Three kinds of frame are close to a threshold: Tri-Somersault&rsquo;s first lone-ghost frame, Gala&rsquo;s chain commit and Noa&rsquo;s two-ghost frames. With a separate cost for each kind of primitive they run at retail&rsquo;s step. With a single cost per primitive, each is one step too high.</li>
+  </ul>
+  <p>Tri-Somersault also shows the effect of the keyframe decode. Retail&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>. The port estimates <code>816</code> with the decode and <code>682</code> without it, which gives step <code>3</code>. At step <code>3</code>, Vahn&rsquo;s root motion is four units short for the rest of the art.</p>
+  <p>His heading (the direction from his body to the target&rsquo;s) changes with it. The per-art camera uses the negative of that heading as its yaw, and is up to <code>120</code> units away from retail&rsquo;s by the finish.</p>
+  <p>Console CD timing compared with mednafen:</p>
+  <ul class="bullets">
+    <li>With console timing, the port&rsquo;s summon steps match mednafen&rsquo;s on <code>.69</code> of the vsyncs, against <code>.13</code> with PCSX-Redux timing.</li>
+    <li>Cort&rsquo;s Guilty Cross plays its cues at <code>.98</code> correlation with mednafen&rsquo;s recorded sound, against <code>.86</code>.</li>
+    <li>Five enemy-cast films score lower on sound cues under console timing: Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon. None of them loses a cue to a test on the frame step.</li>
+    <li>In Kiss of Death, Plasma Strike and Doomsday, longer frames change how many passes draw a random number before the cast&rsquo;s roll, so the roll has a different result. With retail&rsquo;s draws, the cues play.</li>
+    <li>Glare keeps its cue, and Aluru Cannon plays one a tick outside the scoring window.</li>
+  </ul>
+  <p class="provenance">Per-film scores: <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
+</section>
+

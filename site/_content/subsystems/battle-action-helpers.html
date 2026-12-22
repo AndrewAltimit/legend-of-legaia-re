@@ -4,19 +4,6 @@
   <p class="lede">The <a href="battle-action.html">battle action state machine</a> plays a chosen command out over many frames. It sets the order of a turn and leaves almost all of the arithmetic to helper routines. Range tests, damage rolls, the escape roll, AI picks, effect and summon spawns, camera framings and voice cues all live in helpers that it calls, or that run beside it each frame. This page lists those helpers, what each reads and writes, and the constants each uses.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd>Mostly the battle <a href="../reference/glossary.html#t-overlay">overlay</a>, PROT 0898 at base <code>0x801CE818</code>; a few in <code>SCUS_942.54</code></dd>
-    <dt>Context</dt><dd>The <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a> struct, pointer at <code>0x8007BD24</code>: <code>ctx[7]</code> is the action state, <code>ctx[+0x13]</code> the acting slot</dd>
-    <dt>Actors</dt><dd>Pointer table <code>0x801C9370</code>, eight slots: <code>0..2</code> party, <code>3..</code> monsters</dd>
-    <dt>Roster ids</dt><dd><code>DAT_8007BD10[slot]</code>, 1-based: Vahn, Noa, Gala, and <code>4</code> the AI companion</dd>
-    <dt>Slot B</dt><dd>The second overlay slot at <code>0x801F69D8</code> where <a href="cast-module.html">cast modules</a> page in</dd>
-    <dt>Port</dt><dd><code>engine-battle-vm::battle_action</code>, <code>battle_formulas</code>, <code>battle_cam_script</code>; world glue in <code>engine-core::world::battle</code></dd>
-  </dl>
-  <p>On this page an <strong>actor</strong> is one combatant's record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is one slot of that table: seat 0 is the first party slot, and a monster seat is slot 3 or above. The <strong>stage seat</strong> is a different thing: the position stamped into a slot at setup. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game's per-frame logic.</p>
-</section>
-
 <section class="doc-section" id="map">
   <h2>Overview</h2>
   <p>The sections below cover the five families from left to right, then the helpers that keep the formation spaced.</p>
@@ -72,6 +59,19 @@
     </svg>
     <figcaption>The state machine sequences a turn and the helpers do the arithmetic. Most are in the battle overlay (PROT 0898, base <code>0x801CE818</code>); the range metric, stat aggregator, XA player and loader B are in the main executable. Every scan reads the status halfword together with the HP halfword, because HP reading zero is the only mark of a dead actor.</figcaption>
   </figure>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd>Mostly the battle <a href="../reference/glossary.html#t-overlay">overlay</a>, PROT 0898 at base <code>0x801CE818</code>; a few in <code>SCUS_942.54</code></dd>
+    <dt>Context</dt><dd>The <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a> struct, pointer at <code>0x8007BD24</code>: <code>ctx[7]</code> is the action state, <code>ctx[+0x13]</code> the acting slot</dd>
+    <dt>Actors</dt><dd>Pointer table <code>0x801C9370</code>, eight slots: <code>0..2</code> party, <code>3..</code> monsters</dd>
+    <dt>Roster ids</dt><dd><code>DAT_8007BD10[slot]</code>, 1-based: Vahn, Noa, Gala, and <code>4</code> the AI companion</dd>
+    <dt>Slot B</dt><dd>The second overlay slot at <code>0x801F69D8</code> where <a href="cast-module.html">cast modules</a> page in</dd>
+    <dt>Port</dt><dd><code>engine-battle-vm::battle_action</code>, <code>battle_formulas</code>, <code>battle_cam_script</code>; world glue in <code>engine-core::world::battle</code></dd>
+  </dl>
+  <p>On this page an <strong>actor</strong> is one combatant's record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is one slot of that table: seat 0 is the first party slot, and a monster seat is slot 3 or above. The <strong>stage seat</strong> is a different thing: the position stamped into a slot at setup. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game's per-frame logic.</p>
 </section>
 
 <section class="doc-section" id="range">
@@ -271,7 +271,8 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
     <li>a monster&rsquo;s size class <code>&lt;&lt; 5</code>.</li>
   </ul>
   <p>Neither routine reads the frame step, so the port runs the pass once a battle frame on either cadence.</p>
-  <p>A hidden body pushes from where it was last drawn. The body pair is stored only when the body is drawn, because the pose decode runs inside the draw. A body behind the lens or hidden by a cast keeps its last pair, and the pass keeps pushing against that position. After Doomsday's line-up, for example, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it. A cast's own seat moves also store the live position only, so the port leaves the body pair for the draw to update.</p>
+  <p>A hidden body pushes from where it was last drawn. The body pair is stored only when the body is drawn, because the pose decode runs inside the draw. A body behind the lens or hidden by a cast keeps its last pair, and the pass keeps pushing against that position.</p>
+  <p>After Doomsday's line-up, for example, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it. A cast's own seat moves also store the live position only, so the port leaves the body pair for the draw to update.</p>
   <p>A body released from a hide joins the pass one frame later. The pass skips a body whose colour word is <code>0</code>, and the tint tween that raises the word runs after it in the same frame. The push therefore starts on the pass after the one that lifts the hide. The Done band's camera reads the positions before the pass moves them, so it follows one pass behind.</p>
 
   <p class="provenance">The port's versions are <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>

@@ -84,7 +84,7 @@ SPLITS = {
     "formats/art-data": ["formats/art-data-cues"],
     "formats/monster-animation": ["formats/monster-animation-playback"],
     "formats/character-mesh": ["formats/character-mesh-battle"],
-    "subsystems/battle": ["subsystems/history-battle"],
+    "subsystems/battle": ["subsystems/battle-frame-step", "subsystems/history-battle"],
     "subsystems/world-map": ["subsystems/history-world-map"],
     "tooling/retail-compare": [
         "tooling/retail-compare-seeding", "tooling/retail-compare-battle-seed",

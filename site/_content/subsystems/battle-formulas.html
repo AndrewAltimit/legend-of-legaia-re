@@ -147,7 +147,7 @@
   <ul class="bullets">
     <li>how long the player waits before pressing Begin;</li>
     <li>the button presses that cut a wait short (the victory banner, the Seru-absorb banner, the failed-run message);</li>
-    <li>anything that changes the <a href="battle-internals.html#frame-step">frame step</a> or how many passes a CD load takes.</li>
+    <li>anything that changes the <a href="battle-frame-step.html#frame-step">frame step</a> or how many passes a CD load takes.</li>
   </ul>
   <p>The port does the same in <code>World::tick_battle_pass_draw</code>, on the first tick of every battle frame. A world toggle turns it off for comparison. The measurement behind this is under <a href="#rng-measurement">case notes</a>.</p>
   <h3 id="one-stream">Separate generators</h3>

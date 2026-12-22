@@ -352,7 +352,7 @@
   </ol>
   <p>Inside a summon or an enemy cast, a module arm that has been recorded uses the step read from the recording.</p>
   <p>The default prices were fitted to emulator recordings. Two opt-in tables, derived and grounded, take their values from cycle counts in the retail interpreter. A console and PCSX-Redux take different amounts of time for the same frame, and the port can model either. The prices, measurements and switches are on <a href="battle-frame-cost.html">battle frame cost</a>.</p>
-  <p>The ring and the step boundaries are on <a href="battle-internals.html#frame-step">battle internals</a>. Measurements are in the <a href="battle-frame-cost-case-notes.html#measured-costs">case notes of battle frame cost</a>.</p>
+  <p>The ring and the step boundaries are on <a href="battle-frame-step.html#frame-step">battle internals</a>. Measurements are in the <a href="battle-frame-cost-case-notes.html#measured-costs">case notes of battle frame cost</a>.</p>
 </section>
 
 <section class="doc-section" id="measured">
@@ -373,7 +373,7 @@
     <dt>Draw</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
     <dt>Ordering</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
     <dt>GPU</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
-    <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-internals.html#frame-step">frame step</a>)</dd>
+    <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-frame-step.html#frame-step">frame step</a>)</dd>
   </dl>
   <p>Terms used on this page:</p>
   <dl class="kv terms">
