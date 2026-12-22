@@ -1,0 +1,197 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">guides</a> &middot; <a href="desktop-apps.html">desktop apps</a> &middot; Legaia Explorer</div>
+  <h1>Legaia Explorer</h1>
+  <p class="lede">Legaia Explorer shows what is on your disc and saves it in formats other programs open: textures, 3D models, characters, monsters, the people of every town, music, movies and text. It comes with the game in the <a href="desktop-apps.html#download">desktop download</a> and needs only your disc image.</p>
+</header>
+
+<section class="doc-section" id="explorer-open">
+  <h2>Opening your disc</h2>
+  <ol>
+    <li>Start <em>Legaia Explorer</em>. The <a href="desktop-apps.html#unpack">first start</a> on Windows and macOS asks for permission.</li>
+    <li>Click the gold button. If Explorer found your disc, the button names it. Otherwise it reads <em>Open disc image...</em> and opens a file window.</li>
+    <li>Choose an entry, a character or a song on the left, and press an export button or <kbd>Ctrl</kbd>+<kbd>E</kbd> to save what you see.</li>
+  </ol>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a gold Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
+    <figcaption>The start page when Explorer has found a disc image in Downloads. If it finds none, the gold button is <em>Open disc image...</em>.</figcaption>
+  </figure>
+  <p>You can also drop the <code>.bin</code> or <code>.cue</code> on the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). <em>Open extracted folder...</em> opens a folder written by <code>legaia-extract</code>. While a disc is open, the same choices and the recent list are in the <em>Open</em> menu in the top bar. The next time you start Explorer, it opens the last disc again.</p>
+  <h3 id="explorer-offers">Discs that Explorer offers</h3>
+  <ul class="bullets">
+    <li><em>Open again</em>: the last eight discs and folders you opened. The <em>x</em> removes an entry.</li>
+    <li><em>The disc the game uses</em>: the disc you chose in the game's launcher. The launcher also offers a disc you opened in Explorer.</li>
+    <li><em>Found on this computer</em>: a disc image named for the game in Explorer's own folder, Downloads, the Desktop, Documents or your home folder. The USA disc comes first.</li>
+    <li><em>The disc you opened last, now in ...</em>: a file with the same name in those folders or the folders inside them, when your last disc has been moved.</li>
+  </ul>
+  <p>The first of these takes the gold button. <em>Another disc image...</em> beside it opens the file window.</p>
+  <h3 id="explorer-checks">Files that Explorer does not open</h3>
+  <p>If the file is not a raw disc image, a red banner says what it is (a 2048-byte <code>.iso</code>, a <code>.chd</code>, an archive, or a <code>.cue</code> whose <code>.bin</code> is missing) and what to choose instead. Expansion packs and memory cards belong in the game's launcher, and the banner says so. If Explorer cannot read its own settings file, it keeps the file as <code>settings.json.broken</code> and tells you.</p>
+</section>
+
+<section class="doc-section" id="explorer-browse">
+  <h2>Browsing the archive</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-browse.jpg" width="1280" height="800" alt="The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right" loading="lazy">
+    <figcaption>Every word of the search must match: <code>rim elm</code> finds the Rim Elm scenes, and <code>town tmd</code> finds the town meshes.</figcaption>
+  </figure>
+  <p>The left panel lists the entries of the game's main archive (<code>PROT.DAT</code>), with the kind of data in each and its size. They are grouped by their name on the disc and the place they belong to (<code>town01 - Rim Elm</code>).</p>
+  <ul class="bullets">
+    <li>Search (<kbd>Ctrl</kbd>+<kbd>F</kbd>) matches the disc name, the place, the kind of data and the entry number. <kbd>Esc</kbd> or the <em>x</em> clears it, and <kbd>Down</kbd> goes to the first match. <em>Characters &amp; monsters</em> and <em>Music &amp; movies</em> have the same search.</li>
+    <li>The category menu shows one kind of data. <em>Show all</em> clears the search and the category.</li>
+    <li>The arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move through the list.</li>
+    <li><em>Disc files</em> at the bottom lists the files on the disc, each with a save button.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="explorer-preview">
+  <h2>Previewing and exporting</h2>
+  <p>The tabs above the preview show what the selected entry contains. Each tab has its own export, and <kbd>Ctrl</kbd>+<kbd>E</kbd> exports what is shown. After an export, <em>Show folder</em> on the status line opens the folder.</p>
+  <div class="shot-pair">
+    <figure class="screenshot">
+      <img src="../img/desktop/explorer-textures.jpg" width="836" height="600" alt="The Textures tab listing a Rim Elm entry's 96 textures, one page of ground textures drawn large, the palette slider, zoom and PNG export buttons" loading="lazy">
+      <figcaption><em>Textures</em>: every image in the entry, with a palette (CLUT) slider.</figcaption>
+    </figure>
+    <figure class="screenshot">
+      <img src="../img/desktop/explorer-model.jpg" width="836" height="600" alt="The 3D model tab showing a textured Rim Elm tree, drawn with the textures its scene loads" loading="lazy">
+      <figcaption><em>3D model</em>: drag to turn the model and scroll to zoom. <em>scene</em> uses the textures the game uses.</figcaption>
+    </figure>
+  </div>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-map.jpg" width="1280" height="820" alt="The Map tab on a Rim Elm entry: the village inside its wall with the beach in front, the hilltop and the rooms of its houses beside it, seen from above" loading="lazy">
+    <figcaption><em>Map</em>: Rim Elm, with the insides of its houses beside the village as the game keeps them.</figcaption>
+  </figure>
+  <dl class="kv terms">
+    <dt>Textures</dt><dd><p>Export one image or all of them as PNG. <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer shows the position of the pixel.</p><p>Many textures have several palettes. If an image looks like static, try other positions of the palette slider.</p></dd>
+    <dt>3D model</dt><dd><p>Export as OBJ or as a textured glTF (<code>.glb</code>), which Blender opens directly. The model has the game's own shading, or no texture and a viewer light.</p><p>Most scene models use textures from another entry of their scene. Turn on <em>scene</em> to load those.</p></dd>
+    <dt>Map</dt><dd>The whole place the entry belongs to, put together as in the game and seen from above. Drag to turn it, drag with the right button (or hold <kbd>Shift</kbd>) to move, and scroll to zoom. Export the place as a textured <code>.glb</code>. The people are not in it.</dd>
+    <dt>Audio</dt><dd>Play the samples of a sound bank one by one, or play a music sequence through a bank you choose. Export as WAV.</dd>
+    <dt>Text</dt><dd><p>Shows a scene's dialog and other messages. <em>Find</em> keeps the lines with the words you type, <em>Copy</em> copies the lines shown, and you can export them as text. Item names are written out; clear <em>Item names</em> to see the codes that a language pack uses.</p><p>The dialog and character scripts of a place are in its <em>Scene textures and models</em> entry. Its <em>Maps and scripts</em> entries have a button that opens it.</p></dd>
+    <dt>Script</dt><dd>The scene's event scripts, for modders (<a href="#explorer-script">below</a>).</dd>
+    <dt>Overview</dt><dd><p>Says what the entry is (<em>Scene textures and models: the main bundle of one place</em>), where it belongs, what it contains (<em>18 textures, 70 3D models, 232 lines of dialog</em>) and its size, and exports the raw <code>.BIN</code>.</p><p>Point at a row to see its technical name. <em>Show technical details</em> adds the archive index, CDNAME block, disc position and chunk table that the format pages use.</p></dd>
+    <dt>Hex</dt><dd>The raw bytes. <em>Go to</em> jumps to an offset.</dd>
+  </dl>
+  <h3 id="explorer-script">The Script tab</h3>
+  <p>The Script tab shows the scene's event scripts as operations of the game's script language: <code>GiveItem item_id=119</code>, <code>SysFlag.Set idx=0x0484</code>, <code>SceneFade</code>, or <code>Text len=26</code> with the line it shows.</p>
+  <ul class="bullets">
+    <li><em>Record</em> chooses a script: the one that runs when the place loads, one for each character (with its model and floor tile), and those of the objects and cutscene events. Offsets count from the start of the record.</li>
+    <li>An item id is followed by its name: <code>GiveItem item_id=119 (Healing Leaf)</code>. The <em>Item names</em> switch of the Text tab controls this.</li>
+    <li>Each jump, skip and choice has a link (<em>&gt; 0x&hellip;</em>) to the line it goes to. <em>Back</em> returns to where you were.</li>
+    <li><em>Find</em> searches every record of the scene. For example, <code>GiveItem</code> finds every place where an item is given.</li>
+    <li><em>Copy</em> copies the lines shown. Right-click a line to copy that line or its record.</li>
+    <li><em>Save script</em> writes every record as text.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="explorer-actors">
+  <h2>Characters and monsters</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-actors.jpg" width="1280" height="800" alt="The Characters &amp; monsters view: the party and monster lists on the left, Vahn in battle form partway through his Pyro Pummel art on the right, with the equipment pickers, the clip picker and the frame slider" loading="lazy">
+    <figcaption>Vahn in battle form, partway through an art. The equipment, clip and frame controls are on the right.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><strong>A party member</strong> shows the battle model with the equipment you select. On a narrow window the five equipment menus fold under one <em>Equipment</em> line; click it to open them.</li>
+    <li><strong>A monster</strong> (<code>Gimard Lv2</code>, with its element) has its stats above it as it fights with them, its Exp and Gold, what it drops, what the Evil God Icon steals from it and the magic it casts.</li>
+    <li>The search over the list finds those too. Type <code>Healing Leaf</code> to see who drops one.</li>
+    <li>Every battle animation plays at game speed or one frame at a time, including every Tactical Art of Vahn, Noa and Gala by name.</li>
+    <li><em>Export .glb</em> writes the animated model.</li>
+  </ul>
+  <h3 id="explorer-people">People</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-people.jpg" width="1280" height="820" alt="The People list for Rim Elm: townspeople listed by the first thing each says, Mei's model on the right, and what she says under it" loading="lazy">
+    <figcaption>The people of Rim Elm. A row is the first thing that person says.</figcaption>
+  </figure>
+  <p>Click <em>People</em> beside <em>Monsters</em> and choose a place to see everyone who stands in it, including those the story brings in later. Most of them have no name in the game, so each row is the first thing that person says. The search finds anyone by any words they say.</p>
+  <p>Under the model is the whole conversation: what they say at each point of the story, the choices you can pick, and what happens when you talk again. <em>Export .glb</em> writes the model with its animations. The <a href="../npcs.html">NPCs page</a> shows the same people in the browser.</p>
+</section>
+
+<section class="doc-section" id="explorer-media">
+  <h2>Music and movies</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-music.jpg" width="1280" height="500" alt="The Music &amp; movies view: a search field over the list of songs named for where they play, Rim Elm theme picked, and beside it the song's length, its soundtrack album title and the Play, Save as WAV and Show in Browse buttons" loading="lazy">
+    <figcaption>The songs, named for where they play.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li>Songs are named for where they play (<em>Rim Elm theme</em>, <em>Battle theme 1</em>). Press <kbd>Space</kbd> to play one, drag the slider to move through it, and use <em>Save as WAV...</em> to export it.</li>
+    <li>Movies play with their soundtrack, or one frame at a time with PNG export. Each entry says where in the game it plays and where the story continues.</li>
+    <li>The voices (streamed CD-XA audio) are listed by file and channel. You can play each one and export it as WAV.</li>
+  </ul>
+  <p>The search above the list covers all three. Movies and voices need the disc image; an extracted folder lists only the songs.</p>
+</section>
+
+<section class="doc-section" id="explorer-extract">
+  <h2>Extracting the whole disc</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-extract.jpg" width="1280" height="800" alt="The Extract tab after a finished run: output folder, the folded Options row, a full progress bar, the step-by-step log and an Open output folder button" loading="lazy">
+    <figcaption>The <em>Extract</em> tab after a finished run.</figcaption>
+  </figure>
+  <ol>
+    <li>Choose an output folder. Explorer suggests one beside the disc image, and warns you if it already contains files.</li>
+    <li>To leave a step out, open <em>Options</em> and clear its box. Keep <em>Every texture as PNG, in a tim_scan folder</em> if you want all the textures.</li>
+    <li>Press <em>Start</em>. The tab shows the current step, the time so far and an estimate of the time left. You can cancel the run, or keep browsing while it continues.</li>
+  </ol>
+  <p>The result is the same as <code>legaia-extract --all-textures</code>. <a href="getting-started.html#one-shot-extract">Getting started</a> describes what the folder contains.</p>
+</section>
+
+<section class="doc-section" id="explorer-play">
+  <h2>Starting the game from Explorer</h2>
+  <p><em>Play</em> in the top bar, or <kbd>F5</kbd>, starts the game on the open disc, at the title screen. It uses the same saves, keys and <a href="launcher.html">launcher</a> options as when you start the game directly, and the launcher remembers the disc.</p>
+  <p><em>Game options</em> beside it (<kbd>Shift</kbd>+<kbd>F5</kbd>; <em>Options</em> on a narrow window) opens the launcher on the same disc.</p>
+  <p><em>Play</em> is greyed out when the game does not run the open disc, or when the <code>command-line-tools</code> folder is not beside Explorer. Point at the button to see the reason. If the game stops with an error, the status line shows the end of its log and where the full log is.</p>
+</section>
+
+<section class="doc-section" id="explorer-window">
+  <h2>Window, settings and messages</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-light.jpg" width="1280" height="800" alt="Legaia Explorer in its light theme, showing the monster Drake Ghost textured in the Characters &amp; monsters view" loading="lazy">
+    <figcaption>The light colours, from <em>View</em> &gt; <em>Menu colours</em>.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept.</li>
+    <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
+    <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text. When the game stopped with an error, the button is <em>Copy report</em>, which adds the end of the log for a bug report, and <em>Show log</em> opens the log's folder.</li>
+    <li>If Explorer itself crashed, the banner says so at the next start. <em>Copy report</em> then copies the crash file, <code>legaia-explorer-last-crash.txt</code>, which is beside the settings file.</li>
+    <li><em>About</em> (<kbd>F1</kbd>) shows the version, the keyboard shortcuts and where the third-party licenses are.</li>
+  </ul>
+  <p>Explorer remembers its window, the last view and selection, the width of each list, the recent discs and its folders. They are in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS), or in the program's folder in <a href="playing-and-viewing.html#portable-mode">portable mode</a>.</p>
+</section>
+
+<section class="doc-section" id="explorer-controls">
+  <h2>Keyboard and controller</h2>
+  <h3 id="explorer-keyboard">Keyboard</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a disc image</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Show the path field</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Switch between Browse, Characters &amp; monsters, Music &amp; movies and Extract</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Step through the preview tabs</td></tr>
+      <tr><td>Arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Move through the archive, the character and monster list and the movie list</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd>, then <kbd>Down</kbd> or <kbd>Esc</kbd></td><td>Search the list, then go to the first match or clear the search</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Save what the view shows</td></tr>
+      <tr><td><kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Play / Game options</td></tr>
+      <tr><td><kbd>?</kbd></td><td>List every shortcut</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Move between controls. A blue ring marks the current one; a selected tab or row is gold.</td></tr>
+      <tr><td><kbd>Enter</kbd> on <em>Open</em>, <em>View</em> or <em>Export</em></td><td>Open the menu with its first item focused; <kbd>Esc</kbd> closes it back onto its button</td></tr>
+      <tr><td>With a 3D view focused: arrows, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd></td><td>Turn the model, zoom, reset it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="explorer-controller">Controller</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Button</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td>D-pad or left stick</td><td>Move through lists and between controls</td></tr>
+      <tr><td>Cross / Circle</td><td>Press / back out</td></tr>
+      <tr><td>L1 / R1</td><td>Jump to the previous or next control</td></tr>
+      <tr><td>L2 / R2</td><td>Change the preview tab</td></tr>
+      <tr><td>Select / Start</td><td>Change view / play</td></tr>
+      <tr><td>Cross on <em>Open</em> or <em>View</em></td><td>Open the menu with the D-pad on its items (the menu colours, the zoom, the export folder, the recent discs)</td></tr>
+      <tr><td>On a focused 3D view: D-pad, right stick</td><td>Turn the model, zoom it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The <kbd>?</kbd> box lists these buttons too. With a controller, or on a desktop without a file window, Explorer uses its own file browser: the D-pad moves, Cross or Right opens a folder or chooses a file, Left goes up a folder, and Circle closes it. <em>Places</em> below the list opens your home folder, Downloads, Desktop, Documents and drives. With the keyboard, the start page's <em>find it in this window</em> link opens the same browser.</p>
+  <p>An export made with a controller does not ask for a name. It goes to the folder of your last export, at first <code>Legaia Explorer</code> in your Pictures folder, and never overwrites an earlier file. <em>Change folder...</em> on the status line chooses another folder.</p>
+</section>

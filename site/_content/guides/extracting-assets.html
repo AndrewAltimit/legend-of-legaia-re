@@ -23,7 +23,7 @@
       <figcaption><em>Extract</em>: write the whole disc to a folder.</figcaption>
     </figure>
   </div>
-  <p><a href="desktop-apps.html#explorer">Desktop apps</a> describes every view, the keyboard and controller controls, and the first start on each system. Explorer writes only to folders you choose and uploads nothing.</p>
+  <p><a href="legaia-explorer.html">Legaia Explorer</a> describes every view, and the keyboard and controller controls. Explorer writes only to folders you choose and uploads nothing.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -159,7 +159,7 @@
   <p>Each music entry contains a sound bank and then the sequence (<code>[chunk header][VAB][chunk header][SEQ]</code>), so the sequence does not start at offset 0. Without <code>--offset</code>, the commands find the first valid one themselves. To list every candidate and choose one:</p>
   <div class="cli"><code>./seq find extracted/PROT/0990_music_01.BIN
 ./seq info extracted/PROT/0990_music_01.BIN --offset 0x&lt;from-find&gt;</code></div>
-  <p><code>find</code> looks for the <code>pQES</code> marker and says for each one whether the whole sequence can be read. To save a song as WAV, use <em>Music &amp; movies</em> in <a href="desktop-apps.html#explorer-media">Legaia Explorer</a>.</p>
+  <p><code>find</code> looks for the <code>pQES</code> marker and says for each one whether the whole sequence can be read. To save a song as WAV, use <em>Music &amp; movies</em> in <a href="legaia-explorer.html#explorer-media">Legaia Explorer</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/seq.html">PsyQ SEQ</a>

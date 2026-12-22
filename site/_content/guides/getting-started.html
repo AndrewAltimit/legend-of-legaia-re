@@ -13,7 +13,7 @@
       <tr><td>Play on a computer</td><td><a href="#download-verify">Download the release</a>, then <a href="#play">start the game</a>.</td></tr>
       <tr><td>Play on a phone, tablet or handheld</td><td>Install the Android app: <a href="android.html">Playing on Android</a>.</td></tr>
       <tr><td>Play with mods</td><td><a href="installing-mods.html">Installing and using mods</a>.</td></tr>
-      <tr><td>Browse or extract the game's assets</td><td>Use <a href="desktop-apps.html#explorer">Legaia Explorer</a>, which needs no terminal, or <a href="#one-shot-extract">the command-line extractor</a>.</td></tr>
+      <tr><td>Browse or extract the game's assets</td><td>Use <a href="legaia-explorer.html">Legaia Explorer</a>, which needs no terminal, or <a href="#one-shot-extract">the command-line extractor</a>.</td></tr>
       <tr><td>Randomize, mod or translate your disc</td><td><a href="modding-and-translation.html">Modding and translation</a>, or <a href="translating.html">Translating the game</a>.</td></tr>
     </tbody>
   </table>
@@ -107,7 +107,7 @@
 <section class="doc-section" id="one-shot-extract">
   <h2>Extract the assets</h2>
   <p>You do not need this step to play. It writes the disc's textures, audio, scripts and data tables to ordinary files.</p>
-  <p>Without a terminal, open your disc in <strong>Legaia Explorer</strong> and use its <em>Extract</em> view (<a href="desktop-apps.html#explorer-extract">how</a>). From a terminal in <code>command-line-tools</code>, run:</p>
+  <p>Without a terminal, open your disc in <strong>Legaia Explorer</strong> and use its <em>Extract</em> view (<a href="legaia-explorer.html#explorer-extract">how</a>). From a terminal in <code>command-line-tools</code>, run:</p>
   <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
   <p>This takes about five seconds on a modern machine and writes roughly 900&nbsp;MB:</p>
 <pre><code>extracted/
@@ -221,7 +221,7 @@
     <thead><tr><th>Program</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>legaia-engine</code></td><td>The game engine. Plays scenes and FMVs from your disc, records and replays input, and exports scenes to <code>.glb</code>.</td></tr>
-      <tr><td><code>legaia-explorer</code></td><td>Desktop app for browsing, previewing, exporting and extracting the disc (<a href="desktop-apps.html#explorer">guide</a>). It is <code>Legaia Explorer</code> in the archive's top folder and <code>legaia-explorer</code> in a source build.</td></tr>
+      <tr><td><code>legaia-explorer</code></td><td>Desktop app for browsing, previewing, exporting and extracting the disc (<a href="legaia-explorer.html">guide</a>). It is <code>Legaia Explorer</code> in the archive's top folder and <code>legaia-explorer</code> in a source build.</td></tr>
       <tr><td><code>asset-viewer</code></td><td>Windowed browser for textures, meshes, audio banks, and scene demos.</td></tr>
       <tr><td><code>legaia-patcher</code></td><td>Disc patcher: randomizer, translation toolchain, and manual record edits; emits shareable PPF patches.</td></tr>
       <tr><td><code>legaia-mod</code></td><td>Modding SDK: builds an expansion pack from a directory of text files, validates it with <code>file:line</code> diagnostics, and runs it headless against your disc (<a href="modding-sdk.html">guide</a>).</td></tr>

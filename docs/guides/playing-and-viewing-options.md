@@ -111,9 +111,11 @@ off.
 | Pause when not focused | Hold the game and its music still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming. | off | - | - |
 | Stick dead zone | How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Higher ignores a worn stick's drift; lower answers a lighter push. | 50% | - | - |
 
-On the play page, *Smooth motion*, *Instant controls* and *Skip loading
-pauses* are under *Gameplay tweaks*, and the stick dead zone is in the
-*Controls* card.
+[Smooth
+actors](../subsystems/field-locomotion.md#smooth-field-actors-enhancement)
+describes how *Smooth motion* works. On the play page, *Smooth motion*,
+*Instant controls* and *Skip loading pauses* are under *Gameplay tweaks*, and
+the stick dead zone is in the *Controls* card.
 
 #### Gameplay tweaks
 
@@ -361,6 +363,8 @@ and does not pause the game.
 
 ### Settings
 
+![The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then picture, fullscreen, pixel-exact scaling, aspect, resolution, UI layout, pillarbox cutscenes, menu colours, the PlayStation pixel look, texture filter and temporal AA, each toggle with its key after its label, and the focused row's help and the controls line below](../../site/img/desktop/port-settings.jpg)
+
 This page has every launcher option except *Window size*, in the same order.
 Changes apply at once and are stored for the next time.
 
@@ -372,6 +376,8 @@ Changes apply at once and are stored for the next time.
   and again for your own settings.
 - *All options back to default*, the last row, resets every option when you
   press it twice. Keys, saves and the disc are not changed.
+
+![The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold](../../site/img/desktop/port-settings-light.jpg)
 
 ### Cheats
 
@@ -390,6 +396,8 @@ You cannot change scene from the title, the pause menu, a fight, a movie or a
 minigame.
 
 ### Tools
+
+![The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music and teach-the-lead pickers, the story flag and the GameShark file row, with the focused row's help and the controls line below](../../site/img/desktop/port-tools.jpg)
 
 - *Memory card 2* inserts a card from the launcher's recent cards or the saves
   folder into slot 2 ([memory
@@ -437,6 +445,8 @@ and are not stored:
 | Overworld markers | A marker over each place on the world map. Not in the original game. | - |
 
 ### Keys
+
+![The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind: Options, Key Config. Reset: Delete](../../site/img/desktop/port-help.jpg)
 
 This page lists the port's keys with their current state, the key for each
 PlayStation button, and the mouse controls. To reset every key and controller

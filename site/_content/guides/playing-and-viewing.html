@@ -108,7 +108,7 @@
     <li>To run without holding a button, set <em>Field Move</em> to <em>Run</em> on the pause menu's Options screen. Holding the button then walks.</li>
     <li>Select + Start opens the <a href="playing-and-viewing-options.html#f12-panel">settings panel</a>, as <kbd>F12</kbd> does. With L1 and R1 also held, it is the original game's soft reset.</li>
   </ul>
-  <p id="key-hints">A line at the bottom of the picture names the useful keys at the start, on the title, while you can skip the opening, when you first walk and when a long cast begins. It shows the keys you have set, or the buttons of your controller if you used that last.</p>
+  <p id="key-hints">A line at the bottom of the picture names the useful keys for the first twelve seconds, on the title, while you can skip the opening, when you first walk and when a long cast begins. It shows the keys you have set, or the buttons of your controller if you used that last.</p>
 
   <h3 id="controller">Controller</h3>
   <p>Plug in a controller at any time. The desktop game shows <em>Controller connected</em>. A browser notices the controller only after you press a button on it. The buttons work by position, whatever is printed on them:</p>
@@ -283,6 +283,7 @@
     <dt><code>launcher.toml</code></dt><dd>The chosen disc, the recent discs and cards (<code>recent_discs</code>, <code>card</code>, <code>recent_cards</code>), and the settings that take effect when the game starts.</dd>
     <dt><code>window-placement.toml</code></dt><dd>The position and size of the windows (<code>game_size</code>).</dd>
   </dl>
+  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It is safe to delete; the next start builds it again.</p>
   <h4 id="portable-mode">Portable mode</h4>
   <p>To keep everything in the game's own folder, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there.</p>
   <details class="disclosure">

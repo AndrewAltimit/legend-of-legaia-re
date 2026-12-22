@@ -221,9 +221,8 @@ DESCRIPTIONS: dict[str, str] = {
     ),
     "guides/desktop-apps": (
         "Download Legaia Explorer and the native Legend of Legaia port for "
-        "Windows, macOS or Linux: first start past SmartScreen and Gatekeeper, "
-        "browsing and exporting your disc's textures, models, music and movies, "
-        "and playing with keyboard or gamepad from your own disc image."
+        "Windows, macOS or Linux, get past SmartScreen and Gatekeeper on the "
+        "first start, and make a disc image from your own copy of the game."
     ),
     "guides/android": (
         "Play the Legend of Legaia port on Android: install the APK, choose "
@@ -927,7 +926,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/playing-and-viewing-options.html","Options and the F12 panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
     ("guides/troubleshooting.html", "Troubleshooting",               "guides/troubleshooting",     "guides/troubleshooting.html"),
     ("guides/playing-from-a-terminal.html", "Playing from a terminal", "guides/playing-from-a-terminal", "guides/playing-from-a-terminal.html"),
-    ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
+    ("guides/desktop-apps.html",   "Desktop apps: download and first start", "guides/desktop-apps", "guides/desktop-apps.html"),
+    ("guides/legaia-explorer.html", "Legaia Explorer",               "guides/legaia-explorer",     "guides/legaia-explorer.html"),
     ("guides/android.html",        "Playing on Android",             "guides/android",             "guides/android.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),
     ("guides/installing-mods.html", "Installing and using mods",     "guides/installing-mods",     "guides/installing-mods.html"),

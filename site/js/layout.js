@@ -55,6 +55,7 @@ const NAV = [
     title: 'Play and explore',
     items: [
       { href: 'guides/desktop-apps.html', text: 'Desktop apps', key: 'guides/desktop-apps' },
+      { href: 'guides/legaia-explorer.html', text: 'Legaia Explorer', key: 'guides/legaia-explorer', indent: true },
       { href: 'guides/android.html', text: 'Android', key: 'guides/android' },
       { href: 'guides/playing-and-viewing.html', text: 'Playing the game', key: 'guides/playing-and-viewing' },
       { href: 'guides/launcher.html', text: 'The launcher', key: 'guides/launcher', indent: true },

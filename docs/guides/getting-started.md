@@ -12,7 +12,7 @@ need to build anything from source.
 | Play on a computer | [Download the release](#download-and-unpack), then [start the game](#start-the-game). |
 | Play on a phone, tablet or handheld | Install the Android app: [Playing on Android](android.md). |
 | Play with mods | [Installing and using mods](installing-mods.md). |
-| Browse or extract the game's assets | Use [Legaia Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer), which needs no terminal, or [the command-line extractor](#extract-the-assets). |
+| Browse or extract the game's assets | Use [Legaia Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/legaia-explorer.html), which needs no terminal, or [the command-line extractor](#extract-the-assets). |
 | Randomize, mod or translate your disc | [Modding and translation](modding-and-translation.md), or [Translating the game](translating.md). |
 
 Everything on this list needs a [disc image](#your-disc-image) of the game,
@@ -179,7 +179,7 @@ scripts and data tables to ordinary files.
 
 Without a terminal, open your disc in **Legaia Explorer** and use its
 *Extract* view
-([how](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer-extract)).
+([how](https://andrewaltimit.github.io/legend-of-legaia-re/guides/legaia-explorer.html#explorer-extract)).
 From a terminal in `command-line-tools`, run:
 
 ```bash
@@ -264,7 +264,7 @@ programs are in `target/release/` after `cargo build --release`, so replace
 | Program | Purpose |
 |---|---|
 | `legaia-engine` | The game engine. Plays scenes and FMVs from your disc, records and replays input, and exports scenes to `.glb`. |
-| `legaia-explorer` | Desktop app for browsing, previewing, exporting and extracting the disc ([guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer)). It is `Legaia Explorer` in the archive's top folder and `legaia-explorer` in a source build. |
+| `legaia-explorer` | Desktop app for browsing, previewing, exporting and extracting the disc ([guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/legaia-explorer.html)). It is `Legaia Explorer` in the archive's top folder and `legaia-explorer` in a source build. |
 | `asset-viewer` | Windowed browser for textures, meshes, audio banks, and scene demos. |
 | `legaia-patcher` | Disc patcher: randomizer, translation toolchain, and manual record edits; emits shareable PPF patches. |
 | `legaia-mod` | Modding SDK: builds an expansion pack from a directory of text files, validates it with `file:line` diagnostics, and runs it headless against your disc ([guide](modding-sdk.md)). |

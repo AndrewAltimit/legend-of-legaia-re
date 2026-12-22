@@ -39,17 +39,17 @@
       <tr><td>Desktop, Linux</td><td><code>~/.local/share/legaia-engine/saves/memcard1.mcr</code></td></tr>
       <tr><td>Desktop, Windows</td><td><code>%APPDATA%\legaia-engine\saves\memcard1.mcr</code></td></tr>
       <tr><td>Desktop, macOS</td><td><code>~/Library/Application Support/legaia-engine/saves/memcard1.mcr</code></td></tr>
-      <tr><td>Desktop, with <a href="desktop-apps.html#portable-mode"><code>portable.txt</code></a></td><td><code>portable-data/legaia-engine/saves/memcard1.mcr</code> in the game's folder</td></tr>
+      <tr><td>Desktop, with <a href="playing-and-viewing.html#portable-mode"><code>portable.txt</code></a></td><td><code>portable-data/legaia-engine/saves/memcard1.mcr</code> in the game's folder</td></tr>
       <tr><td>Browser play page</td><td>A memory card kept in that browser's storage for the site</td></tr>
     </tbody>
   </table>
-  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="desktop-apps.html#port-saves">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
+  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="playing-and-viewing.html#where-files-live">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
   <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and many browsers clear it along with the browsing history or the cache, so a routine clean-up can lose a game. A private window, another browser or another computer starts with an empty card. Export your saves to a file regularly: <em>Export</em> on the memory card in its slot (a card with saves you have not exported yet shows <em>not exported</em>) or <em>Export save</em> on the <em>Saves</em> panel. The exported card loads in an emulator too, and importing the file brings the game back.</p>
 
   <h3 id="emulator-saves">Can I use my saves from an emulator?</h3>
   <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>).</p>
   <ul class="bullets">
-    <li>On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>. It becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>).</li>
+    <li>On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>. It becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="playing-and-viewing.html#memory-cards">saves from another emulator</a>).</li>
     <li>On the play page, import it on the <em>Saves</em> panel or put it in a card slot.</li>
   </ul>
   <p>You can also take saves from the port to an emulator: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and so is a card exported from the play page.</p>
@@ -97,7 +97,7 @@
       <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing (off, TAA, DLSS)</td><td>off</td></tr>
     </tbody>
   </table>
-  <p>Changes to gameplay, such as Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers and the EXP rate, are also in the launcher and on the play page. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
+  <p>Changes to gameplay, such as Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers and the EXP rate, are also in the launcher and on the play page. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="playing-and-viewing.html#window-keys">keys of the port</a>.</p>
 
   <h3 id="psx-look">Can it look like a PlayStation picture?</h3>
   <p>Yes. Turn on <em>PlayStation pixel look</em> in the launcher, the <kbd>F12</kbd> panel or the play page (<code>--psx-render</code> in a terminal). It draws the console's 240-line picture (320x240, wider in widescreen), enlarged, with the original's wobbling vertices and colour dithering. It is off by default and changes only the picture. To play with the original rules as well, set <em>Look and feel</em> to <em>Original</em>.</p>
@@ -259,7 +259,7 @@
   </ul>
 
   <h3 id="stopped">What do I do if the game stops with an error?</h3>
-  <p>If you started the game from the launcher, the launcher opens again and shows the reason. Press <em>Play</em> to continue from just before the game stopped. You can copy the report from the launcher for an issue; the full log is <code>legaia-engine-game.log</code> in the saves folder (<a href="desktop-apps.html#port-launcher">the launcher</a>).</p>
+  <p>If you started the game from the launcher, the launcher opens again and shows the reason. Press <em>Play</em> to continue from just before the game stopped. You can copy the report from the launcher for an issue; the full log is <code>legaia-engine-game.log</code> in the saves folder (<a href="launcher.html">the launcher</a>).</p>
 
   <h3 id="android-closes">Why does the Android app close when a game starts?</h3>
   <p>Some phone graphics drivers crash while the game prepares its graphics. Open the app again: it remembers the failed start and tries a workaround, which draws the same picture. The launcher says when one is in use. If it says there are none left, send the report from its message box (<a href="android.html#trouble">Android troubleshooting</a>).</p>

@@ -81,10 +81,10 @@ key or a button on your own controller stands for each one.
   panel](playing-and-viewing-options.md#the-f12-panel), as `F12` does. With L1
   and R1 also held, it is the original game's soft reset.
 
-A line at the bottom of the picture names the useful keys at the start, on the
-title, while you can skip the opening, when you first walk and when a long
-cast begins. It shows the keys you have set, or the buttons of your controller
-if you used that last.
+A line at the bottom of the picture names the useful keys for the first twelve
+seconds, on the title, while you can skip the opening, when you first walk and
+when a long cast begins. It shows the keys you have set, or the buttons of
+your controller if you used that last.
 
 ### Controller
 
@@ -346,6 +346,11 @@ is for making backups and for changing where the files go.
   (`recent_discs`, `card`, `recent_cards`), and the settings that take effect
   when the game starts.
 - `window-placement.toml`: The position and size of the windows (`game_size`).
+
+The game also keeps its compiled shaders in `legaia-engine/pipeline-cache`
+under your cache folder (`~/.cache` on Linux, `%LOCALAPPDATA%` on Windows,
+`~/Library/Caches` on macOS), so a start after the first loads faster. It is
+safe to delete; the next start builds it again.
 
 #### Portable mode
 

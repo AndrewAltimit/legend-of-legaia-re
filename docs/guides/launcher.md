@@ -21,7 +21,9 @@ your saves, and starts the game.
 | *Quit* | Closes the launcher |
 
 The options on the right are described on [their own
-page](playing-and-viewing-options.md#options).
+page](playing-and-viewing-options.md#options). On a window much taller than
+4:3 (1280x1024, for example), the help box also lists the option sections and
+how many settings you changed in each. Click one to go to it.
 
 The version is at the top right, followed by *up to date* when the update
 check finds nothing newer. The update button downloads the release, checks it
@@ -196,6 +198,7 @@ key.
 | `Ctrl`+`O` | Open the file dialog |
 | `Ctrl`+`V`; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | Enter a disc path (`Enter` uses it, `Esc` clears it) |
 | `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
+| `Shift`+`Up` / `Shift`+`Down` on the *Mods* page | Move a pack up or down in the order |
 | `Ctrl`+`L` | After a crash, open the crash report, or the log if there is none |
 | `Esc` | Go back a level (the disc finder to its page, a page to the options), or quit from the options |
 

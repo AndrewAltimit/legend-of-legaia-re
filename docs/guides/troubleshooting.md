@@ -57,7 +57,8 @@ to forget the copy.
 
 The copy is `interrupted.lgsf` in the saves folder. It is made only while you
 could save: in the field or on the world map, outside a fight, a cutscene, a
-movie or an online room. It is removed when you quit normally.
+movie or an online room. A fight or cutscene therefore starts again from
+before it began. The copy is removed when you quit normally.
 
 ### Report a crash
 
@@ -69,6 +70,7 @@ movie or an online room. It is removed when you quit normally.
 `Ctrl`+`L` opens the crash file, or the log if there is none. If the launcher
 itself crashed, or a game started without it, the launcher shows this the next
 time it opens. During a game, use *Copy report* on the `F12` Tools page.
+Explorer has a *Copy report* button on its error banner.
 
 ### The log and the crash file
 

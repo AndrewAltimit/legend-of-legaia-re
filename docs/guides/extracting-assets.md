@@ -32,11 +32,10 @@ Explorer.exe` on Windows, `Legaia Explorer.app` on macOS) and
 
 *Extract*: write the whole disc to a folder.
 
-[Desktop
-apps](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer)
-describes every view, the keyboard and controller controls, and the first
-start on each system. Explorer writes only to folders you choose and uploads
-nothing.
+[Legaia
+Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/legaia-explorer.html)
+describes every view, and the keyboard and controller controls. Explorer
+writes only to folders you choose and uploads nothing.
 
 ## On the command line
 
@@ -242,7 +241,7 @@ every candidate and choose one:
 
 `find` looks for the `pQES` marker and says for each one whether the whole
 sequence can be read. To save a song as WAV, use *Music & movies* in [Legaia
-Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer-media).
+Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/legaia-explorer.html#explorer-media).
 
 <a id="movies--png-frames"></a>
 

@@ -106,7 +106,7 @@
     </tbody>
   </table>
   </div>
-  <p>On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and the stick dead zone is in the <em>Controls</em> card.</p>
+  <p><a href="../subsystems/field-locomotion.html#smooth-actors">Smooth actors</a> describes how <em>Smooth motion</em> works. On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and the stick dead zone is in the <em>Controls</em> card.</p>
 
   <h4 id="opt-tweaks">Gameplay tweaks</h4>
   <div class="table-wrap">
@@ -289,6 +289,10 @@
   <p>The last line of each page names its keys, or the buttons of your controller if you used that last. In an online room the panel shows only the Keys page and does not pause the game.</p>
 
   <h3 id="panel-settings">Settings</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then picture, fullscreen, pixel-exact scaling, aspect, resolution, UI layout, pillarbox cutscenes, menu colours, the PlayStation pixel look, texture filter and temporal AA, each toggle with its key after its label, and the focused row's help and the controls line below" loading="lazy">
+    <figcaption>The Settings page. The gold bar at the left edge marks the selected row.</figcaption>
+  </figure>
   <p>This page has every launcher option except <em>Window size</em>, in the same order. Changes apply at once and are stored for the next time.</p>
   <ul class="bullets">
     <li>Left and Right change the value. <kbd>Delete</kbd> (Square) resets it, and <kbd>Shift</kbd>+<kbd>Delete</kbd> resets its section.</li>
@@ -297,6 +301,11 @@
     <li><em>All options back to default</em>, the last row, resets every option when you press it twice. Keys, saves and the disc are not changed.</li>
   </ul>
 
+  <figure class="screenshot">
+    <img src="../img/desktop/port-settings-light.jpg" width="960" height="720" alt="The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold" loading="lazy">
+    <figcaption>The panel follows <em>Menu colours</em>, which is set to <em>Light</em> here.</figcaption>
+  </figure>
+
   <h3 id="panel-cheats">Cheats</h3>
   <p>Choose a <a href="playing-and-viewing.html#cheats">cheat</a>, set its level, amount or item with Left and Right, and press Cross or <kbd>Enter</kbd>. The result appears below the list.</p>
 
@@ -304,6 +313,10 @@
   <p>This page lists every town, field and world map, starting at the scene you are in (<em>(here)</em>). The maps of an expansion pack come first, as <em>Pack maps</em>. Left and Right move by a page. Cross or <kbd>Enter</kbd> goes to the scene with your party and items (<a href="playing-and-viewing.html#scenes">what happens there</a>). You cannot change scene from the title, the pause menu, a fight, a movie or a minigame.</p>
 
   <h3 id="panel-tools">Tools</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-tools.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music and teach-the-lead pickers, the story flag and the GameShark file row, with the focused row's help and the controls line below" loading="lazy">
+    <figcaption>The Tools page. More rows are below; the bar at the right edge shows the position.</figcaption>
+  </figure>
   <ul class="bullets">
     <li><em>Memory card 2</em> inserts a card from the launcher's recent cards or the saves folder into slot 2 (<a href="playing-and-viewing.html#memory-cards">memory cards</a>). <em>Memory card 1</em> does the same for slot 1, and <em>Own card</em> returns the game's own card.</li>
     <li><em>Export session</em> writes the game to <code>session_&lt;scene&gt;_NNN.lgsf</code> in the saves folder, for the play page or <code>--resume-save</code> (<a href="playing-and-viewing.html#session-files">session files</a>).</li>
@@ -333,6 +346,10 @@
   </div>
 
   <h3 id="panel-keys">Keys</h3>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-help.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind: Options, Key Config. Reset: Delete" loading="lazy">
+    <figcaption>The Keys page: the enhancement keys with their current state, the key for each button, and the mouse controls.</figcaption>
+  </figure>
   <p>This page lists the port's keys with their current state, the key for each PlayStation button, and the mouse controls. To reset every key and controller button, press <kbd>Delete</kbd>, <kbd>Enter</kbd> or Cross twice. This works even if you cannot open the menu because of a changed key. The reset is written to <code>legaia-input.toml</code>.</p>
   <p><kbd>End</kbd> is listed only while an expansion pack is loaded, and <kbd>PrtSc</kbd> takes its place otherwise.</p>
 
