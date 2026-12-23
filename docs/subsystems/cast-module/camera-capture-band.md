@@ -141,6 +141,8 @@ Zora turns yellow, opens a vortex and swings the party round.
 
 **Caster** (`dark_typhoon_camera`). Arm 0 puts the caster on tint state `9`, the yellow (`+0x21C`, `0x801F6B54`), at rate `4`, and writes a loop window into its clip-9 action entry, `*(record + 0x70)` `+0x84..+0x86` = `FF 0D 0E` (`0x801F6C08..0x801F6C98`), so the clip parks on frames 13..14 through arm 1. Arm 1's leaving pass releases the park (`+0x21B` / `+0x176` zeroed) at rate `2`, arm 4's clears the tint after its ring, and arm 6 writes the window back to zeros.
 
+Arm 3's leaving pass zeroes the caster's committed-clip ring `+0x1FB..+0x21A` (`0x801F734C..0x801F7360`), so his after-images end there: the later clip restamps the ring with ids that fail the ghost gate.
+
 With these stores Zora reads yellow and the vortex pink-white on `battle_taiku_zora_dark_typhoon_mid_cast`, as on retail's film; without them they would be dark and blue.
 **Party swirl** (`World::dark_typhoon_party_swirl`).
 

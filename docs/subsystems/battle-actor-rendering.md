@@ -384,6 +384,8 @@ Both hosts build a shattered ghost through the same kernel (`BattleGhostDraw::sh
 
 **Clearing at each art.** An art's ghosts disappear at the next art and come back one ring depth at a time. A party seat's art-bank install (staged id `>= 0x10`) zeroes the seat's whole ring id column before the shout (`sb zero,0x1fb(v0)` over `0..0x20`, `0x8004BCD4..0x8004BCE8` in `FUN_8004AD80`), so every entry fails the gate until later passes refill it. A `--ghost-trace` recording of Tri-Somersault (`battle_jou_party_vahn_tri_somersault_super_open`) drops both ghosts at the `0x1E` / `0x1F` boundary, brings the depth-`4` one back three passes in and the depth-`8` one seven. The port marks the history ineligible at the same install (`World::commit_staged_battle_anim`). Grade `disassembly` + `capture`.
 
+A cast module can clear the column itself. Four do, each on one arm's leaving pass: PROT 0942 (Dark Typhoon, arm 3, `0x801F7350`), 0958 (Blazing Slash, `0x801F7634`), 0960 (Plasma Strike, `0x801F7AA8`) and 0961 (`0x801F701C`). The port carries each on `CaptureSeatWrite::ghost_ring_clear`. Grade `disassembly` + `capture`.
+
 **One entry a commit.** A clip's commit stamps one ring entry: the commit runs inside the node tick ahead of the ring shift (`0x800478EC..0x80047A44`, then `0x80047E58`), so the pass's own push carries the new clip's id and the slot in front of it keeps the outgoing clip's.
 A cast module's bump commits its seat's clip in the port ahead of the tick (`World::commit_bumped_clip`), and the commit's first-keyframe rewrite of the ring's front then lands on the last pass's slot.
 The rewrite runs only on a slot the seat's tick pushed on the same battle frame (`BattleState::ring_push_frame`).
