@@ -295,6 +295,7 @@ impl PlayWindowApp {
         );
         if landing.entered_scene() {
             self.rebuild_scene_render_state();
+            self.hand_score_to_landing();
             return true;
         }
         false
