@@ -1006,12 +1006,15 @@ impl LegaiaRuntime {
                     &mat4_mul(&cull, &n.model),
                     n.single_sided,
                 );
+                // Lit by the node's own facets, taken before the GTE moves
+                // its corners, as the native pass.
+                let normals = facet_normals(&m.positions, &m.normals, &m.indices);
                 let model = match &n.gte {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => mat4_mul(&outer, &n.model),
                 };
                 let (target, bake) = frame.part_target(own_parts, n.far_corner, model);
-                bake_mesh(target, &bake, &m);
+                bake_mesh_lit(target, &bake, &m, &normals);
             } else {
                 let (target, bake) =
                     frame.part_target(own_parts, n.far_corner, mat4_mul(&outer, &n.model));
