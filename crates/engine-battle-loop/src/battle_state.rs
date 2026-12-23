@@ -1204,7 +1204,7 @@ pub struct BattleState {
     /// pass's push.
     pub me_decode_work: u16,
     /// The hblanks the results sequencer's own work adds to the pass in
-    /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
+    /// flight on its two heavy passes (`frame_clock::VICTORY_BANK_PASS_WORK`,
     /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
     pub sequencer_work: u16,
     /// An art commit's own work beside its decode, in hblanks
@@ -2037,6 +2037,11 @@ pub struct BattleState {
     /// and `0x65` (magic level increased) carry, from the raise to the
     /// matching unload - see `world::battle::message_banner`.
     pub message_banner: Option<crate::message_banner::BattleMessageBanner>,
+    /// The line of a message banner whose unload has landed at seat A. It is
+    /// off the screen and still a record of the element list, so the
+    /// template tick links its packets until the list is wiped
+    /// (`FUN_801D99BC`): the frame price reads it, no draw does.
+    pub landed_banner: Option<String>,
     /// Bumped by every `World::enter_battle`: the identity of
     /// the fight in progress. Per-battle work that lives outside the world -
     /// the scene host's party battle-form install
@@ -2712,6 +2717,7 @@ impl BattleState {
             entry_fade: None,
             stage_outdoor: false,
             message_banner: None,
+            landed_banner: None,
             entry_serial: 0,
             empty_seat_ground: [(0, 0); 7],
             seed_recentre_held: false,
@@ -2882,6 +2888,7 @@ impl BattleState {
         self.spirit_gauge_glide = None;
         self.message_bar_glide = None;
         self.message_banner = None;
+        self.landed_banner = None;
     }
 
     /// The battle-end presentation is up: the scene is still in

@@ -1573,6 +1573,44 @@ pub fn battle_ring_marks(
     }
 }
 
+/// Whether the element list is the one the last teardown left: past its wipe,
+/// ahead of the next seed's, with no command surface over it.
+fn closed_list_stands(world: &legaia_engine_core::world::World) -> bool {
+    world.mode == legaia_engine_mode::mode::SceneMode::Battle
+        && match battle_hud_phase(world) {
+            BattleHudPhase::Idle => true,
+            BattleHudPhase::Action => world.battle.action_hud_wiped,
+            _ => false,
+        }
+}
+
+/// The Done band's closing records once their glide has landed
+/// ([`closed_list_stands`]).
+fn landed_action_hud(
+    world: &legaia_engine_core::world::World,
+) -> Option<&legaia_engine_battle_loop::battle_state::ActionHudClose> {
+    world
+        .battle
+        .action_hud_close
+        .as_ref()
+        .filter(|c| c.in_flight().is_none() && closed_list_stands(world))
+}
+
+/// The seat a landed target plaque (record `0x51`) closed on.
+fn landed_target_plaque(world: &legaia_engine_core::world::World) -> Option<u8> {
+    let landed = world
+        .battle
+        .target_plaque_glide
+        .as_ref()
+        .is_some_and(|g| g.inbound && g.settled());
+    let seat = world.battle.target_plaque_close_seat?;
+    (landed
+        && closed_list_stands(world)
+        && usize::from(seat) >= party_count(world)
+        && world.actors.get(usize::from(seat))?.battle.max_hp != 0)
+        .then_some(seat)
+}
+
 /// The HUD's retained surfaces this frame, as the battle template tick
 /// `FUN_8004DA00` links them (`legaia_engine_battle_loop::frame_clock::HudSurfaces`):
 /// the roster panels, the readout bar, the acting and target plaques, the
@@ -1593,26 +1631,53 @@ pub fn battle_hud_surfaces(
                 + digits(u32::from(a.battle.mp_max))
         })
     };
-    let panels = if crate::battle_panels_visible(world) {
+    // A closing glide that has landed is off the screen and still a row of the
+    // element list: the renderer links its packets on every pass until the
+    // next action's seed or a command surface rebuilds the list
+    // (`FUN_801D99BC` at `0x801E2CF4`).
+    let landed = landed_action_hud(world);
+    let panels = if crate::battle_panels_visible(world) || landed.is_some_and(|c| c.panels) {
         party_count(world) as u8
     } else {
         0
     };
-    let readout = battle_readout_bar_slot(world);
+    let readout = battle_readout_bar_slot(world).or_else(|| {
+        landed
+            .and_then(|c| c.bar)
+            .filter(|s| usize::from(*s) < party_count(world))
+    });
+    let plaque = crate::battle_active_actor(world)
+        .map(|(_, n)| glyphs(n))
+        .or_else(|| {
+            let slot = landed.and_then(|c| c.plaque)?;
+            Some(glyphs(crate::actor_names::actor_name(world, slot)))
+        });
+    let target = battle_target_plaque(world)
+        .map(|(n, _)| glyphs(n))
+        .or_else(|| landed_target_plaque(world).map(|t| glyphs(monster_name(world, t))));
     let results = crate::result_windows::result_window_glyphs(world);
     legaia_engine_battle_loop::frame_clock::HudSurfaces {
         panels,
         readout: readout.is_some(),
         readout_numerals: readout.map_or(0, |s| figures(usize::from(s))),
-        plaque: crate::battle_active_actor(world).map(|(_, n)| glyphs(n)),
-        target: battle_target_plaque(world).map(|(n, _)| glyphs(n)),
+        plaque,
+        target,
         move_name: battle_move_name(world).map(glyphs),
         message: battle_message_bar(world).map(glyphs),
         banner: world
             .battle
             .message_banner
             .as_ref()
-            .map(|b| crate::result_windows::inked(&b.text)),
+            .map(|b| b.text.as_str())
+            .or_else(|| {
+                // A landed line is linked until the next wipe, which drops it.
+                matches!(
+                    battle_hud_phase(world),
+                    BattleHudPhase::Idle | BattleHudPhase::Action
+                )
+                .then_some(world.battle.landed_banner.as_deref())?
+            })
+            .map(crate::result_windows::inked),
         report_window: results.report,
         level_window: results.level_up,
         loss_window: results.loss,

@@ -137,10 +137,16 @@ fn the_absorb_raise_carries_the_caption_line_until_its_unload() {
     // An unload of a different element leaves it standing.
     BattleHostImpl { world: &mut world }.ui_element(0x51, 1);
     assert!(world.battle.message_banner.is_some());
+    world.battle.target_plaque_glide = Some(
+        legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(true),
+    );
     BattleHostImpl { world: &mut world }.ui_element(
         legaia_engine_battle_loop::message_banner::ABSORB_BANNER_ELEMENT,
         1,
     );
+    // The hold's end wipes the element list ahead of the unload, so the
+    // teardown's closing records are gone.
+    assert!(world.battle.target_plaque_glide.is_none());
     // The unload glides it back up to seat A (`-38` rows), then retires it.
     let leaving = world.battle.message_banner.clone().expect("still gliding");
     assert!(leaving.leaving());
@@ -149,6 +155,16 @@ fn the_absorb_raise_carries_the_caption_line_until_its_unload() {
         world.battle.step_action_plate_glides();
     }
     assert!(world.battle.message_banner.is_none());
+    // Off the screen, the line is still linked, until a teardown's wipe.
+    assert_eq!(
+        world.battle.landed_banner.as_deref(),
+        Some(format!("A0 {name}!").as_str())
+    );
+    world.note_action_plate_raise(
+        legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER,
+        1,
+    );
+    assert!(world.battle.landed_banner.is_none());
 }
 
 /// A raise spawns the line at seat A above the top edge and glides it down
