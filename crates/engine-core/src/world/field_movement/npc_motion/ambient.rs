@@ -464,6 +464,9 @@ impl World {
                 }
                 return true;
             }
+            // The same placement stood on a tile by a beat: `urudre1`
+            // `P2[0]` brings flat `34` in with `A3 22 25 16`.
+            None => {}
             _ => return false,
         }
         self.npcs.positions.insert(slot, (x, z));
@@ -1141,8 +1144,14 @@ impl World {
         // so every deferring stream stands for the whole conversation, not
         // only the talker (`town01_npc16_dialogue_first_page`: retail's
         // wanderers hold their seats for a 300-vsync film under an open box).
+        // A record spawned this pass (op `0x44`) has raised the count for
+        // itself inside the spawner's slice (`0x8003C0C0..0x8003C0CC`), so
+        // the spawner's own `0x21` leaves the bit up and no stream is
+        // released between the two; the host installs it behind this tick.
+        // REF: FUN_8003BDE0
         let player_engaged = self.script_context_engages_player()
             || self.dialog.inline.is_some()
+            || !self.field_vm.pending_record_spawns.is_empty()
             || self
                 .player_actor_slot
                 .and_then(|s| self.actors.get(usize::from(s)))

@@ -43,6 +43,14 @@
 //! beat parks is stood on retail's park coordinates, with retail's heading:
 //! the beat's last walk turned it, and nothing draws it there.
 //!
+//! So is a compass leg from the seat the placement's own record gives it, in
+//! a beat whose latch is up (a C1 flag of the record's header, which blocks
+//! its spawn): `town0d` `P2[30]` (C1 `0x3BA`) walks flat `68` two tiles west
+//! of its record's `(4288, 11712)` with `C1 44 02 84`, and `conc3` `P2[10]`
+//! (C1 `0x3E5`) steps flats `69` / `70` back with `C1 45 07 C1` and
+//! `C1 46 06 C2`. A beat with no latch, one whose latch is down and one the
+//! state is inside are the engine's to walk.
+//!
 //! A beat's last turn is the same history when the beat ends with its cast
 //! member on the seat its record stands it on anyway. `son` `P2[5]` turns
 //! Luctes (flat `10`) with `B8 0A 83 12`, a budgeted `0x38` rotate onto
@@ -156,11 +164,15 @@ pub fn face_at_heading(from: (i16, i16), to: (i16, i16)) -> Option<u16> {
 /// Every cross-context `MOVE_TO` target and park a scene's partition-2
 /// records hold ([`BeatMoves`]), and every tile a compass leg walks a flat
 /// on to from one of them.
-pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
+///
+/// `ran` says whether the state is past a record, by its flat index and its C1
+/// flags: its compass legs from a placement's own seat count too.
+pub fn beat_move_targets(man: &[u8], ran: impl Fn(u16, &[u16]) -> bool) -> BeatMoves {
     let mut out = BeatMoves::default();
     let Ok(mf) = legaia_scene_formats::man_section::parse(man) else {
         return out;
     };
+    let n1 = mf.header.partition_counts[1].max(0) as usize;
     let n2 = mf.header.partition_counts[2].max(0) as usize;
     // The placements whose record head spawns them on the off-map hide box:
     // a fresh entry leaves them parked, so a compass leg is the only way
@@ -175,7 +187,12 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
         .filter(|pl| npc_parked(pl.world_x, pl.world_z))
         .filter_map(|pl| u16::try_from(n0 + pl.index).ok())
         .collect();
+    let own_seats = own_record_seats(&mf, man, n0);
     for rec in 0..n2 {
+        let ran = legaia_engine_field::man_field_scripts::partition2_record_gates(&mf, man, rec)
+            .is_some_and(|(c1, _)| ran((n0 + n1 + rec) as u16, &c1));
+        // How far this beat's legs have walked each flat from its own seat.
+        let mut walked: BTreeMap<u16, (i16, i16)> = BTreeMap::new();
         let Some((start, pc0, len)) =
             legaia_engine_field::man_field_scripts::partition_record_span(&mf, man, 2, rec)
         else {
@@ -214,10 +231,18 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
                     ) else {
                         continue;
                     };
+                    let (dx, dz) = compass_leg_delta(op & 0x7F, b0, b1);
                     let Some(&(x, z)) = stood.get(&flat) else {
+                        if let Some(seats) = own_seats.get(&flat).filter(|_| ran) {
+                            let by = walked.entry(flat).or_default();
+                            *by = (by.0.wrapping_add(dx), by.1.wrapping_add(dz));
+                            let on = seats
+                                .iter()
+                                .map(|s| (s.0.wrapping_add(by.0), s.1.wrapping_add(by.1)));
+                            out.targets.entry(flat).or_default().extend(on);
+                        }
                         continue;
                     };
-                    let (dx, dz) = compass_leg_delta(op & 0x7F, b0, b1);
                     let at = (x.wrapping_add(dx), z.wrapping_add(dz));
                     stood.insert(flat, at);
                     if born_parked.contains(&flat) {
@@ -283,6 +308,50 @@ pub fn beat_move_targets(man: &[u8]) -> BeatMoves {
                 _ => {}
             }
         }
+    }
+    out
+}
+
+/// The tiles each placement's own record can stand it on at the spawn, by flat
+/// index: its header's, and every plain `MOVE_TO` / run-to-tile literal ahead
+/// of the `21` that ends its spawn section. A placement born parked is left
+/// out: its beats stand it before they walk it.
+fn own_record_seats(
+    mf: &legaia_scene_formats::man_section::ManFile,
+    man: &[u8],
+    n0: usize,
+) -> BTreeMap<u16, Vec<(i16, i16)>> {
+    let mut out = BTreeMap::new();
+    for pl in mf.actor_placements(man) {
+        let Ok(flat) = u16::try_from(n0 + pl.index) else {
+            continue;
+        };
+        if npc_parked(pl.world_x, pl.world_z) {
+            continue;
+        }
+        let mut seats = vec![(pl.world_x, pl.world_z)];
+        if let Some((start, pc0, len)) =
+            legaia_engine_field::man_field_scripts::partition_record_span(mf, man, 1, pl.index)
+            && let Some(body) = man.get(start..start + len)
+        {
+            for insn in LinearWalker::new(body, pc0).flatten() {
+                if body.get(insn.pc) == Some(&0x21) {
+                    break;
+                }
+                let tile = match &insn.info {
+                    InsnInfo::MoveTo { xb, zb } => (*xb, *zb),
+                    InsnInfo::MenuCtrl {
+                        kind: MenuCtrlKind::Nibble5NpcRun { x_enc, z_enc, .. },
+                        ..
+                    } => (*x_enc, *z_enc),
+                    _ => continue,
+                };
+                if insn.extended.is_none() && tile != PARK {
+                    seats.push((move_to_world(tile.0), move_to_world(tile.1)));
+                }
+            }
+        }
+        out.insert(flat, seats);
     }
     out
 }

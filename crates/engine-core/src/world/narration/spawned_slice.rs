@@ -858,22 +858,28 @@ impl World {
                     }
                     if opcode_byte == 0x4A {
                         let delta = host.world.clock.script_frame_delta();
-                        for leg in tl
+                        let target = tl
+                            .bytecode
+                            .get(pc + 1..pc + 3)
+                            .map_or(0, |t| u16::from_le_bytes([t[0], t[1]]));
+                        let count = tl
                             .npc_glides
                             .iter_mut()
-                            .filter(|g| Some(g.slot) == engaged_leg)
-                        {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
-                        }
-                        for leg in tl.npc_facings.iter_mut().filter(|f| f.slot == engaged_leg) {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
-                        }
-                        for leg in tl
-                            .npc_faces
-                            .iter_mut()
-                            .filter(|f| Some(f.slot) == engaged_leg)
-                        {
-                            leg.ramp.accum = leg.ramp.accum.saturating_add(delta);
+                            .find(|g| Some(g.slot) == engaged_leg)
+                            .map(|g| &mut g.state.op_accum)
+                            .or(tl
+                                .npc_facings
+                                .iter_mut()
+                                .find(|f| f.slot == engaged_leg)
+                                .map(|f| &mut f.state.op_accum))
+                            .or(tl
+                                .npc_faces
+                                .iter_mut()
+                                .find(|f| Some(f.slot) == engaged_leg)
+                                .map(|f| &mut f.ramp.accum));
+                        if let Some(count) = count {
+                            tl.ctx.wait_accum = *count as i16;
+                            *count = super::wait_on_leg_count(*count, delta, target);
                         }
                     }
                 }

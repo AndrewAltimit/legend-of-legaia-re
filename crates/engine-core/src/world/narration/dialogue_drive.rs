@@ -389,7 +389,9 @@ impl World {
             // `+0x54` as the leg, so the turn runs twice as fast, and the
             // terminal frame zeroes the wait (`0x80037FFC`). A retail capture
             // of `town01` `P1[46]+0x69` (`4C 85 1C 00 F8`, `4A 20 00`) lands
-            // the turn at +12 vsyncs and opens the box at +44.
+            // the turn at +12 vsyncs and opens the box at +44. A wait that
+            // ends first zeroes the turn's count the same way
+            // (`super::wait_on_leg_count`).
             // REF: FUN_801DE840 (0x801DE88C, 0x801DE90C..0x801DE944), FUN_8003774C
             if let Some(slot) = id.own_turn {
                 let npcs = &mut host.world.npcs;
@@ -418,15 +420,26 @@ impl World {
                     }
                     if b == 0x4A {
                         let delta = host.world.clock.script_frame_delta();
+                        let target = id
+                            .bytecode
+                            .get(id.pc + 1..id.pc + 3)
+                            .map_or(0, |t| u16::from_le_bytes([t[0], t[1]]));
                         let npcs = &mut host.world.npcs;
-                        if let Some(ramp) = npcs.face_legs.get_mut(&slot) {
-                            ramp.accum = ramp.accum.saturating_add(delta);
-                        }
-                        if let Some(leg) = npcs.rotate_legs.get_mut(&slot) {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
-                        }
-                        if let Some(leg) = npcs.glide_legs.get_mut(&slot) {
-                            leg.state.op_accum = leg.state.op_accum.saturating_add(delta);
+                        let count = npcs
+                            .face_legs
+                            .get_mut(&slot)
+                            .map(|ramp| &mut ramp.accum)
+                            .or(npcs
+                                .rotate_legs
+                                .get_mut(&slot)
+                                .map(|leg| &mut leg.state.op_accum))
+                            .or(npcs
+                                .glide_legs
+                                .get_mut(&slot)
+                                .map(|leg| &mut leg.state.op_accum));
+                        if let Some(count) = count {
+                            id.ctx.wait_accum = *count as i16;
+                            *count = super::wait_on_leg_count(*count, delta, target);
                         }
                     }
                 } else {
@@ -1948,7 +1961,7 @@ impl World {
         ramp: &mut legaia_engine_field::inline_dialogue::TalkFaceRamp,
         speed: u16,
     ) -> bool {
-        let target = self.talk_face_target(ramp.program[4]);
+        let target = self.player_face_target(ramp.program[4]);
         let player = self
             .player_actor_slot
             .and_then(|slot| self.actors.get(usize::from(slot)))
@@ -2813,7 +2826,7 @@ impl World {
         let Some(mut ramp) = id.face_ramp else {
             return;
         };
-        let target = self.talk_face_target(ramp.program[4]).or_else(|| {
+        let target = self.player_face_target(ramp.program[4]).or_else(|| {
             id.npc_slot
                 .and_then(|slot| self.npcs.positions.get(&slot).copied())
         });
@@ -2874,6 +2887,23 @@ impl World {
         Some(self.npcs.positions.get(&slot).copied().unwrap_or(own))
     }
 
+    /// [`Self::talk_face_target`] for the player's own leg: his node sits on
+    /// list `_DAT_8007C34C`, which the walk makes before the placements'
+    /// `_DAT_8007C354`, so his kernel reads a compass-walking bind where it
+    /// stood before this frame's step. `town01`'s player turning to the
+    /// villager walking up to him (flat `70`, `4` a frame) lands on the
+    /// bearing of the frame before.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C (0x80037EB4..0x80037EC4)
+    fn player_face_target(&self, bind: u8) -> Option<(i16, i16)> {
+        let frame = self.clock.display_frames;
+        self.talk_face_bind_slot(bind)
+            .and_then(|slot| self.npcs.glide_from.get(&slot))
+            .filter(|&&(at, ..)| at == frame)
+            .map(|&(_, x, z)| (x, z))
+            .or_else(|| self.talk_face_target(bind))
+    }
+
     /// The placement slot a face-at bind names, when it names a placement
     /// ([`Self::talk_face_target`]'s resolve).
     // REF: FUN_8003C83C
@@ -2926,6 +2956,7 @@ impl World {
             }
             self.npcs.talk_handed_at = None;
         }
+        let touched_now = self.dialog.inline.is_none();
         // Start the runner the frame a dialogue request appears. When the opened
         // NPC carries a prologue record, run it from the entry PC so the
         // interaction prologue (segment selection) executes; otherwise start at
@@ -2971,6 +3002,16 @@ impl World {
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
         self.tick_owed_clips_behind(talker, owed);
         if self.dialog.inline.as_ref().is_some_and(|d| d.is_done()) {
+            // A record that ends on the touch's own frame (`44 <record>`,
+            // `21`: `jiji` `P1[6]`, `town0d` `P1[2]`) still had the player
+            // engaged from his node to its own, so the streams ahead of it
+            // stand this frame (`World::ambient_engage_release_held`).
+            // REF: FUN_801D5B5C, FUN_80039B7C (0x80039EE8..0x80039F14)
+            if touched_now && let Some(slot) = talker {
+                self.npcs.ambient_engaged = true;
+                self.npcs.ambient_engage_owner =
+                    Some(crate::world::AmbientEngageOwner::Placement(slot));
+            }
             // A talk that ended on a parking post-box byte leaves the actor's
             // cursor there (retail `actor[+0x9E]`), and the next talk on the
             // same actor resumes from it - `retock`'s innkeeper re-enters

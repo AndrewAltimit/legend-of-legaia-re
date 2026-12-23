@@ -456,7 +456,16 @@ pub(super) fn run_one(
     }
     if matches!(retail.class, StateClass::Field) {
         let beats = scene_man(opts.extracted, &retail.scene)
-            .map(|man| beat_move_targets(&man))
+            .map(|man| {
+                beat_move_targets(&man, |flat, c1| {
+                    let inside = retail.scripts.running.iter().any(|s| s.flat_index == flat);
+                    !inside
+                        && retail
+                            .save
+                            .as_ref()
+                            .is_some_and(|s| c1.iter().any(|&f| super::system_flag_held(s, f)))
+                })
+            })
             .unwrap_or_default();
         retail.scripted_seats = scripted_seats(&beats, &retail.actor_facings);
         retail.scripted_seats.extend(spawn_history_seats(

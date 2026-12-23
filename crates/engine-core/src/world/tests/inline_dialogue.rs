@@ -681,6 +681,96 @@ fn a_wait_under_the_talkers_own_turn_speeds_it_and_restarts() {
     assert_eq!(box_at, Some(22));
 }
 
+/// `town0d` `P1[28]+0x77`'s shape (`4C 85 12 00 F8`, `4A 12 00`): the wait
+/// ends on the count's fifth visit and zeroes it with the turn still short,
+/// so the turn spreads the rest over its whole budget again.
+/// The placement keeps its own pose under a box (`31 16`, bit 22).
+#[test]
+fn a_wait_that_ends_under_the_turn_starts_the_turns_budget_over() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut world = World::new();
+    world.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            flags: 0x0040_0000,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.actors[0].move_state.world_x = 1000;
+    world.actors[0].move_state.world_z = 1472;
+    world.npcs.positions.insert(4, (2000, 1472));
+    world.npcs.headings.insert(4, 0);
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    world.clock.display_frame_step = 1;
+    let body = vec![
+        0x4C, 0x85, 0x12, 0x00, 0xF8, 0x4A, 0x12, 0x00, 0x1F, b'K', 0x00,
+    ];
+    world.start_inline_dialogue_with_prologue(body, 0, 5);
+    world.dialog.inline.as_mut().unwrap().npc_slot = Some(4);
+    let mut steps = Vec::new();
+    for _ in 0..16 {
+        world.clock.game_tick_fired = true;
+        let before = world.npcs.headings[&4];
+        world.step_inline_dialogue(false, false, false);
+        world.tick_field_npc_motions();
+        let by = (world.npcs.headings[&4] - before + 2048).rem_euclid(4096) - 2048;
+        steps.push(by.abs());
+    }
+    // Retail's heading over the same turn: `128, 149, 186, 280`, then `31` a
+    // frame.
+    assert_eq!(steps[..5], [128, 149, 186, 280, 31]);
+    assert!(
+        steps[5..13].iter().all(|s| (31..=33).contains(s)),
+        "{steps:?}"
+    );
+}
+
+/// The player's node sits on the list walked before the placements', so his
+/// face-at reads a compass-walking bind where it stood before this frame's
+/// step: `town01`'s villager (flat `70`) walks up from `(2240, 3500)` to
+/// `3496` on the frame the turn lands, and retail's heading is `1480`.
+#[test]
+fn the_players_turn_reads_a_walking_bind_before_its_step() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_field::inline_dialogue::TalkFaceRamp;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut world = World::new();
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    world.actors[0].move_state.world_x = 2368;
+    world.actors[0].move_state.world_z = 3392;
+    world.field_vm.channels = vec![FieldChannel {
+        placement_index: 34,
+        ctx: FieldCtx {
+            script_id: 0x46,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    world.npcs.positions.insert(34, (2240, 3496));
+    let landed = |world: &mut World| {
+        let mut ramp = TalkFaceRamp::from_acquire(&[0xCC, 0xF8, 0x85, 2, 0, 0x46], 0).unwrap();
+        assert!(world.step_player_face_leg_by(&mut ramp, 2));
+        i32::from(world.actors[0].move_state.render_26) & 0xFFF
+    };
+    // Engine headings are retail's plus a half turn.
+    assert_eq!(landed(&mut world), 0x800 + 1468);
+    let frame = world.clock.display_frames;
+    world.npcs.glide_from.insert(34, (frame, 2240, 3500));
+    assert_eq!(landed(&mut world), 0x800 + 1480);
+}
+
 /// A budgeted turn on the player (`B8 F8 85 0F`) advances the record for
 /// every target (`0x801DEF00`): plain ops behind it run in the same frame,
 /// and only an op aimed at the player waits for the leg to land

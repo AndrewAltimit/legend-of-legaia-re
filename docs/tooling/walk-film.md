@@ -1294,6 +1294,11 @@ vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1
 turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in
 retail, with the score closing at `512`.
 
+`ropeway_field_route_walk` 66 is the Cursed Book on a second reading (`P1[44]`). Retail's record
+stops at `B7 0F 87 02` (`0x20D`): it aims a walk at object `15`, that state holds no actor `15`, and
+the dispatcher returns the same PC for a target it cannot find (`0x801DE8B4..0x801DE8DC`), so the talk
+never ends. The engine skips the op and finishes the talk.
+
 ## The frame-cost gates
 
 The [field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model) is

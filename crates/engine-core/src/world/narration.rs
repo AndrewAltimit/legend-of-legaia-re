@@ -2389,6 +2389,22 @@ impl World {
     }
 }
 
+/// The count `+0x54` a leg in flight and a `4A` on the same actor share, after
+/// the wait's visit: the wait adds the frame step and zeroes the word as it
+/// ends, so a turn it outran starts its budget over from where it stands.
+/// `town0d` `P1[28]+0x77` (`4C 85 12 00 F8`, `4A 12 00`) turns three quarters
+/// of the way in eight vsyncs and takes eighteen more for the rest.
+///
+/// REF: FUN_801DE840 (0x801E09D4..0x801E09F0), FUN_8003774C
+fn wait_on_leg_count(count: u16, delta: u16, target: u16) -> u16 {
+    let next = count.wrapping_add(delta);
+    if (next as i16) < target as i16 {
+        next
+    } else {
+        0
+    }
+}
+
 /// Drop a held box ([`HeldBox`]) that was shown for its press's own frame:
 /// the idle state after the dispatch has cleared it by the next pager call.
 fn drop_one_frame_held_box(held: &mut Option<HeldBox>) {
