@@ -65,6 +65,31 @@ impl PlayWindowApp {
         );
     }
 
+    /// Read the machine's data off the disc on first sight.
+    pub(in crate::window) fn load_slot_cabinet(&mut self) {
+        if self.slot_cabinet_assets.is_some() {
+            return;
+        }
+        let index = self.session.host.index.clone();
+        let read = |i: usize| index.entry_bytes(i as u32).ok().map(|b| b.to_vec());
+        let loaded = legaia_engine_ui::slot_cabinet::SlotCabinetAssets::load(read)
+            .map_err(|e| log::warn!("slots: {e}"))
+            .ok()
+            .map(|a| {
+                // The resident system-UI sheet the submenu box's border
+                // samples (the browser pages upload the same TIM).
+                use legaia_ui_formats::title_pak as tp;
+                match index.prot_dat_raw_bytes(
+                    tp::OVERLAY_SYSTEM_UI_TIM_OFFSET as u64,
+                    tp::OVERLAY_SYSTEM_UI_TIM_SIZE,
+                ) {
+                    Ok(head) => a.with_system_ui(&head),
+                    Err(_) => a,
+                }
+            });
+        self.slot_cabinet_assets = Some(loaded.map(std::sync::Arc::new));
+    }
+
     /// Put the slot machine's VRAM on the GPU while the machine is on
     /// screen, decoding its data on first sight; drop it otherwise. The
     /// machine draws against this VRAM in place of the walked-in scene's -
@@ -74,26 +99,7 @@ impl PlayWindowApp {
             self.slot_gpu = None;
             return;
         }
-        if self.slot_cabinet_assets.is_none() {
-            let index = self.session.host.index.clone();
-            let read = |i: usize| index.entry_bytes(i as u32).ok().map(|b| b.to_vec());
-            let loaded = legaia_engine_ui::slot_cabinet::SlotCabinetAssets::load(read)
-                .map_err(|e| log::warn!("slots: {e}"))
-                .ok()
-                .map(|a| {
-                    // The resident system-UI sheet the submenu box's border
-                    // samples (the browser pages upload the same TIM).
-                    use legaia_ui_formats::title_pak as tp;
-                    match index.prot_dat_raw_bytes(
-                        tp::OVERLAY_SYSTEM_UI_TIM_OFFSET as u64,
-                        tp::OVERLAY_SYSTEM_UI_TIM_SIZE,
-                    ) {
-                        Ok(head) => a.with_system_ui(&head),
-                        Err(_) => a,
-                    }
-                });
-            self.slot_cabinet_assets = Some(loaded.map(std::sync::Arc::new));
-        }
+        self.load_slot_cabinet();
         if self.slot_gpu.is_some() {
             return;
         }

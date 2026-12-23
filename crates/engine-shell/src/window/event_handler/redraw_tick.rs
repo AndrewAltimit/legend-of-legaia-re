@@ -1487,6 +1487,11 @@ impl PlayWindowApp {
         // camera publish / sway), the Baka round chrome, and the shared
         // effect pool. Both it and tick_fishing_banners read the fishing
         // events this world tick raised.
+        if self.session.host.world.mode == SceneMode::SlotMachine {
+            // The marquee's clock counts from the machine's first frame, and
+            // its legend's words are read out of the cabinet's data.
+            self.load_slot_cabinet();
+        }
         self.tick_minigame_extras();
         // Fishing: advance the HUD's one-shot banner animations (hook /
         // reel-in / miss / auxiliary / strike splash) and cache their
