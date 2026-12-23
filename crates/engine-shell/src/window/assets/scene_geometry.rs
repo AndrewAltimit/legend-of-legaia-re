@@ -121,6 +121,9 @@ pub(super) struct SceneGeometry {
         std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>,
     pub(super) posed_placement_meshes: PosedPlacementMeshes,
     pub(super) posed_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    /// The light samples of each posed mesh in its rest pose, parallel to
+    /// `posed_tmds`.
+    pub(super) posed_emitters: Vec<Vec<legaia_render_kernels::scene_lighting::EmitterSample>>,
     pub(super) world_map_hf: Option<UploadedVramMesh>,
     /// The CPU copy the visible-tile crop re-uploads a cropped index
     /// list from (`ground_crop` in `handle_redraw`).
@@ -145,6 +148,7 @@ impl SceneGeometry {
             sky_shells: std::collections::HashMap::new(),
             posed_placement_meshes: PosedPlacementMeshes::new(),
             posed_tmds: Vec::new(),
+            posed_emitters: Vec::new(),
             world_map_hf: None,
             ground_src: None,
             ground_census: None,
@@ -399,6 +403,7 @@ impl PlayWindowApp {
             lit_sources,
             posed_placement_meshes,
             posed_tmds,
+            posed_emitters,
             ..
         } = geo;
         if let Some(bundle) = scene_bundle {
@@ -440,9 +445,29 @@ impl PlayWindowApp {
                 // Same hybrid coplanar resolution as the static env
                 // meshes above (and the web `build_hybrid_env_mesh_posed`).
                 legaia_tmd::mesh::resolve_hybrid(&mut vmesh, &mut cmesh);
-                legaia_render_kernels::scene_lighting::tag_emissive_meshes(
+                let curated = legaia_render_kernels::scene_lighting::tag_emissive_meshes(
                     &rtmd.raw, &mut vmesh, &mut cmesh, &res.vram,
                 );
+                // A posed prop's lamps light the scene as a static one's do.
+                let mut emitters = legaia_render_kernels::scene_lighting::vram_mesh_emitters(
+                    &vmesh.positions,
+                    &vmesh.cba_tsb,
+                    &vmesh.colors,
+                    &vmesh.indices,
+                    Some((&res.vram, &vmesh.uvs)),
+                );
+                emitters.extend(legaia_render_kernels::scene_lighting::color_mesh_emitters(
+                    &cmesh.positions,
+                    &cmesh.colors,
+                    &cmesh.blend,
+                    &cmesh.indices,
+                ));
+                emitters.extend(
+                    curated
+                        .as_ref()
+                        .map(legaia_render_kernels::scene_lighting::curated_mesh_sample),
+                );
+                posed_emitters.push(emitters);
                 // Retain the raw TMD so the draw pass can re-pose this prop
                 // at whatever frame its clip is on.
                 let mut slot = PosedMesh {

@@ -59,6 +59,7 @@ fn static_layer_light_samples(
         color_tmd_src_index,
         tmd_vram_emitters,
         tmd_color_emitters,
+        posed_emitters,
         ..
     } = geo;
     let (field_placement_draws, field_terrain_draws) = (&draws.placement.0, &draws.terrain.0);
@@ -85,6 +86,15 @@ fn static_layer_light_samples(
         {
             light_samples.extend(legaia_render_kernels::scene_lighting::transform_samples(
                 em, model,
+            ));
+        }
+    }
+    for p in &draws.posed_props {
+        if let Some(em) = p.baked.tmd.and_then(|i| posed_emitters.get(i))
+            && !em.is_empty()
+        {
+            light_samples.extend(legaia_render_kernels::scene_lighting::transform_samples(
+                em, &p.model,
             ));
         }
     }

@@ -423,7 +423,7 @@ impl LegaiaRuntime {
     /// retail's count-equality contract (`FUN_8001B964` refuses to draw a
     /// posed prop whose mesh chain and clip disagree on the part count).
     /// `None` = draw the raw unposed mesh instead.
-    fn frame0_bone_offsets(
+    pub(crate) fn frame0_bone_offsets(
         &self,
         anim_id: u8,
         res_idx: usize,
