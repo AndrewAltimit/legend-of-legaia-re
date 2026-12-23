@@ -25,3 +25,6 @@ legaia-engine-mode.workspace = true
 legaia-engine-system.workspace = true
 legaia-save.workspace = true
 legaia-scene-formats.workspace = true
+
+[lints]
+workspace = true

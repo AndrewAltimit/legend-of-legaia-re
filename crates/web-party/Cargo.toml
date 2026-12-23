@@ -19,3 +19,6 @@ wasm-bindgen.workspace = true
 # The same strip and merge as `legaia-web-viewer`.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["--strip-debug", "--strip-producers", "--duplicate-function-elimination"]
+
+[lints]
+workspace = true

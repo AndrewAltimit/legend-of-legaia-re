@@ -32,3 +32,6 @@ path = "tests/integration.rs"
 
 [dev-dependencies]
 psx-iso.workspace = true
+
+[lints]
+workspace = true

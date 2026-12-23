@@ -27,3 +27,6 @@ legaia-updater.workspace = true
 log.workspace = true
 # The same winit, with the glue for a `NativeActivity`.
 winit = { workspace = true, features = ["android-native-activity"] }
+
+[lints]
+workspace = true

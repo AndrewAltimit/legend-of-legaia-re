@@ -25,3 +25,6 @@ bench-alloc = []
 # The same strip and merge as `legaia-web-viewer`: the two bundles are one recipe.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["--strip-debug", "--strip-producers", "--duplicate-function-elimination"]
+
+[lints]
+workspace = true

@@ -59,3 +59,6 @@ libc.workspace = true
 # (`legaia_app_theme::win_icon`; a no-op for every other target).
 [build-dependencies]
 legaia-app-theme.workspace = true
+
+[lints]
+workspace = true

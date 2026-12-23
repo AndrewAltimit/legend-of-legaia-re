@@ -86,3 +86,6 @@ wasm-opt = ["--strip-debug", "--strip-producers", "--duplicate-function-eliminat
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
+
+[lints]
+workspace = true

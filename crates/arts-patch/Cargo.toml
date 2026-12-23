@@ -16,3 +16,6 @@ legaia-randomizer.workspace = true
 psx-iso.workspace = true
 psx-lzs.workspace = true
 legaia-game-tables.workspace = true
+
+[lints]
+workspace = true

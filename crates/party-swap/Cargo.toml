@@ -16,3 +16,6 @@ psx-tim.workspace = true
 legaia-tmd.workspace = true
 legaia-actor-formats.workspace = true
 legaia-container-formats.workspace = true
+
+[lints]
+workspace = true

@@ -22,3 +22,6 @@ anyhow.workspace = true
 [dev-dependencies]
 legaia-art.workspace = true
 legaia-engine-fishing.workspace = true
+
+[lints]
+workspace = true

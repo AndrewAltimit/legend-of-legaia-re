@@ -24,3 +24,6 @@ legaia-render-kernels.workspace = true
 legaia-game-tables.workspace = true
 legaia-overlay-images.workspace = true
 legaia-ui-formats.workspace = true
+
+[lints]
+workspace = true

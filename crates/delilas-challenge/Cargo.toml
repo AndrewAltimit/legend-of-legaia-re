@@ -16,3 +16,6 @@ psx-lzs.workspace = true
 legaia-mes.workspace = true
 legaia-game-tables.workspace = true
 legaia-scene-formats.workspace = true
+
+[lints]
+workspace = true

@@ -110,6 +110,11 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT OR Unlicense"
 
+# An index here is retail's own slot, bone or frame number, and most such loops
+# read several tables at it: an iterator over one of them hides which.
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+
 [workspace.dependencies]
 # Every member takes its dependencies from this table (`foo.workspace = true`),
 # so one version and one feature set is pinned per crate.

@@ -47,3 +47,6 @@ libc = { workspace = true, optional = true }
 [[test]]
 name = "integration"
 path = "tests/integration.rs"
+
+[lints]
+workspace = true

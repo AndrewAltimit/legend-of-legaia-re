@@ -11,3 +11,6 @@ path = "src/lib.rs"
 [dependencies]
 legaia-engine-system.workspace = true
 legaia-overlay-images.workspace = true
+
+[lints]
+workspace = true
