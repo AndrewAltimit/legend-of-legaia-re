@@ -136,6 +136,22 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/widest", "down"),
         ("films/*/engine_only", "down"),
     ],
+    # The browser page's battle films against the window's, a film a key.
+    "scripts/ci/film-page-baseline.json": [
+        ("*/exact", "up"),
+        ("*/step", "up"),
+        ("*/worst", "up"),
+        ("*/identical", "up"),
+        ("*/frames", "skip"),
+    ],
+    # The played mix: the clipped samples follow the blows a fight rolls.
+    "scripts/ci/played-sound-baseline.json": [
+        ("films/*/within", "up"),
+        ("films/*/level", "absdown"),
+        ("films/*/missing", "down"),
+        ("films/*/extra", "down"),
+        ("films/*", "skip"),
+    ],
     # A picture film: the shares of equal pixels, the worst pass, and the paired
     # and identical passes rise; the passes either side has alone fall. The
     # digest names the recording.

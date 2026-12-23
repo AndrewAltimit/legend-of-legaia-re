@@ -3674,3 +3674,25 @@ reason = "The voice drive's head now parks where retail's does ahead of the clip
 changes = [
   ["states/party_battle_vahn_hyper_elbow_pre/cast_core_corr", 0.9907, 0.9845],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The replay presses Start on a one-vsync frame, so the lineup's clips stand half an idle frame off this capture, whose session left the attract card on a two-vsync frame. The port steps the lineup on the frame that spawns it, as retail does: over the recorded cabinet the player select is identical to retail, and dropping that step costs ten frames."
+changes = [
+  ["pixels/minigame_baka_fighter_retail_select", 1.0, 0.9581],
+  ["pixels/minigame_baka_fighter_retail_select_right", 0.9999, 0.9501],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The sign-up clerk has a live seat now and is scored for the first time. The capture was taken after the talk that turned the clerk to the player, which the still does not replay."
+changes = [
+  ["states/minigame_muscle_dome_pcsx/facing", 1.0, 0.966],
+]
+
+[[loosening]]
+file = "scripts/ci/pixel-reasons-baseline.json"
+reason = "The two Baka Fighter player-select stills, half an idle frame off their captures (see their row in retail-compare-baseline.json), differ by 6,579 pixels together. The class without them reads 685."
+changes = [
+  ["floors/stills/minigame/unexplained", 1485, 7264],
+]
