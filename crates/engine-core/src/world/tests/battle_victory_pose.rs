@@ -266,3 +266,36 @@ fn a_monster_stoned_on_its_own_turn_hands_the_pose_to_a_member() {
     assert!(seat < 3, "a standing member poses, got seat {seat}");
     assert_eq!(usize::from(world.battle_ctx.active_actor), seat);
 }
+
+/// The sequencer's bank install is phase 2's work (`0x8004ED68`): where the
+/// voice clip's read and the second read are timed apart it falls on the pass
+/// that starts the second, and a one-span hold keeps it on the pick's.
+#[test]
+fn the_voice_banks_install_is_charged_to_the_pass_that_makes_it() {
+    use legaia_engine_battle::victory::{VictoryPhase, VictorySequence};
+    use legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK;
+    let mut world = world_won_by(0);
+    world.toggles.battle_sm_frame_cadence = true;
+    pose_picked(&mut world);
+    let held = |reward_wait| {
+        let mut w = world_won_by(0);
+        w.toggles.battle_sm_frame_cadence = true;
+        w.battle.victory = Some(VictorySequence {
+            phase: VictoryPhase::Loading { frames_left: 1 },
+            reward_wait,
+            ..world.battle.victory.unwrap()
+        });
+        for _ in 0..8 {
+            if w.battle.pass_step() != 0 {
+                break;
+            }
+            w.tick();
+        }
+        w.battle.sequencer_work = 0;
+        w.tick_battle_end_sequence();
+        (w.battle.sequencer_work, w.battle.victory.unwrap().phase)
+    };
+    let (work, phase) = held(33);
+    assert_eq!(work, VICTORY_BANK_PASS_WORK);
+    assert_eq!(phase, VictoryPhase::Loading { frames_left: 33 });
+}

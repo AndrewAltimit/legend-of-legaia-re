@@ -942,18 +942,19 @@ pub const fn me_decode_work(parts: u32, frames: u32, timing: CdTiming) -> u16 {
 
 /// The results sequencer `FUN_8004E568`'s own work on its two heavy passes,
 /// in hblanks over the `2` an ordinary pass spends returning from its head:
-/// phase 0's (the pose pick, its voice clip's read, the framing) and the
-/// results frame's (the spoils, the reward windows' build). Breakpoints on
-/// the sequencer's call and return in the frame driver (`jal 0x8004E568` at
-/// `0x800470E4`, then `0x800470EC`) in seven battle-end films' `--cd-trace`
-/// recordings read phase 0's pass at `33.2` to `35.0` hblanks and the
-/// results frame's at `31.8` to `34.0`, every other sequencer pass under
-/// `12`. Phase 0's pass runs under any step edge; the results frame is
-/// often the pose's commit pass (`gimard_solo`, `ropeway`, Gala's, Rikuroa's),
-/// where these hblanks belong to the frame the decode carries over the
-/// step-`4` edge.
-pub const VICTORY_PICK_PASS_WORK: u16 = 32;
-/// See [`VICTORY_PICK_PASS_WORK`].
+/// phase 2's (the voice bank's install, `jal 0x8001E54C` at `0x8004ED68`,
+/// and the second read's start) and the results frame's (the spoils, the
+/// reward windows' build). Breakpoints on the sequencer's call and return in
+/// the frame driver (`jal 0x8004E568` at `0x800470E4`, then `0x800470EC`) in
+/// seven battle-end films' `--cd-trace` recordings read the two at `33.2` to
+/// `35.0` and `31.8` to `34.0`, every other sequencer pass under `12`. The
+/// first is the pass that moves the phase word `2 -> 4`: ten won films cost
+/// `29` to `43` over their load hold's median there, and within `10` of it
+/// on the pose pick's. The results frame is often the pose's commit pass
+/// (`gimard_solo`, `ropeway`, Gala's, Rikuroa's), where these hblanks belong
+/// to the frame the decode carries over the step-`4` edge.
+pub const VICTORY_BANK_PASS_WORK: u16 = 32;
+/// See [`VICTORY_BANK_PASS_WORK`].
 pub const VICTORY_RESULTS_PASS_WORK: u16 = 31;
 
 /// One battle frame's linked primitives by class, as the scene host's census

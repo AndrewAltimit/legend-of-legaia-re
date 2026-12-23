@@ -255,7 +255,7 @@ stream request, the teardown staging and its streamer's reads,
 `frame_clock::battle_end_read_starts`) sends `CdlSetloc`, `CdlSetmode`, `CdlReadN`, the three
 commands a side-band slot's issue is, and pays the issue's cycles
 (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) where no slot stands. The results sequencer's heavy
-passes (`World::stage_victory_sequencer_work`: the pose pick, the reward commit) add their own
+passes (`World::stage_victory_sequencer_work`: the voice banks' install, the reward commit) add their own
 work to the pass in flight. Grade `capture`. The end films are in the [case
 notes](frame-cost-case-notes.md#battle-end-films).
 

@@ -225,14 +225,19 @@ impl World {
             self.victory_seat_char(seq.pose_actor),
         );
         self.set_victory_camera_depth(depth);
-        self.stage_victory_sequencer_work(
-            legaia_engine_battle_loop::frame_clock::VICTORY_PICK_PASS_WORK,
-        );
+        // Phase 2's bank install falls on a pass of its own where the two
+        // reads are timed apart; a one-span hold has no such pass, and keeps
+        // its work here.
+        if seq.reward_wait == 0 {
+            self.stage_victory_sequencer_work(
+                legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
+            );
+        }
     }
 
     /// The results sequencer's own work on one of its heavy passes, priced
     /// into the pass in flight beside the win pose's decode
-    /// (`frame_clock::VICTORY_PICK_PASS_WORK`), under the same toggle: both
+    /// (`frame_clock::VICTORY_BANK_PASS_WORK`), under the same toggle: both
     /// are the commit passes' CPU work the census does not count.
     // REF: FUN_8004E568
     fn stage_victory_sequencer_work(&mut self, work: u16) {
@@ -426,7 +431,12 @@ impl World {
                     };
                 } else if self.battle.pass_step() != 0 && seq.reward_wait != 0 {
                     // Phase 2 on the first pass once the clip is in: it
-                    // starts the second read, which phase 4 waits out.
+                    // installs the voice bank (`jal 0x8001E54C` at
+                    // `0x8004ED68`) and starts the second read, which
+                    // phase 4 waits out.
+                    self.stage_victory_sequencer_work(
+                        legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
+                    );
                     seq.phase = VictoryPhase::Loading {
                         frames_left: seq.reward_wait,
                     };
