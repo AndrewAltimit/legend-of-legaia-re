@@ -945,7 +945,7 @@ impl WalkFilm {
         };
         let mut pager = 1;
         for t in 0..self.ticks {
-            let pad = drive.before_tick(session, t, pager);
+            let pad = drive.before_tick(session, overlay, t, pager);
             let edge = pad & !prev_pad;
             prev_pad = pad;
             // A shop or prize counter on the menu-overlay runtime runs as a
@@ -1704,7 +1704,13 @@ impl FilmDrive {
     /// The seats of film tick `t`, ahead of its step, and the pad word it is
     /// held under. `pager` is the pager's state as the tick before left it
     /// ([`pager_state`]).
-    pub fn before_tick(&mut self, session: &mut NativeSession, t: u64, pager: u16) -> u16 {
+    pub fn before_tick(
+        &mut self,
+        session: &mut NativeSession,
+        menu: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
+        t: u64,
+        pager: u16,
+    ) -> u16 {
         let score_fed = self.score.as_ref().map_or(0, |tl| {
             usize::try_from(t as i64 + self.score_shift)
                 .ok()
@@ -1777,7 +1783,9 @@ impl FilmDrive {
             let step = (t as usize)
                 .checked_sub(1)
                 .and_then(|i| self.film.steps.get(i));
-            session.seat_menu_load(drew && step == Some(&1));
+            let ends = drew && step == Some(&1);
+            session.seat_menu_load(ends);
+            menu.seat_menu_load(ends);
         }
         // Tick `t` runs the frame the recording's vsync `t` shows, so the
         // word it starts on is the row before's and the step it opens on

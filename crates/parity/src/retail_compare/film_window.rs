@@ -256,16 +256,22 @@ impl FilmWindow {
     }
 
     /// The seats ahead of the next step and the pad word it is held under.
-    pub fn before_tick(&mut self, session: &mut NativeSession) -> u16 {
+    pub fn before_tick(&mut self, session: &mut NativeSession, menu: &mut MenuRuntime) -> u16 {
         match &self.film {
             Film::Walk(f) => {
                 let drive = self.drive.get_or_insert_with(|| {
                     let d = FilmDrive::open(&f.0, session, &f.1);
                     // The window drains its own clip cues.
                     session.host.headless_clip_banks = None;
+                    // The blinks read the play counter, which a save's play
+                    // time keeps to the second only. A state is saved in the
+                    // wait behind the pacer, which has counted the frame.
+                    let world = &mut session.host.world;
+                    let step = u32::from(world.clock.frame_step.max(1));
+                    world.seat_play_clock(f.1.play_word.wrapping_sub(step));
                     d
                 });
-                drive.before_tick(session, self.t, self.pager)
+                drive.before_tick(session, menu, self.t, self.pager)
             }
             Film::Minigame(f) => {
                 let (film, mg, rand_seed, rects) = &**f;

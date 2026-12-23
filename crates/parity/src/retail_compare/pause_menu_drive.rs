@@ -41,9 +41,9 @@ pub const MAP_DISPLAY_SETTLE_TICKS: u64 = 120;
 /// Ticks a shop's windows take to come up after the arm: the prize counter's
 /// settle plus the menu overlay's load hold, which both halves of a
 /// comparison run in the retail-faithful mode
-/// ([`legaia_engine_menu_runtime::menu_runtime::SHOP_LOAD_HOLD_OPEN`]).
+/// ([`legaia_engine_system::pause_wipe::LOAD_HOLD_OPEN_VSYNCS`]).
 pub const SHOP_OPEN_SETTLE_TICKS: u64 =
-    PRIZE_SETTLE_TICKS + legaia_engine_menu_runtime::menu_runtime::SHOP_LOAD_HOLD_OPEN as u64;
+    PRIZE_SETTLE_TICKS + legaia_engine_system::pause_wipe::LOAD_HOLD_OPEN_VSYNCS as u64;
 
 /// Ticks between two scripted presses inside a shop: the widget scripts of
 /// the screen a confirm opens run before the next one takes the pad.

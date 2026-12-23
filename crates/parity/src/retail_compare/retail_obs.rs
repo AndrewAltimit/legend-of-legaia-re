@@ -587,6 +587,9 @@ pub struct RetailObs {
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_PLAY_CLOCK`.
     pub play_counter: Option<u32>,
+    /// The play counter's own word at the save, for a film's seat: it moves
+    /// a frame step at the end of each game frame (`FUN_80016B6C`).
+    pub play_word: u32,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -1143,6 +1146,7 @@ impl RetailObs {
             .then(|| retail_cursor_timers(ram)),
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
+            play_word: game_anchors::u32_at(ram, 0x8008_4570),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.
@@ -2708,6 +2712,31 @@ pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     })
 }
 
+/// Write `ADDR:WIDTH:VALUE` entries (hex address, a width of 1, 2 or 4,
+/// decimal value) into a state's RAM, the words the film's recorder pokes on
+/// its first vsync (`LEGAIA_RAM_POKE`), so both sides start on them.
+fn poke_ram(ram: &mut [u8], pokes: &str) -> Result<()> {
+    for poke in pokes.split(',').filter(|p| !p.is_empty()) {
+        let bad = || anyhow::anyhow!("RAM poke {poke:?} is not ADDR:WIDTH:VALUE");
+        let mut it = poke.split(':');
+        let (Some(at), Some(width), Some(value), None) =
+            (it.next(), it.next(), it.next(), it.next())
+        else {
+            return Err(bad());
+        };
+        let at = u32::from_str_radix(at, 16).map_err(|_| bad())? as usize & 0x1F_FFFF;
+        let width: usize = width.parse().map_err(|_| bad())?;
+        let value: u32 = value.parse().map_err(|_| bad())?;
+        if !matches!(width, 1 | 2 | 4) {
+            return Err(bad());
+        }
+        ram.get_mut(at..at + width)
+            .ok_or_else(bad)?
+            .copy_from_slice(&value.to_le_bytes()[..width]);
+    }
+    Ok(())
+}
+
 fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
     match entry.emulator {
         "mednafen" => {
@@ -2745,7 +2774,10 @@ fn read_retail_in(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             Ok(obs)
         }
         _ => {
-            let (st, gpu) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, scus)?;
+            let (mut st, gpu) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, scus)?;
+            if let Ok(pokes) = std::env::var("LEGAIA_SEAT_WALK_RAM") {
+                poke_ram(st.main_ram_mut(), &pokes)?;
+            }
             let frame = gpu
                 .as_ref()
                 .and_then(|g| display_frame(st.main_ram(), &g.vram, g.display_crop_rect()));

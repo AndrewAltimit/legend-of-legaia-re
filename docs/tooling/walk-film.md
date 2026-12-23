@@ -1103,7 +1103,23 @@ blended pose of each ambient part in the keyframe mode (`World::seat_ambient_par
 CLUT walkers' accumulators, frame indices and palette rows (`ClutWalkAnim::seat`), so the mist and the
 sea start on retail's frame. The `rand()` seat ends with the
 frame that stores the battle mode, because the battle intro seeds its tiles from the word that frame
-leaves.
+leaves. The play counter `0x80084570` is seated once, at the film's start: the list arrows and the
+carets blink on its bits.
+
+### Menus, shops and notices
+
+The pause menu's screens, the shops, the prize counter, the inn, a chest and the field's notices are
+walking films too. Most open from a state that stands on the screen; two options in `motion.txt` reach
+the rest from an ordinary field state, on both sides:
+
+- `poke=V:X:Z:H` stands the player at a counter, a lift or a tile on vsync `V`.
+- `ram=ADDR:WIDTH:VALUE,..` writes words into the state before the first pass: a coin total, or the
+  story flag a talk tests. The recorder takes them as `LEGAIA_RAM_POKE`, the engine as
+  `LEGAIA_SEAT_WALK_RAM`, which are applied to the state's RAM ahead of the seat.
+
+A poked film keeps the camera and the ambient effects of the place it was poked from until the scene
+moves them, so its field pixels differ while its windows can be compared. Read the frames around a
+window before the film's mean.
 
 ### Pairing and score
 

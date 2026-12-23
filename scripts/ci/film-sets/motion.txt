@@ -3,6 +3,7 @@
 # Each line: the film's name, its state, its kind (`walk`, or a `minigame-film.py` set), its length in
 # vsyncs, its pad (`-`: hands off) and any `key=value` options: `page=N` (page every box N vsyncs after it
 # settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad),
+# `poke=V:X:Z:H` (stand the player there on vsync V), `ram=ADDR:WIDTH:VALUE,..` (words written into the state),
 # `shift=N` (a minigame's engine pad stands N vsyncs behind retail's, as `minigame-film.py --shift`).
 # A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
 # three vsyncs, every EVERY from FROM. R1 is the run button.
@@ -40,3 +41,29 @@ baka minigame_baka_fighter_retail_attract baka 1200 30-33:START,CROSS@50+20 shif
 slots minigame_slot_machine_retail_reels slots 700 SQUARE/CIRCLE/CROSS@40+20 shift=2
 dance minigame_dance_retail_ready dance 700 SQUARE/CIRCLE/TRIANGLE@130+16 shift=3
 hub minigame_muscle_dome_retail_welcome hub 700 -
+# The pause menu's screens: each opened from its row, walked, and left.
+menu_items menu_root_conc_retail walk 560 20-23:CROSS,80-83:CROSS,130-133:DOWN,150-153:DOWN,180-183:RIGHT,220-223:UP,250-253:CIRCLE,290-293:DOWN,320-323:CROSS,370-373:DOWN,400-403:CIRCLE,440-443:DOWN,470-473:CROSS,520-523:CIRCLE
+menu_magic menu_root_conc_retail walk 480 20-23:DOWN,50-53:CROSS,110-113:DOWN,140-143:CROSS,190-193:DOWN,220-223:DOWN,250-253:UP,280-283:CIRCLE,320-323:DOWN,350-353:CROSS,400-403:CIRCLE,440-443:CIRCLE
+menu_equip menu_root_conc_retail walk 600 20-23:DOWN,45-48:DOWN,70-73:CROSS,130-133:CROSS,180-183:DOWN,210-213:DOWN,240-243:CROSS,290-293:DOWN,320-323:DOWN,360-363:CIRCLE,400-403:CIRCLE,440-443:DOWN,470-473:CROSS,520-523:CIRCLE,560-563:CIRCLE
+menu_status menu_root_conc_retail walk 700 20-23:DOWN,45-48:DOWN,70-73:DOWN,100-103:CROSS,160-163:RIGHT,220-223:RIGHT,280-283:CROSS,320-323:DOWN,350-353:CIRCLE,390-393:RIGHT,450-453:CROSS,490-493:DOWN,530-533:CIRCLE,570-573:R1,630-633:CIRCLE
+menu_options menu_root_conc_retail walk 500 20-23:DOWN,45-48:DOWN,70-73:DOWN,95-98:DOWN,130-133:CROSS,190-193:DOWN,215-218:RIGHT,245-248:DOWN,270-273:RIGHT,300-303:DOWN,330-333:LEFT,370-373:CIRCLE,430-433:CIRCLE
+# Items and spells used from the menu, and a warp item's destination list: opened from the field.
+menu_item_use kor_field_route_walk walk 620 30-33:TRIANGLE,120-123:CROSS,180-183:CROSS,240-243:CROSS,320-323:CROSS,390-393:CIRCLE,440-443:CIRCLE,490-493:CIRCLE,540-543:CIRCLE
+menu_spell_use kor_field_route_walk walk 680 30-33:TRIANGLE,120-123:DOWN,150-153:CROSS,210-213:CROSS,270-273:CROSS,330-333:CROSS,410-413:CROSS,480-483:CIRCLE,530-533:CIRCLE,580-583:CIRCLE,630-633:CIRCLE
+# The notice windows of the field: the coin counter, a floor picker, a field art learned.
+coin_counter koin1_field_route_walk walk 700 52-56:CROSS,208-212:CROSS,264-268:CROSS,300-304:UP,320-324:UP,340-344:LEFT,360-364:UP,380-384:DOWN,400-404:UP,420-424:CROSS,450-454:RIGHT,480-484:CIRCLE,520-524:CROSS,560-564:UP,590-594:CROSS poke=5:3648:6616:2048 ram=800845A4:4:100
+floor_picker kor3_field_route_walk walk 480 60-64:CROSS,100-220:UP,275-279:UP,295-299:UP,315-319:DOWN,345-349:CIRCLE poke=5:14400:4928:2048 ram=800857D8:1:16
+art_notice geremi_field_door_hop walk 850 52-56:CROSS,113-117:CROSS,200-204:CROSS,290-294:CROSS,390-394:CROSS,490-494:CROSS,610-614:CROSS poke=5:10560:5160:0 ram=8008488D:1:0,800857FD:1:32
+genesis_notice bubu1_field_door_hop walk 900 - page=40 poke=30:9024:1984
+# The shops, the prize counter and the inn.
+shop_items shop_items_root_retock_retail walk 760 20-23:CROSS,80-83:DOWN,105-108:DOWN,130-133:UP,160-163:CROSS,210-213:UP,235-238:RIGHT,260-263:DOWN,290-293:CIRCLE,340-343:CIRCLE,390-393:DOWN,420-423:CROSS,480-483:DOWN,510-513:CROSS,560-563:UP,590-593:CROSS,650-653:CIRCLE,700-703:CIRCLE
+shop_arms shop_arms_root_retock_retail walk 700 20-23:CROSS,80-83:DOWN,110-113:CROSS,170-173:DOWN,200-203:DOWN,230-233:UP,260-263:CROSS,330-333:CROSS,400-403:CIRCLE,450-453:CIRCLE,500-503:CIRCLE,550-553:CIRCLE
+shop_sell shop_items_root_retock_retail walk 700 20-23:DOWN,50-53:CROSS,130-133:DOWN,155-158:RIGHT,180-183:DOWN,210-213:CROSS,270-273:UP,295-298:RIGHT,320-323:DOWN,350-353:CIRCLE,410-413:CROSS,460-463:UP,490-493:CROSS,550-553:DOWN,590-593:CIRCLE
+shop_quantity shop_buy_quantity_retock_retail walk 520 20-23:UP,45-48:RIGHT,70-73:DOWN,95-98:LEFT,120-123:UP,150-153:CROSS,220-223:CROSS,280-283:DOWN,310-313:CROSS,370-373:CIRCLE,430-433:CIRCLE
+shop_leave shop_items_root_retock_retail walk 300 20-23:DOWN,45-48:UP,70-73:CIRCLE
+shop_reopen shop_items_root_retock_retail walk 640 20-23:CIRCLE,190-193:CROSS,235-245:DOWN,270-273:CROSS,340-343:CROSS,410-413:CROSS,560-563:DOWN page=25
+prize_counter casino_prize_counter_retail walk 420 20-23:DOWN,45-48:DOWN,70-73:UP,100-103:CROSS,160-163:CROSS,220-223:CIRCLE,280-283:CIRCLE
+inn_stay retock_inn_stay_prompt walk 900 20-23:CROSS,70-73:DOWN,95-98:UP,130-133:CROSS page=25
+# A chest, the end of the story's credits.
+chest chest_open_trace_pcsx walk 300 20-23:CROSS page=25
+credits_crawl credits_edlast_casting_pcsx walk 1500 -

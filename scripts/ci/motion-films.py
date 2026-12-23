@@ -90,7 +90,8 @@ def record(film, out, iso):
     tmp.mkdir()
     env = dict(os.environ, LEGAIA_FILM_FRAMES="1", LEGAIA_PAD_SCRIPT=film["pad"], TMPDIR=str(tmp),
                LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"), LEGAIA_POKE=film.get("poke", ""),
-               LEGAIA_PAGE_AFTER=film.get("page", "0"))
+               LEGAIA_PAGE_AFTER=film.get("page", "0"),
+               LEGAIA_RAM_POKE=",".join(f"1:{p}" for p in film.get("ram", "").split(",") if p))
     lua = "autorun_field_walk_film.lua"
     if film["kind"] != "walk":
         spec = minigame().SETS[film["kind"]]
@@ -140,12 +141,15 @@ def run_engine(film, retail, out, extra):
         scene = rows[0]["scene"]
         # Retail's own frame steps and rand() words: the pictures are judged apart from the pacing, which
         # walk-film.py and field-cost-films.py score.
-        env.update(LEGAIA_RC_WALK_FILM=film["pad"], LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
+        # An empty schedule reads as no film: hands off is a span past the end.
+        env.update(LEGAIA_RC_WALK_FILM=film["pad"] or "99990-99991:L2", LEGAIA_RC_WALK_OUT=str(out / "engine.csv"),
                    LEGAIA_RC_WALK_TICKS=str(film["frames"]), LEGAIA_RC_WALK_POKE=film.get("poke", ""),
                    LEGAIA_SEAT_WALK_STEP=str(film_rows(retail)), LEGAIA_SEAT_WALK_RAND=str(film_rows(retail)),
                    LEGAIA_SEAT_WALK_OPENS=str(retail / "passes.csv"))
         if film.get("page"):
             env["LEGAIA_RC_WALK_PAGE"] = film["page"]
+        if film.get("ram"):
+            env["LEGAIA_SEAT_WALK_RAM"] = film["ram"]
     else:
         scene = film.get("scene", "town01")
         mg = minigame()
