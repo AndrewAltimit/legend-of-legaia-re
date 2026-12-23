@@ -291,49 +291,42 @@ impl World {
         }
     }
 
-    /// Lift the field out of black behind a menu-overlay screen (a shop, the
-    /// prize counter): the subtractive ramp that took it down, run back.
-    ///
-    /// Filmed on PCSX-Redux from `shop_arms_root_retock_retail` (Circle at
-    /// vsync `40`), the field is black through vsync `137`, loses `219`,
-    /// `182`, `146`, `109`, `73` and `36` of `255` on the game frames from
-    /// `139` and stands clear on `151`: `255` over
-    /// [`MENU_RETURN_FADE_FRAMES`] vsyncs.
-    pub fn spawn_menu_return_fade(&mut self) {
-        let t = legaia_engine_system::fade::FadeTemplate {
-            kind: 2,
-            duration: MENU_RETURN_FADE_FRAMES,
-            start_rgb: [0xFF; 3],
-            end_rgb: [0; 3],
-            mode: [0, 0, 0],
-        };
-        let mut seat = None;
-        legaia_engine_system::fade::spawn_fade(&mut seat, &t, 0);
-        // The screen's own black stands for the ramp's first frame: the
-        // frame that uncovers the field is already one step down.
-        if let Some(f) = seat.as_mut() {
-            f.step_vsyncs(2);
-        }
-        self.presentation.module_fades.extend(seat);
+    /// Open the field's curtain behind a menu-overlay screen (a shop, the
+    /// prize counter): the tail of the session that drew it closed
+    /// ([`MenuReturnLift`]). Called as the field takes its frames back.
+    pub fn start_menu_return_lift(&mut self) {
+        self.presentation.menu_return_lift = Some(MenuReturnLift::default());
     }
 
-    /// Whether the lift [`Self::spawn_menu_return_fade`] started is still
-    /// running. The pause-menu session that carries a shop or the prize
-    /// counter (`FUN_801ED308`, handler `0x30`) runs the lift as its ramp
-    /// and only its last phase lowers the completion gate `+0x3E`
+    /// Whether the lift [`Self::start_menu_return_lift`] started still runs.
+    /// The session's last phase lowers the completion gate `+0x3E`
     /// (`sh zero,0x3e` at `0x801ED52C`), on which `FUN_801F159C` stores the
-    /// op-`0x49` Done sentinel (`0x801F16AC`): the merchant's record moves
-    /// past its shop on the frame the field stands clear. Write-watched from
-    /// `shop_arms_root_retock_retail` with Circle at vsync `40`, `+0x3E`
-    /// drops and the sentinel lands at vsync `150`, and the op's Done arm
-    /// (`0x801E08D8`) takes it the same frame.
+    /// op-`0x49` Done sentinel (`0x801F16AC`), and the op's Done arm
+    /// (`0x801E08D8`) takes it the same frame: the merchant's record moves
+    /// past its shop a pass after the curtain is gone.
     ///
     /// REF: FUN_801ED308 (case 5), FUN_801F159C (`0x801F1678..0x801F16AC`)
     pub fn menu_return_lift_running(&self) -> bool {
-        self.presentation
-            .module_fades
-            .iter()
-            .any(|f| f.duration == MENU_RETURN_FADE_FRAMES && f.mode == [0; 3] && !f.finished())
+        self.presentation.menu_return_lift.is_some()
+    }
+
+    /// The lifting curtain's level this frame, for the wipe emitter's port
+    /// (`legaia_render_kernels::wipe_curtain`).
+    pub fn menu_return_curtain(&self) -> Option<u8> {
+        self.presentation.menu_return_lift.map(|l| l.level())
+    }
+
+    /// The lift's pass of a game frame, ahead of the frame's scripts.
+    pub(crate) fn step_menu_return_lift(&mut self) {
+        if !self.clock.game_tick_fired && self.clock.game_tick_live {
+            return;
+        }
+        let step = self.clock.frame_step;
+        if let Some(lift) = self.presentation.menu_return_lift.as_mut()
+            && !lift.pass(step)
+        {
+            self.presentation.menu_return_lift = None;
+        }
     }
 
     /// Take back what [`Self::seat_map_install_tail`] seated: its fade pair
@@ -454,9 +447,41 @@ impl World {
     }
 }
 
-/// Vsyncs the field takes to lift out of black behind a shop
-/// ([`World::spawn_menu_return_fade`]), the length of the fade into it.
-pub const MENU_RETURN_FADE_FRAMES: i16 = 14;
+/// Phases `3` to `5` of the menu session `FUN_801ED308` behind a shop or the
+/// prize counter: one pass with the curtain shut
+/// ([`PAUSE_WIPE_FULL`]), then [`PAUSE_WIPE_STEP`] times the frame step off
+/// its level a pass (`0x801ED4CC..0x801ED4FC`), then the pass that lowers the
+/// session's completion gate.
+///
+/// Filmed over the Retock Items Shop's Quit: the field's first pass on
+/// vsync `103`, its middle rows showing from the level's `162` on, the
+/// picture clear at `129` and the merchant's record past its op at `131`.
+///
+/// [`PAUSE_WIPE_FULL`]: legaia_engine_system::pause_wipe::PAUSE_WIPE_FULL
+/// [`PAUSE_WIPE_STEP`]: legaia_engine_system::pause_wipe::PAUSE_WIPE_STEP
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MenuReturnLift {
+    /// The level the next pass draws, `None` before the first.
+    level: Option<i32>,
+}
+
+impl MenuReturnLift {
+    fn level(self) -> u8 {
+        self.level
+            .unwrap_or(legaia_engine_system::pause_wipe::PAUSE_WIPE_FULL) as u8
+    }
+
+    /// One pass; `false` once the session has ended.
+    fn pass(&mut self, step: u8) -> bool {
+        use legaia_engine_system::pause_wipe::{PAUSE_WIPE_FULL, PAUSE_WIPE_STEP};
+        self.level = Some(match self.level {
+            None => PAUSE_WIPE_FULL,
+            Some(0) => return false,
+            Some(l) => (l - PAUSE_WIPE_STEP * i32::from(step.max(1))).max(0),
+        });
+        true
+    }
+}
 
 /// `FUN_8003ADAC`'s ramp length (`li v0,0x1e` at `0x8003AE28`).
 pub const MAP_INSTALL_FADE_FRAMES: i16 = 0x1E;

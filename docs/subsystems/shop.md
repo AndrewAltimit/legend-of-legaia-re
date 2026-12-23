@@ -173,44 +173,43 @@ its window), and clips the shop's quads to the 320x240 stage on both hosts.
 Filmed against retail, the buy list's open and close slides agree at about
 `0.997` of pixels.
 
-**Fade.** Before the first slide the field fades to black: linear, from the
-last dialogue frame to black in fourteen frames (the same per-vsync capture).
-The port runs it from the merchant open (`MenuRuntime::shop_fade_level`, a
-subtractive full-screen quad over the frozen field on both hosts) and starts
-the slides when it lands. Retail then holds black for about fifty frames while
-the menu overlay loads before the windows move; the port holds it
-(`SHOP_LOAD_HOLD_OPEN`) in its retail-faithful mode only
-(`WorldToggles::skip_load_holds` off), keeping the windows parked and the pad
-unread. Leaving holds black the same way while the field overlay reloads:
-filmed from `shop_items_root_retock_retail` with Circle, the windows are out
-at vsync `26` and the field starts to lift at `109`; the retail-faithful port
-stands on `Closing` for `SHOP_LOAD_HOLD_CLOSE` more ticks and lifts on the
-same vsync. The lift is the fade run back: filmed from
-`shop_arms_root_retock_retail`, a subtractive ramp of `255` over fourteen
-vsyncs, stepped a game frame at a time (`219` off on vsync `139`, then `182`,
-`146`, `109`, `73`, `36`, clear on `151`). The port spawns it as the shop or the
-prize counter closes, in every mode (`World::spawn_menu_return_fade`), and
-steps it a vsync at a time. On the `shop_leave` film the port's first lifted
-frame is tick `138` (`218` off) and its ramp reads `0` on tick `150`
-(`LEGAIA_RC_WALK_FADES`, beside retail's screenshots of the same vsyncs): a
-vsync ahead of the frame retail has on screen, which trails its own pass by
-the display lag, and on the vsync retail's completion gate lowers. The field runs before the lift: the reload is two
+**Curtain.** The shop and the prize counter open and close through the pause
+menu's own session, `FUN_801ED308`, so the field goes behind the same two
+black bands ([save-screen.md](save-screen.md)), not a fade. Three waits stand
+between the merchant's last line and the first window:
+
+- The op-`0x49` actor `FUN_801F159C` does nothing until the pager word
+  `0x801F2734` reads free (`1`, `4` or `7`, `0x801F15AC..0x801F15C8`), so the
+  curtain waits for the text box to fold shut. The actor's first pass is its
+  state pick, and the level starts to climb on the next game frame.
+- The level climbs `10 * frame_step` a game frame and the menu is spawned at
+  `140`. The field runs on under the closing curtain; game mode `0x16` starts
+  the frame after the spawn.
+- The menu overlay loads behind the shut curtain, and its first pass runs `60`
+  vsyncs after the spawning one. The first two passes set the level up and
+  blank it; the third dispatches the screen and slides its windows.
+
+On the way out the windows leave first, then the field overlay reloads: two
 reads (`FUN_8003E800` from `0x8003EC40` and `0x8003ECE8`, `74` and `5`
-sectors, each issued the frame after the last one's poll reads it done), and
-the game is in mode `3` two vsyncs after the second with the screen still
-black. Filmed with Circle, `shop_items_root_retock_retail` issues them at
-vsyncs `29` and `73` and draws its first field frame at `93`, and
-`shop_arms_root_retock_retail` (the `shop_leave` film) at `59`, `103` and
-`123`. That first frame is a whole step behind the pass that stores mode `3`
-(the mode word reads `3` on `121`, the frame driver's `rand()` word first
-moves on `123`), on the two-vsync cadence the pacer has held since the
-windows went, so the hold counts to it and restarts the field's game-frame
-phase. Once `SHOP_LOAD_HOLD_CLOSE` runs out the port's field ticks under the
-black through the menu's `Closing` / `Deactivate` beats
-(`MenuRuntime::field_resumed_under_close`, `covers_field` still up), and
-`shop_leave`'s wanderers draw from vsync `123` on both sides. The slides are stepped on the tick after the fade ends, so the
-first window frame is already one step in from the park edge; no frame shows
-the set at home before it slides.
+sectors, each issued the frame after the last one's poll reads it done), with
+the game back in mode `3` two vsyncs after the second. The field's first pass
+draws the level at `242`, each later one takes `20` off, and one more pass
+behind the last lowers the gate that finishes the op.
+
+Port: `MenuRuntime::shop_wipe`, a `pause_wipe::PauseWipe` like the pause
+menu's, opens; `World::start_menu_return_lift` closes. The field ticks until
+the overlay is swapped in (`MenuRuntime::suspends_field`) and again from the
+end of the reload. The two loads are held in the retail-faithful mode only
+(`WorldToggles::skip_load_holds` off; `SHOP_LOAD_HOLD_CLOSE` for the reload).
+With the holds skipped the curtain still closes and lifts. Filmed against
+retail from the Retock shops, the curtain, the windows and the townsfolk
+behind them stand on retail's vsyncs both ways.
+
+The party readout comes back a whole idle countdown after the last of this,
+because the session holds the player engaged while it runs
+(`world_map_panel_host::field_hud_rearm_held`). The readout's routine is
+called from the player's tick, so its countdown loses the frame step once a
+game frame rather than `1` a vsync.
 
 **Leaving.** Quit (picker row 2) and a cancel on the picker both set
 sub-screen `0` (`0x801DB1AC`), which is `FUN_801DD12C`: on its first frame it

@@ -50,13 +50,15 @@ pub enum QuantityPickerEvent {
     Moved,
     /// The press that buys (SFX `0x2C`), a frame ahead of the purchase.
     Confirmed,
-    /// The purchase landed: consume `cost` gold, add `qty` copies, and
-    /// credit the Point Card by `point_credit` when non-zero.
+    /// The Point Card's points are credited and its notice opens.
+    NoticeRaised {
+        point_credit: i32,
+    },
+    /// The purchase landed: consume `cost` gold, add `qty` copies.
     Bought {
         item_id: u8,
         qty: u8,
         cost: i32,
-        point_credit: i32,
     },
     /// The sale landed: remove `qty` copies of `item_id`, credit `credit`.
     Sold {
@@ -122,28 +124,31 @@ impl QuantityPicker {
         }
     }
 
-    /// Drive one frame from the edge-triggered pad word. `frame_delta` feeds
-    /// the sell picker's exit delay (1 per vsync); the buy picker ignores it.
-    pub fn tick(&mut self, pressed: u16, frame_delta: i32) -> QuantityPickerEvent {
+    /// Whether the picker's own window is still open.
+    pub fn window_open(&self) -> bool {
         match self {
-            Self::Buy(s) => match s.tick(pressed) {
+            Self::Buy(s) => s.window_open(),
+            Self::Sell(_) => true,
+        }
+    }
+
+    /// Drive one frame from the edge-triggered pad word. `frame_delta` feeds
+    /// the sell picker's exit delay (1 per vsync); `landed` is the slide latch
+    /// reading zero, which the buy picker's commit waits for.
+    pub fn tick(&mut self, pressed: u16, frame_delta: i32, landed: bool) -> QuantityPickerEvent {
+        match self {
+            Self::Buy(s) => match s.tick(pressed, landed) {
                 BuyQtyEvent::None => QuantityPickerEvent::None,
                 BuyQtyEvent::Moved => QuantityPickerEvent::Moved,
-                BuyQtyEvent::Bought {
-                    item_id,
-                    qty,
-                    cost,
-                    point_credit,
-                } => QuantityPickerEvent::Bought {
-                    item_id,
-                    qty,
-                    cost,
-                    point_credit,
-                },
+                BuyQtyEvent::Bought { item_id, qty, cost } => {
+                    QuantityPickerEvent::Bought { item_id, qty, cost }
+                }
+                BuyQtyEvent::NoticeRaised { point_credit } => {
+                    QuantityPickerEvent::NoticeRaised { point_credit }
+                }
                 BuyQtyEvent::Confirmed => QuantityPickerEvent::Confirmed,
                 BuyQtyEvent::Cancelled => QuantityPickerEvent::Cancelled,
                 BuyQtyEvent::NoticeDismissed => QuantityPickerEvent::NoticeDismissed,
-                BuyQtyEvent::ExitToBuyList => QuantityPickerEvent::Finished,
             },
             Self::Sell(s) => match s.tick(pressed, frame_delta) {
                 SellQtyEvent::None => QuantityPickerEvent::None,
@@ -158,9 +163,7 @@ impl QuantityPicker {
                     credit,
                 },
                 SellQtyEvent::Cancelled => QuantityPickerEvent::Cancelled,
-                SellQtyEvent::ExitToSellList | SellQtyEvent::ExitToShopRoot => {
-                    QuantityPickerEvent::Finished
-                }
+                SellQtyEvent::ExitToShopRoot => QuantityPickerEvent::Finished,
             },
         }
     }

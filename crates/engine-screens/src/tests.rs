@@ -222,7 +222,7 @@ fn shop_open_slides_in_once() {
         let i = inputs(&world, &menu, &font, None, Some(&chrome), &[]);
         let f = shop_overlay_frame(&i, 960, 720);
         assert!(f.sprites.len() < 4096 && f.stage_texts.len() < 4096);
-        if menu.shop_fade_level().is_some() {
+        if menu.shop_curtain().is_some() {
             assert!(f.is_empty(), "a window drew under the field fade");
             continue;
         }

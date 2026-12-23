@@ -1408,14 +1408,7 @@ pub fn bob_painter_hands(
 /// The kind-4 kernel's blink gate on the frame word retail reads
 /// (`0x80084570 & 0x18`), the play clock's vsync counter.
 pub(crate) fn list_arrows_blink(world: Option<&World>) -> bool {
-    world.is_none_or(|w| {
-        let vsyncs = w
-            .clock
-            .play_time_seconds
-            .wrapping_mul(60)
-            .wrapping_add(u32::from(w.clock.play_tick_phase));
-        ui::shop_screen::page_arrows_blink_on(vsyncs)
-    })
+    world.is_none_or(|w| ui::shop_screen::page_arrows_blink_on(w.play_vsync_counter()))
 }
 
 /// Borrow the shared Equip screen model into the shared `engine-ui` compose

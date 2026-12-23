@@ -163,6 +163,7 @@ impl World {
         // [`Self::resolve_game_over_hold`].
         let exit_fade = self.presentation.fade.take();
         self.presentation.module_fades.clear();
+        self.presentation.menu_return_lift = None;
         self.presentation.module_fades_next_pass.clear();
         self.battle.entry_fade = None;
         self.casting.module_pres = Default::default();

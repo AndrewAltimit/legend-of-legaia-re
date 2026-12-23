@@ -90,6 +90,8 @@ fn spells_screen(s: &SpellMenuSession) -> MenuScreen {
     MenuScreen::at(match s.phase() {
         SpellMenuPhase::CharSelect { .. } | SpellMenuPhase::Done(_) => 0x0E,
         SpellMenuPhase::SpellSelect { .. } => 0x0F,
+        // The step back has stored the list's id (`0x801D9564`).
+        _ if s.leaving_cast() => 0x0F,
         SpellMenuPhase::GroupConfirm { .. } => 0x10,
         SpellMenuPhase::TargetSelect { .. } => 0x11,
     })

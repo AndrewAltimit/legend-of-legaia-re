@@ -245,19 +245,22 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
             };
             let caster_row = s.party().iter().position(|c| c.slot == caster_slot);
             let target_row = s.targets().iter().position(|t| t.slot == target_slot);
+            let (caster_row, target_row) =
+                (caster_row.unwrap_or(0) as u8, target_row.unwrap_or(0) as u8);
+            // The confirm's own call draws the panel as it stood.
+            if !s.apply_due() {
+                s.hold_confirm(caster_row, spell_id, target_row);
+                return;
+            }
             let catalog = s.catalog().clone();
             let notice = apply_spell_outcome(s, world);
             let mut next = build_spell_session(world, &catalog);
-            let (caster_row, target_row) =
-                (caster_row.unwrap_or(0) as u8, target_row.unwrap_or(0) as u8);
             if notice.is_some() {
                 world.menu.pending_spell_notice = notice;
-                // The cast screen waits under the notice; its re-cast check
-                // runs once the notice is closed.
-                next.hold_cast_for_notice(caster_row, spell_id, target_row);
-            } else {
-                next.resume_cast(caster_row, spell_id, target_row);
             }
+            // The cast screen shows the applied cast for a frame, or waits
+            // under the notice; the re-cast check is its next call's.
+            next.hold_cast(caster_row, spell_id, target_row);
             *s = next;
         }
         _ => {}

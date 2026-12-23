@@ -42,73 +42,105 @@ fn world_with_party(n: usize) -> World {
     world
 }
 
-/// A shop is a menu-overlay session (the field is swapped out under it);
-/// an inn prompt is a field dialogue and keeps the field running.
+/// A shop is a menu-overlay session: the field runs on under its closing
+/// curtain and stops when the overlay is swapped in.
 #[test]
-fn a_shop_suspends_the_field_and_an_inn_does_not() {
-    let tmp = tempfile::tempdir().expect("tempdir");
-    let mut rt = MenuRuntime::new(tmp.path().to_path_buf());
-    assert!(!rt.suspends_field(), "nothing open");
-    rt.open_shop_menu(legaia_engine_menus::shop::ShopSession::new(
-        legaia_engine_menus::shop::ShopInventory::new(0, Vec::new()),
-    ));
-    assert!(rt.is_open());
-    assert!(rt.suspends_field(), "a shop freezes the field");
-}
-
-/// Retail-faithful mode: a shop's close holds black while the field overlay
-/// reloads, and once the reload is done the field ticks again under the
-/// black through the menu's closing beats ([`SHOP_LOAD_HOLD_CLOSE`]).
-#[test]
-fn a_shop_close_resumes_the_field_under_the_black_after_the_reload() {
-    let tmp = tempfile::tempdir().expect("tempdir");
-    let mut rt = MenuRuntime::new(tmp.path().to_path_buf());
+fn a_shop_takes_the_field_once_its_curtain_has_closed() {
+    let mut rt = MenuRuntime::new("/tmp/legaia-test");
     let mut world = World::default();
     world.toggles.skip_load_holds = false;
+    world.clock.frame_step = 2;
+    assert!(!rt.suspends_field(), "nothing open");
+    open_empty_shop(&mut rt);
+    assert!(rt.is_open() && !rt.suspends_field());
+    let mut levels = Vec::new();
+    while !rt.suspends_field() {
+        rt.tick(&mut world, MenuInput::default());
+        levels.extend(rt.shop_curtain());
+        assert!(!rt.covers_field() && rt.shop_slides().is_empty());
+        assert!(levels.len() < 40, "the field never stops");
+    }
+    levels.dedup();
+    assert_eq!(levels, [0, 20, 40, 60, 80, 100, 120, 140, 160]);
+    // The overlay's load: the last field frame, then the shut curtain, and
+    // the windows on the overlay's third pass.
+    let mut held = 0;
+    while let Some(level) = rt.shop_curtain() {
+        assert!(rt.suspends_field() && rt.shop_slides().is_empty());
+        assert!([160, 242].contains(&level));
+        rt.tick(&mut world, MenuInput::default());
+        held += 1;
+        assert!(held < 80, "the shop never opens");
+    }
+    assert!((58..=62).contains(&held), "{held}");
+    assert!(rt.covers_field());
+    assert_eq!(rt.shop_slides()[0].1, 1, "the first slide frame");
+}
+
+/// The curtain waits for the merchant's box to fold shut (`FUN_801F159C`
+/// tests the pager word before it runs anything).
+#[test]
+fn a_shops_curtain_waits_for_the_box_to_fold() {
+    let mut rt = MenuRuntime::new("/tmp/legaia-test");
+    let mut world = World::default();
+    world.clock.frame_step = 2;
+    world.dialog.pager_rest.collapse();
+    open_empty_shop(&mut rt);
+    for _ in 0..30 {
+        rt.tick(&mut world, MenuInput::default());
+        assert_eq!(rt.shop_curtain(), Some(0));
+    }
+    world.dialog.pager_rest.clear();
+    for _ in 0..3 {
+        rt.tick(&mut world, MenuInput::default());
+    }
+    assert_eq!(rt.shop_curtain(), Some(20));
+}
+
+fn open_empty_shop(rt: &mut MenuRuntime) {
     rt.open_shop_menu(legaia_engine_menus::shop::ShopSession::new(
         legaia_engine_menus::shop::ShopInventory::new(0, Vec::new()),
     ));
-    let idle = MenuInput::default();
-    let cancel = MenuInput {
-        circle: true,
-        ..MenuInput::default()
-    };
-    for _ in 0..(SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN + 40) {
-        rt.tick(&mut world, idle);
-    }
-    rt.tick(&mut world, cancel);
-    let mut black_suspended = 0;
-    let mut black_running = 0;
-    for _ in 0..400 {
-        if !rt.is_open() {
-            break;
+}
+
+/// A shop's close holds black while the field overlay reloads (retail-faithful
+/// mode, [`SHOP_LOAD_HOLD_CLOSE`]), then hands the field back at once under
+/// the curtain the world lifts.
+#[test]
+fn a_shop_close_gives_the_field_back_under_its_lifting_curtain() {
+    for skip in [false, true] {
+        let mut rt = MenuRuntime::new("/tmp/legaia-test");
+        let mut world = World::default();
+        world.toggles.skip_load_holds = skip;
+        open_empty_shop(&mut rt);
+        let idle = MenuInput::default();
+        for _ in 0..120 {
+            rt.tick(&mut world, idle);
         }
-        assert!(rt.covers_field() || rt.shop_fade_level().is_some());
-        if rt.suspends_field() {
-            black_suspended += 1;
-        } else {
-            black_running += 1;
+        rt.tick(
+            &mut world,
+            MenuInput {
+                circle: true,
+                ..idle
+            },
+        );
+        let mut black = 0;
+        while rt.suspends_field() {
+            assert!(rt.covers_field());
+            assert!(!world.menu_return_lift_running());
+            rt.tick(&mut world, idle);
+            black += 1;
+            assert!(black < 200, "the shop never closes");
         }
-        rt.tick(&mut world, idle);
+        assert_eq!(black > SHOP_LOAD_HOLD_CLOSE, !skip, "{black}");
+        assert!(rt.is_open(), "the menu still runs its closing beats");
+        assert!(!rt.covers_field());
+        assert_eq!(world.menu_return_curtain(), Some(242), "shut at first");
+        for _ in 0..40 {
+            rt.tick(&mut world, idle);
+        }
+        assert!(!rt.is_open() && !rt.suspends_field());
     }
-    assert!(!rt.is_open(), "the shop closed");
-    assert!(black_suspended as u32 > SHOP_LOAD_HOLD_CLOSE);
-    assert!(
-        (16..=18).contains(&black_running),
-        "the field runs under the closing beats: {black_running}"
-    );
-    assert!(!rt.suspends_field() && !rt.covers_field());
-    // ...and comes out of black on the ramp that took it down.
-    let mut levels = Vec::new();
-    while let Some(&(rgb, abr, _)) = world.screen_fade_draws().first() {
-        assert_eq!(abr, 2, "subtractive");
-        levels.push(rgb & 0xFF);
-        world.tick();
-        assert!(levels.len() < 40, "the lift never ends");
-    }
-    assert!((217..=220).contains(&levels[0]), "{levels:?}");
-    assert!(levels.windows(2).all(|w| w[1] <= w[0]), "{levels:?}");
-    assert!((12..=14).contains(&levels.len()), "{levels:?}");
 }
 
 #[test]
@@ -358,6 +390,25 @@ fn screen_item_count_for_character_clamps_cursor_to_party_size() {
     assert_eq!(runtime.ctx.cursor, 1);
 }
 
+/// Idle until the shop's windows have landed: a purchase, and the step between
+/// the root and the sell list, wait for them.
+/// Idle until the curtain has closed and the screen's first frame has run.
+fn stand_open(rt: &mut MenuRuntime, w: &mut World) {
+    for _ in 0..120 {
+        if rt.shop_curtain().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the screen never opened");
+}
+
+fn idle_shop(rt: &mut MenuRuntime, world: &mut World) {
+    for _ in 0..30 {
+        rt.tick(world, MenuInput::default());
+    }
+}
+
 fn cross() -> MenuInput {
     MenuInput {
         cross: true,
@@ -411,6 +462,7 @@ fn shop_menu_trade_row_drives_a_seru_swap() {
     let mut shop = ShopSession::new(ShopInventory::new(0, vec![]));
     shop.vendor_id = 7;
     runtime.open_shop_menu(shop);
+    stand_open(&mut runtime, &mut world);
     assert_eq!(runtime.ctx.state, MenuState::ShopMenu.as_byte());
 
     // Rows = [Buy, Sell, Trade, Exit]; move to Trade (idx 2) and commit.
@@ -460,6 +512,7 @@ fn shop_menu_hides_trade_row_when_trading_disabled() {
     });
     let mut runtime = MenuRuntime::new("/tmp/legaia-test");
     runtime.open_shop_menu(ShopSession::new(ShopInventory::new(0, vec![])));
+    stand_open(&mut runtime, &mut world);
 
     // Rows = [Buy, Sell, Exit] (no Trade). Slot 2 routes to ShopExit.
     runtime.tick(&mut world, down());
@@ -493,7 +546,7 @@ fn shop_buy_flow_drives_through_tick_and_grants_item() {
     runtime.tick(&mut world, MenuInput::default());
     assert_eq!(runtime.quantity_view().map(|v| v.quantity), Some(1));
     runtime.tick(&mut world, cross());
-    for _ in 0..4 {
+    for _ in 0..40 {
         if runtime.quantity_view().is_none() {
             break;
         }
@@ -527,7 +580,9 @@ fn the_shop_lists_and_the_picker_keep_their_rows() {
         .collect();
     let mut runtime = MenuRuntime::new("/tmp/legaia-test");
     runtime.open_shop_menu(ShopSession::new(ShopInventory::new(1, stock)));
-    runtime.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
+    runtime.shop_wipe.reset();
+    runtime.shop_wipe_waits = false;
+    runtime.shop_dispatch_in = 0;
     let down = MenuInput {
         down: true,
         ..Default::default()
@@ -548,8 +603,10 @@ fn the_shop_lists_and_the_picker_keep_their_rows() {
     runtime.tick(&mut world, circle);
     runtime.tick(&mut world, down);
     runtime.tick(&mut world, cross());
+    idle_shop(&mut runtime, &mut world);
     assert_eq!(at(&runtime), (Some(MenuState::ShopSell), 0));
     runtime.tick(&mut world, circle);
+    idle_shop(&mut runtime, &mut world);
     assert_eq!(at(&runtime), (Some(MenuState::ShopMenu), 1), "on Sell");
     assert_eq!(runtime.shop_buy_row(), 0, "the sell list took the pair");
 }
@@ -578,7 +635,9 @@ fn shop_buy_credits_the_point_card_and_holds_the_window_31_toast() {
     runtime.tick(&mut world, cross()); // ShopBuy -> ShopQuantity
     runtime.tick(&mut world, MenuInput::default()); // picker phase 0
     runtime.tick(&mut world, cross()); // confirm the stepped quantity
-    runtime.tick(&mut world, MenuInput::default()); // the commit frame
+    runtime.tick(&mut world, MenuInput::default()); // the accrual frame
+    assert_eq!(world.party.money, 500, "the commit waits for the slides");
+    idle_shop(&mut runtime, &mut world);
 
     assert_eq!(world.party.money, 400, "the gold debit still runs");
     assert_eq!(world.minigames.point_card, 5, "100 / 20 * 1 banked");
@@ -693,7 +752,7 @@ fn shop_buy_without_the_point_card_neither_credits_nor_toasts() {
     runtime.tick(&mut world, cross()); // ShopBuy -> ShopQuantity
     runtime.tick(&mut world, MenuInput::default()); // picker phase 0
     runtime.tick(&mut world, cross()); // confirm
-    for _ in 0..4 {
+    for _ in 0..40 {
         if runtime.quantity_view().is_none() {
             break;
         }
@@ -756,6 +815,8 @@ fn sell_over_an_empty_bag_buzzes_and_stays_on_the_mode_select() {
         runtime.tick(&mut world, down());
         let _ = runtime.take_ui_cue();
         runtime.tick(&mut world, cross());
+        let sounded = runtime.take_ui_cue();
+        idle_shop(&mut runtime, &mut world);
         let (state, cue) = if stocked {
             (
                 MenuState::ShopSell,
@@ -774,7 +835,7 @@ fn sell_over_an_empty_bag_buzzes_and_stays_on_the_mode_select() {
             Some(state),
             "stocked {stocked}"
         );
-        assert_eq!(runtime.take_ui_cue(), cue, "stocked {stocked}");
+        assert_eq!(sounded, cue, "stocked {stocked}");
         if !stocked {
             assert_eq!(runtime.ctx.cursor, 1, "the hand stays on Sell");
         }
@@ -1275,6 +1336,15 @@ fn a_shop_retires_the_box_its_opening_press_drew_after_that_frame() {
     assert!(rt.poll_field_overlay(&mut world).is_some());
     assert_eq!(held(&world), Some(false), "the press's own frame keeps it");
 
+    // The field runs on under the closing curtain and clears its own box;
+    // this world has no field ticking, so the session's step does it once the
+    // overlay is in. No pager runs either, so the box has folded by hand.
+    world.dialog.pager_rest.clear();
+    while !rt.suspends_field() {
+        rt.step_field_session(&mut world, 0);
+        guard += 1;
+        assert!(guard < 300, "the curtain never closed");
+    }
     rt.step_field_session(&mut world, 0);
     assert_eq!(held(&world), None, "gone once the press's frame is over");
 }

@@ -845,7 +845,7 @@ impl PlayWindowApp {
                 self.slot_marquee_clock.counter = counter.wrapping_sub(1);
                 self.slot_marquee_clock.legend_msg = Some(legend);
             }
-            self.pad = film.before_tick(&mut self.session);
+            self.pad = film.before_tick(&mut self.session, &mut self.menu_runtime);
             if marquee.is_some() {
                 // The clock starts over while the machine's art is unread.
                 self.refresh_slot_cabinet_gpu();

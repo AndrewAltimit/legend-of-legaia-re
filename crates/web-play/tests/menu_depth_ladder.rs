@@ -81,15 +81,15 @@ fn overlay_quads(rt: &mut LegaiaRuntime) -> usize {
 }
 
 /// Tick the shop with an idle pad until a screen's opening has played out.
-/// A merchant open fades the field to black over
-/// [`SHOP_FADE_FRAMES`](legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES)
-/// with no window up - the overlay draws nothing but the fade prim - and
+/// A merchant open closes a curtain over the field within
+/// [`SHOP_OPEN_RAMP_TICKS`](legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS)
+/// with no window up - the overlay draws nothing but the curtain - and
 /// every screen's incoming windows then slide in from their park edges over
 /// [`SHOP_SLIDE_FRAMES`](legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
 /// (retail's per-vsync captures). A composition read before that is a read
 /// of the fade, not of the screen.
 fn settle_shop(rt: &mut LegaiaRuntime) {
-    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES as usize
+    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS as usize
         + usize::from(legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
         + 2;
     for _ in 0..frames {
@@ -531,12 +531,19 @@ fn rung4_items_depth(rt: &mut LegaiaRuntime) -> Result<(), String> {
     }
     rt.play_menu_press(PadButton::Down.mask());
     rt.play_menu_press(PadButton::Down.mask());
-    rt.play_menu_press(PadButton::Cross.mask());
+    // The windows are read once the press has played out.
+    let sort = |rt: &mut LegaiaRuntime| {
+        rt.play_menu_press(PadButton::Cross.mask());
+        for _ in 0..30 {
+            rt.play_menu_press(0);
+        }
+    };
+    sort(rt);
     let once = rt.play_menu_draws_json(W, H);
     if text_count(&json(&once)) == 0 {
         return Err("the Items list drew nothing after Arrange".into());
     }
-    rt.play_menu_press(PadButton::Cross.mask());
+    sort(rt);
     let twice = rt.play_menu_draws_json(W, H);
     if once != twice {
         return Err(

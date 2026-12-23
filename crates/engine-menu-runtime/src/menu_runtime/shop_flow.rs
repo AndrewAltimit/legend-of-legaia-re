@@ -4,6 +4,257 @@
 use super::*;
 
 impl MenuRuntime {
+    /// Drop the shop's window and list frame state (a shop opens).
+    pub(super) fn reset_shop_frames(&mut self) {
+        self.shop_slides.reset();
+        self.shop_list = Default::default();
+        self.shop_staged = None;
+        self.shop_list_white = true;
+        self.shop_list_stashed = false;
+        self.shop_leave = None;
+        self.shop_cue_given = false;
+        self.quantity_gone = None;
+        self.recipient_gone = None;
+    }
+
+    /// Whether the pad drives one of the shop's two kernel lists.
+    pub(super) fn shop_kernel_list(&self) -> bool {
+        use legaia_engine_menus::shop::ShopScreenPhase as P;
+        self.shop_leave.is_none()
+            && self.point_card_toast.is_none()
+            && matches!(self.shop_screen_phase(), Some(P::BuyList | P::SellList))
+    }
+
+    /// The edge the shop reads this frame on the retail pad, and the cue the
+    /// list kernel sounds in its draw: nothing while a window slides
+    /// (`_DAT_8007BB80`), and on a list a confirm or cancel is taken by the
+    /// draw and acted on by the next frame's handler. A row the kernel
+    /// refuses buzzes and goes no further.
+    pub(super) fn shop_retail_edge(&mut self, world: &World, edge: u16) -> (u16, Option<u8>) {
+        use legaia_engine_system::input::PadButton;
+        let edge = if self.shop_settled_frames() >= 1 {
+            edge
+        } else {
+            0
+        };
+        if !self.shop_kernel_list() {
+            return (edge, None);
+        }
+        let cross = PadButton::Cross.mask();
+        if edge & cross != 0 && self.shop_row_refused(world) {
+            return (edge, None);
+        }
+        let decide = cross | PadButton::Circle.mask() | PadButton::Triangle.mask();
+        let out = self.shop_list.take_edge(edge, decide);
+        let taken = edge & decide & !out;
+        if taken != 0 {
+            self.shop_cue_given = true;
+            let cue = if taken & cross != 0 {
+                legaia_engine_menus::menu_cues::MENU_CONFIRM_CUE
+            } else {
+                legaia_engine_menus::menu_cues::MENU_CANCEL_CUE
+            };
+            return (out, Some(cue));
+        }
+        (out, None)
+    }
+
+    /// Whether the list kernel draws the row under the hand dim, which is
+    /// what makes a confirm on it buzz (`0x80032D0C`).
+    fn shop_row_refused(&self, world: &World) -> bool {
+        let row = usize::from(self.ctx.cursor);
+        match MenuState::from_byte(self.ctx.state) {
+            Some(MenuState::ShopSell) => Self::sell_list_rows(world).get(row).is_none_or(|r| r.dim),
+            _ => self.shop_session.as_ref().is_none_or(|s| {
+                s.inventory.items.get(row).is_none_or(|i| {
+                    let held = world.party.inventory.get(&i.item_id).copied().unwrap_or(0);
+                    legaia_engine_menus::shop::shop_buy_row_ink(
+                        false,
+                        i16::from(held),
+                        world.party.money,
+                        i.price as i32,
+                        false,
+                    ) != legaia_engine_menus::shop::shop_buy_row_ink(false, 0, i32::MAX, 0, false)
+                })
+            }),
+        }
+    }
+
+    /// One frame of the list state, after the slides: the root's phase 0
+    /// parks the list and zeroes the staged id, a list goes live the frame
+    /// after its windows land and stages its row from the frame after that,
+    /// and the steppers leave what the list staged.
+    pub(super) fn step_shop_list(&mut self, world: &World) {
+        use legaia_engine_menus::menu_slide_lock::MenuScreen;
+        use legaia_engine_menus::shop::ShopScreenPhase as P;
+        let Some(phase) = self.shop_screen_phase() else {
+            return;
+        };
+        if self.shop_leave.is_some() {
+            return;
+        }
+        let row = matches!(phase, P::BuyList | P::SellList).then_some(usize::from(self.ctx.cursor));
+        let screen = MenuScreen::at(match phase {
+            P::Root => 0x1A,
+            P::BuyList => 0x1B,
+            P::BuyRecipient => 0x1C,
+            P::BuyQuantity => 0x1D,
+            P::SellList => 0x1E,
+            P::SellQuantity => 0x1F,
+        });
+        let open = self.shop_settled_frames() >= 2;
+        self.shop_list.step(Some(screen), row, open);
+        // The stepper and recipient scripts move window 40 off to a place of
+        // its own (`02 28 A52E`) instead of closing it; it is back from there
+        // once the buy list has the pad again.
+        match phase {
+            P::BuyQuantity | P::BuyRecipient => self.shop_list_stashed = true,
+            P::BuyList if !self.shop_list.is_live() => {}
+            _ => self.shop_list_stashed = false,
+        }
+        match phase {
+            P::Root => {
+                self.shop_list_white = true;
+                self.shop_staged = None;
+            }
+            P::BuyList | P::SellList => {
+                self.shop_list_white &= !self.shop_list.is_live();
+                // The sell handler falls from the phase that makes the list
+                // live into the one that stages (`0x801DBCF4`), and its parked
+                // list has already answered for its row.
+                let staged = match phase {
+                    P::SellList => self.shop_list.staged().or(row),
+                    _ => self.shop_list.staged(),
+                };
+                if let Some(row) = staged.filter(|_| self.shop_list.is_live()) {
+                    self.shop_staged = match phase {
+                        P::SellList => Self::sell_list_rows(world).get(row).map(|r| r.id),
+                        _ => self
+                            .shop_session
+                            .as_ref()
+                            .and_then(|s| s.inventory.items.get(row))
+                            .map(|i| i.item_id),
+                    }
+                    .filter(|&id| id != 0);
+                }
+            }
+            _ => self.shop_list_white = false,
+        }
+    }
+
+    /// The item windows 34, 39 and 41 print this frame.
+    pub fn shop_staged(&self) -> Option<u8> {
+        self.quantity_session
+            .as_ref()
+            .map(|q| q.item_id())
+            .or(self.recipient_session.as_ref().map(|r| r.item_id))
+            .or(self.shop_staged)
+    }
+
+    /// Whether the list kernel drives the buy / sell list this frame: a
+    /// bobbing hand and blinking page arrows.
+    pub fn shop_list_live(&self) -> bool {
+        self.shop_kernel_list() && self.shop_list.is_live()
+    }
+
+    /// Whether the list stands in the root's parked mode, every row white and
+    /// no hand on it.
+    pub fn shop_list_white(&self) -> bool {
+        self.shop_list_white
+    }
+
+    /// Whether window 40 slides from and to the place the stepper scripts put
+    /// it at ([`legaia_engine_menus::shop::SHOP_LIST_STASH_X`]).
+    pub fn shop_list_stashed(&self) -> bool {
+        self.shop_list_stashed
+    }
+
+    /// Whether the open screen's windows are closing ahead of the next
+    /// screen's request.
+    pub fn shop_leaving(&self) -> bool {
+        self.shop_leave.is_some()
+    }
+
+    /// Whether shop window `id` is on screen this frame. A shop whose slides
+    /// have not been stepped has its screen's windows up.
+    pub fn shop_window_up(&self, id: usize) -> bool {
+        let on = self.shop_slides.draw_list();
+        if on.is_empty() {
+            let toast = self.point_card_toast.is_some();
+            return self.shop_screen_phase().is_some_and(|p| {
+                legaia_engine_menus::shop::shop_screen_windows(p, toast).contains(&id)
+            });
+        }
+        on.iter().any(|&(w, _)| w == id)
+    }
+
+    /// The stepper's content while its window is up: the live one's, or the
+    /// last one's as the window slides out.
+    pub fn quantity_shown(&self) -> Option<QuantityView> {
+        self.quantity_view()
+            .or(self.quantity_gone)
+            .filter(|q| self.shop_window_up(if q.buying { 35 } else { 37 }))
+    }
+
+    /// The recipient picker while window 36 is up, as
+    /// [`Self::quantity_shown`].
+    pub fn recipient_shown(&self) -> Option<&BuyRecipientSession> {
+        self.recipient_session
+            .as_ref()
+            .or(self.recipient_gone.as_ref())
+            .filter(|_| self.shop_window_up(36))
+    }
+
+    /// Whether `input` takes the shop from the root to the sell list or back,
+    /// the two steps with a close script of their own.
+    pub(super) fn shop_leaves_on(
+        &self,
+        world: &World,
+        state: Option<MenuState>,
+        input: MenuInput,
+    ) -> bool {
+        if self.shop_session.is_none() || self.shop_slides.draw_list().is_empty() {
+            return false;
+        }
+        match state {
+            Some(MenuState::ShopMenu) => {
+                input.cross
+                    && shop_menu_rows(world.seru_trade_enabled()).get(usize::from(self.ctx.cursor))
+                        == Some(&MenuState::ShopSell)
+                    && !Self::sell_list_rows(world).is_empty()
+            }
+            Some(MenuState::ShopSell) => input.cancel() && !input.cross,
+            _ => false,
+        }
+    }
+
+    /// The windows this frame's screen wants up.
+    fn shop_window_target(&self) -> Option<Vec<usize>> {
+        let phase = self.shop_screen_phase()?;
+        if self.shop_leave.is_some() {
+            // `0x801E4E54` / `0x801E4EFC`: all but the plate and the purse.
+            return Some(vec![33, 32]);
+        }
+        let mut set =
+            legaia_engine_menus::shop::shop_screen_windows(phase, self.point_card_toast.is_some());
+        if self
+            .quantity_session
+            .as_ref()
+            .is_some_and(|q| !q.window_open())
+        {
+            set.retain(|&w| w != 35);
+        }
+        Some(set)
+    }
+
+    /// Run the screen's window script in the middle of the frame
+    /// ([`legaia_engine_menus::shop::ShopSlides::retarget`]).
+    pub(super) fn retarget_shop_slides(&mut self) {
+        if let Some(set) = self.shop_window_target() {
+            self.shop_slides.retarget(&set);
+        }
+    }
+
     /// Drive the live buy-recipient picker one frame (retail sub-screen
     /// `0x1C`, `FUN_801DB380`). Confirming row 0 buys one copy into the bag;
     /// a party row buys **and equips immediately**, returning the displaced
@@ -50,8 +301,11 @@ impl MenuRuntime {
         if let Some(credit) = landed_credit {
             self.arm_point_card_toast(world, credit);
         }
+        if self.point_card_toast.is_some() && landed_credit.is_some() {
+            self.retarget_shop_slides();
+        }
         if done || self.recipient_session.as_ref().is_some_and(|s| s.is_done()) {
-            self.recipient_session = None;
+            self.recipient_gone = self.recipient_session.take();
             // The picker's own `ToastWait` already consumed the press that
             // dismissed window 31; the paint flag goes with the session.
             self.point_card_toast = None;
@@ -152,8 +406,8 @@ impl MenuRuntime {
         }
     }
 
-    /// The free-running UI frame count (retail's `0x80084570` frame word, for
-    /// the list kernel's blink gates).
+    /// The ticks this runtime has run, for the host trace. The blink gates
+    /// read the play counter (`World::play_vsync_counter`) instead.
     pub fn ui_frame(&self) -> u32 {
         self.ui_frames
     }
@@ -181,12 +435,9 @@ impl MenuRuntime {
     /// window moves or while the set on screen is not the current phase's -
     /// the press frame, before the slides have stepped toward the new set.
     pub fn shop_settled_frames(&self) -> u8 {
-        let Some(phase) = self.shop_screen_phase() else {
+        let Some(set) = self.shop_window_target() else {
             return 0;
         };
-        let mut set =
-            legaia_engine_menus::shop::shop_screen_windows(phase, self.point_card_toast.is_some());
-        set.retain(|&w| w != 31);
         let on = self.shop_slides.draw_list();
         if on.len() != set.len() || !on.iter().all(|(id, _)| set.contains(id)) {
             return 0;
@@ -199,7 +450,7 @@ impl MenuRuntime {
     /// window out; no shop drops them.
     pub(super) fn tick_shop_slides(&mut self) {
         // The windows wait for the field's fade to finish.
-        if self.shop_fade_level().is_some() {
+        if self.shop_curtain().is_some() {
             self.shop_slides.tick(&[]);
             return;
         }
@@ -215,18 +466,8 @@ impl MenuRuntime {
             self.shop_slides.tick(&set);
             return;
         }
-        match self.shop_screen_phase() {
-            Some(phase) => {
-                // The toast changes the set it rides over (the quantity
-                // commit closes the stepper first), but its own frame is laid
-                // by hand over every other window, so it joins no slide.
-                let mut set = legaia_engine_menus::shop::shop_screen_windows(
-                    phase,
-                    self.point_card_toast.is_some(),
-                );
-                set.retain(|&w| w != 31);
-                self.shop_slides.tick(&set);
-            }
+        match self.shop_window_target() {
+            Some(set) => self.shop_slides.tick(&set),
             None if self.shop_session.is_some() => self.shop_slides.tick(&[]),
             None => self.shop_slides.reset(),
         }
@@ -275,25 +516,25 @@ impl MenuRuntime {
     /// the pad back to the list the flow came from.
     pub(super) fn tick_quantity(&mut self, world: &mut World, input: MenuInput) {
         let pressed = menu_input_pad_word(input);
+        let landed = self.shop_settled_frames() >= 2;
         let Some(picker) = self.quantity_session.as_mut() else {
             return;
         };
         let buying = picker.is_buying();
-        let event = picker.tick(pressed, 1);
+        let event = picker.tick(pressed, 1, landed);
         self.ui_cue = quantity_ui_cue(&event);
         match event {
-            legaia_engine_menus::shop::QuantityPickerEvent::Bought {
-                item_id,
-                qty,
-                cost,
-                point_credit,
-            } => {
-                let landed = Self::apply_quantity_buy(world, item_id, qty, cost);
-                // Held, not credited, is what raises the notice
-                // ([`Self::arm_point_card_toast`]).
-                if landed {
-                    self.arm_point_card_toast(world, point_credit);
-                }
+            legaia_engine_menus::shop::QuantityPickerEvent::Confirmed => {
+                self.retarget_shop_slides();
+            }
+            // Held, not credited, is what raises the notice
+            // ([`Self::arm_point_card_toast`]).
+            legaia_engine_menus::shop::QuantityPickerEvent::NoticeRaised { point_credit } => {
+                self.arm_point_card_toast(world, point_credit);
+                self.retarget_shop_slides();
+            }
+            legaia_engine_menus::shop::QuantityPickerEvent::Bought { item_id, qty, cost } => {
+                let _ = Self::apply_quantity_buy(world, item_id, qty, cost);
             }
             legaia_engine_menus::shop::QuantityPickerEvent::Sold {
                 item_id,
@@ -302,6 +543,14 @@ impl MenuRuntime {
             } => {
                 self.apply_quantity_sell(world, item_id, qty, credit);
                 let empty = world.party.inventory.iter().all(|(_, c)| *c == 0);
+                if self
+                    .quantity_session
+                    .as_ref()
+                    .is_some_and(|p| p.quantity() == p.max())
+                {
+                    self.shop_staged = None;
+                    self.shop_list.clear_staged();
+                }
                 if let Some(p) = self.quantity_session.as_mut() {
                     p.finish_whole_stack(empty);
                 }
@@ -320,6 +569,7 @@ impl MenuRuntime {
             .quantity_session
             .as_ref()
             .is_some_and(|p| p.exits_to_shop_root());
+        self.quantity_gone = self.quantity_view();
         self.quantity_session = None;
         // The picker's own `ToastWait` already consumed the press that
         // dismissed window 31, so the paint flag goes with the session -
@@ -502,9 +752,52 @@ impl MenuRuntime {
         }
     }
 
+    /// One tick of the opening curtain; whether the screen behind it runs.
+    pub(super) fn step_shop_wipe(&mut self, world: &World) -> bool {
+        if self.shop_session.is_none() && self.prize_session.is_none() {
+            self.shop_wipe.reset();
+        }
+        let clock = &world.clock;
+        let pass = clock.game_tick_fired || !clock.game_tick_live;
+        if self.shop_wipe_waits {
+            // The actor's first pass is its state pick, on the frame the
+            // pager goes idle; the ramp starts on the next.
+            self.shop_wipe_waits = !pass || world.dialog.pager_rest.box_ramp().is_some();
+            return false;
+        }
+        let was_field = self.field_runs_under_open();
+        self.shop_wipe.tick(clock.frame_step);
+        // The frame behind the spawning pass ends with the field's own.
+        let mut since = clock.frame_step.max(1) + 1;
+        if pass && let Some(ran) = self.shop_wipe.finish_spawn(clock.frame_step) {
+            since = ran;
+        }
+        if was_field && !self.field_runs_under_open() && !world.toggles.skip_load_holds {
+            self.shop_wipe.hold_for_load(since);
+        }
+        if !self.shop_wipe.menu_spawned() {
+            return false;
+        }
+        self.shop_dispatch_in = self.shop_dispatch_in.saturating_sub(1);
+        self.shop_dispatch_in == 0
+    }
+
+    /// The field takes its frames back behind a closed shop or prize counter,
+    /// under the curtain it lifts. Its first frame opens a whole step on:
+    /// retail's pacer has run the close on the field's two-vsync cadence since
+    /// the windows went, and the frame after the one that stores mode `3` is
+    /// the first to run the field.
+    pub(super) fn resume_field_behind_shop(&mut self, world: &mut World) {
+        self.shop_close_resumed = true;
+        world.clock.actor_vsync_accum = 0;
+        world.ambient.clut_vsync_accum = 0;
+        world.start_menu_return_lift();
+    }
+
     /// One tick of the prize counter's close: the windows slide out, the
     /// screen stands black while the field overlay reloads, then the session
-    /// goes and the field lifts out of black, as a gold shop's close runs.
+    /// goes and the field comes back under its lifting curtain, as behind a
+    /// gold shop.
     pub(super) fn tick_prize_close(&mut self, world: &mut World) {
         if !self.shop_slides.draw_list().is_empty() {
             return;
@@ -515,7 +808,7 @@ impl MenuRuntime {
         }
         self.prize_closing = None;
         self.prize_session = None;
-        world.spawn_menu_return_fade();
+        self.resume_field_behind_shop(world);
         world.finish_prize_exchange();
     }
 

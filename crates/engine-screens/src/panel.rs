@@ -63,7 +63,8 @@ pub fn fallback_panel_draws(
             origin,
             scale,
         };
-        let mut win = shop_window_draws(inputs, shop, state, cursor);
+        let staged = crate::shop::shop_staged_item(inputs.world, shop, state, cursor);
+        let mut win = shop_window_draws(inputs, shop, state, staged);
         // Every shop hand is kind `0` of `FUN_8002B994`, in the mode its
         // window's call passes (the list `FUN_801D4868` and the picker
         // `FUN_801D56FC` by the cursor word, the quantity window

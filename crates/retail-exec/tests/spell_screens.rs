@@ -579,7 +579,7 @@ fn the_group_and_target_flows_commit_and_come_back_as_retail_does() {
                         },
                     );
                     if noticed {
-                        next.hold_cast_for_notice(at as u8, spell, target_row as u8);
+                        next.hold_cast(at as u8, spell, target_row as u8);
                         // Under the notice: the cast screen on the same spell.
                         let held = match next.phase() {
                             SpellMenuPhase::GroupConfirm { spell_id, .. } => (0x10, *spell_id),
@@ -600,8 +600,12 @@ fn the_group_and_target_flows_commit_and_come_back_as_retail_does() {
                         assert!(next.resume_held_cast(), "{what}");
                         noticed_casts += 1;
                     } else {
-                        next.resume_cast(at as u8, spell, target_row as u8);
-                        rig.frame(entry, 0, 0);
+                        // The applied cast stands for this call; the step back
+                        // is the next one's, and reads no pad.
+                        next.hold_cast(at as u8, spell, target_row as u8);
+                        assert_eq!(rig.rd(SCREEN), screen, "{what}: stands");
+                        rig.frame(entry, 0x40, 0x40);
+                        assert!(next.resume_held_cast(), "{what}");
                     }
                     let back = rig.rd(SCREEN);
                     commits += 1;

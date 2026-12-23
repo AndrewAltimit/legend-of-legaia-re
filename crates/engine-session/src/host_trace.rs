@@ -182,7 +182,7 @@ pub fn sample_with_overlay<S: AudioSink>(
     f.overlay = Some(OverlayTrace {
         open: menu.is_open(),
         ui_frame: menu.ui_frame(),
-        fade: menu.shop_fade_level(),
+        fade: menu.shop_curtain(),
         state: menu.ctx_state(),
         cursor: menu.cursor(),
         phase: menu.shop_screen_phase(),

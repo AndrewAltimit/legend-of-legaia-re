@@ -125,7 +125,7 @@ pub fn quantity_ui_cue(event: &crate::shop::QuantityPickerEvent) -> Option<u8> {
         E::NoticeDismissed => Some(POINT_CARD_DISMISS_CUE),
         E::Sold { .. } => Some(0x36),
         E::Cancelled => Some(crate::menu_cues::MENU_CANCEL_CUE),
-        E::None | E::Bought { .. } | E::Finished => None,
+        E::None | E::NoticeRaised { .. } | E::Bought { .. } | E::Finished => None,
     }
 }
 

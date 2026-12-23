@@ -261,8 +261,7 @@ fn sell_quantity_partial_sale_returns_to_sell_list() {
             credit: 100
         }
     );
-    assert_eq!(s.tick(0, 1), SellQtyEvent::ExitToSellList);
-    assert!(s.is_done());
+    assert!(s.is_done(), "the list is requested on the sale's frame");
 }
 
 #[test]
@@ -292,7 +291,7 @@ fn sell_quantity_whole_stack_with_items_left_returns_to_list() {
     s.tick(0, 1);
     s.tick(PadButton::Cross.mask(), 1);
     s.finish_whole_stack(false);
-    assert_eq!(s.tick(0, 1), SellQtyEvent::ExitToSellList);
+    assert!(s.is_done());
 }
 
 #[test]
@@ -427,23 +426,32 @@ fn buy_list_confirm_routes_by_item_kind() {
 #[test]
 fn buy_quantity_commit_with_point_card_waits_for_toast() {
     let mut s = BuyQuantitySession::new(0x40, 100, 10_000, None, true);
-    assert_eq!(s.tick(0), BuyQtyEvent::None); // init
-    assert_eq!(s.tick(PadButton::Right.mask()), BuyQtyEvent::Moved);
+    assert_eq!(s.tick(0, true), BuyQtyEvent::None); // init
+    assert_eq!(s.tick(PadButton::Right.mask(), true), BuyQtyEvent::Moved);
     assert_eq!(s.qty, 2);
-    assert_eq!(s.tick(PadButton::Cross.mask()), BuyQtyEvent::Confirmed);
     assert_eq!(
-        s.tick(0),
+        s.tick(PadButton::Cross.mask(), true),
+        BuyQtyEvent::Confirmed
+    );
+    // The points and the notice come on the next frame, the purchase once the
+    // windows have landed.
+    assert_eq!(
+        s.tick(0, false),
+        BuyQtyEvent::NoticeRaised { point_credit: 10 }
+    );
+    assert_eq!(s.tick(0, false), BuyQtyEvent::None);
+    assert_eq!(
+        s.tick(0, true),
         BuyQtyEvent::Bought {
             item_id: 0x40,
             qty: 2,
             cost: 200,
-            point_credit: 10,
         }
     );
     // Point Card toast holds until a button press.
-    assert_eq!(s.tick(0), BuyQtyEvent::None);
+    assert_eq!(s.tick(0, true), BuyQtyEvent::None);
     assert_eq!(
-        s.tick(PadButton::Cross.mask()),
+        s.tick(PadButton::Cross.mask(), true),
         BuyQtyEvent::NoticeDismissed
     );
     assert!(s.is_done());
@@ -452,18 +460,18 @@ fn buy_quantity_commit_with_point_card_waits_for_toast() {
 #[test]
 fn buy_quantity_commit_without_point_card_exits_directly() {
     let mut s = BuyQuantitySession::new(0x40, 100, 10_000, None, false);
-    s.tick(0);
-    s.tick(PadButton::Cross.mask());
+    s.tick(0, true);
+    s.tick(PadButton::Cross.mask(), true);
+    assert_eq!(s.tick(0, false), BuyQtyEvent::None);
     assert_eq!(
-        s.tick(0),
+        s.tick(0, true),
         BuyQtyEvent::Bought {
             item_id: 0x40,
             qty: 1,
             cost: 100,
-            point_credit: 0,
         }
     );
-    assert_eq!(s.tick(0), BuyQtyEvent::ExitToBuyList);
+    assert!(s.is_done(), "the list is requested on the commit's frame");
 }
 
 #[test]
@@ -699,14 +707,47 @@ fn shop_windows_slide_on_the_walker_line() {
     };
     let park = 0x140 + 0xC;
     let xs: Vec<i32> = (1..=SHOP_SLIDE_FRAMES)
-        .map(|p| shop_window_origin(&desc, p, false).0)
+        .map(|p| shop_window_origin(&desc, p, false, None).0)
         .collect();
     let want: Vec<i32> = (1..=12).map(|p| park + (174 - park) * p / 12).collect();
     assert_eq!(xs, want);
     assert_eq!(*xs.last().unwrap(), 174);
-    assert_eq!(shop_window_origin(&desc, 0, true), (park, 22));
+    assert_eq!(shop_window_origin(&desc, 0, true, None), (park, 22));
     assert_eq!(
-        shop_window_origin(&desc, 11, true),
+        shop_window_origin(&desc, 11, true, None),
         (174 + (park - 174) / 12, 22)
+    );
+}
+
+#[test]
+fn a_script_run_mid_frame_moves_only_the_windows_it_names() {
+    let mut s = ShopSlides::default();
+    for _ in 0..SHOP_SLIDE_FRAMES {
+        s.tick(&[33, 35]);
+    }
+    assert!(s.settled());
+    // The confirm closes 35 on its own frame; the next raises 31.
+    s.retarget(&[33]);
+    assert_eq!(s.motion_list(), [(33, 12, false), (35, 11, true)]);
+    s.tick(&[33]);
+    s.retarget(&[33, 31]);
+    assert!(s.motion_list().contains(&(35, 10, true)));
+    assert!(s.motion_list().contains(&(31, 1, false)));
+    assert_eq!(s.home_ticks(), 0);
+}
+
+#[test]
+fn the_stashed_list_slides_level_to_the_scripts_own_place() {
+    let desc = crate::menu_widget::WidgetDescriptor {
+        home: legaia_engine_vm::Position::new(134, 46),
+        ..Default::default()
+    };
+    assert_eq!(
+        shop_window_origin(&desc, 0, true, Some(SHOP_LIST_STASH_X)),
+        (SHOP_LIST_STASH_X, 46)
+    );
+    assert_eq!(
+        shop_window_origin(&desc, SHOP_SLIDE_FRAMES, true, Some(SHOP_LIST_STASH_X)),
+        (134, 46)
     );
 }

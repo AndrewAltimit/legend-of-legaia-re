@@ -68,6 +68,17 @@ const IDLE: MenuInput = MenuInput {
     right: false,
 };
 
+/// Idle until the curtain has closed and the screen's first frame has run.
+fn stand_open(rt: &mut MenuRuntime, w: &mut World) {
+    for _ in 0..120 {
+        if rt.shop_curtain().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the screen never opened");
+}
+
 #[test]
 fn shop_open_edge_runs_disc_open_script() {
     let Some(overlay) = menu_overlay_bytes() else {
@@ -80,7 +91,7 @@ fn shop_open_edge_runs_disc_open_script() {
     assert!(!world.menu.widgets.any_open());
 
     let mut runtime = shop_runtime();
-    runtime.tick(&mut world, IDLE);
+    stand_open(&mut runtime, &mut world);
 
     // The disc open script (`DAT_801E4E38`) opened the five shop windows.
     assert_eq!(
@@ -107,7 +118,7 @@ fn sell_transition_runs_disc_slide_away_script() {
     // Sell opens only over a bag holding something (`FUN_801DAFD4` row 1).
     world.party.inventory.insert(0x77, 1);
     let mut runtime = shop_runtime();
-    runtime.tick(&mut world, IDLE);
+    stand_open(&mut runtime, &mut world);
     assert_eq!(world.menu.widgets.open_ids().len(), 5);
 
     // Drive the picker to the Sell row (Buy / Sell / Exit) and confirm.
@@ -119,6 +130,9 @@ fn sell_transition_runs_disc_slide_away_script() {
             ..IDLE
         },
     );
+    for _ in 0..30 {
+        runtime.tick(&mut world, IDLE);
+    }
     assert_eq!(
         MenuState::from_byte(runtime.ctx.state),
         Some(MenuState::ShopSell),
@@ -218,13 +232,14 @@ fn the_prize_counter_waits_its_windows_out() {
     let cursor = |m: &MenuRuntime| m.prize_session.as_ref().unwrap().cursor();
     // Down on every frame until it lands: frames 1..=11 after the open read
     // the latch the open's slide raised.
+    stand_open(&mut menu, &mut w);
     let mut frame = 0;
     while cursor(&menu) == 0 {
         frame += 1;
         assert!(frame < 40);
         let _ = menu.step_field_session(&mut w, B::Down as u16);
     }
-    assert_eq!(frame, 12, "the opening frame plus eleven");
+    assert_eq!(frame, 12, "eleven behind the latch, then the pad");
     // Left / Right: the list kernel reads neither.
     for b in [B::Left, B::Right] {
         let _ = menu.step_field_session(&mut w, b as u16);

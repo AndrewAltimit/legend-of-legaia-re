@@ -71,6 +71,29 @@ fn runtime() -> MenuRuntime {
     rt
 }
 
+/// Idle until the curtain has closed and the screen's first frame has run.
+fn stand_open(rt: &mut MenuRuntime, w: &mut World) {
+    for _ in 0..120 {
+        if rt.shop_curtain().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the screen never opened");
+}
+
+/// Idle until the menu stands on `want` with no stepper up: the windows of
+/// the screen before it close first.
+fn idle_until(rt: &mut MenuRuntime, w: &mut World, want: MenuState) {
+    for _ in 0..60 {
+        if rt.ctx.state == want.as_byte() && rt.quantity_view().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the menu never reached {want:?}");
+}
+
 fn cross() -> MenuInput {
     MenuInput {
         cross: true,
@@ -119,7 +142,7 @@ fn cancel_once(rt: &mut MenuRuntime, w: &mut World, cancel: MenuInput) -> Option
 /// the exit beat -> closed. Two presses, two cues.
 fn back_out_from_list(rt: &mut MenuRuntime, w: &mut World, cancel: MenuInput) {
     assert_eq!(cancel_once(rt, w, cancel), Some(CANCEL_CUE));
-    assert_eq!(state(rt), Some(MenuState::ShopMenu), "list -> mode select");
+    idle_until(rt, w, MenuState::ShopMenu);
     rt.tick(w, cancel);
     assert_eq!(rt.take_ui_cue(), Some(CANCEL_CUE));
     assert_eq!(state(rt), Some(MenuState::ShopExit), "mode select -> exit");
@@ -145,6 +168,7 @@ fn both_cancels(run: fn(MenuInput)) {
 fn cancel_on_the_mode_select_leaves_the_shop() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         assert_eq!(state(&rt), Some(MenuState::ShopMenu));
         rt.tick(&mut w, cancel);
         assert_eq!(rt.take_ui_cue(), Some(CANCEL_CUE));
@@ -157,6 +181,7 @@ fn cancel_on_the_mode_select_leaves_the_shop() {
 fn cancel_on_the_buy_list_backs_out_one_level() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         rt.tick(&mut w, cross());
         assert_eq!(state(&rt), Some(MenuState::ShopBuy));
         let _ = rt.take_ui_cue();
@@ -169,9 +194,10 @@ fn cancel_on_the_buy_list_backs_out_one_level() {
 fn cancel_on_the_sell_list_backs_out_one_level() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         rt.tick(&mut w, down());
         rt.tick(&mut w, cross());
-        assert_eq!(state(&rt), Some(MenuState::ShopSell));
+        idle_until(&mut rt, &mut w, MenuState::ShopSell);
         let _ = rt.take_ui_cue();
         back_out_from_list(&mut rt, &mut w, cancel);
     });
@@ -183,6 +209,7 @@ fn cancel_on_the_sell_list_backs_out_one_level() {
 fn cancel_on_the_buy_quantity_returns_to_the_buy_list() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         rt.tick(&mut w, cross());
         rt.tick(&mut w, cross());
         assert!(rt.quantity_view().is_some_and(|q| q.buying));
@@ -203,8 +230,10 @@ fn cancel_on_the_buy_quantity_returns_to_the_buy_list() {
 fn cancel_on_the_sell_quantity_returns_to_the_sell_list() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         rt.tick(&mut w, down());
         rt.tick(&mut w, cross());
+        idle_until(&mut rt, &mut w, MenuState::ShopSell);
         rt.tick(&mut w, cross());
         assert!(rt.quantity_view().is_some_and(|q| !q.buying));
         rt.tick(&mut w, MenuInput::default());
@@ -224,6 +253,7 @@ fn cancel_on_the_sell_quantity_returns_to_the_sell_list() {
 fn cancel_on_the_equip_prompt_returns_to_the_buy_list() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         rt.tick(&mut w, cross());
         rt.tick(&mut w, down());
         rt.tick(&mut w, cross());
@@ -247,13 +277,16 @@ fn cancel_on_the_equip_prompt_returns_to_the_buy_list() {
 fn cancel_dismisses_the_point_card_notice() {
     both_cancels(|cancel| {
         let (mut w, mut rt) = (world(), runtime());
+        stand_open(&mut rt, &mut w);
         w.party.inventory.insert(POINT_CARD_ITEM_ID, 1);
         rt.tick(&mut w, cross());
         rt.tick(&mut w, cross());
         rt.tick(&mut w, MenuInput::default());
         rt.tick(&mut w, cross());
-        // Commit frame: the purchase lands and the notice arms.
-        rt.tick(&mut w, MenuInput::default());
+        // The notice arms, and the purchase lands once the windows have.
+        for _ in 0..30 {
+            rt.tick(&mut w, MenuInput::default());
+        }
         assert_eq!(w.party.inventory.get(&POTION).copied(), Some(6), "bought");
         assert!(rt.point_card_toast().is_some(), "the notice is up");
         let _ = rt.take_ui_cue();

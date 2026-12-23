@@ -36,7 +36,7 @@ impl PlayWindowApp {
         let world = &self.session.host.world;
         legaia_engine_screens::field_screens::name_entry_view(
             entry,
-            world.frame,
+            u64::from(world.play_vsync_counter()),
             world.tables.name_entry_prompts.as_ref(),
         )
     }

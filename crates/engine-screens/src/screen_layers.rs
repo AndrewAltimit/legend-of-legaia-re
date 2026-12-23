@@ -203,7 +203,7 @@ fn slot_rules_page(world: &World) -> bool {
     })
 }
 
-/// The subtractive full-screen quad the shop's opening fade draws
+/// A subtractive full-screen quad
 /// (`fade_prim(level * 0x010101, 2, 0)`).
 fn level_fade(level: u8) -> ScreenPrim {
     screen_prim::fade_prim(u32::from(level) * 0x01_01_01, 2, 0)
@@ -411,9 +411,13 @@ fn compose_screen_packets(
     // under the text so its dialogue box reads over a black screen and
     // between the bars.
     under.extend(expansion_cutscene_prims(world));
-    // A shop opening's fade to black, then the pause menu's wipe.
-    if let Some(level) = menu.shop_fade_level() {
-        over.push(level_fade(level));
+    // The curtain a shop closes over the field and the one the field comes
+    // back under.
+    for level in [menu.shop_curtain(), world.menu_return_curtain()]
+        .into_iter()
+        .flatten()
+    {
+        over.extend(pause_curtain(level));
     }
     // A skipped cast's dip to black, over the HUD.
     if cast_curtain > 0.0 {

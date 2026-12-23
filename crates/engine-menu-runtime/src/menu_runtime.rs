@@ -73,35 +73,26 @@ pub enum MenuTickEvent {
     },
 }
 
-/// Per-frame menu runtime. Lives alongside the world; engines tick it
-/// after [`legaia_engine_core::world::World::tick`] when in
-/// [`legaia_engine_mode::mode::SceneMode::Menu`] (or whatever in-menu mode the engine
-/// uses).
-/// Ticks the field takes to fade to black when a shop opens - see
-/// [`MenuRuntime::shop_fade_level`].
-pub const SHOP_FADE_FRAMES: u32 = 14;
+/// The most ticks a shop or the prize counter takes from its open to its
+/// first window frame with no load hold: the curtain's passes up to the spawn
+/// level and the frame behind them
+/// ([`legaia_engine_system::pause_wipe::PauseWipe`]) at any frame step.
+pub const SHOP_OPEN_RAMP_TICKS: u32 = 22;
 
-/// Ticks a shop holds black after its fade while retail loads the menu
-/// overlay, before the windows move: about fifty frames on the Retock Items
-/// Shop's per-vsync capture ([shop.md], the fade paragraph). A CD wait: the
-/// retail-faithful mode only (`WorldToggles::skip_load_holds` off).
-pub const SHOP_LOAD_HOLD_OPEN: u32 = 50;
+/// The menu overlay's pass that dispatches its first sub-screen: phase `0`
+/// seeds the menu's words and phase `1` takes the black off (`_DAT_8007B43C`
+/// in `FUN_801DC6B4`), and the dispatch is phase `2`'s.
+pub(crate) const SHOP_DISPATCH_PASSES: u8 = 3;
 
-/// Ticks a shop's close holds black past the port's own `Closing` /
-/// `Deactivate` beats while retail reloads the field overlay: filmed from
-/// `shop_items_root_retock_retail` with Circle, the windows are out at vsync
-/// `26` and the field starts to lift at `109`, `83` black vsyncs where the
-/// port's beats spend `17`. Retail-faithful mode only.
+/// Ticks from a shop's windows leaving to the field's first frame while
+/// retail reloads the field overlay. Retail-faithful mode only.
 ///
-/// The field itself comes back before the lift. The reload is two reads
-/// (`FUN_8003E800` from `0x8003EC40`, then `0x8003ECE8`): `74` sectors and
-/// `5`, each issued the frame after the last one's poll reads it done, and
-/// the game is in mode `3` two vsyncs after the second. `shop_arms_root_retock_retail`
-/// under the `shop_leave` film's Circle issues them at vsyncs `59` and `103`
-/// and draws its first field frame at `123`, `16` vsyncs ahead of the lift,
-/// and `shop_items_root_retock_retail` at `29`, `73` and `93`: the field
-/// ticks under the black through the port's `Closing` / `Deactivate` beats
-/// ([`MenuRuntime::field_resumed_under_close`]).
+/// The reload is two reads (`FUN_8003E800` from `0x8003EC40`, then
+/// `0x8003ECE8`): `74` sectors and `5`, each issued the frame after the last
+/// one's poll reads it done, and the game is in mode `3` two vsyncs after the
+/// second. `shop_arms_root_retock_retail` under the `shop_leave` film's Circle
+/// issues them at vsyncs `59` and `103`, and `shop_items_root_retock_retail`
+/// at `29` and `73`.
 ///
 /// The count runs to the field's first frame, not to the mode word. Under
 /// the `shop_leave` film's Circle the pacer's step word turns `2` on vsync
@@ -111,6 +102,10 @@ pub const SHOP_LOAD_HOLD_OPEN: u32 = 50;
 /// frames on `122`, `124` and the record resumed on `150`.
 pub const SHOP_LOAD_HOLD_CLOSE: u32 = 67;
 
+/// Per-frame menu runtime. Lives alongside the world; engines tick it
+/// after [`legaia_engine_core::world::World::tick`] when in
+/// [`legaia_engine_mode::mode::SceneMode::Menu`] (or whatever in-menu mode the engine
+/// uses).
 pub struct MenuRuntime {
     pub ctx: MenuCtx,
     /// Save-slot directory. Created lazily on first save.
@@ -194,13 +189,19 @@ pub struct MenuRuntime {
     /// current screen's window set. Hosts draw from
     /// [`Self::shop_slides`].
     shop_slides: legaia_engine_menus::shop::ShopSlides,
-    /// Free-running tick count, the engine's stand-in for retail's frame
-    /// word `0x80084570` that the list kernel blink-gates its page
-    /// triangles on ([`Self::ui_frame`]).
+    /// Free-running tick count, for the host trace ([`Self::ui_frame`]).
     ui_frames: u32,
-    /// Ticks since the current shop / prize counter opened, saturating -
-    /// the clock of the field's fade to black ([`Self::shop_fade_level`]).
-    shop_age: u32,
+    /// The curtain a shop or the prize counter closes over the field as it
+    /// opens, and the menu overlay's load behind it ([`Self::shop_curtain`]):
+    /// the pause menu's session (`FUN_801ED308`) on the same clock.
+    shop_wipe: legaia_engine_system::pause_wipe::PauseWipe,
+    /// The curtain waits for the pager: the subsystem actor the op spawns
+    /// runs nothing until the merchant's box has folded shut
+    /// (`FUN_801F159C`, `0x801F15AC..0x801F15C8`).
+    shop_wipe_waits: bool,
+    /// Passes left to the menu overlay's first dispatch
+    /// ([`SHOP_DISPATCH_PASSES`]).
+    shop_dispatch_in: u8,
     /// Ticks left of a shop close's field-reload hold
     /// ([`SHOP_LOAD_HOLD_CLOSE`]); the menu stands on `Closing` meanwhile.
     shop_reload_left: u32,
@@ -208,17 +209,10 @@ pub struct MenuRuntime {
     /// and the field overlay reloads for this many ticks more before the
     /// session goes.
     prize_closing: Option<u32>,
-    /// A shop close's field-reload hold has run out: the field ticks again
-    /// under the black while the menu finishes its `Closing` / `Deactivate`
+    /// The field is back behind a closed shop: it ticks and draws under its
+    /// lifting curtain while the menu finishes its `Closing` / `Deactivate`
     /// beats ([`Self::field_resumed_under_close`]).
     shop_close_resumed: bool,
-    /// The world's retail-faithful load holds, latched each tick
-    /// (`!WorldToggles::skip_load_holds`), for [`Self::shop_fade_level`].
-    shop_load_hold: bool,
-    /// A shop's windows are out and the field it blacked has not come back:
-    /// the close lifts it out of black
-    /// ([`legaia_engine_core::world::World::spawn_menu_return_fade`]).
-    shop_lift_owed: bool,
     /// The list row the hand was on when a quantity stepper opened over it.
     /// The kind-4 list keeps its selection behind the stepper, so the hand
     /// comes back to this row (clamped to the rebuilt list) when it closes.
@@ -228,6 +222,25 @@ pub struct MenuRuntime {
     shop_buy_row: u8,
     /// The root picker's row, kept behind the sub-screen it opened.
     shop_root_row: u8,
+    /// The frame state of the buy / sell list
+    /// ([`legaia_engine_menus::list_frame`]).
+    shop_list: legaia_engine_menus::list_frame::ListFrame,
+    /// The staged id `DAT_801E46B0`, which windows 34, 39 and 41 print.
+    shop_staged: Option<u8>,
+    /// The list mode is the root's `4`: every row in the list's own pen.
+    shop_list_white: bool,
+    /// Window 40 is out at the steppers' own place.
+    shop_list_stashed: bool,
+    /// The press that leaves the root for the sell list, or the sell list for
+    /// the root, kept while the old set's close script runs: the handler
+    /// requests the new screen once the slide latch reads zero.
+    shop_leave: Option<MenuInput>,
+    /// A list decision's cue, sounded on the draw that took it, a frame ahead
+    /// of the handler that acts on it.
+    shop_cue_given: bool,
+    /// What a closed stepper or recipient window shows on its way out.
+    quantity_gone: Option<QuantityView>,
+    recipient_gone: Option<BuyRecipientSession>,
     /// The UI cue this tick's shop step raised, if any, for the host to key
     /// ([`Self::take_ui_cue`]). Retail's shop screens key their own blips:
     /// the kind-4 list kernel `FUN_80032A44` (cursor `0x21` on a move,
@@ -372,14 +385,22 @@ impl MenuRuntime {
             point_card_toast: None,
             shop_slides: legaia_engine_menus::shop::ShopSlides::default(),
             ui_frames: 0,
-            shop_age: 0,
+            shop_wipe: Default::default(),
+            shop_wipe_waits: false,
+            shop_dispatch_in: 0,
             shop_reload_left: 0,
             prize_closing: None,
             shop_close_resumed: false,
-            shop_load_hold: false,
-            shop_lift_owed: false,
             quantity_list_row: 0,
             shop_buy_row: 0,
+            shop_list: Default::default(),
+            shop_staged: None,
+            shop_list_white: true,
+            shop_list_stashed: false,
+            shop_leave: None,
+            shop_cue_given: false,
+            quantity_gone: None,
+            recipient_gone: None,
             shop_root_row: 0,
             ui_cue: None,
             spell_level_notice: None,

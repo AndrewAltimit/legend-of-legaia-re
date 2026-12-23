@@ -612,6 +612,7 @@ impl World {
         self.clock.count_credited_frame();
         if field {
             self.step_screen_fades(self.field_fade_vsyncs());
+            self.step_menu_return_lift();
         }
         if self.mode == SceneMode::Field {
             self.draw_player_shake_pair();

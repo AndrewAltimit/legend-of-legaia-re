@@ -21,7 +21,7 @@ impl World {
                 bank: self.minigames.casino_coins.min(i32::MAX as u32) as i32,
                 gold: self.party.money,
                 stock: s.counter.ceiling,
-                clock: self.clock.display_frames as u32,
+                clock: self.play_vsync_counter(),
             })
         } else {
             Vec::new()

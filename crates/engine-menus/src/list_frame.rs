@@ -123,6 +123,22 @@ impl ListFrame {
         }
     }
 
+    /// Whether the kernel drives the list.
+    pub fn is_live(&self) -> bool {
+        self.live > 0
+    }
+
+    /// The staged row, `None` while the staged id is zero.
+    pub fn staged(&self) -> Option<usize> {
+        self.staged
+    }
+
+    /// The handler zeroed the staged id outside a phase 0 (a sale of the
+    /// whole stack, `0x801DBF90`).
+    pub fn clear_staged(&mut self) {
+        self.staged = None;
+    }
+
     /// Route this frame's edge through the list: a direction goes straight
     /// in, one of the `decide` buttons (confirm, cancel) is kept for the next
     /// frame, when it comes back alone.

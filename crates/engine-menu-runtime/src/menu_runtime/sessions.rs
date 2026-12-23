@@ -87,7 +87,7 @@ impl MenuRuntime {
     /// Returns the screen's blip for the host to key.
     ///
     /// Call once per sim tick while [`Self::is_open`] holds, and on the tick
-    /// a session closes: the shop's fade ([`Self::shop_fade_level`]) and
+    /// a session closes: the shop's curtain ([`Self::shop_curtain`]) and
     /// window slides are tick-counted, so a host that stepped this once per
     /// display frame ran them at its monitor's rate rather than retail's.
     /// The edge goes to the first tick of a frame only; catch-up ticks pass
@@ -114,10 +114,20 @@ impl MenuRuntime {
             // The window kernel's cursor auto-repeat (`gp+0x86C`), and in
             // the retail-faithful mode the pad pipeline's latency
             // (`World::screen_edge`).
-            let edge = world.screen_edge(edge);
-            let edge = if open { edge } else { 0 };
+            // A list window's kernel steps inside the draw, on the frame's own
+            // edge.
+            let list = self.shop_kernel_list();
+            let edge = world.screen_edge_with(edge, !list);
+            let mut edge = if open { edge } else { 0 };
+            let mut early = None;
+            if self.shop_session.is_some()
+                && !world.toggles.immediate_pad
+                && !world.input.screen_immediate()
+            {
+                (edge, early) = self.shop_retail_edge(world, edge);
+            }
             self.tick(world, menu_input_from_pad_edges(edge));
-            cue = self.take_ui_cue();
+            cue = early.or(self.take_ui_cue());
         }
         // A field-VM-armed shop the player has now closed: the suspended
         // op-`0x49` resumes (Armed -> Done) and the field VM advances past
@@ -200,12 +210,13 @@ impl MenuRuntime {
     /// this when the field VM triggers a shop transition.
     pub fn open_shop(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
-        self.shop_slides.reset();
+        self.reset_shop_frames();
         self.shop_buy_row = 0;
         self.shop_root_row = 0;
-        // A direct open (tooling / tests) skips the field fade and the load
+        // A direct open (tooling / tests) skips the curtain and the load
         // hold; the merchant path (`open_shop_menu`) runs them.
-        self.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
+        self.shop_wipe.reset();
+        self.shop_dispatch_in = 0;
     }
 
     /// Open a shop into its **top-level Buy / Sell / Trade picker**
@@ -214,10 +225,12 @@ impl MenuRuntime {
     /// it opens this vendor's [`legaia_engine_battle::seru_trade::SeruTradeSession`].
     pub fn open_shop_menu(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
-        self.shop_slides.reset();
+        self.reset_shop_frames();
         self.shop_buy_row = 0;
         self.shop_root_row = 0;
-        self.shop_age = 0;
+        self.shop_wipe.open();
+        self.shop_wipe_waits = true;
+        self.shop_dispatch_in = SHOP_DISPATCH_PASSES;
         self.shop_close_resumed = false;
         self.trade_session = None;
         self.recipient_session = None;
@@ -232,12 +245,13 @@ impl MenuRuntime {
     /// hand the player straight into the store.
     pub fn open_shop_buy(&mut self, session: ShopSession) {
         self.shop_session = Some(session);
-        self.shop_slides.reset();
+        self.reset_shop_frames();
         self.shop_buy_row = 0;
         self.shop_root_row = 0;
-        // A direct open (tooling / tests) skips the field fade and the load
+        // A direct open (tooling / tests) skips the curtain and the load
         // hold; the merchant path (`open_shop_menu`) runs them.
-        self.shop_age = SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN;
+        self.shop_wipe.reset();
+        self.shop_dispatch_in = 0;
         self.ctx.state = MenuState::ShopBuy.as_byte();
         self.ctx.cursor = 0;
     }
@@ -273,13 +287,13 @@ impl MenuRuntime {
     /// neutral pad, so NPCs kept walking and scene programs kept running
     /// behind the buy list.
     pub fn suspends_field(&self) -> bool {
-        self.prize_session.is_some() || (self.is_open() && !self.field_resumed_under_close())
+        self.is_open() && !self.field_resumed_under_close() && !self.field_runs_under_open()
     }
 
-    /// `true` once a shop close's field-reload hold has run out while the
-    /// menu still stands on its closing beats: retail is back in mode `3`
-    /// with the screen still black ([`SHOP_LOAD_HOLD_CLOSE`]), so the field
-    /// ticks and nothing of it draws.
+    /// `true` once the field is back behind a closed shop while the menu still
+    /// stands on its closing beats: retail is in mode `3`, and the field ticks
+    /// and draws under its lifting curtain
+    /// ([`legaia_engine_core::world::World::start_menu_return_lift`]).
     pub fn field_resumed_under_close(&self) -> bool {
         self.shop_close_resumed
             && matches!(
@@ -288,39 +302,53 @@ impl MenuRuntime {
             )
     }
 
-    /// `true` while the screen behind the menu is **black** rather than the
-    /// field: the same menu-overlay sessions as [`Self::suspends_field`].
-    /// With the field overlay swapped out nothing draws the scene, so retail
-    /// fades the field to black before the shop's windows slide in (Retock
-    /// Items Shop capture: the scene darkens over the first frames of the
-    /// open, then every shop screen sits on black). Hosts skip the 3D pass
-    /// and clear black while this holds.
-    pub fn covers_field(&self) -> bool {
-        (self.suspends_field() || self.field_resumed_under_close())
-            && self.shop_fade_level().is_none()
+    /// `true` while the opening curtain is closing over a field that still
+    /// runs: retail's session raises the wipe from the field's own actor
+    /// lists, and the field stops when the mode word moves to `CARD INIT`,
+    /// a frame after the pass that spawns the menu.
+    pub(super) fn field_runs_under_open(&self) -> bool {
+        use legaia_engine_system::pause_wipe::PauseWipe;
+        match self.shop_wipe {
+            PauseWipe::Picking { .. } | PauseWipe::Spawning { .. } => true,
+            PauseWipe::Opening { .. } => !self.shop_wipe.menu_spawned(),
+            _ => false,
+        }
     }
 
-    /// While a shop or the prize counter is opening, how far the field has
-    /// faded toward black: `Some(level)` with `level` `0..=255` for the
-    /// first [`SHOP_FADE_FRAMES`] ticks, `None` once the fade is done (the
-    /// screen is then black - [`Self::covers_field`]) or with no shop up.
+    /// `true` while the screen behind the menu is **black** rather than the
+    /// field: the same menu-overlay sessions as [`Self::suspends_field`],
+    /// once their curtain has shut. With the field overlay swapped out
+    /// nothing draws the scene. Hosts skip the 3D pass and clear black while
+    /// this holds.
+    pub fn covers_field(&self) -> bool {
+        self.suspends_field() && self.shop_curtain().is_none()
+    }
+
+    /// The level of the curtain a shop or the prize counter is closing over
+    /// the field as it opens, `None` once the screen is up (or with none up).
+    /// Hosts draw it with the pause menu's wipe
+    /// (`legaia_render_kernels::wipe_curtain`), as retail does: both open
+    /// through the one session, `FUN_801ED308`. Through the menu overlay's
+    /// load it stands on the last field frame, then shut.
     ///
-    /// Retail (Retock Items Shop, stepped per vsync) darkens the field
-    /// linearly from the last dialogue frame to black over fourteen frames
-    /// before the shop's windows appear. Hosts draw it as a subtractive
-    /// full-screen quad over the frozen field
-    /// (`screen_prim::fade_prim(level * 0x010101, 2, 0)`).
-    pub fn shop_fade_level(&self) -> Option<u8> {
+    /// Filmed at Retock's Items Shop: the merchant's box gone on vsync `383`,
+    /// mode `0x16` on `399`, `0x17` on `411` and the shop's first pass on
+    /// `457`.
+    pub fn shop_curtain(&self) -> Option<u8> {
         if self.shop_session.is_none() && self.prize_session.is_none() {
             return None;
         }
-        if self.shop_age < SHOP_FADE_FRAMES {
-            return Some((255 * (self.shop_age + 1) / SHOP_FADE_FRAMES).min(255) as u8);
-        }
-        // The retail-faithful load hold: the field stays faded out and no
-        // window is drawn until the windows start to move.
-        (self.shop_load_hold && self.shop_age < SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN)
-            .then_some(255)
+        // Shut until the overlay's first dispatch opens the windows.
+        self.shop_wipe.curtain_level().or_else(|| {
+            (self.shop_dispatch_in > 0)
+                .then_some(legaia_engine_system::pause_wipe::PAUSE_WIPE_FULL as u8)
+        })
+    }
+
+    /// Harness seat: end the menu overlay's load where a recording's ends
+    /// ([`PauseWipe::seat_load`](legaia_engine_system::pause_wipe::PauseWipe::seat_load)).
+    pub fn seat_menu_load(&mut self, ends: bool) {
+        self.shop_wipe.seat_load(ends);
     }
 
     /// Open the casino prize-exchange screen (field-VM op-`0x49` sub-op 7) -
@@ -332,8 +360,10 @@ impl MenuRuntime {
     ) {
         self.prize_session = Some(session);
         self.prize_closing = None;
-        self.shop_slides.reset();
-        self.shop_age = 0;
+        self.reset_shop_frames();
+        self.shop_wipe.open();
+        self.shop_wipe_waits = true;
+        self.shop_dispatch_in = SHOP_DISPATCH_PASSES;
         self.shop_close_resumed = false;
     }
 

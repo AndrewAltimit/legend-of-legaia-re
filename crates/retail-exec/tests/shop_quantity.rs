@@ -177,33 +177,34 @@ fn the_buy_stepper_buys_what_retail_buys() {
         let mut committed = false;
         // Phase 0 on both sides.
         frame(&mut cpu, BUY, 0);
-        assert_eq!(s.tick(0), BuyQtyEvent::None);
+        assert_eq!(s.tick(0, true), BuyQtyEvent::None);
         assert_eq!(cpu.mem.rd32(MAX) as i32, s.max, "round {round} max");
         for step in 0..40 {
             let pad = if step < 30 { press(&mut rng) } else { 0x40 };
             frame(&mut cpu, BUY, pad);
             if !port_done {
-                match s.tick(port_pad(pad)) {
-                    BuyQtyEvent::Bought {
-                        qty,
-                        cost,
-                        point_credit,
-                        ..
-                    } => {
+                // No window slides here, so retail credits the card and
+                // commits on one frame; the port answers with two events.
+                let mut event = s.tick(port_pad(pad), true);
+                let mut credit = 0;
+                if let BuyQtyEvent::NoticeRaised { point_credit } = event {
+                    credit = point_credit;
+                    event = s.tick(0, true);
+                }
+                match event {
+                    BuyQtyEvent::Bought { qty, cost, .. } => {
                         // `MenuRuntime::apply_quantity_buy`: refused past the
                         // stack cap.
                         if u32::from(port_count) + u32::from(qty) <= 99 {
                             port_gold -= cost;
                             port_count += qty;
-                            if point_credit > 0 {
-                                port_points = apply_point_card(port_points, point_credit);
+                            if credit > 0 {
+                                port_points = apply_point_card(port_points, credit);
                             }
                         }
                         committed = true;
                     }
-                    BuyQtyEvent::Cancelled
-                    | BuyQtyEvent::NoticeDismissed
-                    | BuyQtyEvent::ExitToBuyList => port_done = true,
+                    BuyQtyEvent::Cancelled | BuyQtyEvent::NoticeDismissed => port_done = true,
                     _ => {}
                 }
             }
@@ -233,7 +234,7 @@ fn the_buy_stepper_buys_what_retail_buys() {
                     );
                 }
                 frame(&mut cpu, BUY, 0x40);
-                s.tick(PadButton::Cross.mask());
+                s.tick(PadButton::Cross.mask(), true);
                 break;
             }
         }

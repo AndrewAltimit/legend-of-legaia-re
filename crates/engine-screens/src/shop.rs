@@ -197,7 +197,7 @@ pub fn shop_window_draws(
     inputs: &ScreenInputs<'_>,
     shop: &ShopSession,
     state: Option<MenuState>,
-    cursor: usize,
+    staged: Option<u8>,
 ) -> ShopWindowDraws {
     let mut draws = ShopWindowDraws::default();
     let Some(table) = inputs.table else {
@@ -241,7 +241,6 @@ pub fn shop_window_draws(
 
     // Window 34 - the hovered item's info panel; the sell family (list or
     // its quantity stepper) shows window 39 in its place.
-    let staged = shop_staged_item(world, shop, state, cursor);
     let selling_list = matches!(state, Some(MenuState::ShopSell))
         || menu.quantity_view().is_some_and(|v| !v.buying);
     if !selling_list
@@ -277,7 +276,7 @@ pub fn shop_window_draws(
     // screen as one number moving in place over a parked list, so both arms
     // read the live `QuantityPicker` (`MenuRuntime::quantity_view`) rather
     // than a list cursor.
-    let quantity = menu.quantity_view();
+    let quantity = menu.quantity_shown();
     if let Some(view) = quantity.filter(|v| !v.buying)
         && let Some((d, _)) = ui::painter_at(
             table,
@@ -298,14 +297,7 @@ pub fn shop_window_draws(
         pics.extend(pic);
         marks.extend(cur);
     }
-    // Under the Point Card toast the stepper has been closed (`04 23`): its
-    // content rides window 35 out and is gone once the window has left.
-    let stepper_up = menu.point_card_toast().is_none()
-        || menu
-            .shop_slides()
-            .iter()
-            .any(|(id, _)| *id == WIN_BUY_QUANTITY);
-    if let Some(view) = quantity.filter(|v| v.buying && stepper_up)
+    if let Some(view) = quantity.filter(|v| v.buying)
         && let Some(d) = table
             .window(WIN_BUY_QUANTITY)
             .filter(|d| d.renderer_va == RENDERER_BUY_QUANTITY)
@@ -345,7 +337,7 @@ pub fn shop_window_draws(
     // `0x801E4EA8` from the recipient picker; both decode to `[open 0x1F]` +
     // terminator) and then stalls for a press, so this draws exactly while
     // `MenuRuntime` reports the beat.
-    if menu.point_card_toast().is_some()
+    if menu.shop_window_up(WIN_POINT_CARD)
         && let Some((d, _)) =
             ui::painter_at(table, WIN_POINT_CARD, ui::MenuWindowPainter::AmountPrompt)
     {
@@ -526,7 +518,7 @@ pub fn sell_detail_window_draws(
 /// Returns the texts and the hand request, which the shop screen resolves to
 /// a sprite.
 pub fn recipient_window_draws(inputs: &ScreenInputs<'_>) -> (Vec<TextDraw>, Vec<PainterSprite>) {
-    let Some(session) = inputs.menu.recipient_session.as_ref() else {
+    let Some(session) = inputs.menu.recipient_shown() else {
         return (Vec::new(), Vec::new());
     };
     let Some(table) = inputs.table else {
@@ -600,13 +592,20 @@ pub fn recipient_window_draws(inputs: &ScreenInputs<'_>) -> (Vec<TextDraw>, Vec<
 pub fn shop_slide_offsets(
     table: Option<&legaia_game_tables::menu_windows::MenuWindowTable>,
     motion: &[(usize, u8, bool)],
+    list_stashed: bool,
 ) -> Vec<(usize, (i32, i32))> {
     motion
         .iter()
         .map(|&(id, p, leaving)| {
             let off = table.and_then(|t| t.window(id)).map_or((0, 0), |w| {
                 let desc = legaia_engine_menus::menu_widget::WidgetDescriptor::from_window(w);
-                let (x, y) = legaia_engine_menus::shop::shop_window_origin(&desc, p, leaving);
+                let (x, y) = legaia_engine_menus::shop::shop_window_origin(
+                    &desc,
+                    p,
+                    leaving,
+                    (list_stashed && id == ss::WIN_SHOP_BUY_LIST)
+                        .then_some(legaia_engine_menus::shop::SHOP_LIST_STASH_X),
+                );
                 (x - i32::from(w.x), y - i32::from(w.y))
             });
             (id, off)
@@ -633,7 +632,11 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
     if toast && !ids.contains(&WIN_POINT_CARD) {
         ids.push(WIN_POINT_CARD);
     }
-    let offsets = shop_slide_offsets(inputs.table, &menu.shop_slide_motion());
+    let offsets = shop_slide_offsets(
+        inputs.table,
+        &menu.shop_slide_motion(),
+        menu.shop_list_stashed(),
+    );
     let rects = ui::pause_menu::MenuRects::new(inputs.table);
     ids.into_iter()
         .map(|id| {
@@ -651,11 +654,11 @@ pub fn gold_shop_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::Window
 /// on the right, and the purchase confirm over them.
 pub fn prize_windows(inputs: &ScreenInputs<'_>) -> Vec<ui::ui_layout::WindowElement> {
     let menu = inputs.menu;
-    if menu.prize_session.is_none() || menu.shop_fade_level().is_some() {
+    if menu.prize_session.is_none() || menu.shop_curtain().is_some() {
         return Vec::new();
     }
     let rects = ui::pause_menu::MenuRects::new(inputs.table);
-    shop_slide_offsets(inputs.table, &menu.prize_slide_motion())
+    shop_slide_offsets(inputs.table, &menu.prize_slide_motion(), false)
         .into_iter()
         .map(|(id, off)| {
             let confirm = id == ui::prize_exchange::WIN_CONFIRM;
@@ -687,12 +690,6 @@ fn slid_window(
     }
 }
 
-/// Frames the buy list's windows stand home before the list takes the pad
-/// ([`gold_shop_screen`]'s buy-list entry).
-const BUY_LIST_LIVE_AFTER: u8 = 2;
-/// Frames they stand home before windows 34 and 41 show the hovered item.
-const BUY_INFO_LIVE_AFTER: u8 = 3;
-
 /// Texts are stage pixels; sprites are surface pixels for
 /// `surface_w x surface_h`.
 pub fn gold_shop_screen(
@@ -714,23 +711,16 @@ pub fn gold_shop_screen(
         None => return None,
     };
     // The field is still fading to black: no window is up yet.
-    if menu.shop_fade_level().is_some() {
+    if menu.shop_curtain().is_some() {
         return Some(Default::default());
     }
     let shop = menu.shop_session.as_ref()?;
     let world = inputs.world;
     let cursor = menu.cursor() as usize;
-    // The buy list's entry (`0x801E4E64`): phase 0 re-creates the list
-    // window in place (`[0A 28]`) and slides the set; phase 1 reads the
-    // slide latch before its pad, so the list stays parked (no hand, every
-    // row in its pen) until the frame after the windows land, and the item
-    // info (34) and the party column (41) fill a frame after that - the
-    // Retock capture filmed a vsync at a time. Retail draws the root screen
-    // whole on the press frame, which the slides have not yet stepped.
-    let settled = menu.shop_settled_frames();
-    let buy_entry = phase == P::BuyList && !exiting;
-    let list_parked = buy_entry && settled < BUY_LIST_LIVE_AFTER;
-    let staged_held = buy_entry && settled < BUY_INFO_LIVE_AFTER;
+    // What the list shows between its windows opening and the hand resting on
+    // a row is the runtime's (`MenuRuntime::step_shop_list`).
+    let list_live = menu.shop_list_live() && !exiting;
+    let staged = menu.shop_staged();
     // The windows on screen this frame with their slide progress
     // (`ShopSlides`, stepped by the menu tick): the phase's set plus any
     // window still sliding out. The toast's frame is laid last by hand below,
@@ -746,7 +736,11 @@ pub fn gold_shop_screen(
             .map(|id| (id, legaia_engine_menus::shop::SHOP_SLIDE_FRAMES))
             .collect();
     }
-    let windows: Vec<usize> = slides.iter().map(|(id, _)| *id).collect();
+    let windows: Vec<usize> = slides
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|&id| id != ss::WIN_SHOP_POINT_CARD)
+        .collect();
     let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
     let mut ctx = ss::ShopScreenCtx {
         hand_bob: (0, 0),
@@ -774,9 +768,8 @@ pub fn gold_shop_screen(
         rows: &picker_rows,
         // The picker's own dispatcher (`FUN_801DAFD4`) no longer runs once
         // the exit sub-screen has the pad; the hand leaves with the input.
-        cursor: (phase == P::Root && !exiting)
-            .then_some(cursor)
-            .or_else(|| list_parked.then_some(0)),
+        cursor: (windows.contains(&ss::WIN_SHOP_PICKER) && !exiting)
+            .then_some(if phase == P::Root { cursor } else { 0 }),
     };
 
     // Window 40 / 38 - the list for this phase.
@@ -807,11 +800,12 @@ pub fn gold_shop_screen(
                 // Under the sell stepper the list keeps its page and row
                 // (`MenuRuntime::shop_list_cursor`); the menu cursor reads 0.
                 usize::from(menu.shop_list_cursor()),
-                true,
+                // The hand stands still in mode 0, and is off a parked list.
+                !menu.shop_list_white(),
             )
         }
         _ => {
-            let parked = phase == P::Root || list_parked;
+            let parked = menu.shop_list_white();
             let items = &shop.inventory.items;
             (
                 items
@@ -836,9 +830,16 @@ pub fn gold_shop_screen(
                 if phase == P::Root {
                     usize::from(menu.shop_buy_row())
                 } else {
-                    cursor
+                    usize::from(menu.shop_list_cursor())
                 },
-                phase == P::BuyList && !list_parked,
+                // The buy list (content `0x0B`) keeps a still hand only on the
+                // frame a stepper takes the pad, before it slides.
+                list_live
+                    || (matches!(phase, P::BuyQuantity | P::BuyRecipient)
+                        && slides.contains(&(
+                            ss::WIN_SHOP_BUY_LIST,
+                            legaia_engine_menus::shop::SHOP_SLIDE_FRAMES,
+                        ))),
             )
         }
     };
@@ -853,9 +854,7 @@ pub fn gold_shop_screen(
         .collect();
     // The page triangles: only while the list itself has the pad, and
     // through the kernel's blink gate.
-    let arrows = matches!(phase, P::BuyList | P::SellList)
-        && !list_parked
-        && ss::page_arrows_blink_on(menu.ui_frame());
+    let arrows = list_live && crate::pause_screens::list_arrows_blink(Some(world));
     let list = ss::ShopListView {
         kind,
         rows: &rows,
@@ -865,12 +864,6 @@ pub fn gold_shop_screen(
     };
 
     // Window 41 - the party column for the staged item.
-    let staged = match phase {
-        P::BuyRecipient => menu.recipient_session.as_ref().map(|r| r.item_id),
-        P::BuyQuantity => menu.quantity_view().map(|v| v.item_id),
-        _ if staged_held => None,
-        _ => shop_staged_item(world, shop, state, cursor),
-    };
     let members = staged
         .map(|id| {
             legaia_engine_world_views::shop::party_compare_members(
@@ -896,19 +889,8 @@ pub fn gold_shop_screen(
     let stats = l.stat_labels.clone().map(|s| s.plain());
     // The per-window painters (vendor plate, purse, item info, the quantity
     // steppers, the sell detail, the recipient list, the toast).
-    let mut win = shop_window_draws(
-        inputs,
-        shop,
-        if staged_held {
-            Some(MenuState::ShopMenu)
-        } else {
-            state
-        },
-        cursor,
-    );
+    let mut win = shop_window_draws(inputs, shop, state, staged);
     let (recip_text, recip_marks) = recipient_window_draws(inputs);
-    win.texts.extend(recip_text);
-    win.marks.extend(recip_marks);
     // On a press frame the phase has moved on and its windows have not been
     // opened yet: what a painter puts in one of those waits for it. Drawn
     // there, the sell list's item line stood on the bare screen for a frame.
@@ -930,26 +912,62 @@ pub fn gold_shop_screen(
     // `0x1000` bit clear), the painters' in the mode each call passes. One
     // timer steps over the frame's calls, so a moved hand starts its bob
     // over and a standing one runs on.
-    let picker_mode = u8::from(phase == P::Root && !exiting);
+    let offsets = shop_slide_offsets(
+        inputs.table,
+        &menu.shop_slide_motion(),
+        menu.shop_list_stashed(),
+    );
+    let off = |id: usize| {
+        offsets
+            .iter()
+            .find(|(w, _)| *w == id)
+            .map_or((0, 0), |(_, o)| *o)
+    };
+    let picker_mode = u8::from(phase == P::Root && !exiting && !menu.shop_leaving());
+    let list_mode = u8::from(list_live);
     let before: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = [
-        ss::shop_picker_hand_call(&ctx, &picker).map(|c| (c, picker_mode)),
-        ss::shop_list_hand_call(&ctx, &list).map(|c| (c, 1)),
+        ss::shop_picker_hand_call(&ctx, &picker).map(|c| (c, picker_mode, ss::WIN_SHOP_PICKER)),
+        ss::shop_list_hand_call(&ctx, &list).map(|c| (c, list_mode, list.kind.window())),
     ]
     .into_iter()
     .flatten()
-    .map(
-        |((x, y), mode)| legaia_engine_dialog::cursor_sprite::HandCall {
-            x: x as i16,
-            y: y as i16,
+    .map(|((x, y), mode, window)| {
+        let (dx, dy) = off(window);
+        legaia_engine_dialog::cursor_sprite::HandCall {
+            x: (x + dx) as i16,
+            y: (y + dy) as i16,
             mode,
-        },
-    )
+        }
+    })
     .collect();
+    // A hand on a sliding window stands somewhere new every frame, so its
+    // calls are keyed on where the window has it.
+    let stepper = menu
+        .quantity_shown()
+        .map_or((0, 0), |q| off(if q.buying { 35 } else { 37 }));
+    let recipient = off(WIN_EQUIP_TARGET);
+    let toast = off(ss::WIN_SHOP_POINT_CARD);
+    let mut recip_marks = recip_marks;
+    let shift = |marks: &mut [PainterSprite], (dx, dy): (i32, i32)| {
+        for m in marks {
+            m.x += dx;
+            m.y += dy;
+        }
+    };
+    shift(&mut win.marks, stepper);
+    shift(&mut recip_marks, recipient);
+    shift(&mut win.toast_marks, toast);
+    let toast_mark = win
+        .toast_frame
+        .and_then(|_| toast_page_mark(world, &win.toast_marks));
     let animated = crate::pause_screens::bob_painter_hands(
-        &mut [&mut win.marks, &mut win.toast_marks],
+        &mut [&mut win.marks, &mut recip_marks, &mut win.toast_marks],
         &before,
         world,
     );
+    shift(&mut win.marks, (-stepper.0, -stepper.1));
+    shift(&mut recip_marks, (-recipient.0, -recipient.1));
+    shift(&mut win.toast_marks, (-toast.0, -toast.1));
     // The picker and list hands draw through `hand` with one bob: only one
     // of them is up on a frame, and a still picker takes none.
     ctx.hand_bob = if before.iter().any(|c| c.mode == 1) {
@@ -980,30 +998,39 @@ pub fn gold_shop_screen(
         },
     ));
     groups.push((None, marks));
+    let mut recipient = ss::shop_marker_draws(&ctx, &recip_marks, &[], None);
+    recipient.texts.extend(recip_text);
+    groups.push((Some(WIN_EQUIP_TARGET), recipient));
     // Every window's draws ride its open / close slide, stacked lower id on
     // top.
-    let mut out = ss::apply_shop_slides(
-        &ctx,
-        &shop_slide_offsets(inputs.table, &menu.shop_slide_motion()),
-        groups,
-        inputs.clip_by_window,
-    );
+    let stacked: Vec<_> = offsets
+        .iter()
+        .copied()
+        .filter(|(id, _)| *id != ss::WIN_SHOP_POINT_CARD)
+        .collect();
+    let mut out = ss::apply_shop_slides(&ctx, &stacked, groups, inputs.clip_by_window);
     // The Point Card toast draws over everything: its frame after every
     // other window's sprites, its text after every other window's text, and
     // no text it covers.
     if let Some(r) = win.toast_frame {
-        ss::occlude_texts(&mut out.texts, (r.x - 8, r.y - 8, r.w + 16, r.h + 16));
-        out.sprites
-            .extend(ss::shop_window_frames(&ctx, &[ss::WIN_SHOP_POINT_CARD]));
-        out.texts.extend(win.toast_texts);
-        let t = ss::shop_marker_draws(
-            &ctx,
-            &win.toast_marks,
-            &[],
-            crate::shop::toast_page_mark(world, &win.toast_marks),
-        );
-        out.texts.extend(t.texts);
-        out.sprites.extend(t.sprites);
+        let (dx, dy) = toast;
+        out.cut_texts_under((r.x - 8 + dx, r.y - 8 + dy, r.w + 16, r.h + 16));
+        let mut sprites = ss::shop_window_frames(&ctx, &[ss::WIN_SHOP_POINT_CARD]);
+        let mut texts = win.toast_texts;
+        let t = ss::shop_marker_draws(&ctx, &win.toast_marks, &[], toast_mark);
+        texts.extend(t.texts);
+        sprites.extend(t.sprites);
+        let s = ctx.scale.max(1) as i32;
+        for d in &mut texts {
+            d.dst.0 += dx;
+            d.dst.1 += dy;
+        }
+        for d in &mut sprites {
+            d.dst.0 += dx * s;
+            d.dst.1 += dy * s;
+        }
+        out.texts.extend(texts);
+        out.sprites.extend(sprites);
     }
     Some(out)
 }

@@ -61,6 +61,11 @@ no-pick **group** flow (`0x10`, `FUN_801D9280`; window 14 with the hand on every
 or cancel only, the caster and info windows stay drawn); clear -> the per-member
 **target picker** (`0x11`, `FUN_801D9594`). Cancel returns to the list.
 
+A confirm debits the caster and applies the spell on the call after it (step `2`), and the step back
+(`4`) is the call after that: the target panel shows the new numbers for a frame before any window
+moves. When the spell can no longer be cast the group flow leaves one hand, on the first row, on the
+panel that slides out (`0x801D9568`) *(disassembly + capture)*.
+
 The caster picker and the target picker both run the list kernel
 `FUN_801D688C` with wrap: confirm and cancel are read before any move, and only
 Up / Down move the hand. Confirm and cancel are the edge word against the two
@@ -140,7 +145,7 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   `field_menu_dispatch::resume_after_use` keeps the screen up and leaves the
   notice for the host (`take_raised_notices`); the Magic screen parks on the
   cast's own target or group screen under it
-  (`SpellMenuSession::hold_cast_for_notice`) and runs the re-cast check on its
+  (`SpellMenuSession::hold_cast`) and runs the re-cast check on its
   first tick after the notice closes, as retail's phase 3 runs it on the
   closing press. The notice's body covers the
   text below it; the hosts draw text after every sprite, so

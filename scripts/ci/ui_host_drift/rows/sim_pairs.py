@@ -991,7 +991,7 @@ SIM_PAIRS: list[dict[str, object]] = [
             "HostScreenPrims",
             "screen_fade_draws",
             "cross_beam_draw",
-            "shop_fade_level",
+            "shop_curtain",
             "cinematic_bar_prims",
             "arts_banner_prims",
             "draw_quads",

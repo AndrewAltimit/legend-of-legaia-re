@@ -51,41 +51,26 @@ impl MenuRuntime {
         self.sync_widget_choreo(world);
         self.sync_equip_info(world);
         self.ui_frames = self.ui_frames.wrapping_add(1);
-        // Age first, then slide: the tick whose age ends the fade is the
-        // tick the windows leave their park edges. Stepped the other way
-        // round, the first frame past the fade found no slide yet and the
-        // screen drew every window at home before the slide-in started from
-        // off screen - the open played twice.
-        if self.shop_session.is_some() || self.prize_session.is_some() {
-            self.shop_age = self.shop_age.saturating_add(1);
-        }
-        // Retail-faithful mode: the menu overlay's load after the fade (the
-        // windows stay parked and the pad goes nowhere) and the field
-        // overlay's reload after the close (the menu stands on `Closing`).
-        self.shop_load_hold = !world.toggles.skip_load_holds;
-        if self.shop_load_hold
-            && (self.shop_session.is_some() || self.prize_session.is_some())
-            && self.shop_age >= SHOP_FADE_FRAMES
-            && self.shop_age < SHOP_FADE_FRAMES + SHOP_LOAD_HOLD_OPEN
-        {
+        // The opening curtain: the windows stay parked and the pad goes
+        // nowhere until it has spawned the menu and, in the retail-faithful
+        // mode, the menu overlay's load is over. The tick that ends it is the
+        // tick the windows leave their park edges.
+        if !self.step_shop_wipe(world) {
             self.ui_cue = None;
             return MenuTickEvent::Stepped;
         }
+        // Retail-faithful mode: the field overlay's reload after the close
+        // (the menu stands on `Closing`).
         if self.shop_reload_left > 0 {
             self.shop_reload_left -= 1;
-            self.shop_close_resumed = self.shop_reload_left == 0;
-            // The field's first frame opens a whole step behind the hold:
-            // retail's pacer has run the close on the field's two-vsync
-            // cadence since the windows went, and the frame after the one
-            // that stores mode `3` is the first to run the field.
-            if self.shop_close_resumed {
-                world.clock.actor_vsync_accum = 0;
-                world.ambient.clut_vsync_accum = 0;
+            if self.shop_reload_left == 0 {
+                self.resume_field_behind_shop(world);
             }
             self.ui_cue = None;
             return MenuTickEvent::Stepped;
         }
         self.tick_shop_slides();
+        self.step_shop_list(world);
         self.ui_cue = None;
         if self.prize_session.is_some() {
             if self.prize_closing.is_some() {
@@ -124,6 +109,32 @@ impl MenuRuntime {
         // the page, Left / Right flip it. The menu VM's flat cursor would walk
         // straight off the page instead, and has no page flip at all.
         let mut input = input;
+        // The root's Sell and the sell list's cancel close their windows
+        // first, and request the next screen once they are out
+        // (`0x801DB1B4`, `0x801DBD64`).
+        let mut resumed = false;
+        if let Some(held) = self.shop_leave {
+            if self.shop_settled_frames() < 2 {
+                return MenuTickEvent::Stepped;
+            }
+            self.shop_leave = None;
+            input = held;
+            resumed = true;
+        } else if self.shop_leaves_on(world, list_state_before, input) {
+            self.shop_leave = Some(input);
+            self.retarget_shop_slides();
+            self.ui_cue = match list_state_before {
+                Some(MenuState::ShopMenu) => {
+                    Some(legaia_engine_menus::shop_cues::shop_root_confirm_cue(
+                        Some(MenuState::ShopSell),
+                        false,
+                    ))
+                }
+                _ => (!std::mem::take(&mut self.shop_cue_given))
+                    .then_some(legaia_engine_menus::menu_cues::MENU_CANCEL_CUE),
+            };
+            return MenuTickEvent::Stepped;
+        }
         if let Some(rows) = list_state_before.and_then(shop_list_page_rows)
             && (input.up || input.down || input.left || input.right)
         {
@@ -167,9 +178,6 @@ impl MenuRuntime {
         step(&mut host, &mut self.ctx, input);
         if MenuState::from_byte(self.ctx.state) == Some(MenuState::Closed) {
             self.shop_close_resumed = false;
-            if std::mem::take(&mut self.shop_lift_owed) {
-                host.world.spawn_menu_return_fade();
-            }
         }
         // The shop teardown beat is over (its windows have slid out): the
         // session goes now, not on the beat's entry.
@@ -177,8 +185,9 @@ impl MenuRuntime {
             && MenuState::from_byte(self.ctx.state) != Some(MenuState::ShopExit)
         {
             self.shop_session = None;
-            self.shop_lift_owed = true;
-            if !world.toggles.skip_load_holds {
+            if world.toggles.skip_load_holds {
+                self.resume_field_behind_shop(world);
+            } else {
                 self.shop_reload_left = SHOP_LOAD_HOLD_CLOSE;
             }
         }
@@ -201,6 +210,9 @@ impl MenuRuntime {
                     refused,
                 )
             });
+        }
+        if resumed || std::mem::take(&mut self.shop_cue_given) {
+            self.ui_cue = None;
         }
         // A stay-route (refused buy / recipient open) keeps the hand on the
         // confirmed row; the VM's transition reset dropped it to 0.

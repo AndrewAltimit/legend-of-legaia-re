@@ -88,8 +88,8 @@ pub fn battle_badge_rects(a: &SaveMenuAtlas) -> BattleBadgeRects {
 
 /// Project the live name-entry session onto the renderer-agnostic view the
 /// `engine-ui` builders consume: the grid / control cursor split
-/// (`NameEntry::cursor_cells`) and the caret blink on the world's sim
-/// `frame` (`name_entry::caret_on`).
+/// (`NameEntry::cursor_cells`) and the caret blink on `frame`, the play
+/// counter (`World::play_vsync_counter`, `name_entry::caret_on`).
 pub fn name_entry_view<'a>(
     entry: &'a NameEntry,
     frame: u64,
@@ -267,6 +267,13 @@ pub fn passive_hud_text_draws(
     out
 }
 
+/// Whether this tick runs the player's tick `FUN_801D1344`, which calls the
+/// readout's routine (`jal 0x801D0D38` at `0x801D1660`): once a game frame,
+/// not once a vsync.
+fn hud_pass(world: &World) -> bool {
+    world.clock.game_tick_fired || !world.clock.game_tick_live
+}
+
 /// The field party HUD's rearm terms for this frame, the first half of its
 /// per-frame step on both play hosts.
 ///
@@ -275,7 +282,7 @@ pub fn passive_hud_text_draws(
 /// would run against the previous scene's coordinates and pop the readout up
 /// mid-transition. `scene_latch` is the host's record of the scene the HUD
 /// last ran in. Then retail's player-engaged term: a script or conversation
-/// that holds the player restarts the idle countdown every frame, read a
+/// that holds the player restarts the idle countdown every game frame, read a
 /// frame late, the order retail's actor lists run in
 /// (`FieldPartyHud::rearm_term`). Last the warp words: the post-load hold a
 /// scene entry or a battle return leaves, and a running kind-0 warp, hold the
@@ -290,6 +297,9 @@ pub fn field_party_hud_rearm(
     if scene != *scene_latch {
         *scene_latch = scene;
         hud.rearm();
+    }
+    if !hud_pass(&host.world) {
+        return;
     }
     let held = legaia_engine_world_views::world_map_panel_host::field_hud_rearm_held(&host.world);
     if hud.rearm_term(held) {
@@ -317,12 +327,25 @@ pub fn field_party_hud_rearm(
 /// and the host's `suppressed` answer and projected stage `y`. A live
 /// countdown clock takes the projection's place: its actor on the list forces
 /// the low row (`0x801D0F28..0x801D0F58`), clear of the clock.
+///
+/// The countdown loses the frame step on the vsync a game frame runs
+/// (`lbu 0x1F800393`) and stands on the others, so it runs out on a pass and
+/// the readout is in that pass's picture. A `suppressed` answer is the host's
+/// own and takes effect on any vsync.
 pub fn field_party_hud_tick(
     hud: &mut legaia_engine_field::world_map_panel_host::FieldPartyHud,
     world: &World,
     suppressed: bool,
     projected_y: Option<i16>,
 ) {
+    if !suppressed && !hud_pass(world) && hud.decision().is_some() {
+        return;
+    }
+    let delta = if world.clock.game_tick_live {
+        i16::from(world.clock.frame_step.clamp(1, 4))
+    } else {
+        1
+    };
     let projected_y = projected_y.filter(|_| world.battle.escape_timer_actor.is_none());
     let view_mode = legaia_engine_world_views::world_map_panel_host::field_hud_view_mode(world);
     let pad = legaia_engine_field::world_map_panel_host::packed_pad(world.input.pad());
@@ -336,7 +359,7 @@ pub fn field_party_hud_tick(
         view_mode,
         pad,
         player_pos,
-        1,
+        delta,
         projected_y,
         world.encounters.hud_short_idle_raises,
         legaia_engine_world_views::world_map_panel_host::field_hud_resident(world),

@@ -34,15 +34,15 @@ const DOWN: u16 = 0x0040;
 const CROSS: u16 = 0x4000;
 
 /// Tick the shop with an idle pad until the opening has played out: a
-/// merchant open fades the field to black over
-/// [`SHOP_FADE_FRAMES`](legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES)
+/// merchant open closes a curtain over the field within
+/// [`SHOP_OPEN_RAMP_TICKS`](legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS)
 /// with no window up (retail's per-vsync capture; the overlay carries
-/// nothing but the fade prim meanwhile), then the screen's windows slide in
+/// nothing but the curtain meanwhile), then the screen's windows slide in
 /// from their park edges over
 /// [`SHOP_SLIDE_FRAMES`](legaia_engine_menus::shop::SHOP_SLIDE_FRAMES). The
 /// same settle lets a screen change's incoming windows land.
 fn settle(rt: &mut LegaiaRuntime) {
-    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_FADE_FRAMES as usize
+    let frames = legaia_engine_menu_runtime::menu_runtime::SHOP_OPEN_RAMP_TICKS as usize
         + usize::from(legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
         + 2;
     for _ in 0..frames {
@@ -318,6 +318,7 @@ fn the_seru_trade_screens_draw_on_the_browser_host() {
         eprintln!("[skip] no priced merchant record available on this disc build");
         return;
     }
+    settle(&mut rt);
     // Root rows are Buy / Sell / Trade Seru / Exit - drop two rows onto Trade
     // and confirm.
     for _ in 0..2 {
@@ -373,7 +374,7 @@ fn shop_edges_reach_the_sfx_channel() {
         let v: serde_json::Value = serde_json::from_str(&rt.play_sfx_state_json()).unwrap();
         v["queued"].as_u64().unwrap_or(0)
     };
-    rt.play_shop_input(0);
+    settle(&mut rt);
     let before = queued(&rt);
     rt.play_shop_input(DOWN);
     assert_eq!(queued(&rt), before + 1, "a picker step keys a cue");
@@ -382,37 +383,47 @@ fn shop_edges_reach_the_sfx_channel() {
     eprintln!("[ran] shop cue reached the page SFX channel");
 }
 
-/// Every frame the shop holds the screen after its opening fade stands on
-/// black, its closing frames included: the native window skips the field's
-/// 3D pass on `MenuRuntime::covers_field` alone, and the page paints the
-/// overlay's black backdrop for the same frames. The page used to close the
-/// layer once the exit's windows had slid off and nothing was left to draw,
-/// so for the last frames before the session dropped the frozen field showed
-/// through where the window shows black (host pair `shop_hold`, `bylon`,
-/// ticks 341 and 351: 28.9% of the frame off).
+/// Every frame the shop holds the screen stands on black, its closing frames
+/// included: the native window skips the field's 3D pass on
+/// `MenuRuntime::covers_field` alone, and the page paints the overlay's black
+/// backdrop for the same frames. The page used to close the layer once the
+/// exit's windows had slid off and nothing was left to draw, so the frozen
+/// field showed through where the window shows black. With the reload over the
+/// field is back under a shut curtain and the layer is closed.
 #[test]
-fn a_closing_shop_stands_on_black_until_it_drops() {
+fn a_closing_shop_stands_on_black_until_the_curtain_lifts() {
     let Some(mut rt) = loaded_in_town() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
+    // The reload is what leaves frames with nothing to draw.
+    let host = rt.scene_host.host_mut().expect("a scene");
+    host.world.toggles.skip_load_holds = false;
     if !rt.debug_open_test_shop() {
         eprintln!("[skip] no priced merchant record available on this disc build");
         return;
     }
-    settle(&mut rt);
+    for _ in 0..80 {
+        rt.play_shop_input(0);
+    }
+    assert!(rt.menu.covers_field());
     rt.play_shop_input(DOWN);
     rt.play_shop_input(DOWN);
     rt.play_shop_input(CROSS);
-    let mut frames = 0;
+    let overlay = |rt: &mut LegaiaRuntime| -> serde_json::Value {
+        serde_json::from_str(&rt.play_overlay_draws_json(320, 240)).expect("overlay json")
+    };
     let mut empty_frames = 0;
-    while rt.play_shop_is_open() && frames < 64 {
-        let v: serde_json::Value =
-            serde_json::from_str(&rt.play_overlay_draws_json(320, 240)).expect("overlay json");
+    for frame in 0.. {
+        assert!(frame < 200, "Exit closes the shop");
+        if !rt.menu.covers_field() {
+            break;
+        }
+        let v = overlay(&mut rt);
         assert_eq!(
             (v["open"].as_bool(), v["backdrop"].as_str()),
             (Some(true), Some("black")),
-            "exit frame {frames}: the shop still owns the screen, so the overlay paints black"
+            "exit frame {frame}: the shop still owns the screen, so the overlay paints black"
         );
         if v["sprites"].as_array().is_some_and(|a| a.is_empty())
             && v["texts"].as_array().is_some_and(|a| a.is_empty())
@@ -420,14 +431,21 @@ fn a_closing_shop_stands_on_black_until_it_drops() {
             empty_frames += 1;
         }
         rt.play_shop_input(0);
-        frames += 1;
     }
-    assert!(!rt.play_shop_is_open(), "Exit closes the shop");
     assert!(
         empty_frames > 0,
         "the exit reaches frames with no window left to draw - the case this pins"
     );
-    let v: serde_json::Value =
-        serde_json::from_str(&rt.play_overlay_draws_json(320, 240)).expect("overlay json");
-    assert_eq!(v["open"], false, "with the shop gone the layer closes");
+    let curtain = rt
+        .scene_host
+        .host()
+        .expect("a scene")
+        .world
+        .menu_return_curtain();
+    assert_eq!(
+        curtain,
+        Some(242),
+        "the field comes back behind a shut curtain"
+    );
+    assert_eq!(overlay(&mut rt)["open"], false, "and the layer is closed");
 }

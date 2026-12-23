@@ -42,6 +42,29 @@ fn press(b: fn(&mut MenuInput)) -> MenuInput {
     i
 }
 
+/// Idle until the curtain has closed and the screen's first frame has run.
+fn stand_open(rt: &mut MenuRuntime, w: &mut World) {
+    for _ in 0..120 {
+        if rt.shop_curtain().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the screen never opened");
+}
+
+/// Idle until the menu stands on `want` with no stepper up: the windows of
+/// the screen before it close first.
+fn idle_until(rt: &mut MenuRuntime, w: &mut World, want: MenuState) {
+    for _ in 0..60 {
+        if rt.ctx.state == want.as_byte() && rt.quantity_view().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the menu never reached {want:?}");
+}
+
 fn cross() -> MenuInput {
     press(|i| i.cross = true)
 }
@@ -58,6 +81,7 @@ fn down() -> MenuInput {
 /// Drive the buy list's first row to the quantity screen.
 fn open_buy_quantity(world: &mut World, runtime: &mut MenuRuntime) {
     runtime.open_shop_menu(shop());
+    stand_open(runtime, world);
     // Rows = [Buy, Sell, Exit]; row 0 is Buy.
     runtime.tick(world, cross());
     assert_eq!(runtime.ctx.state, MenuState::ShopBuy.as_byte());
@@ -130,7 +154,7 @@ fn the_confirm_buys_the_stepped_stack_with_no_confirm_screen() {
     // Retail splits the commit across its own phases (accrual, then the bag
     // add and purse store, then the return), so spin frames rather than
     // assuming one.
-    for _ in 0..4 {
+    for _ in 0..40 {
         if runtime.quantity_view().is_none() {
             break;
         }
@@ -166,8 +190,10 @@ fn the_point_card_toast_ends_with_the_picker() {
     open_buy_quantity(&mut world, &mut runtime);
     runtime.tick(&mut world, MenuInput::default());
     runtime.tick(&mut world, cross());
-    // Commit frame: the accrual lands and the toast arms.
-    runtime.tick(&mut world, MenuInput::default());
+    // The accrual lands and the toast arms, then the windows land.
+    for _ in 0..30 {
+        runtime.tick(&mut world, MenuInput::default());
+    }
     assert!(runtime.point_card_toast().is_some(), "the toast armed");
     assert!(world.minigames.point_card > 0, "the bank took the credit");
     // The picker consumes the dismissing press itself.
@@ -207,6 +233,7 @@ fn a_short_purse_opens_no_stepper() {
     let mut world = world_with_gold(10);
     let mut runtime = MenuRuntime::new("/tmp/legaia-w4a");
     runtime.open_shop_menu(shop());
+    stand_open(&mut runtime, &mut world);
     runtime.tick(&mut world, cross());
     runtime.tick(&mut world, cross());
     assert!(runtime.quantity_view().is_none());
@@ -219,10 +246,11 @@ fn the_sell_list_installs_the_stepper_bounded_by_the_staged_stack() {
     world.party.inventory.insert(POTION, 4);
     let mut runtime = MenuRuntime::new("/tmp/legaia-w4a");
     runtime.open_shop_menu(shop());
+    stand_open(&mut runtime, &mut world);
     // Rows = [Buy, Sell, Exit]; row 1 is Sell.
     runtime.tick(&mut world, down());
     runtime.tick(&mut world, cross());
-    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
     runtime.tick(&mut world, cross());
     assert_eq!(runtime.ctx.state, MenuState::ShopQuantity.as_byte());
     runtime.tick(&mut world, MenuInput::default());
@@ -265,9 +293,10 @@ fn a_sale_returns_the_hand_to_its_row() {
     };
     let mut runtime = MenuRuntime::new("/tmp/legaia-w4a");
     runtime.open_shop_menu(two());
+    stand_open(&mut runtime, &mut world);
     runtime.tick(&mut world, down());
     runtime.tick(&mut world, cross());
-    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
     let rows = MenuRuntime::sell_list_rows(&world).len();
     assert_eq!(rows, 2);
     runtime.tick(&mut world, down());
@@ -277,8 +306,7 @@ fn a_sale_returns_the_hand_to_its_row() {
     runtime.tick(&mut world, cross());
     runtime.tick(&mut world, MenuInput::default());
     runtime.tick(&mut world, cross());
-    runtime.tick(&mut world, MenuInput::default());
-    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
     let after = MenuRuntime::sell_list_rows(&world);
     let expected = if after.iter().any(|r| r.id == sold) {
         1
@@ -303,9 +331,10 @@ fn the_sell_list_keeps_its_page_and_row_under_the_stepper() {
     }
     let mut runtime = MenuRuntime::new("/tmp/legaia-w4a");
     runtime.open_shop_menu(shop());
+    stand_open(&mut runtime, &mut world);
     runtime.tick(&mut world, down());
     runtime.tick(&mut world, cross());
-    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
     assert_eq!(MenuRuntime::sell_list_rows(&world).len(), 15);
     // Flip to page two, then step to its third row.
     runtime.tick(&mut world, right());
@@ -329,8 +358,7 @@ fn the_sell_list_keeps_its_page_and_row_under_the_stepper() {
     // Sell one copy: the stack survives, the hand stays put.
     runtime.tick(&mut world, cross());
     assert_eq!(runtime.shop_list_cursor(), row);
-    runtime.tick(&mut world, MenuInput::default());
-    assert_eq!(runtime.ctx.state, MenuState::ShopSell.as_byte());
+    idle_until(&mut runtime, &mut world, MenuState::ShopSell);
     assert!(runtime.quantity_view().is_none());
     assert_eq!(runtime.ctx.cursor, row);
     assert_eq!(runtime.shop_list_cursor(), row);

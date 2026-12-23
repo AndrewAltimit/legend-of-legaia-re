@@ -160,7 +160,12 @@ pub fn field_hud_rearm_held(world: &legaia_engine_core::world::World) -> bool {
         .player_actor_slot
         .and_then(|s| world.actors.get(usize::from(s)))
         .is_some_and(|a| a.move_state.flags & 0x0008_0000 != 0);
-    player_bit || world.script_context_engages_player() || world.dialogue_owns_input()
+    player_bit
+        || world.script_context_engages_player()
+        || world.dialogue_owns_input()
+        // The session that lifts the curtain behind a shop or the prize
+        // counter stands on the talk that opened it.
+        || world.menu_return_lift_running()
 }
 
 /// Project the **present party** onto the field HUD's rows.

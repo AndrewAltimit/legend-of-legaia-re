@@ -314,8 +314,15 @@ pub struct SpellMenuSession {
     /// leaves every row to the MP and field-use gates.
     unaffected: Vec<u8>,
     /// A cast whose come-back waits on the notice it raised
-    /// ([`Self::hold_cast_for_notice`]): `(caster, spell, target row)`.
+    /// ([`Self::hold_cast`]): `(caster, spell, target row)`.
     held_resume: Option<(u8, u8, u8)>,
+    /// A confirmed cast the next call applies ([`Self::hold_confirm`]).
+    confirmed: Option<SpellMenuOutcome>,
+    /// See [`Self::apply_due`].
+    apply_due: bool,
+    /// The caster whose spell list the next call opens
+    /// ([`Self::leaving_cast`]).
+    leaving: Option<u8>,
 }
 
 impl SpellMenuSession {
@@ -327,6 +334,9 @@ impl SpellMenuSession {
             phase: SpellMenuPhase::CharSelect { cursor: 0 },
             unaffected: Vec::new(),
             held_resume: None,
+            confirmed: None,
+            apply_due: false,
+            leaving: None,
         }
     }
 
@@ -344,7 +354,6 @@ impl SpellMenuSession {
             self.phase = SpellMenuPhase::SpellSelect { caster, cursor: 0 };
             return;
         };
-        let cursor = row as u8;
         // Leaving for the spell list reopens it on its first row: the list's
         // entry step clears `0x8007BB98` / `0x8007BB90` (`0x801D9160`).
         self.phase = SpellMenuPhase::SpellSelect { caster, cursor: 0 };
@@ -352,29 +361,19 @@ impl SpellMenuSession {
             .current_spell_rows()
             .get(row)
             .is_some_and(|r| r.admissible);
-        let Some(def) = self.catalog.get(spell_id) else {
-            return;
-        };
-        if !usable {
-            return;
+        if usable && self.catalog.get(spell_id).is_some() {
+            self.phase = self.cast_screen(caster, spell_id, target_row);
         }
-        self.phase = if spell_targets_group(def.target.retail_target_flag_bits()) {
-            SpellMenuPhase::GroupConfirm {
-                caster,
-                spell_id,
-                cursor,
-            }
-        } else {
-            SpellMenuPhase::TargetSelect {
-                caster,
-                spell_id,
-                cursor: target_row.min(self.targets.len().saturating_sub(1) as u8),
-            }
-        };
     }
 
-    /// Come back from an applied cast that raised a notice (the magic
-    /// level-up, window 7): retail parks the cast screen on its message step
+    /// Stand on the cast screen for the frame behind an applied cast. Retail
+    /// applies on step `2` and steps back on `4`, a call later
+    /// (`0x801D944C`, `0x801D94C8`), so the panel shows the new numbers for a
+    /// frame before a window moves. [`Self::tick`] runs the step back
+    /// ([`Self::resume_held_cast`]).
+    ///
+    /// A cast that raised a notice (the magic level-up, window 7) stands
+    /// there longer: retail parks the cast screen on its message step
     /// (`0x801D97C4` / its group twin `0x801D9458`: the mailbox
     /// `0x8007BB70` left off `0xFF` moves the step to `3`), so the target or
     /// group screen stays up on the same spell and cursor under the notice,
@@ -386,20 +385,62 @@ impl SpellMenuSession {
     ///
     /// PORT: FUN_801D9594 (`0x801D97B4..0x801D9834`, the message step)
     // PORT: FUN_801D9280 (`0x801D9448..0x801D94C4`, the group screen's twin)
-    pub fn hold_cast_for_notice(&mut self, caster: u8, spell_id: u8, target_row: u8) {
-        let row = self
+    pub fn hold_cast(&mut self, caster: u8, spell_id: u8, target_row: u8) {
+        let knows = self
             .party
             .get(caster as usize)
-            .and_then(|c| c.spells.iter().position(|&id| id == spell_id));
-        let (Some(row), Some(def)) = (row, self.catalog.get(spell_id)) else {
+            .is_some_and(|c| c.spells.contains(&spell_id));
+        if !knows || self.catalog.get(spell_id).is_none() {
             self.resume_cast(caster, spell_id, target_row);
             return;
+        }
+        self.phase = self.cast_screen(caster, spell_id, target_row);
+        self.held_resume = Some((caster, spell_id, target_row));
+    }
+
+    /// Run the re-cast check a [`Self::hold_cast`] parked, once the
+    /// notice is gone. [`Self::tick`] calls it first; `true` when one ran.
+    pub fn resume_held_cast(&mut self) -> bool {
+        let Some((caster, spell_id, row)) = self.held_resume.take() else {
+            return false;
         };
-        self.phase = if spell_targets_group(def.target.retail_target_flag_bits()) {
+        self.resume_cast(caster, spell_id, row);
+        true
+    }
+
+    /// Put a confirmed cast back on its target screen for the call the
+    /// handler spends between the confirm (step `1`) and the apply (step
+    /// `2`). [`Self::tick`] finishes the session on `outcome` next, and
+    /// [`Self::apply_due`] then tells the host to apply it.
+    pub fn hold_confirm(&mut self, caster: u8, spell_id: u8, target_row: u8) {
+        let SpellMenuPhase::Done(outcome) = self.phase.clone() else {
+            return;
+        };
+        self.phase = self.cast_screen(caster, spell_id, target_row);
+        self.confirmed = Some(outcome);
+    }
+
+    /// The confirmed cast's apply call has come ([`Self::hold_confirm`]).
+    pub fn apply_due(&self) -> bool {
+        self.apply_due
+    }
+
+    /// The target screen a cast of `spell_id` stands on.
+    fn cast_screen(&self, caster: u8, spell_id: u8, target_row: u8) -> SpellMenuPhase {
+        let cursor = self
+            .party
+            .get(caster as usize)
+            .and_then(|c| c.spells.iter().position(|&id| id == spell_id))
+            .unwrap_or(0) as u8;
+        let group = self
+            .catalog
+            .get(spell_id)
+            .is_some_and(|d| spell_targets_group(d.target.retail_target_flag_bits()));
+        if group {
             SpellMenuPhase::GroupConfirm {
                 caster,
                 spell_id,
-                cursor: row as u8,
+                cursor,
             }
         } else {
             SpellMenuPhase::TargetSelect {
@@ -407,17 +448,36 @@ impl SpellMenuSession {
                 spell_id,
                 cursor: target_row.min(self.targets.len().saturating_sub(1) as u8),
             }
-        };
-        self.held_resume = Some((caster, spell_id, target_row));
+        }
     }
 
-    /// Run the re-cast check a [`Self::hold_cast_for_notice`] parked, once the
-    /// notice is gone. [`Self::tick`] calls it first; `true` when one ran.
-    pub fn resume_held_cast(&mut self) -> bool {
-        let Some((caster, spell_id, row)) = self.held_resume.take() else {
+    /// The step back is leaving for the spell list and draws its last frame:
+    /// it has cleared the all-party bit off the cursor word (`0x801D9568`),
+    /// so a group screen shows one hand, on row 0.
+    pub fn leaving_cast(&self) -> bool {
+        self.leaving.is_some()
+    }
+
+    /// One call of an applied cast's steps, none of which reads the pad;
+    /// `false` when the screen is on its picker.
+    fn step_cast(&mut self) -> bool {
+        if let Some(outcome) = self.confirmed.take() {
+            self.phase = SpellMenuPhase::Done(outcome);
+            self.apply_due = true;
+            return true;
+        }
+        if let Some(caster) = self.leaving.take() {
+            self.phase = SpellMenuPhase::SpellSelect { caster, cursor: 0 };
+            return true;
+        }
+        let stood = self.phase.clone();
+        if !self.resume_held_cast() {
             return false;
-        };
-        self.resume_cast(caster, spell_id, row);
+        }
+        if let SpellMenuPhase::SpellSelect { caster, .. } = self.phase {
+            self.phase = stood;
+            self.leaving = Some(caster);
+        }
         true
     }
 
@@ -580,7 +640,9 @@ impl SpellMenuSession {
     }
 
     pub fn tick(&mut self, input: SpellMenuInput) -> Vec<SpellMenuEvent> {
-        self.resume_held_cast();
+        if self.step_cast() {
+            return Vec::new();
+        }
         let mut events = Vec::new();
         match self.phase.clone() {
             SpellMenuPhase::CharSelect { cursor } => {

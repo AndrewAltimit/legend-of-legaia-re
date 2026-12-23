@@ -79,6 +79,17 @@ fn without_a_prize_table_the_counter_refuses_rather_than_inventing_stock() {
     assert!(!w.try_arm_prize_exchange(&[0x49, 0x07, 0x07]));
 }
 
+/// Idle until the curtain has closed and the screen's first frame has run.
+fn stand_open(rt: &mut MenuRuntime, w: &mut World) {
+    for _ in 0..120 {
+        if rt.shop_curtain().is_none() {
+            return;
+        }
+        rt.tick(w, MenuInput::default());
+    }
+    panic!("the screen never opened");
+}
+
 /// The full player path: redeem a prize through the Yes/No prompt, then
 /// leave - coins debited, item granted, one-shot gate raised, park flipped
 /// to Done.
@@ -91,6 +102,7 @@ fn redeem_and_exit_through_the_menu_runtime() {
 
     let mut menu = MenuRuntime::new(std::env::temp_dir());
     menu.open_prize_exchange(session);
+    stand_open(&mut menu, &mut w);
     assert!(menu.is_open(), "the prize session holds the menu open");
 
     // Move to the gated 500-coin prize and confirm.
@@ -167,6 +179,7 @@ fn the_counter_hands_the_hosts_its_cues() {
     let session = w.take_pending_prize_exchange().unwrap();
     let mut menu = MenuRuntime::new(std::env::temp_dir());
     menu.open_prize_exchange(session);
+    stand_open(&mut menu, &mut w);
 
     let mut cues = Vec::new();
     let mut edge = |menu: &mut MenuRuntime, w: &mut World, b: B| {
@@ -249,6 +262,7 @@ fn a_short_coin_bank_refuses_without_mutation() {
     let session = w.take_pending_prize_exchange().unwrap();
     let mut menu = MenuRuntime::new(std::env::temp_dir());
     menu.open_prize_exchange(session);
+    stand_open(&mut menu, &mut w);
     press(&mut menu, &mut w, |i| i.cross = true);
     assert_eq!(w.minigames.casino_coins, 10);
     assert!(w.party.inventory.is_empty());

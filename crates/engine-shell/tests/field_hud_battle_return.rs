@@ -148,8 +148,11 @@ fn the_readout_waits_out_the_load_hold_and_skips_its_idle_after_a_fight() {
     );
     let back = ticks_from_hold_to_draw(&mut w, "battle return");
     eprintln!("[hud] battle return: readout {back} ticks after the hold drained");
+    // The readout's routine runs once a game frame (`jal 0x801D0D38` in the
+    // player's tick), so its first pass is up to a frame step away.
+    let step = u32::from(w.session().host.world.clock.frame_step.max(1));
     assert!(
-        back <= 1,
+        back <= step,
         "battle return: the readout waited {back} ticks after the hold"
     );
     assert!(
