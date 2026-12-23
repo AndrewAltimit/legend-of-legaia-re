@@ -1675,6 +1675,17 @@ malloc failure arm) during the crossing, and watch `0x80000080`: the vector chan
 - Which ePSXe changes the reported 1.7.0 / 1.8.0 split matches; 1.6.0 and 1.9.0 did not run here.
 - Whether pressing fast saves a marginal setting; none of the freezing settings tried was marginal.
 
+## Cursed Book in the Buma lift station
+
+Talking to the Cursed Book in `ropeway` (P1[44]) never gives the pad back. The record's
+`B7 0F 87 02` at PC `0x20D` is a turn aimed at object `0x0F`, which nothing in the scene spawns.
+`FUN_801DE840` exits an op aimed at a missing object with its PC unmoved (`0x801DE8B4..0x801DE8DC`),
+so the talk repeats that op every frame.
+
+The hang was measured in an emulator with the player placed beside the book by the probe. Whether
+a player can walk up to it on a normal run is not established. The port steps past the op and the
+talk ends.
+
 ## The two summon flutes
 
 Support data for the flute pages: which item is which action, and which cast module it loads. The

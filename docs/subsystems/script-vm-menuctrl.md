@@ -733,6 +733,12 @@ included. A cross-context op at an absent id holds its PC in retail
 (`0x801DE8C4` exits with `s8` unmoved); the port skips it by width, because a
 modal timeline has no parallel context to wait on.
 
+`ropeway` P1[44], the Cursed Book, is a talk that never ends for this reason:
+its `B7 0F 87 02` at PC `0x20D` turns object `0x0F`, and nothing in the scene
+spawns that object. A probe that stood the player beside the book and pressed
+Cross read the same PC for over two thousand vsyncs. The port skips the op,
+so its talk ends.
+
 Port: `World::sweep_field_channel_lifetimes`, called from both field tick arms.
 A retired placement parks in the hide box and leaves the channel set;
 `crates/engine-scene-host/tests/field_placement_retire_disc.rs` runs both paths

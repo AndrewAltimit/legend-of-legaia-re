@@ -794,4 +794,10 @@
 </details>
 </section>
 
+<section class="doc-section" id="cursed-book">
+  <h2>Cursed Book in the Buma lift station</h2>
+  <p>Talking to the Cursed Book in <code>ropeway</code> never gives the pad back. One op of its script turns object <code>0x0F</code>, which nothing in the scene creates. The script engine leaves an op aimed at a missing object where it is and tries again next frame, so the talk repeats that op forever.</p>
+  <p>The hang was measured in an emulator with the player placed beside the book by a probe. Whether a player can walk up to it on a normal run is not established. The port steps past the op and the talk ends.</p>
+</section>
+
 <script src="../../js/moved-ids.js"></script>
