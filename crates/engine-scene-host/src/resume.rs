@@ -220,7 +220,16 @@ pub fn resume_card_load(
     let landing = land_save(save_scene, current.as_deref(), |scene| {
         host.card_load_enter(scene, &save, save_scene)
     });
+    // The transient word `0x1F800394` is no part of a retail card: the
+    // landing's init stored it afresh and its scripts raised what they raise.
+    // A save written while a camera hold or a menu lock was up must not put
+    // that back.
+    // REF: FUN_8001DCF8 (`0x8001E17C`)
+    let scratch = host.card_load_world().flags.story_flags;
     host.card_load_world().load_full(save);
+    if landing.entered_scene() {
+        host.card_load_world().flags.story_flags = scratch;
+    }
     // Retail restores the save's flag bank first and runs the MAN loader
     // over it, so the loader's flags stand whatever the save carried: `7`
     // up, and `0x16` as the landing's load wrote it (raised, a card load

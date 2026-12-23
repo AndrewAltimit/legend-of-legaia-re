@@ -362,9 +362,10 @@ field resumes from a battle - resume word `0x8007B8B8 == 2` and next mode
 `0x8007B83C == 2` (`bne` at `0x8001E308`, `beq` at `0x8001E31C` to
 `0x8001E36C`). The failed-spawn counter is still cleared (`0x8001E304`). In
 capture the pool comes back from the Golem battle on `rikuroa` with every
-pre-battle actor live (33 free against 44 before the trigger). The park of the
-block into VRAM (`FUN_80016230`) and the `0x7B0C`-byte copy back are read from
-the decompiled C only.
+pre-battle actor live (33 free against 44 before the trigger). `FUN_80016230`
+parks the block in VRAM on the way out (`0x800163E0..0x80016430`) and MAIN INIT
+copies it back at `0x801D69FC..0x801D6A48`. A capture of the return from the
+Gimard fight in Rim Elm finds the player object as it went away.
 
 The other side of the same branch is the way **into** a battle: the reseed
 runs, every list sentinel points at itself, and no field part - ambient tree

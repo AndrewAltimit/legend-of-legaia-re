@@ -1377,8 +1377,11 @@ _DAT_1f800394 = (uint)*(ushort *)(&DAT_800707a0 + _DAT_8007b83c * 0x18);
 
 `DAT_800707A0` is `mode_table[0].param` (table at `0x8007078C`, 24-byte
 stride, `param` at `+0x14`). So the low 16 bits are re-initialised on every
-mode switch and the high 16 bits are written only by the script bit ops. No
-retail path copies between the two stores.
+mode switch, and the word store clears the high 16. MAIN INIT calls it on every
+field entry (`0x801D695C`), a door's and a battle's return alike, so no bit a
+script raises (the pause-menu lock, the camera hold, the same-tile re-poll)
+outlives its scene. Port: `World::reset_field_init_globals`. No retail path
+copies between the two stores.
 
 <a id="where-a-load-lands-and-when-continue-is-live"></a>
 

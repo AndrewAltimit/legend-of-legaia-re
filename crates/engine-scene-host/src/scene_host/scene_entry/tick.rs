@@ -334,7 +334,7 @@ impl SceneHost {
         legaia_engine_system::mode_entry_init::BattleReturnReads {
             block_read_vsyncs: self.entered_scene_block_vsyncs(),
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
-            track_latched: self.world.audio.battle_sound_set < 0,
+            track_latched: self.world.audio.sound_set_before_reset < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
             pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
                 super::streamed_pack_walk_cycles(&self.index, scene)
@@ -396,7 +396,7 @@ impl SceneHost {
         };
         let restore = read(place(RESTORE.0)?.0, RESTORE.1);
         let restore_tail = read(place(RESTORE_TAIL.0)?.0, RESTORE_TAIL.1);
-        let track = if self.world.audio.battle_sound_set < 0 {
+        let track = if self.world.audio.sound_set_before_reset < 0 {
             0
         } else {
             // A scene-local id streams the pool's fallback track.
@@ -502,7 +502,7 @@ impl SceneHost {
         let displaced = !events.is_empty();
         // The ramp reads the sound set ahead of the entry script.
         // REF: FUN_801D6704 (`0x801D6B44..0x801D6B80`)
-        let ramps = displaced && self.world.audio.battle_sound_set >= 0;
+        let ramps = displaced && self.world.audio.sound_set_before_reset >= 0;
         self.world.run_install_slice_in_load();
         self.install_pending_record_spawns(false);
         let mut slice = take_bgm(&mut self.world.pending_field_events);
@@ -934,7 +934,16 @@ impl SceneHost {
         // battle, so the re-entry's script side is reproduced by reloading the
         // entry script here.
         // REF: FUN_8003ab2c (system-script rebuild on field entry)
-        if was_battle && matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field) {
+        // An overworld is a field scene to the init: `map01`'s entry script
+        // sets the sky's clear colour and the camera's vertical offset, which
+        // the same init has just put back to black and `0`.
+        if was_battle
+            && matches!(
+                self.world.mode,
+                legaia_engine_mode::mode::SceneMode::Field
+                    | legaia_engine_mode::mode::SceneMode::WorldMap
+            )
+        {
             self.rerun_scene_entry_script("post-battle");
             // The same init walks the scene's entries again and uploads every
             // TIM back to the disc's texels (`World::reload_field_tims`).
@@ -950,15 +959,20 @@ impl SceneHost {
         // the contest raise before their warps and spawns the Disco King's
         // verdict (`P2[8]`) and the judging (`P2[9]`); without the re-run the
         // field came back with the marker up and no verdict.
-        // An overworld departure (the fishing doors on `map02` / `map03`)
-        // keeps its entity scripts as they were: the overworld's re-entry is
-        // not this field re-run.
+        // The fishing doors leave from the overworlds, and come back to one
+        // through the same init.
         // REF: FUN_80026018, FUN_8003ab2c
         if std::mem::take(&mut self.world.minigames.entry_rerun_pending) {
-            if matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field)
-                && !legaia_engine_scene::scene::is_world_map_scene(&self.world.active_scene_label)
-            {
+            if matches!(
+                self.world.mode,
+                legaia_engine_mode::mode::SceneMode::Field
+                    | legaia_engine_mode::mode::SceneMode::WorldMap
+            ) {
                 self.rerun_scene_entry_script("minigame");
+                // MAIN INIT's texture walk and fog pool, as on a battle's
+                // return: neither asks which mode it came back from.
+                self.world.ambient.tim_reload_due = true;
+                self.world.reset_fog_for_battle_return();
             }
             self.open_minigame_return_field_init();
         }

@@ -240,37 +240,64 @@ impl World {
         self.locomotion.player_rig_bound = Some(self.player_rig_source());
     }
 
-    /// Give the player the clip words of a freshly spawned actor.
+    /// Seat the player's clip base, bank and rate as the MAN loader does on
+    /// every field load, a door's or a return's: base idle, the party-bank
+    /// bit up, rate `8` (`0x8003B304..0x8003B364`), and the clip bound anew
+    /// from the base.
     ///
-    /// Every field load allocates a new player object, the return from a
-    /// battle or a minigame included: MAIN INIT spawns it from the template
-    /// `0x800705FC` (`0x801D6D6C..0x801D6D7C`), whose `+2` halfword is the
-    /// clip control word ([`PLAYER_SPAWN_CLIP_WORD`]), with nothing bound
-    /// (`+0x5E = -1`), and the MAN loader then seats the idle base, the
-    /// party-bank bit and the clip rate `8` (`0x8003B304..0x8003B364`).
-    ///
-    /// A record can therefore end in a fight with the clamp bit up and never
-    /// take it down: `town0b` `P2[26]` raises it (`AB F8 03`) for a scene
-    /// gesture, ends on `3E 00 02` and leaves the rest to the reload. A
-    /// player who keeps the old word plays each clip once and stops on its
-    /// last frame.
+    /// The clip control word `+0x62` is not the loader's. A door's player is
+    /// a new object whose word is the template's
+    /// ([`PLAYER_SPAWN_CLIP_WORD`], [`Self::spawn_player_clip`]); a return
+    /// from a battle or a minigame puts the old object back with its word,
+    /// and a clamp a record left on it comes down on the first game frame
+    /// the player is free ([`Self::release_free_player_clamp`]).
     ///
     /// The op-`4C CE` clip override is not touched: its clear at
     /// `0x8003B6F0` sits on the loader's ordinary arm, which the
     /// back-from-battle entry skips.
     ///
-    /// REF: FUN_801D6704, FUN_80020DE0, FUN_8003AEB0
-    pub(in crate::world) fn respawn_player_clip(&mut self) {
+    /// REF: FUN_8003AEB0
+    pub(in crate::world) fn rest_player_clip(&mut self) {
         self.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_IDLE;
         self.locomotion.player_party_bank = true;
         self.locomotion.player_clip_rate = legaia_engine_field::field_anim::CLIP_RATE as i16;
         if let Some(anim) = self.locomotion.player_anim.as_mut() {
             anim.respawn();
         }
+    }
+
+    /// The clip words of a freshly spawned player: MAIN INIT's cold arm
+    /// spawns him from the template `0x800705FC` (`0x801D6D6C..0x801D6D7C`),
+    /// whose `+2` halfword is the clip control word, and the loader seats the
+    /// rest ([`Self::rest_player_clip`]).
+    ///
+    /// REF: FUN_801D6704, FUN_80020DE0
+    pub(in crate::world) fn spawn_player_clip(&mut self) {
+        self.rest_player_clip();
         if let Some(slot) = self.player_actor_slot
             && let Some(actor) = self.actors.get_mut(slot as usize)
         {
             actor.move_state.local_flags = PLAYER_SPAWN_CLIP_WORD;
+        }
+    }
+
+    /// Take the clamp bit off a free player's clip word. The player's tick
+    /// stores `+0x62 &= 0xFFF7` on every game frame he is neither engaged nor
+    /// under the system lock, ahead of the warp pair and so also through the
+    /// post-load hold (`0x801D1694..0x801D16D4`).
+    ///
+    /// A record can raise the clamp for a gesture and never lower it:
+    /// `town0b` `P2[26]` does (`AB F8 03`) before it starts its fight. A
+    /// player who kept it would play each clip once and stand on its last
+    /// frame.
+    ///
+    /// PORT: FUN_801D1344 (`0x801D1694..0x801D16D4`)
+    pub(in crate::world) fn release_free_player_clamp(&mut self, slot: usize) {
+        let ms = &mut self.actors[slot].move_state;
+        if ms.flags & 0x0008_0000 == 0
+            && self.flags.story_flags & crate::world::save::FIELD_SYSTEM_LOCK_BIT == 0
+        {
+            ms.local_flags &= !legaia_engine_vm::actor_tick::CLIP_CLAMP;
         }
     }
 

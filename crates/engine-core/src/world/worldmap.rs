@@ -671,9 +671,6 @@ impl World {
         if self.dialogue_owns_input() {
             return;
         }
-        if legaia_engine_field::field_warp_tile::pad_suppressed(&self.locomotion.warp) {
-            return;
-        }
         // The map-display fade-up owns the walk frame: while its ramp is live
         // `FUN_801D1344` raises the player's engaged bit, ticks the ramp and
         // returns (`0x801D1368..0x801D1388`) before the pad controller runs,
@@ -725,6 +722,14 @@ impl World {
         // A committed fight holds the player from the rolling step on, as
         // retail's trigger raises the engaged bit (`0x801DA2C0..0x801DA2D8`).
         if self.actors[slot].move_state.flags & 0x0008_0000 != 0 || self.encounter_owns_player() {
+            return;
+        }
+        // Free from here on: the clamp comes off his clip word ahead of the
+        // warp pair (`0x801D16C4..0x801D16E4`).
+        if !self.clock.game_tick_live || self.clock.game_tick_fired {
+            self.release_free_player_clamp(slot);
+        }
+        if legaia_engine_field::field_warp_tile::pad_suppressed(&self.locomotion.warp) {
             return;
         }
         // The walk-regen tick, ahead of the pad controller and behind the

@@ -91,6 +91,7 @@ mod save_gate_field_menu;
 mod save_roundtrip_library;
 mod scene_encounter_rollable;
 mod scene_entry_cutscene_handback_disc;
+mod scene_state_leaks_disc;
 mod score_shadow_parity_disc;
 mod sfx_cue_resident_bank;
 mod sfx_shared_region;

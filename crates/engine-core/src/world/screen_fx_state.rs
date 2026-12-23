@@ -62,8 +62,8 @@ pub struct ScreenFxState {
     /// `0x80`, stored normalized; ramp via `FUN_8003C5F0`). Every field
     /// scene `P1[0]`'s `0x52F` arrival arm drops it to `0` and ramps it back
     /// over 68 frames. Its one retail reader is the fog particle update
-    /// `FUN_8003F3FC`: it fades the fog sheets, not the frame. Persists
-    /// across scene changes (the departure arm's ramp to `0` carries in).
+    /// `FUN_8003F3FC`: it fades the fog sheets, not the frame. Every field
+    /// init stores the neutral `0x80` over it (`0x801D69E0..0x801D69F0`).
     /// Stepped once per [`crate::world::World::tick`]; dropped once neutral.
     pub tint: Option<legaia_engine_system::fade::SceneTintRamp>,
     /// Screen-effect widget host (the PROT-0900 mask / sprite / panel /

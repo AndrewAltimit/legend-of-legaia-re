@@ -1367,6 +1367,10 @@ impl World {
                 .into_iter()
                 .zip(binds.iter().copied())
                 .collect();
+        // The last scene's angles and seats go with its objects: their keys
+        // are record indices this scene counts afresh.
+        self.field_vm.object_channel_rots.clear();
+        self.field_vm.object_channel_heights.clear();
         for (&key, b) in &self.field_vm.object_binds_by_key {
             let instance = legaia_engine_field::field_channels::object_instance_key(b.tile);
             for k in [key, instance] {

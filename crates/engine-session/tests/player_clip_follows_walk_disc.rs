@@ -155,7 +155,8 @@ fn walking_the_cliff_edge_keeps_the_walk_clip() {
 }
 
 /// A record that ends in a fight with the clip clamp up (`AB F8 03`) leaves
-/// the reload to take it down: retail's return spawns a new player object.
+/// the free player's own tick to take it down (`0x801D16C4..0x801D16D4`):
+/// the return copies the old player object back, clip word included.
 /// `town0b` P2[26] is the first fight of the Seru attack; a retail run
 /// through its end reads `+0x62 = 0x0015` back on the field and the walk clip
 /// looping. `garmel` P2[11] and `vozz` P2[13] end the same way.
@@ -205,11 +206,6 @@ fn the_walk_clip_loops_after_a_fight_entered_under_the_clamp() {
             w.frame(0);
         }
         assert!(battle > 0, "{scene} P2[{record}] reached its fight");
-        assert_eq!(
-            w.clip_word() & !legaia_engine_vm::actor_tick::CLIP_END,
-            PLAYER_SPAWN_CLIP_WORD,
-            "{scene}: a new player object's clip word"
-        );
         // The rest is the pad's: only `town0b` hands it straight back.
         if scene != "town0b" {
             continue;
@@ -217,6 +213,11 @@ fn the_walk_clip_loops_after_a_fight_entered_under_the_clamp() {
         for _ in 0..60 {
             w.frame(0);
         }
+        assert_eq!(
+            w.clip_word() & !legaia_engine_vm::actor_tick::CLIP_END,
+            PLAYER_SPAWN_CLIP_WORD,
+            "{scene}: the free player's clip word"
+        );
         let (mut last, mut frozen, mut moved, mut wraps) = (w.clip(), 0, 0, 0);
         let mut at = w.pos();
         for t in 0..320usize {
@@ -253,7 +254,9 @@ fn no_scene_walks_the_player_in_the_idle_pose() {
         return;
     };
     let index = legaia_engine_scene::scene::ProtIndex::open_extracted(&extracted).expect("index");
-    let (mut scenes, mut walked) = (0, 0u32);
+    /// Fresh entries one scene may take to finish its grid.
+    const REOPENS: u32 = 24;
+    let (mut scenes, mut walked, mut cut_short) = (0, 0u32, 0);
     let mut bad = Vec::new();
     for scene in index.cdname_scene_names() {
         if legaia_engine_scene::scene::is_world_map_scene(&scene)
@@ -273,8 +276,9 @@ fn no_scene_walks_the_player_in_the_idle_pose() {
             continue;
         }
         scenes += 1;
+        let mut reopened = 0;
         'grid: for tz in (1..96i16).step_by(5) {
-            for tx in (1..96i16).step_by(5) {
+            'seat: for tx in (1..96i16).step_by(5) {
                 let dir = DIRS[((tx + tz) % 4) as usize];
                 w.seat(tx * 128 + 64, tz * 128 + 64);
                 let mut at = w.pos();
@@ -284,7 +288,18 @@ fn no_scene_walks_the_player_in_the_idle_pose() {
                     if w.s.host.world.active_scene_label != scene
                         || w.s.host.world.mode != SceneMode::Field
                     {
-                        break 'grid;
+                        // An exit or a fight ends this seat, not the
+                        // scene: the rest of the grid is walked from a
+                        // fresh entry.
+                        reopened += 1;
+                        if reopened > REOPENS {
+                            cut_short += 1;
+                            break 'grid;
+                        }
+                        w = Walk::open(&scene).expect("reopens");
+                        w.s.host.world.toggles.live_gameplay_loop = false;
+                        w.mash(240);
+                        continue 'seat;
                     }
                     let world = &w.s.host.world;
                     let here = w.pos();
@@ -309,7 +324,10 @@ fn no_scene_walks_the_player_in_the_idle_pose() {
             }
         }
     }
-    eprintln!("{scenes} scenes, {walked} walking ticks, {} bad", bad.len());
+    eprintln!(
+        "{scenes} scenes, {walked} walking ticks, {} bad, {cut_short} scenes left early",
+        bad.len()
+    );
     assert!(scenes > 40 && walked > 5000, "the sweep walked");
     assert!(bad.is_empty(), "walked in the idle pose: {bad:?}");
 }

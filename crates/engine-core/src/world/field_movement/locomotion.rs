@@ -248,6 +248,9 @@ impl World {
         if slot >= self.actors.len() || !self.actors[slot].active {
             return;
         }
+        if !self.clock.game_tick_live || self.clock.game_tick_fired {
+            self.release_free_player_clamp(slot);
+        }
         // The player tick's walk gate (`0x801D1694..0x801D16E4`): the
         // player's own lock, the scratchpad system lock, then the warp pair.
         // A kind-0 warp in flight, and the hold its landing leaves, keep the

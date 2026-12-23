@@ -222,24 +222,19 @@ impl SceneHost {
         // The op-0x34 screen effect is scene-scoped (the opening timeline's
         // between-beat black fades); retire its tween and forget the slot.
         // Retail reaches the same state through the transition sweep, which
-        // names the tween's handler among its three retire classes. The
-        // op-0x4C-0x12 global screen tint (`World::presentation.tint`) deliberately
-        // PERSISTS - retail's cross-scene fade continuity: a departure
-        // fade-to-black carries into the next scene, whose `P1[0]` arrival
-        // arm fades back in.
+        // names the tween's handler among its three retire classes.
         self.world.presentation.effect_tween_slot = None;
         self.world.retire_actors_by_handler(
             legaia_engine_field::actor_handler::ActorHandler::ColourTween,
         );
-        // The MAN loader zeroes the clear colour on every scene load
-        // (`FUN_8003AEB0`, `0x8003B470..0x8003B48C`); the scene's own
-        // `4C 13` sets it again.
-        self.world.presentation.clear_rgb = [0; 3];
-        self.world.presentation.clear_ramp = None;
-        // The same loader resets the field light - angle trio and back
-        // colour (`0x8003B4B4..0x8003B4D8`); a scene's own `4C 8A` sets it.
-        self.world.presentation.field_light =
-            legaia_render_kernels::field_light::FieldLight::SCENE_LOAD;
+        // The words every field init puts back: the transient flag word, the
+        // fog multiply colour, the clear colour, the field light, the ripple
+        // and the battle sound set. The scene's own entry script sets them
+        // again.
+        self.world.reset_field_init_globals();
+        // The actor lists are rebuilt: no placement of this scene has been
+        // linked back to a tail yet.
+        self.world.npcs.tail_relinks.clear();
         // Scripted CLUT-cell effects are scene-scoped (their cell operands
         // came from the previous scene's MAN); drop any in flight and re-pin
         // the frame-step factor `dt` (retail `DAT_1F800393`, the adaptive
@@ -269,19 +264,7 @@ impl SceneHost {
         // still-queued rect operands belong to the previous scene's MAN.
         self.world.ambient.script_vram_moves.clear();
         self.world.ambient.script_vram_stp.clear();
-        // Retail installs `2` as the frame-step floor `DAT_8007B9D8` on every
-        // field entry, a world map's included (`0x801D6990`), and the
-        // adaptive resolver (`World::resolve_frame_step`) can only raise it.
-        // On a world map it does: a walked map frame costs more than two
-        // fields (`551..671` hblanks on `map01..map03`, past the `0x1FE`
-        // rung), so the measured step there is `3`, which the engine stands
-        // in as the scene's step over the floor of `2`. A scripted shot of
-        // the same map can cost less (the opening's pan over `map01` reads
-        // `406..457` and runs at `2`); a host standing the engine on a
-        // capture hands it the capture's step (`World::seed_frame_step`).
-        // REF: FUN_801D6704, FUN_80016B6C
-        self.world.clock.frame_step_floor = 2;
-        // The same initialiser re-seats the camera offset accumulator
+        // The field init re-seats the camera offset accumulator
         // `_DAT_8007BCAC` (the MAN load it calls zeroes it, `0x8003B4B0`),
         // and the player it allocates carries no previous footing for the
         // ease's settle test.
@@ -536,6 +519,7 @@ impl SceneHost {
                 self.world.load_field_object_descriptors(&[]);
             }
         }
+        self.world.terrain.latch_shipped_map();
         // Resolve the provisional cold spawn against the just-loaded collision
         // grid + object cells - but ONLY when this entry carried no
         // destination-entry operand. An operand is a retail-authored arrival

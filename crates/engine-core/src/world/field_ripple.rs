@@ -46,6 +46,15 @@ pub struct FieldRipple {
 }
 
 impl FieldRipple {
+    /// The words at rest, no ramp and nothing drawn; the emitter's angle is
+    /// the overlay's own and keeps.
+    pub fn reset(&mut self) {
+        *self = Self {
+            angle: self.angle,
+            ..Self::default()
+        };
+    }
+
     /// Op `0x4C` nibble-4 sub `A` / `B` / `C`: write the word when
     /// `ticks == 0`, else ramp it from its live value over `ticks` vsyncs
     /// (the scheduler counts `DAT_1F800393` a frame).

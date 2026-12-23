@@ -275,6 +275,10 @@ pub struct AudioState {
     /// theme, `N > 0` battle bundle `0x36F + N`
     /// ([`legaia_engine_system::music_labels::battle_bank_bgm_id`]).
     pub battle_sound_set: i32,
+    /// The set the last field init zeroed: what the fight just left ran on,
+    /// which the init's reads and its volume ramp go by
+    /// (`0x801D6B44..0x801D6B50`, ahead of the loader's store).
+    pub sound_set_before_reset: i32,
     /// Field track stashed at battle entry so `World::restore_field_bgm`
     /// can resume it after the encounter. Managed by the swap helpers; not
     /// meant to be set directly.
@@ -602,6 +606,7 @@ impl AudioState {
             bgm_parked_over_track: false,
             battle_bgm: None,
             battle_sound_set: 0,
+            sound_set_before_reset: 0,
             field_bgm_resume: None,
             bgm_keyed_off_for_intro: false,
             intro_audio_silenced: false,

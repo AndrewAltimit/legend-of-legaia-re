@@ -1087,7 +1087,7 @@ impl World {
             actor.move_state.render_24 = 0;
             actor.move_state.render_28 = 0;
         }
-        self.respawn_player_clip();
+        self.spawn_player_clip();
         // Every side buffer is fresh on a scene entry (`+0x9A = -1`).
         self.npcs.looks.clear();
         if self.move_vm.ramp_ratio == 0 {

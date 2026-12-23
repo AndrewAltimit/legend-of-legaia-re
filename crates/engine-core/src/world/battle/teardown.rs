@@ -347,9 +347,6 @@ impl World {
         if matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
             self.seat_warp_field_return();
         }
-        if self.mode == SceneMode::Field && !dome_leg {
-            self.battle_return_man_sweeps();
-        }
     }
 
     /// The MAN loader's work on the back-from-battle entry that the engine's
@@ -427,12 +424,35 @@ impl World {
     ///   the entry script's `4C 3A` hands the player back facing the way
     ///   they stood ([`Self::store_arrival_facing_from_player`]).
     ///
-    /// - The player's clip words as a fresh spawn has them
-    ///   ([`Self::respawn_player_clip`]).
+    /// - The player's clip base, bank and rate at the loader's idle values
+    ///   ([`Self::rest_player_clip`]) and his scale `+0x72` back at `0x1000`.
+    ///   The object itself is the one that went away: the field's actor
+    ///   block is parked in VRAM on the way out (`FUN_80016230`,
+    ///   `0x800163E0..0x80016430`) and copied back at `0x801D69FC..0x801D6A48`,
+    ///   and the warp arm jumps over the player's spawn (`0x801D6D00`).
+    /// - The globals every entry resets ([`Self::reset_field_init_globals`])
+    ///   and the scene control block (`jal 0x8003A024` at `0x8003AFA0`).
+    /// - The walls and the stair records of the shipped `.MAP`, which MAIN
+    ///   INIT reads again on both arms (`jal 0x8001F7C0` at `0x801D6AE8`):
+    ///   what a script painted (`4C 7x`, `4C 83`) stands only where the
+    ///   entry script paints it again.
     ///
     /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
-        self.respawn_player_clip();
+        self.reset_field_init_globals();
+        self.reset_scene_control_block();
+        self.terrain.reload_map_edits();
+        // The loader's ladder and sweeps come ahead of the window re-centre
+        // below (`jal 0x8003AEB0` at `0x801D6DA8`, `0x801D6E0C..0x801D6ECC`),
+        // so the scenery the re-centre stands up is on the shipped ladder.
+        self.battle_return_man_sweeps();
+        self.rest_player_clip();
+        if let Some(actor) = self
+            .player_actor_slot
+            .and_then(|slot| self.actors.get_mut(usize::from(slot)))
+        {
+            actor.move_state.field_72 = 0x1000;
+        }
         self.store_arrival_facing_from_player();
         self.field_vm.slot_table[3] = self.minigames.winnings as i16;
         self.retire_actors_by_handler(
@@ -444,6 +464,50 @@ impl World {
         self.seat_map_install_tail();
         self.camera.offset_ease = legaia_engine_field::camera_ease::CAMERA_OFFSET_EASE_SEED;
         self.camera.ease_prev_yz = None;
+    }
+
+    /// The globals the field init puts back on **every** entry, a door's cold
+    /// one and the warp arm a battle, a minigame or a movie returns through
+    /// alike, ahead of the scene's entry script:
+    ///
+    /// - The transient flag word `0x1F800394`, stored whole from the mode
+    ///   descriptor (`FUN_8001DCF8` at `0x8001E17C`, called with the mode at
+    ///   `0x801D695C`). Every bit a script raised with op `0x2E` goes with
+    ///   it: the pause-menu lock, the camera hold and locked ease, the
+    ///   same-tile re-poll. The descriptor's own low bits (`0x80A` for MAIN
+    ///   INIT) are not modelled and read `0`.
+    /// - The fog sheets' multiply colour `_DAT_8007BCB8..BA` at the neutral
+    ///   `0x80` (`0x801D69E0..0x801D69F0`; the loader's cold arm stores it
+    ///   again at `0x8003B67C`). A scene that opens dimmed says so in its
+    ///   own entry script.
+    /// - The draw environments' clear colour at black
+    ///   (`0x8003B470..0x8003B48C`).
+    /// - The field light's angle trio and back colour
+    ///   (`0x8003B4B4..0x8003B4D8`).
+    /// - The full-screen ripple's scale and step (`0x8003B4E0..0x8003B4E8`),
+    ///   its ramps with the actor pool they live in.
+    /// - The battle sound set and the sound flags' uncommitted-start bit
+    ///   (`0x8003B4F8`, the `& -0x1A` at `0x8003B4FC`).
+    /// - The frame-step floor `DAT_8007B9D8` at `2`, a world map's included
+    ///   (`0x801D6990`). The adaptive resolver
+    ///   (`World::resolve_frame_step`) can only raise the step over it. On a
+    ///   world map it does: a walked map frame costs more than two fields
+    ///   (`551..671` hblanks on `map01..map03`, past the `0x1FE` rung), so
+    ///   the measured step there is `3`, while a scripted shot of the same
+    ///   map can cost less (the opening's pan over `map01` reads `406..457`
+    ///   and runs at `2`).
+    ///
+    /// REF: FUN_8001DCF8, FUN_801D6704, FUN_8003AEB0, FUN_80016B6C
+    pub fn reset_field_init_globals(&mut self) {
+        self.clock.frame_step_floor = 2;
+        self.flags.story_flags = 0;
+        self.presentation.tint = None;
+        self.presentation.clear_rgb = [0; 3];
+        self.presentation.clear_ramp = None;
+        self.presentation.field_light = legaia_render_kernels::field_light::FieldLight::SCENE_LOAD;
+        self.field_ripple.reset();
+        self.audio.sound_set_before_reset = std::mem::take(&mut self.audio.battle_sound_set);
+        self.audio.start_pending_commit = false;
     }
 
     /// Take the battle exit's camera re-seat latch

@@ -610,6 +610,7 @@ impl FieldPlayerAnim {
         self.retail_slot = Some(legaia_actor_formats::character_pack::LOCOMOTION_IDLE_SLOT);
         self.playing_slot = None;
         self.scene_record = None;
+        self.scene_refused = None;
         self.playing_scene = None;
         self.last_pose = None;
         self.scene_wait = 0;
