@@ -347,7 +347,6 @@ mod tests {
         assert_eq!(failure_detail(&long).unwrap().chars().count(), DETAIL_MAX);
     }
 
-    #[cfg(unix)]
     #[test]
     fn an_audio_underrun_is_not_a_reason() {
         let log = "[t ERROR legaia_engine_audio::native_out] audio output error: \
@@ -355,6 +354,7 @@ mod tests {
         assert_eq!(failure_detail(log), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn exit_headline_names_signals_and_codes() {
         use std::os::unix::process::ExitStatusExt;

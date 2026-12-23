@@ -18,6 +18,7 @@
 //! drivers retry exactly that death once instead of reading it as a failed
 //! frame. `docs/tooling/host-drift.md` carries the full account.
 
+#[cfg(unix)]
 use legaia_engine_capture::EVENT_LOOP_OPEN_MARKER;
 use std::io;
 use std::process::{Command, Output};

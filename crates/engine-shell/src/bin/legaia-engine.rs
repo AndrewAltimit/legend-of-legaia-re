@@ -25,3 +25,19 @@ fn main() -> anyhow::Result<()> {
     }
     ended
 }
+
+/// The words a laptop's NVIDIA and AMD drivers read from the running
+/// executable to give it the fast graphics card; `build.rs` exports them.
+/// With two cards the driver may show the program only the one it picked, so
+/// asking for the fast adapter through the graphics API is not enough there.
+#[cfg(windows)]
+mod fast_gpu {
+    #[unsafe(no_mangle)]
+    #[used]
+    #[allow(non_upper_case_globals)]
+    pub static NvOptimusEnablement: u32 = 1;
+    #[unsafe(no_mangle)]
+    #[used]
+    #[allow(non_upper_case_globals)]
+    pub static AmdPowerXpressRequestHighPerformance: u32 = 1;
+}

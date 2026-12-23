@@ -502,4 +502,50 @@ mod tests {
         assert_eq!(take("legaia-test", &dir), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// The child half of the test below: a driver's kind of fault, on a
+    /// thread that is not the main one.
+    #[cfg(windows)]
+    #[test]
+    fn child_faults() {
+        let Some(dir) = std::env::var_os("LEGAIA_CRASH_REPORT_FAULT_CHILD") else {
+            return;
+        };
+        install("legaia-test", "v1", Path::new(&dir));
+        set_gpu("Some GPU (driver 1.2.3)");
+        let _ = std::thread::spawn(|| {
+            let nowhere = std::hint::black_box(0x18usize) as *mut u32;
+            // SAFETY: none; the write is the fault under test.
+            unsafe { nowhere.write_volatile(1) };
+        })
+        .join();
+    }
+
+    /// An access violation ends the process with its own code and leaves a
+    /// file naming the module and offset it happened at.
+    #[cfg(windows)]
+    #[test]
+    fn a_native_fault_leaves_a_report() {
+        let dir = std::env::temp_dir().join(format!("legaia-fault-{}", std::process::id()));
+        let exe = std::env::current_exe().unwrap();
+        let out = std::process::Command::new(&exe)
+            .args(["--exact", "crash_report::tests::child_faults"])
+            .env("LEGAIA_CRASH_REPORT_FAULT_CHILD", &dir)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0xC000_0005_u32 as i32), "{out:?}");
+        let file = take("legaia-test", &dir).expect("a report");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let module = exe.file_name().unwrap().to_string_lossy().into_owned();
+        for want in [
+            "Program: legaia-test v1\n",
+            "Graphics: Some GPU (driver 1.2.3)\n",
+            "What: access violation (0xC0000005) writing 0x18\n",
+            &format!("Where: {module}+0x"),
+            "Calls, the newest first:\n",
+        ] {
+            assert!(text.contains(want), "{want:?} in {text}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
