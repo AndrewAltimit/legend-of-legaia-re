@@ -275,6 +275,14 @@ out by how squarely it faces the eye, to nothing where the next one drops. A
 camera inside the ring changes nothing, and neither does a mirrored second copy,
 which draws both its sides.
 
+**A cast's screen wash.** Some casts wash the picture with a flat ring of one
+colour, square to the lens and only a little larger than the 4:3 picture. Jedo's
+flash spans columns `-21..341`, and a wide view showed its edges as a bar on each
+side. On a clean wide view `effect_draws::widen_screen_washes` grows such a ring
+about its own centre on both hosts. It takes only a ring of a single colour that
+covers every corner of the 4:3 picture: anything smaller, tilted or shaded is a
+thing in the scene. Zora's tunnel (Dark Typhoon) is one, and its rim shows at 21:9.
+
 **The overworld's sea.** A kingdom's ground ends with its `128 x 128` cells,
 and a 21:9 map display reaches past them at the eastern coast. Where a line's
 outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last

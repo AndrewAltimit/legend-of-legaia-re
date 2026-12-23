@@ -816,9 +816,16 @@ impl LegaiaRuntime {
         // (`FxModelDraws::walked`) - the native order.
         let part_cam =
             legaia_render_kernels::gte::PartCameraPose::from_battle(&self.battle_cam_pose());
-        let lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
+        let mut lists = effect_model_draws_drawn(world, Some(&part_cam), place.as_ref(), |i| {
             self.battle_draw_plan(i)
         });
+        if !self.page_toggles.psx_render {
+            legaia_engine_world_views::effect_draws::widen_screen_washes(
+                &mut lists,
+                &part_cam,
+                self.page_toggles.view_widen,
+            );
+        }
         push_effect_models(&mut frame, &lists, &outer, true);
         for d in lists.walked(true) {
             let (n, shadow) = match d {

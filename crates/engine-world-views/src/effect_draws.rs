@@ -1048,6 +1048,82 @@ pub fn drop_far_bucket_quads(
     ix.truncate(w);
 }
 
+/// Grow a battle's screen washes to a view `widen` times the 4:3 one.
+///
+/// A cast washes the picture with a ring of one colour, no hole and four
+/// segments, square to the lens and just larger than the 4:3 picture: Jedo's
+/// flash (PROT 0931) spans columns `-21..341`, and a wider view showed its
+/// edges as two bars. Such a disc has nothing on it to stretch, so it grows
+/// about its own centre, on its own plane and at its own depth. A disc that
+/// leaves part of the 4:3 picture bare is a thing in the scene and stays.
+///
+/// For the clean view: a node on the GTE's placement keeps retail's corners.
+pub fn widen_screen_washes(draws: &mut FxModelDraws, cam: &PartCameraPose, widen: f32) {
+    if widen <= 1.0 {
+        return;
+    }
+    for n in draws.kind4.iter_mut().filter(|n| n.gte.is_none()) {
+        let model = n.model;
+        if is_screen_wash(&n.mesh, |p| {
+            cam.eye_point(
+                std::array::from_fn(|i| {
+                    model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
+                }),
+                true,
+            )
+        }) {
+            let count = n.mesh.positions.len() as f32;
+            let centre: [f32; 3] =
+                std::array::from_fn(|k| n.mesh.positions.iter().map(|p| p[k]).sum::<f32>() / count);
+            // The margin over `widen` covers a centre off the screen's own.
+            let grow = widen * 1.25;
+            for p in &mut n.mesh.positions {
+                *p = std::array::from_fn(|k| centre[k] + (p[k] - centre[k]) * grow);
+            }
+        }
+    }
+}
+
+/// Whether `mesh` is one flat colour, square to the lens, over every corner of
+/// the 4:3 picture. `eye` takes a mesh corner to eye space.
+fn is_screen_wash(mesh: &legaia_tmd::mesh::VramMesh, eye: impl Fn([f32; 3]) -> [f32; 3]) -> bool {
+    let Some(first) = mesh.colors.first() else {
+        return false;
+    };
+    if mesh.colors.iter().any(|c| c != first) {
+        return false;
+    }
+    let at: Vec<[f32; 3]> = mesh.positions.iter().map(|&p| eye(p)).collect();
+    let z = at[0][2];
+    if z <= 0.0 || at.iter().any(|p| (p[2] - z).abs() > z * 1.0e-3) {
+        return false;
+    }
+    let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
+    let on = |i: u32| {
+        let p = at[i as usize];
+        [p[0] * h / z, p[1] * h / z]
+    };
+    [
+        [-160.0, -120.0],
+        [160.0, -120.0],
+        [-160.0, 120.0],
+        [160.0, 120.0],
+    ]
+    .iter()
+    .all(|c: &[f32; 2]| {
+        mesh.indices.as_chunks::<3>().0.iter().any(|t| {
+            let v = t.map(on);
+            let side = |a: [f32; 2], b: [f32; 2]| {
+                (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            };
+            let s = [side(v[0], v[1]), side(v[1], v[2]), side(v[2], v[0])];
+            // A ring with no hole has a triangle of no area at its hub.
+            s.iter().any(|&x| x != 0.0)
+                && (s.iter().all(|&x| x >= 0.0) || s.iter().all(|&x| x <= 0.0))
+        })
+    })
+}
+
 /// Compose this frame's effect model draws. `part_cam` is the retail camera
 /// a part's `+0x52 & 0x780` camera-relative bits resolve against
 /// (`FUN_8001CF50`), `None` under a host vantage; `plan_of` is the battle
@@ -1336,6 +1412,36 @@ mod tests {
             FAR_BUCKET_OTZ
         );
         assert_eq!(quad_link_otz([-5.0; 4]), 0);
+    }
+
+    /// Jedo's flash, a disc of four segments `0x8000` out: one colour over the
+    /// 4:3 picture is a wash. Two colours, a disc short of a corner and one
+    /// turned off the lens are not.
+    #[test]
+    fn a_one_colour_disc_over_the_picture_is_a_wash() {
+        let disc = |half: f32, tilt: f32| {
+            let rim = [[1.0, -1.0], [-1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]];
+            let mut m = legaia_tmd::mesh::VramMesh::default();
+            for k in 0..4 {
+                let (a, b) = (rim[k], rim[(k + 1) % 4]);
+                let base = m.positions.len() as u32;
+                m.positions.extend([
+                    [0.0, 0.0, 32768.0],
+                    [0.0, 0.0, 32768.0],
+                    [a[0] * half, a[1] * half, 32768.0 + a[0] * tilt],
+                    [b[0] * half, b[1] * half, 32768.0 + b[0] * tilt],
+                ]);
+                m.colors.extend([[254; 3]; 4]);
+                m.indices.extend([0, 1, 2, 2, 1, 3].map(|i: u32| base + i));
+            }
+            m
+        };
+        assert!(is_screen_wash(&disc(23168.0, 0.0), |p| p));
+        assert!(!is_screen_wash(&disc(20000.0, 0.0), |p| p));
+        assert!(!is_screen_wash(&disc(23168.0, 4096.0), |p| p));
+        let mut lit = disc(23168.0, 0.0);
+        lit.colors[0] = [0; 3];
+        assert!(!is_screen_wash(&lit, |p| p));
     }
 
     /// Under the double-sided mask only the flat quad whose first half stands

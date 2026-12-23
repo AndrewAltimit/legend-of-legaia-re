@@ -1529,12 +1529,22 @@ impl PlayWindowApp {
         let eye_cam = self
             .battle_eye_projection(place.as_ref(), fx_cam)
             .map(|_| fx_cam.to_cols_array());
-        let lists = legaia_engine_world_views::effect_draws::effect_model_draws_drawn(
+        let mut lists = legaia_engine_world_views::effect_draws::effect_model_draws_drawn(
             world,
             part_cam,
             place.as_ref(),
             |i| self.body_draw_plan(i),
         );
+        if let Some(cam) = part_cam
+            && world.mode == legaia_engine_mode::mode::SceneMode::Battle
+            && !self.psx_render
+        {
+            legaia_engine_world_views::effect_draws::widen_screen_washes(
+                &mut lists,
+                cam,
+                self.view_widen(),
+            );
+        }
         // `positions` in place of the mesh's own: a GTE-placed node's
         // corners, placed into a buffer the frame reuses rather than a clone
         // of the whole mesh.
