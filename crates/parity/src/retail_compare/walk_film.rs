@@ -405,6 +405,11 @@ impl WalkFilm {
             session.host.world.toggles.immediate_pad = true;
             session.host.world.toggles.smooth_walk = true;
         }
+        // `LEGAIA_DIAG_WALK_PORT_LOADS=1`: the port's instant loads, so a
+        // heard film crosses its doors as the default mode does.
+        if std::env::var_os("LEGAIA_DIAG_WALK_PORT_LOADS").is_some() {
+            session.host.world.toggles.skip_load_holds = true;
+        }
         // What both play hosts raise.
         session.host.world.locomotion.leading_edge_wall_probes = true;
         session.host.world.locomotion.follow_terrain_height = true;

@@ -229,4 +229,6 @@ Each film gives five figures:
 
 A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
 
+The set runs with retail's load times. `LEGAIA_DIAG_WALK_PORT_LOADS=1` with `LEGAIA_RC_PORT_PAD=1` films the field rows as the default mode plays them, with instant doors. The next track then starts earlier than in the recording, so the per-second figures of a film with a door no longer pair; listen to those for clicks and gaps.
+
 `--propose PATH` writes a candidate baseline and `--check` holds it. Until a baseline is committed, `--check` skips. The recordings are Sony-derived and stay in `captures/`.
