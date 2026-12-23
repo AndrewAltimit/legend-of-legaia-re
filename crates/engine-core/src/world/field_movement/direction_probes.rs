@@ -727,13 +727,15 @@ impl World {
             }
             consider(slot, slot, ax, az, &mut best);
         }
-        // A talk proxy is box-tested at its own spawn position and answers
+        // A talk proxy is box-tested at its own seat and answers
         // with the actor whose conversation its touch runs: `concnow`
         // P1[26], one tile in front of the gate, for guard P1[13], who
         // stands in the wall line beyond the probe's reach.
         // REF: FUN_801cf9f4, FUN_801D5B5C
-        for (&proxy, &(target, (ax, az))) in &self.npcs.talk_proxies {
-            if self.npcs.positions.contains_key(&target) {
+        for (&proxy, &(target, _)) in &self.npcs.talk_proxies {
+            if self.npcs.positions.contains_key(&target)
+                && let Some((ax, az)) = self.talk_proxy_seat(proxy)
+            {
                 consider(proxy, target, ax, az, &mut best);
             }
         }

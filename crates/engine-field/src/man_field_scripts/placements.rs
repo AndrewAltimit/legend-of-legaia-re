@@ -476,7 +476,7 @@ pub fn placement_talk_proxy_target(
 }
 
 /// What a talk proxy's interaction section does ([`placement_talk_proxy`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TalkProxy {
     /// The partition-1 placement whose conversation the touch runs.
     pub target: usize,
@@ -485,6 +485,75 @@ pub struct TalkProxy {
     /// turn lands on the touch's frame). `koin4`'s bakery counter
     /// (`P1[9]..P1[12]`) turns him to the baker rather than the counter.
     pub player_faces: Option<usize>,
+    /// The section's tests ahead of the hand-off, or `None` when it hands
+    /// off on every press.
+    pub gate: Option<TalkProxyGate>,
+}
+
+/// The part of a talk proxy's record that decides whether a press hands the
+/// talk on: its interaction section, run per press.
+///
+/// `ropeway`'s cage guards are the case. `P1[22]` opens on
+/// `CD F8 05 71 0B 72 05 00`, a box test of the **player**: inside tiles
+/// `(5..=11, 113..=114)` it raises the guard's touched mark (`B1 2E 08`),
+/// and from anywhere else it skips to the `0x21` and nobody speaks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TalkProxyGate {
+    body: Vec<u8>,
+    entry_pc: usize,
+}
+
+impl TalkProxyGate {
+    /// Whether a press reaches the hand-off (`B1 <id> 08`) before the
+    /// section's `0x21`, with `flag` the system-flag bank and `player_tile`
+    /// the player's tile as op `0x4D` derives it.
+    ///
+    /// REF: FUN_80039B7C (`0x80039E04..0x80039E54`: ops run to the raw
+    /// `0x21`), FUN_801DE840 (the `0x4D` arm and the `0x70..=0x7F` tests)
+    pub fn hands_off(&self, flag: impl Fn(u16) -> bool, player_tile: (i32, i32)) -> bool {
+        let mut pc = self.entry_pc;
+        // Every op of the section once, at most: a jump back means the
+        // section waits, and a wait here never reaches the mark.
+        for _ in 0..self.body.len() {
+            if self.body.get(pc) == Some(&0x21) {
+                return false;
+            }
+            let Ok(insn) = decode(&self.body, pc) else {
+                return false;
+            };
+            pc += insn.size;
+            match insn.info {
+                InsnInfo::CFlag {
+                    kind: FlagKind::Set,
+                    bit: 8,
+                } if insn.extended.is_some() => return true,
+                InsnInfo::JmpRel { target, .. } => pc = target,
+                InsnInfo::SystemFlag {
+                    kind: FlagKind::Test,
+                    idx,
+                    target: Some(target),
+                    ..
+                } if flag(idx) => pc = target,
+                InsnInfo::BBoxTest {
+                    x_min,
+                    z_min,
+                    x_max,
+                    z_max,
+                    skip_target,
+                    ..
+                } => {
+                    let (x, z) = player_tile;
+                    if !(i32::from(x_min)..=i32::from(x_max)).contains(&x)
+                        || !(i32::from(z_min)..=i32::from(z_max)).contains(&z)
+                    {
+                        pc = skip_target;
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
 }
 
 /// The talk proxy `p` is, or `None`: [`placement_talk_proxy_target`] with the
@@ -512,6 +581,7 @@ pub fn placement_talk_proxy(
     let n0 = man_file.partitions.first().map_or(0, Vec::len);
     let n1 = man_file.partitions.get(1).map_or(0, Vec::len);
     let mut player_faces = None;
+    let mut gated = false;
     for insn in LinearWalker::new(body, entry_pc) {
         let Ok(insn) = insn else {
             return None;
@@ -519,6 +589,14 @@ pub fn placement_talk_proxy(
         if body.get(insn.pc).copied() == Some(0x21) {
             break;
         }
+        gated |= matches!(
+            insn.info,
+            InsnInfo::BBoxTest { .. }
+                | InsnInfo::SystemFlag {
+                    kind: FlagKind::Test,
+                    ..
+                }
+        );
         if let Some([0xCC, 0xF8, 0x85, 0, 0, id]) = body.get(insn.pc..insn.pc + 6) {
             player_faces = usize::from(*id).checked_sub(n0).filter(|&i| i < n1);
         }
@@ -534,6 +612,10 @@ pub fn placement_talk_proxy(
             return (flat >= n0 && flat - n0 < n1 && flat - n0 != p.index).then(|| TalkProxy {
                 target: flat - n0,
                 player_faces,
+                gate: gated.then(|| TalkProxyGate {
+                    body: body.to_vec(),
+                    entry_pc,
+                }),
             });
         }
     }

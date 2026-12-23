@@ -1216,3 +1216,54 @@ fn a_gate_test_ahead_of_a_set_is_not_a_debug_menu_arm() {
     ];
     assert!(!debug_flag_menu_arm(&body, 15));
 }
+
+/// A talk proxy's box test of the player (`ropeway` `P1[22]`'s section): the
+/// hand-off runs from inside the tiles and nowhere else.
+#[test]
+fn a_talk_proxy_tests_the_player_before_it_hands_off() {
+    let entry = [0x21];
+    // `B1 01 08`: flat id 1 is partition 1's record 1 (no objects here), so
+    // the proxy names record 2.
+    let proxy = [
+        0x25, 0x21, // the spawn section
+        0xCD, 0xF8, 5, 113, 11, 114, 0x05, 0x00, // outside -> the 0x21
+        0xB1, 0x02, 0x08, 0x21, 0x26, 0xF3, 0xFF,
+    ];
+    let (mut mf, mut man) = man_with_entry_and_placement(&entry, &proxy);
+    let off2 = (man.len() - mf.data_region_offset) as u32;
+    man.extend_from_slice(&[0x00, 0x05, 0x00, 0x03, 0x04, 0x21]);
+    mf.partitions[1].push(off2);
+    let p = mf.actor_placements(&man);
+    let t = placement_talk_proxy(&mf, &man, &p[0]).expect("a proxy");
+    assert_eq!(t.target, 2);
+    let gate = t.gate.expect("tested");
+    assert!(gate.hands_off(|_| false, (5, 113)));
+    assert!(gate.hands_off(|_| false, (11, 114)));
+    assert!(!gate.hands_off(|_| true, (9, 115)), "south of the box");
+    assert!(!gate.hands_off(|_| true, (4, 113)), "west of it");
+}
+
+/// The same section behind a story flag (`75 AB <skip>`): the test jumps
+/// while the flag is set.
+#[test]
+fn a_talk_proxy_reads_the_story_flag_it_names() {
+    let gated = [
+        0x25, 0x21, 0x75, 0xAB, 0x05, 0x00, 0xB1, 0x02, 0x08, 0x21, 0x26, 0xF6, 0xFF,
+    ];
+    let open = [0x25, 0x21, 0xB1, 0x02, 0x08, 0x21, 0x26, 0xFB, 0xFF];
+    let read = |script: &[u8]| {
+        let (mut mf, mut man) = man_with_entry_and_placement(&[0x21], script);
+        let off2 = (man.len() - mf.data_region_offset) as u32;
+        man.extend_from_slice(&[0x00, 0x05, 0x00, 0x03, 0x04, 0x21]);
+        mf.partitions[1].push(off2);
+        let p = mf.actor_placements(&man);
+        placement_talk_proxy(&mf, &man, &p[0]).expect("a proxy")
+    };
+    let gate = read(&gated).gate.expect("tested");
+    assert!(gate.hands_off(|_| false, (0, 0)), "clear: the talk runs");
+    assert!(
+        !gate.hands_off(|idx| idx == 0x5AB, (0, 0)),
+        "set: it does not"
+    );
+    assert_eq!(read(&open).gate, None);
+}

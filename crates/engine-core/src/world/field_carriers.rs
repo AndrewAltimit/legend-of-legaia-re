@@ -184,6 +184,7 @@ impl World {
         self.npcs.dialog_prologue.clear();
         self.npcs.talk_proxies.clear();
         self.npcs.talk_proxy_faces.clear();
+        self.npcs.talk_proxy_gates.clear();
         self.npcs.positions.clear();
         self.npcs.glide_y.clear();
         self.npcs.entry_positions.clear();
@@ -276,6 +277,9 @@ impl World {
             {
                 if let Some(to) = proxy.player_faces.and_then(|i| u8::try_from(i).ok()) {
                     self.npcs.talk_proxy_faces.insert(slot, to);
+                }
+                if let Some(gate) = proxy.gate {
+                    self.npcs.talk_proxy_gates.insert(slot, gate);
                 }
                 self.npcs
                     .talk_proxies
@@ -712,6 +716,16 @@ impl World {
             // every talk NPC is (capture-pinned by `rimelm_npc_press_tetsu`).
             Some(crate::world::FieldInteractTarget::Placement { slot, at }) => {
                 self.dialog.input_consumed = true;
+                if !self.talk_proxy_hands_off(slot, at) {
+                    // The touch itself lands: the post's walker kick and
+                    // roll hold, and the turn to the partner. The section
+                    // then ends on its `0x21` and releases the player.
+                    // REF: FUN_801D5B5C, FUN_80039B7C (0x80039E68..0x80039F18)
+                    self.kick_field_npc_motion_pause();
+                    self.encounters.roll_hold = crate::world::TOUCH_ROLL_HOLD;
+                    self.face_field_point(at);
+                    return;
+                }
                 self.trigger_field_interact(0, slot);
                 self.note_talk_hand_off(slot, at);
                 // Toward the actor the probe landed in (the `+0x98`
@@ -742,6 +756,69 @@ impl World {
         }
     }
 
+    /// Whether the touch that boxed the actor at `at` for `speaker` runs the
+    /// speaker's talk: `false` only for a talk proxy whose section's tests
+    /// ([`legaia_engine_field::man_field_scripts::TalkProxyGate`]) skip its
+    /// hand-off.
+    fn talk_proxy_hands_off(&self, speaker: u8, at: (i16, i16)) -> bool {
+        let Some(proxy) = self.touched_talk_proxy(speaker, at) else {
+            return true;
+        };
+        let Some(gate) = self.npcs.talk_proxy_gates.get(&proxy) else {
+            return true;
+        };
+        let Some(ms) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(s as usize))
+            .map(|a| &a.move_state)
+        else {
+            return true;
+        };
+        // Op `0x4D`'s tile (`0x801DFADC`).
+        let lead = if self.flags.story_flags & 0x0002_0000 != 0 {
+            0
+        } else {
+            0x40
+        };
+        let tile = |v: i16| (i32::from(v) - lead) >> 7;
+        gate.hands_off(
+            |idx| self.system_flag_test(idx),
+            (tile(ms.world_x), tile(ms.world_z)),
+        )
+    }
+
+    /// The talk proxy standing at `at` that answers for `speaker`, the last
+    /// of them in the actor list as the probe's walk keeps the last hit.
+    fn touched_talk_proxy(&self, speaker: u8, at: (i16, i16)) -> Option<u8> {
+        self.npcs
+            .talk_proxies
+            .iter()
+            .filter(|&(&proxy, &(to, _))| to == speaker && self.talk_proxy_seat(proxy) == Some(at))
+            .map(|(&proxy, _)| proxy)
+            .max()
+    }
+
+    /// Where talk proxy `proxy` stands: its context's live seat, which the
+    /// spawn section moves per story arm, else its placement tile.
+    ///
+    /// REF: FUN_8003A1E4 (the spawn slice), FUN_801CF9F4 (`+0x14` / `+0x18`)
+    pub(crate) fn talk_proxy_seat(&self, proxy: u8) -> Option<(i16, i16)> {
+        let &(_, spawn) = self.npcs.talk_proxies.get(&proxy)?;
+        Some(
+            self.npcs
+                .positions
+                .get(&proxy)
+                .copied()
+                .or_else(|| {
+                    self.channel_view()
+                        .iter()
+                        .find(|c| !c.object_bind && c.placement_index == usize::from(proxy))
+                        .map(|c| (c.ctx.world_x as i16, c.ctx.world_z as i16))
+                })
+                .unwrap_or(spawn),
+        )
+    }
+
     /// Note a touch on a talk proxy whose speaker ticks ahead of it. The
     /// proxy's record raises the speaker's run bit (`B1 <id> 08`) on the
     /// touch's frame; placements tick in list order, so a speaker spawned
@@ -753,15 +830,8 @@ impl World {
     /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38)
     pub(crate) fn note_talk_hand_off(&mut self, speaker: u8, at: (i16, i16)) {
         let proxy = self
-            .npcs
-            .talk_proxies
-            .iter()
-            .find(|&(&proxy, &(to, seat))| {
-                to == speaker
-                    && seat == at
-                    && self.actor_list_key(speaker) < self.actor_list_key(proxy)
-            })
-            .map(|(&proxy, _)| proxy)
+            .touched_talk_proxy(speaker, at)
+            .filter(|&proxy| self.actor_list_key(speaker) < self.actor_list_key(proxy))
             .filter(|_| self.clock.game_tick_live);
         self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
     }
@@ -773,11 +843,8 @@ impl World {
     /// REF: FUN_801DE840 (`0x801E2148..0x801E21DC`), FUN_8003774C
     fn run_talk_proxy_face(&mut self, speaker: u8, at: (i16, i16)) {
         let to = self
-            .npcs
-            .talk_proxies
-            .iter()
-            .filter(|&(_, &(target, seat))| target == speaker && seat == at)
-            .find_map(|(proxy, _)| self.npcs.talk_proxy_faces.get(proxy))
+            .touched_talk_proxy(speaker, at)
+            .and_then(|proxy| self.npcs.talk_proxy_faces.get(&proxy))
             .and_then(|to| self.npcs.positions.get(to))
             .copied();
         if let Some(to) = to {
