@@ -367,7 +367,8 @@ Without arguments, `asset-viewer` opens `extracted/PROT.DAT` in the current
 folder or beside the program. If there is none, it explains how to make one
 and suggests `legaia-explorer`. After a double-click this is a dialog, where
 *Choose folder...* selects the extracted folder and *Legaia Explorer* starts
-Explorer.
+Explorer. The window opens where it last closed, on the entry it showed;
+`--start 0` on the `prot` command begins at the first.
 
 In `cmd.exe` on Windows the prompt returns while the viewer is open. Use
 `start /wait asset-viewer ...` to wait for it.

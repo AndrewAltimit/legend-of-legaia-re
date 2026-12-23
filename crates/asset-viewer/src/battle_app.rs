@@ -25,8 +25,8 @@ use winit::window::WindowId;
 
 /// Boot a battle scene driven by the engine-vm battle-action state machine.
 ///
-/// Loads the party's and five monsters' battle bodies, builds a `World` in
-/// `SceneMode::Battle` with 3 party + 5 monster slots, queues the supplied action ID, and ticks
+/// Loads the party's and four monsters' battle bodies, builds a `World` in
+/// `SceneMode::Battle` with 3 party + 4 monster slots, queues the supplied action ID, and ticks
 /// the world per frame. HUD shows: current `ActionState` (decoded into
 /// the human-readable variant name), queued action, per-slot liveness,
 /// and any battle-end cause emitted by the SM.
@@ -89,6 +89,10 @@ pub(crate) fn run_battle_scene(extracted_root: &Path, queued_action: u8) -> Resu
         uploaded_vram: None,
         bodies,
         meshes: Vec::new(),
+        seats: world.actors[..actor_count]
+            .iter()
+            .map(|a| (a.move_state.world_x, a.move_state.world_z))
+            .collect(),
         world,
         // Set from the seated bodies once they are uploaded.
         scene_aabb: ([-1.0; 3], [1.0; 3]),
@@ -101,10 +105,17 @@ pub(crate) fn run_battle_scene(extracted_root: &Path, queued_action: u8) -> Resu
     Ok(())
 }
 
+/// The camera's middle turn about the rows, radians: 0 looks along them, a
+/// quarter turn stands right behind the party.
+const BEHIND_PARTY: f32 = 1.4;
+/// How far the camera sways either way, radians.
+const SWAY: f32 = 0.15;
+
 /// The party the demo seats: Vahn, Noa and Gala, by roster slot.
 const PARTY: usize = 3;
-/// The monster seats a battle holds.
-const MONSTERS: usize = 5;
+/// The monsters the demo seats: as many as the row has places of their own
+/// for (a fifth stands on the fourth's).
+const MONSTERS: usize = 4;
 /// The monster stat archive's extraction entry.
 const MONSTER_ARCHIVE_ENTRY: u32 = 867;
 
@@ -219,6 +230,8 @@ struct BattleSceneApp {
     bodies: Vec<Body>,
     meshes: Vec<WorldActorMesh>,
     world: legaia_engine_core::world::World,
+    /// Where each fighter stands between actions, `(x, z)`.
+    seats: Vec<(i16, i16)>,
     scene_aabb: ([f32; 3], [f32; 3]),
     input: InputState,
     last_dt_ms: u32,
@@ -282,7 +295,7 @@ impl BattleSceneApp {
             // The orbit camera stands well outside the box's sphere, which a
             // row of standing bodies fills a small part of: come closer.
             for i in 0..3 {
-                let (mid, half) = ((lo[i] + hi[i]) * 0.5, (hi[i] - lo[i]) * 0.3);
+                let (mid, half) = ((lo[i] + hi[i]) * 0.5, (hi[i] - lo[i]) * 0.27);
                 (lo[i], hi[i]) = (mid - half, mid + half);
             }
             self.scene_aabb = (lo, hi);
@@ -300,7 +313,7 @@ impl BattleSceneApp {
     }
 
     fn tick_battle_frame(&mut self) {
-        use legaia_engine_battle_vm::battle_action::StepOutcome;
+        use legaia_engine_battle_vm::battle_action::{ActionState, StepOutcome};
         let outcome = self.world.tick();
         match outcome {
             Some(StepOutcome::Stay) => {
@@ -310,6 +323,14 @@ impl BattleSceneApp {
                 self.battle_stats.transition += 1;
                 self.battle_stats.last_state_byte = from;
                 self.battle_stats.last_to_state_byte = to;
+                // Nothing here plays the walk back a finished action ends
+                // with, so the next one starts from the seats: without it
+                // every fighter ends up in one heap.
+                if to == ActionState::EndOfAction.as_byte() {
+                    for (a, &(x, z)) in self.world.actors.iter_mut().zip(&self.seats) {
+                        (a.move_state.world_x, a.move_state.world_z) = (x, z);
+                    }
+                }
             }
             Some(StepOutcome::BattleComplete) => {
                 self.battle_stats.complete += 1;
@@ -341,15 +362,34 @@ impl BattleSceneApp {
         self.prev_input_pad = pad;
     }
 
+    /// The two rows seen over the party's shoulder, the camera swaying a little:
+    /// a full orbit spent half its time with one row hidden behind the other.
     fn camera_mvp(&self, aspect: f32) -> Mat4 {
+        let turn = BEHIND_PARTY + SWAY * (self.win.elapsed_secs() * 0.4).sin();
         orbit_camera_mvp(
             self.scene_aabb.0,
             self.scene_aabb.1,
-            0.15,
+            1.0,
             0.45,
-            self.win.elapsed_secs(),
+            turn,
             aspect,
-        )
+        ) * Mat4::from_translation(-self.field_offset())
+    }
+
+    /// How far the whole field stands from its seats. A battle action moves
+    /// every fighter so that its target is the origin; the middle of the
+    /// fighters' own offsets is that move, whichever of them is walking.
+    fn field_offset(&self) -> Vec3 {
+        let mut off: [Vec<i32>; 2] = Default::default();
+        for (a, &(x, z)) in self.world.actors.iter().zip(&self.seats) {
+            off[0].push(i32::from(a.move_state.world_x) - i32::from(x));
+            off[1].push(i32::from(a.move_state.world_z) - i32::from(z));
+        }
+        let [x, z] = off.map(|mut v| {
+            v.sort_unstable();
+            v.get(v.len() / 2).copied().unwrap_or(0) as f32
+        });
+        Vec3::new(x, 0.0, z)
     }
 
     fn actor_model(&self, slot: usize) -> Mat4 {
@@ -430,11 +470,11 @@ impl BattleSceneApp {
 
         let mut alive = String::with_capacity(40);
         alive.push_str("alive ");
-        for i in 0..self.actor_count.min(8) {
+        for (i, actor) in self.world.actors[..self.actor_count].iter().enumerate() {
             alive.push_str(&format!(
                 "{}{} ",
                 if i < 3 { 'P' } else { 'M' },
-                self.world.actors[i].battle.liveness
+                actor.battle.liveness
             ));
         }
         out.extend(text_draws_for(
@@ -452,7 +492,21 @@ impl BattleSceneApp {
             ));
         }
 
-        out
+        let surface = self
+            .win
+            .renderer()
+            .map(|r| r.surface_size())
+            .unwrap_or((960, 720));
+        // Laid out at the font's own size, enlarged at the end.
+        let k = crate::text::scale(surface);
+        out.extend(text_draws_for(
+            &self
+                .font
+                .layout_ascii("A: next action    Z: run it again    Esc: quit"),
+            (8, (surface.1 as i32) / k - 24),
+            dim,
+        ));
+        crate::text::enlarge(out, k)
     }
 }
 

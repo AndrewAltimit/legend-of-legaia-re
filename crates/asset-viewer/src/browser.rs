@@ -5,6 +5,7 @@
 use crate::display::{Display, MeshView, display_for_prot_entry};
 use crate::goto::{BROWSE_KEYS, GotoInput, goto_target};
 use crate::mesh_bounds::mesh_aabb;
+use crate::remember::{MIN_SIZE, Remembered};
 use crate::scene_files::short_path;
 use crate::stage_view::load_stage_for_view;
 use crate::tmd_view::{TmdViewData, load_tmd_for_view};
@@ -52,6 +53,11 @@ pub(crate) struct App {
     pub(crate) goto: GotoInput,
     /// The current display's title, without the go-to prompt.
     pub(crate) base_title: String,
+    /// What the entry is in the archive's own terms (its class, size and
+    /// parts): the help's second line, for whoever wants it.
+    pub(crate) detail: Option<String>,
+    /// The window's place and the last entry, saved on closing.
+    pub(crate) remembered: Remembered,
     /// The dialog font from an extracted tree near the paths the viewer was
     /// given ([`find_font`]): the key help is drawn with it. Without one the
     /// keys stay in the window title, where a long entry name cut them off.
@@ -75,8 +81,12 @@ pub(crate) fn find_font(candidates: &[PathBuf]) -> Option<Font> {
 }
 
 /// The help's lines: the entry's full name and the keys that work now.
-fn help_lines(title: &str, browsing: bool) -> Vec<(String, bool)> {
-    let mut out = vec![(title.to_string(), true), (String::new(), false)];
+fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String, bool)> {
+    let mut out = vec![(title.to_string(), true)];
+    if let Some(d) = detail {
+        out.push((d.to_string(), false));
+    }
+    out.push((String::new(), false));
     if browsing {
         for l in [
             "N, P, Left / Right arrow, Space: next and previous",
@@ -116,7 +126,7 @@ fn blank_note_lines(
     ));
     out.push((
         if browsing {
-            "N / P: next and previous    H: keys"
+            "N / P: next and previous    H: keys and details"
         } else {
             "H: keys    Esc: quit"
         }
@@ -196,6 +206,8 @@ pub(crate) struct Browser {
     pub(crate) backdrop_mirror: Option<legaia_scene_formats::battle_backdrop::MirrorXTable>,
     pub(crate) current: u32,
     pub(crate) last_count: u32,
+    /// The archive's file, which the last entry is remembered for.
+    pub(crate) path: PathBuf,
 }
 
 impl Browser {
@@ -233,7 +245,11 @@ impl App {
 
     /// The help overlay's draws.
     fn help_draws(&self, surface: (u32, u32)) -> Vec<TextDraw> {
-        let lines = help_lines(self.bare_title(), self.browse_len().is_some());
+        let lines = help_lines(
+            self.bare_title(),
+            self.detail.as_deref(),
+            self.browse_len().is_some(),
+        );
         self.text_draws(&lines, surface)
     }
 
@@ -241,7 +257,7 @@ impl App {
     /// ([`blank_note_lines`]).
     fn blank_note_draws(&self, surface: (u32, u32)) -> Vec<TextDraw> {
         let what = if self.browser.is_some() {
-            "PROT entry"
+            "entry"
         } else {
             "item"
         };
@@ -260,7 +276,7 @@ impl App {
         let Some(font) = &self.font else {
             return Vec::new();
         };
-        let scale = (surface.1 / 360).max(1) as i32;
+        let scale = crate::text::scale(surface);
         let max_chars = ((surface.0 as i32 / scale - 32) / 7).max(20) as usize;
         let mut out = Vec::new();
         let mut y = 16;
@@ -271,26 +287,18 @@ impl App {
                 [0.88, 0.9, 0.95, 1.0]
             };
             for part in wrap(line, max_chars) {
-                for mut d in text_draws_for(&font.layout_ascii(&part), (16, y), color) {
-                    d.dst = (
-                        d.dst.0 * scale,
-                        d.dst.1 * scale,
-                        d.dst.2 * scale as u32,
-                        d.dst.3 * scale as u32,
-                    );
-                    out.push(d);
-                }
+                out.extend(text_draws_for(&font.layout_ascii(&part), (16, y), color));
                 y += 16;
             }
         }
-        out
+        crate::text::enlarge(out, scale)
     }
 
     /// The window title: the display's own, led by the go-to prompt while
     /// a number is typed.
     fn refresh_title(&self) {
         let what = if self.browser.is_some() {
-            "PROT entry"
+            "entry"
         } else {
             "item"
         };
@@ -307,6 +315,7 @@ impl App {
 
     fn apply(&mut self, display: Display) {
         self.base_title = display.title.clone();
+        self.detail = None;
         self.sound_only = display.audio.is_some();
         self.refresh_title();
         if let Some(r) = &self.renderer {
@@ -406,19 +415,21 @@ impl App {
         let mut buf = Vec::new();
         let display = match b.archive.read_entry(&entry, &mut buf) {
             Ok(()) => display_for_prot_entry(&name, &buf, second_copy)
-                .unwrap_or_else(|| Display::empty(format!("{} (nothing to show)", name))),
-            Err(e) => Display::empty(format!("{} (could not read the entry: {e:#})", name)),
+                .unwrap_or_else(|| Display::empty(name.clone())),
+            Err(e) => Display::empty(format!("{name} could not be read from the file: {e:#}")),
         };
         b.current = cursor;
         b.last_count = count;
         let mut display = display;
+        let detail = std::mem::take(&mut display.title);
         display.title = format!(
-            "{}  (of 0..{})  -  {}",
-            display.title,
+            "{name} - {}  (the last entry is {})  -  {}",
+            display.kind(),
             count.saturating_sub(1),
             self.keys_hint()
         );
         self.apply(display);
+        self.detail = Some(detail);
     }
 
     fn step(&mut self, delta: i32) {
@@ -640,10 +651,20 @@ impl ApplicationHandler for App {
         }
         let icon = crate::window_icon_rgba()
             .and_then(|(rgba, w, h)| winit::window::Icon::from_rgba(rgba, w, h).ok());
-        let attrs = WindowAttributes::default()
+        let monitors: Vec<_> = event_loop
+            .available_monitors()
+            .map(|m| legaia_engine_render::window::placement_monitor(&m))
+            .collect();
+        let (at, [w, h]) = self.remembered.window(&monitors);
+        let mut attrs = WindowAttributes::default()
             .with_title("Legaia asset viewer")
             .with_window_icon(icon)
-            .with_inner_size(winit::dpi::LogicalSize::new(1024, 768));
+            .with_inner_size(winit::dpi::LogicalSize::new(w, h))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(MIN_SIZE[0], MIN_SIZE[1]))
+            .with_maximized(self.remembered.maximized);
+        if let Some([x, y]) = at {
+            attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
+        }
         // A failure here (no display, no GPU adapter the renderer can use)
         // ends the run with a sentence instead of a panic backtrace.
         let window = match event_loop.create_window(attrs) {
@@ -696,6 +717,25 @@ impl ApplicationHandler for App {
         if self.stage_browser.is_some() {
             self.show_stage_current();
         }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        let Some(w) = &self.window else { return };
+        self.remembered.maximized = w.is_maximized();
+        // Maximized, the size and corner are the screen's: the ones from
+        // before stay.
+        if !self.remembered.maximized {
+            let size = w.inner_size().to_logical::<u32>(w.scale_factor());
+            self.remembered.size = Some([size.width, size.height]);
+            // Wayland tells no window where it is.
+            if let Ok(p) = w.outer_position() {
+                self.remembered.position = Some([p.x, p.y]);
+            }
+        }
+        if let Some(b) = &self.browser {
+            self.remembered.note_entry(&b.path, b.current);
+        }
+        self.remembered.save();
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {

@@ -42,6 +42,9 @@ legaia-ui-formats.workspace = true
 log.workspace = true
 # The window icon (`window_icon_rgba`): Legaia Explorer's PNG, decoded.
 png.workspace = true
+# The remembered window and entry (`remember`).
+serde.workspace = true
+serde_json.workspace = true
 winit.workspace = true
 # The double-click first-run dialog (`first_run`): a desktop message box
 # and folder picker (xdg-desktop-portal / zenity on Linux, no GTK link),

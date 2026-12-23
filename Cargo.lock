@@ -1835,6 +1835,8 @@ dependencies = [
  "psx-tim",
  "psx-vab",
  "rfd",
+ "serde",
+ "serde_json",
  "winit",
 ]
 

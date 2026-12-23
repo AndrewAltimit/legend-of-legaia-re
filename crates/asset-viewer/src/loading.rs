@@ -38,6 +38,12 @@ pub(crate) fn waiting(win: &EngineWindow, title: &str, text: Text<'_>) -> bool {
             (8, 26),
             [0.7, 0.85, 1.0, 1.0],
         ));
+        draws.extend(text_draws_for(
+            &font.layout_ascii("Esc: quit"),
+            (8, 44),
+            [0.7, 0.85, 1.0, 1.0],
+        ));
+        let draws = crate::text::enlarge(draws, crate::text::scale(r.surface_size()));
         let overlay = TextOverlay {
             atlas,
             draws: &draws,
