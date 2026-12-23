@@ -246,6 +246,7 @@ impl Pair {
     /// unordered set's order, the ripple emitter's own angle, and the latch
     /// that hands the last scene's sound set to the return's music.
     fn differ(&mut self) -> Vec<String> {
+        let mut fields = std::collections::BTreeSet::new();
         diff(&dump(self.0.w()), &dump(self.1.w()))
             .into_iter()
             .filter(|(k, ..)| {
@@ -253,6 +254,8 @@ impl Pair {
                     && !k.ends_with("<FieldRipple>.angle")
                     && !k.ends_with(".sound_set_before_reset")
             })
+            // One line per field, whatever the list it sits in.
+            .filter(|(k, ..)| fields.insert(k.replace(|c: char| c.is_ascii_digit(), "")))
             .map(|(k, a, b)| format!("{k}: clean {a}, dirty {b}"))
             .collect()
     }
