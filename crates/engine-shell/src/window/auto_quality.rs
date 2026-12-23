@@ -37,6 +37,18 @@ fn help_of(held: &str, card: &str) -> String {
     }
 }
 
+/// `scale` at no more lines than `cap` has. A window of `window_lines`
+/// already that small keeps its own size: made smaller after the step, it
+/// would otherwise draw more lines than it shows.
+fn capped_scale(scale: RenderScale, cap: RenderScale, window_lines: u32) -> RenderScale {
+    let lines = |s: RenderScale| s.multiple().map_or(window_lines, |n| n * 240);
+    if lines(scale) <= lines(cap) {
+        scale
+    } else {
+        cap
+    }
+}
+
 /// The window's ladder and what it needs between two frames.
 pub(in crate::window) struct AutoQuality {
     ladder: QualityLadder<QualityRung>,
@@ -93,21 +105,19 @@ impl PlayWindowApp {
         } else {
             return scale;
         };
-        match (scale.multiple(), cap.multiple()) {
-            (Some(n), Some(c)) if n <= c => scale,
-            _ => cap,
-        }
+        capped_scale(scale, cap, self.window_lines())
+    }
+
+    /// The window's own height in pixels.
+    fn window_lines(&self) -> u32 {
+        (self.win.renderer.as_ref()).map_or(0, |r| r.presented_size().1)
     }
 
     /// Whether `rung` would change the picture as it stands.
     fn quality_applies(&self, rung: QualityRung) -> bool {
         let lines = || {
-            let window = self
-                .win
-                .renderer
-                .as_ref()
-                .map_or(0, |r| r.presented_size().1);
-            self.render_scale().multiple().map_or(window, |n| n * 240)
+            let scale = self.render_scale().multiple();
+            scale.map_or_else(|| self.window_lines(), |n| n * 240)
         };
         match rung {
             QualityRung::AmbientOcclusion => self.options_state.ssao,
@@ -243,6 +253,15 @@ impl PlayWindowApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_smaller_than_the_cap_keeps_its_own_size() {
+        use RenderScale::{Window, X2, X3, X4};
+        assert_eq!(capped_scale(Window, X3, 1440), X3);
+        assert_eq!(capped_scale(Window, X3, 600), Window);
+        assert_eq!(capped_scale(X4, X3, 600), X3);
+        assert_eq!(capped_scale(X2, X3, 1440), X2);
+    }
 
     /// The notice line starts at the stage's left margin and has no second
     /// row, and the row's help has four: longer ones are cut. In the disc's

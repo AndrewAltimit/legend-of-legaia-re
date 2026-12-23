@@ -952,6 +952,9 @@ impl PlayWindowApp {
             }
         }
         self.settings_cursor = at;
+        if group == group_of(OptionRow::AutoQuality) {
+            self.auto_quality_switched();
+        }
     }
 
     /// Whether the cursor is on the closing *All options back to default*
@@ -998,6 +1001,9 @@ impl PlayWindowApp {
             }
         }
         self.settings_cursor = at;
+        // A row put back by this walk is no choice of the player's that
+        // *Automatic quality* has to leave alone.
+        self.auto_quality_switched();
         before.saturating_sub(self.settings_off_default())
     }
 
