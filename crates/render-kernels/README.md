@@ -82,6 +82,9 @@ or cpal, so it builds for native and `wasm32` alike.
 - `move_strip` - the draw half of the move-VM extension's scanline strip
   emitter (sub-op `0x2C`, `FUN_801D31B0`): project, run
   `legaia_engine_vm::move_ext_strip::emit_strip`, return screen prims.
+- `sky_fill` - continues a scene's sky past its own edge on a view wider than
+  4:3, by reflecting the shell in the plane through the eye and its visible end
+  ([widescreen.md](../../docs/subsystems/renderer-port/widescreen.md)).
 - `shatter` - the shatter renderer (`FUN_80029888` per object,
   `FUN_80029DD8` per primitive): each triangle spins about its own centroid
   and flies from the burst centre, with the flag rows' shrink, hold and sweep
