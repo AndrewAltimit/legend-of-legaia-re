@@ -24,6 +24,13 @@ pub const MENU_PRESS_GAP: u64 = 14;
 pub const MENU_OPEN_WIPE_TICKS: u64 =
     20 + legaia_engine_system::pause_wipe::LOAD_HOLD_OPEN_VSYNCS as u64;
 
+/// Ticks from a Load or Save row's confirm to the pills' first pad read, with
+/// retail's waits kept as both halves of a comparison run: the root list's
+/// slide and the fade behind it.
+pub const CARD_PILLS_TICKS: u64 = (legaia_engine_menus::save_select::CARD_OPEN_SLIDE_FRAMES
+    + legaia_engine_menus::save_select::CARD_OPEN_FADE_FRAMES)
+    as u64;
+
 /// Ticks a card screen's grid takes to come up after its pill-row confirm:
 /// the "Now checking" card check runs first (`FUN_801DD35C` sub-modes
 /// `0x07` / `0x15` / `0x09` / `0x0A`): a first probe's `0x10E`-frame grace,
@@ -96,7 +103,7 @@ pub fn pause_menu_presses(menu: &RetailMenu) -> Vec<(u64, legaia_engine_system::
     // A Load / Save grid is one confirm past its pill row, on the port the
     // card in port 1 sits on (`SLOT 1`, the pill the screen opens on).
     if menu.card_grid {
-        press(PadButton::Cross);
+        out.push((t + CARD_PILLS_TICKS, PadButton::Cross));
     }
     out
 }

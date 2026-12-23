@@ -498,6 +498,26 @@ path store clears the pre-roll again, so a second Save or Load in the same
 menu opens full. Port: `SaveScreenFlow::menu_overlay_loaded`, which both
 hosts call as a menu opens; `before_tick` is the `0x14` store.
 
+**The black around the pause menu's card screen.** Neither side of it is a
+load. A Load or Save row's screen comes up out of black: the root list slides
+off (`13` frames), the init arm seats `0x14` with the countdown word
+`0x801EF154` at `0x1000`, and the arm counts it down at `0x100` a frame
+(`0x801DDF9C..0x801DDFD4`) under a subtractive wash of the word shifted right
+by four (`0x801DD774..0x801DD7B8`); the pills read no pad until it is spent.
+Circle on the pills goes to sub-mode `0x16` (`0x801DF8D0..0x801DFA8C`), the
+result line's arm, with no line to print: it counts to `0x5B`, ramps the same
+word to `0x1200` and only then closes, so the player looks at black for `108`
+frames before the root list returns. A press of a button in mask `0xF5` cuts
+the count short, as it does under a real result line. On
+`save_grid_endgame_card_conc` the press lands on vsync `82`, the arm ends on
+`190` and the root list's id is back on `192`.
+
+The port runs both waits in the retail-faithful mode only
+(`SaveSelectSession::open_from_menu`, keyed on
+`WorldToggles::skip_load_holds`). By default the pills answer the pad at once
+and a cancel returns to the list on the next frame. The motion films
+`save_grid` and `save_exit` hold both.
+
 **The transfer panel.** A "Yes" runs the op under a messagebox - "Saving to
 MEMORY CARD" or "Now Loading" over "Do not remove MEMORY CARD"
 (`0x801E2B50..0x801E2BA8`). The panel is `FUN_801E1C1C` mode 4 (`0x801E28EC`):

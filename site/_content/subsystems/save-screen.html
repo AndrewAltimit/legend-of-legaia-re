@@ -70,7 +70,7 @@
   <h3 id="rules-entry">Opening the screen</h3>
   <ul class="bullets">
     <li id="where-the-save-rows-pad-route-is">The Save row of the pause menu is available only where a per-scene flag allows it, which across the disc is only on the three kingdom world maps. Elsewhere the player saves at a save point, whose script opens the card screen directly.</li>
-    <li>Load and Save first close the pause menu's windows, which takes twelve frames, and then open the card screen. The pills are black on the first frame when the screen is opened this way, because their fade value has not been set yet. A second Save or Load in the same menu does not show this.</li>
+    <li>Load and Save first close the pause menu's windows, which takes twelve frames, and then fade the card screen in from black over eighteen frames. The pills read no button until the fade ends, and they are drawn black on the very first frame because their fade value has not been set yet. A second Save or Load in the same menu does not show this.</li>
     <li>Continue is run by the title screen rather than by the pause menu, so nothing in a field scene can block it. Its pills fade in, and backing out returns to the title. In the port it is one shared screen, <code>ContinueScreen</code>. When the save's scene will take long to enter, the port shows its <a href="boot-internals.html#loading-window">loading window</a> after "Load successful.", with the title theme still playing.</li>
     <li>The field darkens before the pause menu opens, with two soft-edged bands that close from the top and bottom of the screen, one step every game frame (<code>FUN_8003479C</code>, driven by the session <code>FUN_801ED308</code>).</li>
   </ul>
@@ -78,6 +78,7 @@
   <ul class="bullets">
     <li>&ldquo;Now checking&rdquo; ends when the card answers or after 120 frames.</li>
     <li>Backing out of the grid runs the way in backwards: the grid and its panel slide off for sixteen frames, then the picked pill returns to the row. No button is read on the way.</li>
+    <li>Backing out of the pills leaves the screen black for 108 frames before the pause menu's list returns. Nothing is loading. The routine runs the pause it gives a result message, with no message to show, and pressing a button cuts it short.</li>
     <li>A formatted card with nothing on it is read like any other card and can take the first save.</li>
     <li>A damaged save is refused only when the player tries to load it. The grid classifies a block by its file name, so a save with a wrong checksum still shows its cell and preview, and the load then ends with &ldquo;Damaged data.&rdquo;</li>
   </ul>
@@ -269,6 +270,7 @@
   <p><code>engine-menus::save_screen::SaveScreenFlow</code> is shared by both hosts. It combines the screen machine, the card machine and the session, and adds the grid cursor, the card read and the fade. A host supplies only the card data. Its timers count 60 Hz frames, so a host has to tick it at 60 Hz rather than once per rendered frame. Details are on <a href="save-screen-internals.html#port-flow">internals</a>.</p>
   <h3 id="port-fidelity">Compatibility</h3>
   <p>The confirmation, transfer and error panels, the directory walk, the status poll and the checksum follow the retail routines. <code>legaia_save</code> changes a real retail block in place and recomputes its checksum, so an edited save still loads on a PlayStation.</p>
+  <p>The port skips the black waits before and after the card screen by default. The retail-faithful mode keeps both.</p>
   <h3 id="port-carried">Play clock</h3>
   <p>Retail adds the <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> of each game frame to the clock. The port counts one per game tick on both hosts, including in the pause menu and at the title, and counts nothing while the game is paused or in the background. A retail block is read as whole seconds, and a block written by the engine stores <code>seconds &times; 60</code>.</p>
   <h3 id="port-test">Tests</h3>

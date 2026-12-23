@@ -108,6 +108,7 @@ impl LegaiaRuntime {
             // Read fresh at each composition (`rebuild_screen_geom`): it
             // moves after the tick that builds these.
             cast_curtain: 0.0,
+            card_fade: 0,
             display_w: self.screen_display_w(),
             line_walk: legaia_engine_screens::screen_layers::line_walk(
                 self.page_toggles.psx_render,
@@ -169,6 +170,7 @@ impl LegaiaRuntime {
             .scene_host
             .session()
             .map_or(0.0, |s| s.cast_pace().curtain());
+        let card_fade = self.play_menu_sub_session().map_or(0, |s| s.card_fade());
         let (mut under, over) = match self.scene_host.host() {
             Some(h) => legaia_engine_screens::screen_layers::compose_screen_prims(
                 &h.world,
@@ -176,6 +178,7 @@ impl LegaiaRuntime {
                 pause_wipe,
                 legaia_engine_screens::screen_layers::HostScreenPrims {
                     cast_curtain,
+                    card_fade,
                     ..self.screen_prims_base.clone()
                 },
             ),

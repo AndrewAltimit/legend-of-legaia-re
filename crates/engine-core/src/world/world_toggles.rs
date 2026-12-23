@@ -1116,7 +1116,9 @@ pub struct WorldToggles {
     /// `legaia_engine_system::pause_wipe`), and while a door's field init
     /// loads the next scene (`World::field_init_hold`,
     /// `legaia_engine_system::mode_entry_init::door_field_init_hold_vsyncs`).
-    /// Off, under `pin_retail`, runs the holds as the captures measure them.
+    /// Off, under `pin_retail`, runs the holds as the captures measure them,
+    /// and with them the black waits around the Load and Save screens
+    /// (`SaveSelectSession::open_from_menu`), which are no loads.
     pub skip_load_holds: bool,
     /// The game reads the pad on the vsync it is pressed (port, on by
     /// default). Retail samples the libpad buffer once a frame, at the end of

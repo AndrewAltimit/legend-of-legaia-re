@@ -198,6 +198,29 @@ pub fn commit_result_frames(_mode: SaveSelectMode) -> u16 {
     COMMIT_LOAD_RESULT_FRAMES
 }
 
+/// Frames from a cancel on the pause menu's pill row to the root list's first
+/// frame, with retail's waits kept ([`SaveSelectSession::open_from_menu`]):
+/// the result line's arm with no line to show (`108` frames), then a frame
+/// each for the close (sub-mode `6`) and the driver's last step. Filmed on
+/// `save_grid_endgame_card_conc`: the press on vsync `82`, the arm to `190`,
+/// the root list's sub-screen id on `192`.
+pub const CANCEL_LEAVE_FRAMES: u16 = COMMIT_LOAD_RESULT_FRAMES + CANCEL_LEAVE_TAIL_FRAMES;
+/// The frames of [`CANCEL_LEAVE_FRAMES`] past [`COMMIT_LOAD_RESULT_FRAMES`]:
+/// the ramp's last, the close and the driver's last step.
+pub const CANCEL_LEAVE_TAIL_FRAMES: u16 = 3;
+
+/// Frames the root list's windows take to slide off ahead of a Load or Save
+/// row's screen, and the frame its driver reads them gone on
+/// (`FUN_801DAEF4` step 1).
+pub const CARD_OPEN_SLIDE_FRAMES: u16 = 13;
+
+/// Frames a Load or Save row's screen fades in over once the root list is
+/// gone: the init frame, then sub-mode `0x14`'s `0x1000` countdown at `0x100`
+/// a frame (`0x801DDF9C..0x801DDFD4`) under the wash it sets
+/// ([`SaveSelectSession::open_fade`]). The countdown is the grid's way back
+/// to the pills, run with no grid up.
+pub const CARD_OPEN_FADE_FRAMES: u16 = 18;
+
 /// The launch ramp word (`0x801EF154`) of a successful Load's result line
 /// with `frames_remaining` left on [`SelectPhase::Committing`]: `0` through
 /// the hold, `0x100` more each ramp frame, `0x1200` on the landing frame.

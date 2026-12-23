@@ -114,6 +114,10 @@ pub struct HostScreenPrims {
     /// How black a skipped cast's dip is, `0.0..=1.0`
     /// (`CastPace::curtain`).
     pub cast_curtain: f32,
+    /// The pause menu's Load / Save screen fading in, `0..=255`
+    /// (`FieldMenuSubsession::card_fade`): a subtractive wash over the pills
+    /// and their text.
+    pub card_fade: u8,
     /// The width of the display the host draws this frame in
     /// (`minigame_hud::display_width`, `0` or `320` for the stage): the slot
     /// layers come in its pixels, and every other layer, authored on the
@@ -266,6 +270,7 @@ fn compose_screen_packets(
         world_map_sky,
         pack_mode_world,
         cast_curtain,
+        card_fade,
         display_w,
         line_walk,
     } = host;
@@ -422,6 +427,9 @@ fn compose_screen_packets(
     // A skipped cast's dip to black, over the HUD.
     if cast_curtain > 0.0 {
         over.push(level_fade((cast_curtain.min(1.0) * 255.0).round() as u8));
+    }
+    if card_fade > 0 {
+        over.push(level_fade(card_fade));
     }
     if let Some(level) = pause_wipe {
         over.extend(pause_curtain(level));
@@ -600,6 +608,7 @@ mod tests {
             world_map_sky: tag(111),
             pack_mode_world: tag(112),
             cast_curtain: 0.0,
+            card_fade: 0,
             display_w: 320,
             line_walk: None,
         };

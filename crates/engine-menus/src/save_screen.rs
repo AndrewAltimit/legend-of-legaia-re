@@ -182,6 +182,8 @@ pub struct SaveScreenFlow {
     grid_refused: bool,
     /// This frame's press put a [`CardNotice`] away ([`Self::blip_edge`]).
     notice_dismissed: bool,
+    /// This frame's press makes no sound ([`Self::blip_edge`]).
+    silent_press: bool,
 }
 
 /// What a card with nothing to show for the screen's direction says over its
@@ -207,8 +209,9 @@ impl CardNotice {
     }
 }
 
-/// The buttons that dismiss a [`CardNotice`] (`andi v0,v0,0xf5` on the packed
-/// edge word, `0x801DE6C8`): the face buttons, `L1` and `L2`.
+/// The buttons that dismiss a [`CardNotice`] or cut a result line's hold
+/// (`andi v0,v0,0xf5` on the packed edge word, `0x801DE6C8` and
+/// `0x801DF8EC`): the face buttons, `L1` and `L2`.
 const NOTICE_BUTTONS: u16 = 0xF000 | 0x0400 | 0x0100;
 
 /// Why a finished save-screen commit did not happen.
@@ -497,6 +500,7 @@ impl SaveScreenFlow {
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
         self.notice_dismissed = false;
+        self.silent_press = false;
         self.drawn_cursor = self.grid_cursor;
         // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
         // screen's second frame on: its first frame drew before any tick.
@@ -582,6 +586,20 @@ impl SaveScreenFlow {
             self.drawn_cursor = 0;
             return 0;
         }
+        if !session.pills_read_pad() {
+            return 0;
+        }
+        if session.leaving() {
+            // The result line's arm with no line: a button cuts the hold,
+            // and only a line's press sounds (`0x801DF904..0x801DF91C`), so
+            // the edge is kept from [`Self::blip_edge`].
+            self.silent_press = true;
+            return if edge & NOTICE_BUTTONS != 0 {
+                PadButton::Cross.mask()
+            } else {
+                0
+            };
+        }
         if self.card_notice(session).is_some() {
             // The grid is not walked under a notice, and any of its buttons
             // leaves for the pills (sub-mode `0x14`).
@@ -620,7 +638,7 @@ impl SaveScreenFlow {
             _ => {}
         }
         // The commit beat: the write panel takes no input; on the result
-        // line any face button cuts the hold short, and retail sounds the
+        // line a button cuts the hold short, and retail sounds the
         // confirm cue `0x20` for it (`sh 0x20` to `0x8007B6D8` at
         // `0x801DF91C`) - so the edge is narrowed to one Cross, which the
         // shared menu-cue rule turns into exactly that cue.
@@ -638,8 +656,7 @@ impl SaveScreenFlow {
             {
                 session.report_load_damaged();
             }
-            const FACE: u16 = 0xF000;
-            return if session.committing_work() == Some(false) && edge & FACE != 0 {
+            return if session.committing_work() == Some(false) && edge & NOTICE_BUTTONS != 0 {
                 PadButton::Cross.mask()
             } else {
                 0
@@ -721,6 +738,9 @@ impl SaveScreenFlow {
     ///
     /// REF: FUN_801DD35C
     pub fn blip_edge(&self, filtered: u16) -> u16 {
+        if self.silent_press {
+            return 0;
+        }
         if self.notice_dismissed {
             // The notice's way out writes the confirm cue (`0x801DE6E0`).
             return PadButton::Cross.mask();
@@ -1045,6 +1065,9 @@ impl SaveScreenFlow {
         &'a self,
         session: &'a SaveSelectSession,
     ) -> Option<SaveOverlayModel<'a>> {
+        if !session.drawn() {
+            return None;
+        }
         let phase = session.phase();
         let cursor = match phase {
             SelectPhase::Browsing { cursor } => cursor as usize,
@@ -1974,6 +1997,68 @@ mod tests {
             assert_eq!(s.slide_anim_t(), 0x1000 - 0x100 * n.saturating_sub(15));
         }
         assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+    }
+
+    /// Backing out of the pill row with retail's waits kept: the pills stand
+    /// on the press's frame, then black for the result line's length, a press
+    /// spends the hold without a sound, and nothing is committed.
+    #[test]
+    fn a_kept_exit_hold_stands_black_and_a_press_cuts_it() {
+        for (press_at, frames) in [(None, 110), (Some(10), 10 + 19)] {
+            let mut flow = SaveScreenFlow::new();
+            let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+            s.open_from_menu(false, true);
+            while s.open_fade() > 0 {
+                let edge = flow.before_tick(&mut s, 0);
+                s.tick(SelectInput::from_pad_edge(edge));
+            }
+            let edge = flow.before_tick(&mut s, PadButton::Circle.mask());
+            assert_eq!(flow.blip_edge(edge), PadButton::Circle.mask());
+            s.tick(SelectInput::from_pad_edge(edge));
+            assert!(flow.overlay_model(&s).is_some());
+            let mut n = 0;
+            while !s.is_done() {
+                n += 1;
+                let press = if Some(n) == press_at { cross() } else { 0 };
+                let edge = flow.before_tick(&mut s, press);
+                assert_eq!(flow.blip_edge(edge), 0);
+                s.tick(SelectInput::from_pad_edge(edge));
+                assert!(flow.overlay_model(&s).is_none());
+            }
+            assert_eq!(n, frames);
+            assert_eq!(flow.commit(&s), None);
+        }
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+        s.tick(SelectInput::from_pad_edge(PadButton::Circle.mask()));
+        assert!(s.is_done(), "no hold unless a host asks for it");
+    }
+
+    /// A root row's screen draws once the list is off, washed from black over
+    /// the fade; with retail's waits kept the fade's presses go nowhere.
+    #[test]
+    fn the_pills_fade_in_behind_the_root_list() {
+        for waits in [false, true] {
+            let mut flow = SaveScreenFlow::new();
+            let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &card_rack(&[true]));
+            s.open_from_menu(true, waits);
+            let mut washes = Vec::new();
+            let mut n = 0;
+            while !s.drawn() || s.open_fade() > 0 {
+                assert_eq!(flow.overlay_model(&s).is_some(), s.drawn());
+                if s.drawn() {
+                    washes.push(s.open_fade());
+                }
+                n += 1;
+                let press = if n < 29 && waits { cross() } else { 0 };
+                let edge = flow.before_tick(&mut s, press);
+                s.tick(SelectInput::from_pad_edge(edge));
+                assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+            }
+            assert_eq!(n, 31);
+            assert_eq!(washes.len(), 18);
+            assert_eq!(washes[..4], [255, 255, 255, 240]);
+            assert_eq!(washes[17], 16);
+        }
     }
 
     /// Backing out to the pill row drops the read, so picking the other port

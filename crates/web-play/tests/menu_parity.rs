@@ -98,6 +98,14 @@ fn open_row(rt: &mut LegaiaRuntime, row: usize) {
         rt.play_menu_press(DOWN);
     }
     rt.play_menu_press(CROSS);
+    root_list_slides_off(rt);
+}
+
+/// A Load / Save row's screen draws once the root list has slid off.
+fn root_list_slides_off(rt: &mut LegaiaRuntime) {
+    for _ in 0..legaia_engine_menus::save_select::CARD_OPEN_SLIDE_FRAMES {
+        rt.play_menu_input(0);
+    }
 }
 
 #[test]
@@ -208,6 +216,7 @@ fn every_pause_menu_row_renders_full_retail_content() {
         r.play_menu_settle();
         r.play_menu_press(UP);
         r.play_menu_press(CROSS);
+        root_list_slides_off(r);
         let (sprites, _) = draw_counts(r);
         assert!(sprites > 14, "wrapped cursor opens the Save row");
     }

@@ -39,6 +39,12 @@ pub struct SaveSelectSession {
     pub(super) slide_anim_t: u16,
     /// See [`Self::backing_out`].
     pub(super) backing_out: bool,
+    /// See [`Self::open_from_menu`].
+    pub(super) card_waits: bool,
+    /// Frames left of the way out ([`Self::leaving`]).
+    pub(super) leaving: Option<u16>,
+    /// Frames until the pills stand unwashed ([`Self::open_from_menu`]).
+    pub(super) opening: u16,
     /// 12-bit fixed-point slide-in timer for the bottom info panel and the
     /// block grid. Mirrors retail's card-text fade `DAT_801ef1a0`, read by
     /// `FUN_801E08D8` (the panel's y) and `FUN_801E06C0` (the grid's slide,
@@ -164,6 +170,9 @@ impl SaveSelectSession {
             scan_elapsed: None,
             slide_anim_t: 0,
             backing_out: false,
+            card_waits: false,
+            leaving: None,
+            opening: 0,
             info_panel_slide_anim_t: 0,
             now_checking_t: 0,
             card_slots_mode: false,
@@ -241,6 +250,58 @@ impl SaveSelectSession {
     /// PORT: FUN_801DD35C (sub-mode `0x14`, `0x801DE030..0x801DE060`)
     pub fn backing_out(&self) -> bool {
         self.backing_out
+    }
+
+    /// A pause-menu row opens the screen: it fades in over
+    /// [`CARD_OPEN_FADE_FRAMES`], behind the root list's windows where a list
+    /// is up to slide off (`from_root`, [`CARD_OPEN_SLIDE_FRAMES`]).
+    ///
+    /// `keep_waits` keeps retail's two waits: the pad reads nothing under the
+    /// fade, and a cancel on the pills stands black for
+    /// [`CANCEL_LEAVE_FRAMES`], which a button cuts as it cuts a result
+    /// line's. Neither reads a card. Without it the pills take a press at
+    /// once and a cancel closes at once. The title's
+    /// Continue opens the screen its own way.
+    pub fn open_from_menu(&mut self, from_root: bool, keep_waits: bool) {
+        self.card_waits = keep_waits;
+        self.opening = CARD_OPEN_FADE_FRAMES;
+        if from_root {
+            self.opening += CARD_OPEN_SLIDE_FRAMES;
+        }
+    }
+
+    /// Whether the screen draws: not ahead of the root list's last window,
+    /// and not on the way out past the press's own frame.
+    pub fn drawn(&self) -> bool {
+        self.opening <= CARD_OPEN_FADE_FRAMES
+            && self.leaving.is_none_or(|left| left == CANCEL_LEAVE_FRAMES)
+    }
+
+    /// The subtractive wash over the screen as it opens, `255` black to `0`:
+    /// the countdown word over sixteen (`0x801DD774..0x801DD7B8`), drawn
+    /// ahead of the frame's own step.
+    ///
+    /// PORT: FUN_801DD35C (the countdown's wash, `0x801DD774..0x801DD7B8`)
+    pub fn open_fade(&self) -> u8 {
+        if self.opening > CARD_OPEN_FADE_FRAMES {
+            0
+        } else {
+            (self.opening * 0x10).min(0xFF) as u8
+        }
+    }
+
+    /// The pad reaches the pills: with retail's waits kept, from the frame
+    /// that spends the countdown, whose wash is the one before's.
+    pub fn pills_read_pad(&self) -> bool {
+        !self.card_waits || self.opening <= 2
+    }
+
+    /// The screen has been backed out of and stands black
+    /// ([`Self::open_from_menu`]).
+    ///
+    /// PORT: FUN_801DD35C (sub-mode `0x16` with no message, `0x801DF8D0..0x801DFA8C`)
+    pub fn leaving(&self) -> bool {
+        self.leaving.is_some()
     }
 
     /// Current info-panel slide-in animation t (12-bit fixed-point
@@ -346,6 +407,23 @@ impl SaveSelectSession {
         let mut events = Vec::new();
         if self.backing_out {
             self.step_back_out();
+            return events;
+        }
+        self.opening = self.opening.saturating_sub(1);
+        if let Some(left) = self.leaving {
+            // The press's own frame is the ramp's first.
+            const RAMP: u16 = LOAD_LAUNCH_RAMP_FRAMES + CANCEL_LEAVE_TAIL_FRAMES - 1;
+            let pressed = input.cross || input.circle || input.triangle;
+            self.leaving = Some(if pressed && left > RAMP {
+                RAMP - 1
+            } else {
+                left.saturating_sub(1)
+            });
+            if self.leaving == Some(0) {
+                self.leaving = None;
+                self.phase = SelectPhase::Done(SelectOutcome::Cancelled);
+                events.push(SelectEvent::Cancelled);
+            }
             return events;
         }
         match self.phase {
@@ -464,6 +542,10 @@ impl SaveSelectSession {
         input: SelectInput,
         events: &mut Vec<SelectEvent>,
     ) {
+        if input.circle && self.card_waits && self.card_slots_mode {
+            self.leaving = Some(CANCEL_LEAVE_FRAMES);
+            return;
+        }
         if input.circle {
             self.phase = SelectPhase::Done(SelectOutcome::Cancelled);
             events.push(SelectEvent::Cancelled);

@@ -792,6 +792,10 @@ impl PlayWindowApp {
             // `HostView::pack_mode_world_prims` kernel as the page.
             pack_mode_world: self.host_view().pack_mode_world_prims(),
             cast_curtain: self.session.cast_pace().curtain(),
+            card_fade: match &self.boot_ui {
+                BootUiState::FieldMenu { sub: Some(s) } => s.card_fade(),
+                _ => 0,
+            },
             display_w: self.screen_display_w(),
             line_walk: legaia_engine_screens::screen_layers::line_walk(self.psx_render),
         };

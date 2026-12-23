@@ -35,6 +35,7 @@ use legaia_engine_menus::inventory_use::{
     InventoryContext, InventoryUseSession, TargetRow as InvTargetRow,
 };
 use legaia_engine_menus::list_order::ListOrderSession;
+use legaia_engine_menus::menu_slide_lock::MenuScreen;
 use legaia_engine_menus::options::{OptionsInput, OptionsSession, OptionsState};
 use legaia_engine_menus::pause_screens::stat_record_from_character;
 use legaia_engine_menus::pause_screens::{ItemDetailText, ItemDisplayText};
@@ -163,13 +164,30 @@ impl FieldMenuSubsession {
                 StatusScreenSession::new(status_snapshots(world))
                     .with_cursor(world.menu.party_cursor),
             ),
-            FieldMenuRow::Load => {
-                Self::Save(SaveSelectSession::for_rack(SaveSelectMode::Load, save_rack))
-            }
-            FieldMenuRow::Save => {
-                Self::Save(SaveSelectSession::for_rack(SaveSelectMode::Save, save_rack))
+            FieldMenuRow::Load | FieldMenuRow::Save => {
+                let mode = if row == FieldMenuRow::Load {
+                    SaveSelectMode::Load
+                } else {
+                    SaveSelectMode::Save
+                };
+                let mut session = SaveSelectSession::for_rack(mode, save_rack);
+                let from_root = world.menu.widget_scripts.is_some()
+                    && world.menu.pause_slide_lock.screen() == Some(MenuScreen::at(0x01));
+                // The screen's waits are no loads, but black like them: the
+                // port skips both kinds together.
+                session.open_from_menu(from_root, !world.toggles.skip_load_holds);
+                Self::Save(session)
             }
             FieldMenuRow::Options => Self::Config(OptionsSession::new(options.clone())),
+        }
+    }
+
+    /// The wash a Load / Save row's screen fades in under
+    /// (`SaveSelectSession::open_fade`), `0` on every other screen.
+    pub fn card_fade(&self) -> u8 {
+        match self {
+            Self::Save(s) => s.open_fade(),
+            _ => 0,
         }
     }
 
