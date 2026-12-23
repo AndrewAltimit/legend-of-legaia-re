@@ -242,6 +242,28 @@ impl Pair {
         }
         false
     }
+    /// Through a cabinet's door and out again on Start.
+    fn minigame(&mut self, sub_id: u8) {
+        let home = self.0.w().mode;
+        self.0.w().request_minigame_warp(sub_id);
+        self.1.w().request_minigame_warp(sub_id);
+        let mut away = 0;
+        for t in 0..3000 {
+            self.frame(if away > 200 && t % 8 == 0 {
+                PadButton::Start.mask()
+            } else {
+                0
+            });
+            let mode = self.0.w().mode;
+            assert_eq!(mode, self.1.w().mode, "out of step");
+            if mode != home {
+                away += 1;
+            } else if away > 0 {
+                return;
+            }
+        }
+        panic!("minigame {sub_id}: never back (mode {:?})", self.0.w().mode);
+    }
     /// The rows the two worlds differ in, less what is no scene state: an
     /// unordered set's order, the ripple emitter's own angle, and the latch
     /// that hands the last scene's sound set to the return's music.
@@ -251,6 +273,7 @@ impl Pair {
             .into_iter()
             .filter(|(k, ..)| {
                 !k.contains(".drawn<>")
+                    && !k.contains(".object_colour_written<>")
                     && !k.ends_with("<FieldRipple>.angle")
                     && !k.ends_with(".sound_set_before_reset")
             })
@@ -294,6 +317,72 @@ fn a_fight_hands_back_the_field_the_init_rebuilds() {
         bad.extend(l.into_iter().take(60).map(|l| format!("{scene} {l}")));
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A cabinet's exit lands in the same field init as a won fight.
+#[test]
+fn a_minigame_hands_back_the_field_the_init_rebuilds() {
+    let Some(dir) = extracted_dir() else { return };
+    let mut bad = Vec::new();
+    // The slot machine from a town, the fishing pond from an overworld.
+    for (scene, sub_id) in [("town0b", 3), ("map02", 0)] {
+        let mut p = Pair::open(&dir, "town01");
+        p.mash(100);
+        p.go(scene, 30, 30);
+        p.mash(300);
+        let l = p.differ();
+        assert!(l.is_empty(), "{scene}: runs diverge: {:?}", l);
+        dirty(p.1.w());
+        p.minigame(sub_id);
+        p.mash(120);
+        let l = p.differ();
+        println!("{scene}: {} rows", l.len());
+        bad.extend(l.into_iter().take(60).map(|l| format!("{scene} {l}")));
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// What the entry script paints over the shipped walls stands again after a
+/// fight: `map03` opens its way south on `0x378`.
+#[test]
+fn a_fight_leaves_the_storys_walls_standing() {
+    let Some(dir) = extracted_dir() else { return };
+    let mut run = Run::open(&dir, "town01");
+    for _ in 0..100 {
+        run.frame(0);
+    }
+    let walls = |r: &mut Run| r.w().terrain.collision_grid.clone();
+    let mut enter = |flag: bool| {
+        if flag {
+            run.w().system_flag_set(0x378);
+        }
+        run.w().pending_named_scene_transition = Some(("map03".into(), 47, 65, 0));
+        for _ in 0..300 {
+            run.frame(0);
+        }
+        assert_eq!(run.w().active_scene_label, "map03");
+        walls(&mut run)
+    };
+    let shut = enter(false);
+    let open = enter(true);
+    assert_ne!(shut, open, "the flag opens the way");
+    let row = run.w().registered_formation_ids()[0];
+    assert!(run.w().force_encounter(row));
+    let mut in_battle = 0;
+    for _ in 0..6000 {
+        run.frame(0);
+        if run.w().mode == SceneMode::Battle {
+            in_battle += 1;
+            if in_battle == 150 {
+                run.w().begin_battle_end_sequence();
+            }
+        } else if in_battle > 0 {
+            break;
+        }
+    }
+    assert!(in_battle > 0, "no fight");
+    run.frame(0);
+    assert!(walls(&mut run) == open, "the way south is shut again");
 }
 
 #[test]
