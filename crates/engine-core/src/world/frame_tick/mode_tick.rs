@@ -143,7 +143,7 @@ impl World {
         let outcome = self.tick_modes();
         // The player's `+0x1E` / `+0x20` for the next pass's offset ease:
         // the footing as this pass's records left it.
-        if self.mode == SceneMode::Field
+        if matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
             && self.clock.game_tick_fired
             && let Some(top) = self.player_footing_yz()
         {
@@ -782,9 +782,11 @@ impl World {
         // Its caller is a field-list handler, so it stands still while a
         // fight or a minigame holds the lists; the field init re-seeds the
         // accumulator on the way back (`World::seat_warp_field_return`).
-        // In the field it runs behind the player's tick instead (the Field
-        // arm below).
-        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field {
+        // In the field and on the overworld it runs behind the player's tick
+        // instead (the two arms below).
+        let on_foot = self.mode == SceneMode::WorldMap && self.world_map.map_display.is_none();
+        if actor_tick_fired && self.field_lists_walk() && self.mode != SceneMode::Field && !on_foot
+        {
             self.tick_camera_offset_ease();
         }
         // The three frame-delta timer templates (`0x801F2858` bars,
@@ -812,7 +814,6 @@ impl World {
             // In the field and on the overworld it runs behind the player's
             // tick instead (the two arms below).
             element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
-            let on_foot = self.mode == SceneMode::WorldMap && self.world_map.map_display.is_none();
             self.cutscene.element_pass_owed = element_pass && on_foot;
             if element_pass && self.mode != SceneMode::Field && !on_foot {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
@@ -1343,6 +1344,15 @@ impl World {
                 // as in the field arm: each draws `rand()` in that order.
                 // REF: FUN_801D1344, FUN_801D6058, FUN_801DA51C
                 self.tick_world_map();
+                // The vertical-offset ease heads the system channel's tick,
+                // as in the field arm: it reads the footing the player's tick
+                // just left. Ahead of him it trailed retail's
+                // `_DAT_8007BCAC` by a pass, which drew every fog sheet a
+                // unit off its height while the ground under him sloped.
+                // REF: FUN_801DA51C, FUN_801DA390
+                if actor_tick_fired && self.mode == SceneMode::WorldMap && self.field_lists_walk() {
+                    self.tick_camera_offset_ease();
+                }
                 self.step_spawned_record_contexts();
                 // The scene system script (ctx `0xFB`, MAN `P1[0]`). The
                 // overworld is a mode-3 field-run scene and retail runs its
