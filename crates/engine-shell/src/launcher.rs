@@ -414,8 +414,12 @@ pub fn open_settings(path: &Path) -> OpenedSettings {
         }
         Err(e) => e,
     };
-    let why = toml_error_summary(&err, &text);
-    log::warn!("launcher: {} does not parse ({why})", path.display());
+    log::warn!(
+        "launcher: {} does not parse ({})",
+        path.display(),
+        err.message().trim().replace('\n', "; ")
+    );
+    let why = settings_mistake(&err, &text);
     match set_aside(path) {
         Ok(kept) => {
             log::info!(
@@ -437,16 +441,15 @@ pub fn open_settings(path: &Path) -> OpenedSettings {
     }
 }
 
-/// A TOML parse error in one line: the parser's message and the line it is
-/// on (its own display is a multi-line source excerpt).
-fn toml_error_summary(err: &toml::de::Error, text: &str) -> String {
-    let msg = err.message().trim().replace('\n', "; ");
+/// Where a settings file stops reading, for the picker screen. The parser's
+/// own words ("unclosed array, expected `]`") go to the log.
+fn settings_mistake(err: &toml::de::Error, text: &str) -> String {
     match err.span() {
         Some(span) => {
             let line = text[..span.start.min(text.len())].matches('\n').count() + 1;
-            format!("{msg}, line {line}")
+            format!("the file has a mistake on line {line}")
         }
-        None => msg,
+        None => "the file has a mistake in it".into(),
     }
 }
 
@@ -3971,8 +3974,15 @@ mod tests {
             // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
             // card_finder_places and explorer_settings_path; Explorer's two
             // engine folders and its settings file; the asset viewer's crash
-            // report and pipeline cache (main.rs).
-            ["launch.rs 2", "launcher.rs 6", "main.rs 2", "settings.rs 1"],
+            // report and pipeline cache (main.rs), and its remembered window
+            // (remember.rs).
+            [
+                "launch.rs 2",
+                "launcher.rs 6",
+                "main.rs 2",
+                "remember.rs 1",
+                "settings.rs 1"
+            ],
             "ask portable::dir first, then add the place here"
         );
     }

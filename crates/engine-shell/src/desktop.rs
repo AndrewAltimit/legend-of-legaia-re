@@ -3,6 +3,11 @@
 //! [`crate::platform`] and these report themselves missing.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+/// What a file dialog came to, and after how long.
+pub(crate) type Answer = (Option<PathBuf>, Duration);
 
 /// A file dialog's question.
 pub(crate) struct FileQuestion<'a> {
@@ -16,6 +21,44 @@ impl FileQuestion<'_> {
     /// Ask, and wait for the answer.
     #[cfg(not(target_os = "android"))]
     pub(crate) fn ask(self) -> Option<PathBuf> {
+        self.dialog().pick_file()
+    }
+
+    /// Ask without holding the window's thread, which would leave the window
+    /// undrawn and, to the desktop, not responding for as long as the dialog
+    /// is open. The answer comes with the time it took: a dialog that never
+    /// appeared answers at once. macOS shows dialogs on the main thread
+    /// only, so there the answer is ready when this returns.
+    #[cfg(not(target_os = "android"))]
+    pub(crate) fn ask_in_background(self) -> Receiver<Answer> {
+        let (tx, rx) = channel();
+        let dialog = self.dialog();
+        let run = move || {
+            let asked = Instant::now();
+            let picked = dialog.pick_file();
+            let _ = tx.send((picked, asked.elapsed()));
+        };
+        if cfg!(target_os = "macos") {
+            run();
+        } else if let Err(e) = std::thread::Builder::new()
+            .name("file dialog".into())
+            .spawn(run)
+        {
+            // The sender is gone with the closure: read as "no file".
+            log::warn!("file dialog: {e}");
+        }
+        rx
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn ask_in_background(self) -> Receiver<Answer> {
+        let (tx, rx) = channel();
+        let _ = tx.send((self.ask(), Duration::ZERO));
+        rx
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn dialog(self) -> rfd::FileDialog {
         let mut dialog = rfd::FileDialog::new().set_title(self.title);
         for (name, extensions) in self.filters {
             dialog = dialog.add_filter(*name, extensions);
@@ -26,7 +69,7 @@ impl FileQuestion<'_> {
         if let Some(w) = self.parent {
             dialog = dialog.set_parent(w);
         }
-        dialog.pick_file()
+        dialog
     }
 
     #[cfg(target_os = "android")]

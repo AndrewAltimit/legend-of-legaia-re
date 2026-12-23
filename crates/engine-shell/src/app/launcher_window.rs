@@ -80,10 +80,11 @@
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::desktop::FileQuestion;
+use crate::desktop::{Answer, FileQuestion};
 use crate::launcher::OPTION_ROWS;
 use crate::launcher::{
     self, DiscInfo, DiscProblem, ExpansionInfo, LaunchDecision, LauncherSettings, OptionRow,
@@ -162,6 +163,26 @@ enum FinderTarget {
     Disc,
     Card,
     Expansion,
+}
+
+/// What the open file dialog was asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    /// One of the kinds the launcher's own finder lists too.
+    Finder(FinderTarget),
+    /// The *UI layout file* row.
+    UiLayout,
+}
+
+/// The status line while the desktop's file dialog is open.
+const ASKING: &str = "Choose the file in the window that opened.";
+
+/// What Esc does while the file dialog for `what` is open.
+fn asking_hint(what: Asked) -> &'static str {
+    match what {
+        Asked::Finder(_) => "No such window? Esc looks for the file here instead.",
+        Asked::UiLayout => "No such window? Esc goes back.",
+    }
 }
 
 impl FinderTarget {
@@ -850,6 +871,8 @@ const STARTING_HOLD: Duration = Duration::from_secs(20);
 
 struct LauncherApp {
     win: EngineWindow,
+    /// The open file dialog's answer to come, and what it was asked for.
+    asking: Option<(Receiver<Answer>, Asked)>,
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
@@ -1112,6 +1135,7 @@ impl LauncherApp {
             mobile: Default::default(),
             drawn: false,
             starting: false,
+            asking: None,
             pad: None,
             controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
@@ -1629,22 +1653,69 @@ impl LauncherApp {
             folder: folder.as_deref(),
             parent: self.win.window.as_deref(),
         };
-        let asked = std::time::Instant::now();
-        match dialog.ask() {
-            Some(p) => self.open_path(&p),
-            None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
-                self.dialog_fallback(FinderTarget::Disc);
+        let answer = dialog.ask_in_background();
+        self.wait_for_file(answer, Asked::Finder(FinderTarget::Disc));
+    }
+
+    /// The desktop's file dialog is open: say so until it answers
+    /// ([`Self::poll_asking`]).
+    fn wait_for_file(&mut self, answer: Receiver<Answer>, what: Asked) {
+        self.asking = Some((answer, what));
+        self.status = Some(vec![(ASKING.into(), GOLD), (asking_hint(what).into(), DIM)]);
+        self.win.request_redraw();
+    }
+
+    /// Take the file dialog's answer once it has one.
+    fn poll_asking(&mut self, evl: &ActiveEventLoop) {
+        let Some((answer, what)) = &self.asking else {
+            return;
+        };
+        let what = *what;
+        let (picked, took) = match answer.try_recv() {
+            Ok(a) => a,
+            Err(TryRecvError::Empty) => {
+                evl.set_control_flow(ControlFlow::WaitUntil(
+                    Instant::now() + Duration::from_millis(50),
+                ));
+                return;
             }
-            None => {
+            // The dialog could not even be asked for.
+            Err(TryRecvError::Disconnected) => (None, Duration::ZERO),
+        };
+        evl.set_control_flow(ControlFlow::Wait);
+        self.asking = None;
+        self.status = None;
+        match (picked, what) {
+            (Some(p), Asked::Finder(FinderTarget::Disc)) => self.open_path(&p),
+            (Some(p), Asked::Finder(FinderTarget::Expansion)) => self.try_expansion(&p),
+            (Some(p), Asked::Finder(FinderTarget::Card)) => self.try_card(&p),
+            (Some(p), Asked::UiLayout) => self.use_ui_layout_file(&p),
+            (None, Asked::Finder(t)) if took < DIALOG_NEVER_SHOWN => self.dialog_fallback(t),
+            (None, Asked::Finder(FinderTarget::Disc)) => {
                 self.status = Some(vec![(
-                    "No file chosen. If no dialog appeared, drag the .bin onto this window, \
-                     or type or paste its full path (Ctrl+V) and press Enter."
+                    "No file chosen. You can also drag the .bin onto this window, or type or \
+                     paste its full path (Ctrl+V) and press Enter."
                         .into(),
                     DIM,
                 )]);
-                self.win.request_redraw();
             }
+            (None, _) => {}
         }
+        self.win.request_redraw();
+    }
+
+    /// Esc while the file dialog is open: stop waiting for it, and go on in
+    /// this window's own finder. A dialog behind another window, or one the
+    /// desktop never showed, is no dead end.
+    fn stop_asking(&mut self) {
+        let Some((_, what)) = self.asking.take() else {
+            return;
+        };
+        self.status = None;
+        if let Asked::Finder(t) = what {
+            self.open_finder_for(t);
+        }
+        self.win.request_redraw();
     }
 
     /// Adopt the expansion pack `chosen` names (a folder, its `pack.toml`, or
@@ -1778,14 +1849,8 @@ impl LauncherApp {
             folder: folder.as_deref(),
             parent: self.win.window.as_deref(),
         };
-        let asked = std::time::Instant::now();
-        match dialog.ask() {
-            Some(p) => self.try_expansion(&p),
-            None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
-                self.dialog_fallback(FinderTarget::Expansion);
-            }
-            None => {}
-        }
+        let answer = dialog.ask_in_background();
+        self.wait_for_file(answer, Asked::Finder(FinderTarget::Expansion));
     }
 
     /// Start the game and close the window while it runs.
@@ -2506,7 +2571,7 @@ impl LauncherApp {
     /// plays, L1 / R1 page the option list.
     fn pad_input(&mut self, evl: &ActiveEventLoop) {
         let Some(pad) = &mut self.pad else { return };
-        if self.win.window.is_none() || self.starting {
+        if self.win.window.is_none() || self.starting || self.asking.is_some() {
             return;
         }
         // The table the Controls page edits, and the stick's dead zone.
@@ -2858,20 +2923,12 @@ impl LauncherApp {
                 .filter(|d| d.is_dir()),
             parent: self.win.window.as_deref(),
         };
-        let asked = std::time::Instant::now();
-        match dialog.ask() {
-            Some(p) => self.try_card(&p),
-            None if asked.elapsed() < DIALOG_NEVER_SHOWN => {
-                self.dialog_fallback(FinderTarget::Card);
-            }
-            None => {}
-        }
+        let answer = dialog.ask_in_background();
+        self.wait_for_file(answer, Asked::Finder(FinderTarget::Card));
     }
 
-    /// The *UI layout file* row pressed: the file dialog, then the file
-    /// checked and saved as the row's value (`OptionsState::ui_layout_file`,
-    /// which the game installs as it starts). A file that does not read as
-    /// a layout says why on the status line and changes nothing.
+    /// The *UI layout file* row pressed: the file dialog, then
+    /// [`Self::use_ui_layout_file`].
     fn choose_ui_layout_file(&mut self) {
         let current = self.options.ui_layout_file.clone();
         let dialog = FileQuestion {
@@ -2884,10 +2941,16 @@ impl LauncherApp {
                 .filter(|d| d.is_dir()),
             parent: self.win.window.as_deref(),
         };
-        let Some(path) = dialog.ask() else {
-            return;
-        };
-        match launcher::read_ui_layout_file(&path) {
+        let answer = dialog.ask_in_background();
+        self.wait_for_file(answer, Asked::UiLayout);
+    }
+
+    /// Check the layout file and save it as the row's value
+    /// (`OptionsState::ui_layout_file`, which the game installs as it
+    /// starts). A file that does not read as a layout says why on the status
+    /// line and changes nothing.
+    fn use_ui_layout_file(&mut self, path: &Path) {
+        match launcher::read_ui_layout_file(path) {
             Ok(_) => {
                 self.options.ui_layout_file = Some(path.to_string_lossy().into_owned());
                 self.option_changed(OptionRow::UiLayoutFile);
@@ -3498,10 +3561,12 @@ impl LauncherApp {
                 let tag = match p {
                     DiscProblem::WrongDisc { .. } => "Wrong disc",
                     DiscProblem::OtherRelease { .. } => "Not playable",
-                    DiscProblem::Unreadable { .. } => "Unreadable",
                     _ => "Not usable",
                 };
-                (tag, WARN, p.to_string())
+                // The row names the file already: the reason and the advice,
+                // not the path in front of them.
+                let help: Vec<_> = problem_message(&p).into_iter().map(|(m, _)| m).collect();
+                (tag, WARN, help.join(" "))
             }
         }
     }
@@ -5603,6 +5668,7 @@ impl ApplicationHandler for LauncherApp {
         if crate::platform::get().is_some() && !self.platform_frame(evl) {
             return;
         }
+        self.poll_asking(evl);
         self.poll_game(evl);
         self.poll_update(evl);
         self.poll_preparing(evl);
@@ -5632,6 +5698,28 @@ impl ApplicationHandler for LauncherApp {
                 _ => {}
             }
             return;
+        }
+        // The desktop's file dialog has the player's attention: only Esc and a
+        // dropped file reach the screen behind it.
+        if self.asking.is_some() {
+            match &event {
+                WindowEvent::KeyboardInput { event: key, .. } => {
+                    if key.state == ElementState::Pressed
+                        && key.logical_key == Key::Named(NamedKey::Escape)
+                    {
+                        self.stop_asking();
+                    }
+                    return;
+                }
+                WindowEvent::MouseInput { .. }
+                | WindowEvent::MouseWheel { .. }
+                | WindowEvent::CursorMoved { .. } => return,
+                WindowEvent::DroppedFile(_) => {
+                    self.asking = None;
+                    self.status = None;
+                }
+                _ => {}
+            }
         }
         match event {
             WindowEvent::CloseRequested => evl.exit(),
@@ -8079,6 +8167,12 @@ mod tests {
             }
         }
         out.push(("All options back to default".into(), one(OPT_RESET_HELP)));
+        for what in [Asked::Finder(FinderTarget::Disc), Asked::UiLayout] {
+            out.push((
+                format!("file dialog open ({what:?})"),
+                vec![(ASKING.into(), GOLD), (asking_hint(what).into(), DIM)],
+            ));
+        }
         out.push((
             "Choose disc (first run)".into(),
             vec![
@@ -8091,7 +8185,7 @@ mod tests {
             DiscProblem::NotSet,
             DiscProblem::BadSettings {
                 path: "/home/player/.config/legaia-engine/launcher.toml".into(),
-                why: "expected `=`, found newline, line 1".into(),
+                why: "the file has a mistake on line 100".into(),
                 kept: Some("/home/player/.config/legaia-engine/launcher.toml.broken".into()),
             },
             DiscProblem::Missing(path.clone()),

@@ -57,7 +57,8 @@ it and starts the game. *Use this disc* selects it without starting.
 
 To choose a file yourself, use any of these:
 
-- *Choose disc...* or `Ctrl`+`O` opens a file window.
+- *Choose disc...* or `Ctrl`+`O` opens a file window. If you see none, press
+  `Esc`: the launcher's own [file finder](#the-file-finder) opens instead.
 - Drag the `.bin` or `.cue` onto the window. The help box says what dropping
   the file will do.
 - Type or paste (`Ctrl`+`V`) the path and press `Enter`.
@@ -121,8 +122,8 @@ disc on this computer...* on the *Recent* page.
 - Cross opens a folder or uses a disc, *Up one folder* or `Backspace` goes up,
   and Circle or `Esc` closes it.
 - Disc images are checked as they are listed. *In use* is the current disc,
-  *Wrong disc* is another release, and *Unreadable* is not a PlayStation
-  image. A `.chd`, `.pbp` or `.ecm` shows too, and choosing it says why it
+  *Wrong disc* is another release, and *Not usable* is a damaged or incomplete
+  copy or no PlayStation image; the help box says which. A `.chd`, `.pbp` or `.ecm` shows too, and choosing it says why it
   cannot be used.
 
 The finder also opens for memory cards (`.mcr` / `.mcd` / `.srm` / `.gme` /
