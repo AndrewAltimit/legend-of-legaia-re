@@ -522,8 +522,8 @@ mod battle_intro_inputs;
 mod battle_stage;
 pub use battle_stage::{
     ARENA_STAGE_SCENE, BackdropHalf, BackdropLinkWalk, BattleStageLayers, BattleStageResources,
-    backdrop_copy_nclip, backdrop_shell_color_mesh, backdrop_shell_mesh, backdrop_shell_nclip,
-    backdrop_slot_1_basis, backdrop_slot_1_gte_model,
+    backdrop_copy_nclip, backdrop_ribbon_fade, backdrop_shell_color_mesh, backdrop_shell_mesh,
+    backdrop_shell_nclip, backdrop_slot_1_basis, backdrop_slot_1_gte_model,
 };
 mod effects;
 pub mod expansion_cards;

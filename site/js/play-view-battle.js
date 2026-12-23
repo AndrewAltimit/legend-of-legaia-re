@@ -9,7 +9,7 @@
 
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
-    BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
+    BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH, BATTLE_BACKDROP_SPUN_B_MESH,
     BATTLE_FX_FAR_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
@@ -195,8 +195,17 @@
         const spunNclip = (typeof rt.play_battle_backdrop_spun_nclip === 'function')
           ? rt.play_battle_backdrop_spun_nclip() : null;
         for (let o = 0, k = 0; o + 16 <= models.length; o += 16, k++) {
+          const spunId = k ? BATTLE_BACKDROP_SPUN_B_MESH : b.backdropSpun;
+          /* A wide view thins the mist out ahead of the edge it ends on; the
+           * copy takes its own colours back once. */
+          const fade = rt.play_battle_backdrop_spun_fade(k === 1);
+          if (fade.length || b.spunFaded[k]) {
+            this.renderer.updateSceneMeshFlat(spunId,
+              fade.length ? fade : rt.play_battle_backdrop_spun_flat_rgba());
+            b.spunFaded[k] = fade.length > 0;
+          }
           draws.push({
-            meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
+            meshId: spunId, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
             meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
             linkOffset: k * b.backdropLinks / 2,
@@ -955,7 +964,7 @@
         vramSerial,
         scale: (typeof rt.play_battle_world_scale === 'function')
           ? rt.play_battle_world_scale() : 4.0,
-        backdrop: 0, backdropSpun: 0, ground: 0, actors: [],
+        backdrop: 0, backdropSpun: 0, spunFaded: [false, false], ground: 0, actors: [],
         /* global-TMD-pool index -> "this slot uploaded geometry", so an FX
          * model decodes once per fight (and a dud slot is not retried). */
         fxMeshes: new Map(),
@@ -983,11 +992,13 @@
         walked ? rt.play_battle_backdrop_link_places() : undefined);
       /* Guarded against a cached WASM without the exports. */
       if (typeof rt.play_battle_backdrop_spun_positions === 'function') {
-        b.backdropSpun = up(BATTLE_BACKDROP_SPUN_MESH,
+        const spun = (id) => up(id,
           rt.play_battle_backdrop_spun_positions(), rt.play_battle_backdrop_spun_uvs(),
           rt.play_battle_backdrop_spun_cba_tsb(), rt.play_battle_backdrop_spun_indices(),
           rt.play_battle_backdrop_spun_flat_rgba(),
           walked ? rt.play_battle_backdrop_spun_link_places() : undefined);
+        b.backdropSpun = spun(BATTLE_BACKDROP_SPUN_MESH);
+        spun(BATTLE_BACKDROP_SPUN_B_MESH);
       }
       b.groundCullKey = 0;
       b.groundCulled = null;

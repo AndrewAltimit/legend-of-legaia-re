@@ -18,7 +18,8 @@
   /* Battle 3D layer: 930000 backdrop, +1 ground grid, +2 the effect-pool
    * billboard batch, +3 the backdrop's spun slot (the horizon mist ribbon),
    * +4 the FX batch's far-corner stream (the baked parts and nodes whose
-   * colour word links each primitive at its farthest corner),
+   * colour word links each primitive at its farthest corner), +5 the spun
+   * slot again for the backdrop's second copy,
    * +16+i actor meshes, +128+i an actor's shatter companion (the body
    * broken into its triangles, LegaiaFieldActors.shardMesh), +160+2i+g an
    * actor's ghost shards, +80+2i+g a ghost's untextured half, +192+i an actor's table-renderer fan (each quad
@@ -30,6 +31,7 @@
   const BATTLE_FX_BILLBOARD_MESH = BATTLE_MESH_BASE + 2;
   const BATTLE_BACKDROP_SPUN_MESH = BATTLE_MESH_BASE + 3;
   const BATTLE_FX_FAR_MESH = BATTLE_MESH_BASE + 4;
+  const BATTLE_BACKDROP_SPUN_B_MESH = BATTLE_MESH_BASE + 5;
   const BATTLE_FX_MODEL_BASE = BATTLE_MESH_BASE + 256;
   /* Field-frame FX: a scene-pack stager part uploaded on demand (slot i of
    * the env pack that no placement drew), and script-spawned actor meshes
@@ -132,7 +134,7 @@
 
   window.LegaiaPlayShared = {
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE, BATTLE_MESH_BASE,
-    BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_FX_FAR_MESH,
+    BATTLE_FX_BILLBOARD_MESH, BATTLE_BACKDROP_SPUN_MESH, BATTLE_BACKDROP_SPUN_B_MESH, BATTLE_FX_FAR_MESH,
     BATTLE_FX_MODEL_BASE, FIELD_FX_PACK_MESH_BASE, FIELD_FX_PART_MESH_BASE, FIELD_FX_PART_RUN_BASE,
     DYN_ACTOR_MESH_BASE, CLONE_MESH_BASE, IDENTITY_MODEL, VR_UNITS_PER_METER, VAHN_HEIGHT_M, VR_FP_EYE_HEIGHT_M,
     VR_FP_FALLBACK_MESH_HEIGHT, adoptPadBindings, padMaskOf, padTable,

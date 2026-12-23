@@ -174,6 +174,7 @@ impl PlayWindowApp {
             summon_actor_slot: None,
             battle_stage_mesh: None,
             battle_stage_spun_mesh: None,
+            battle_stage_ribbon: None,
             battle_stage_spun_color_mesh: None,
             battle_stage_color_mesh: None,
             battle_stage_shell: None,

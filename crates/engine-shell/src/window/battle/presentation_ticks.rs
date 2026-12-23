@@ -133,6 +133,7 @@ impl PlayWindowApp {
             }
             (None, None) => {}
         }
+        self.battle_stage_ribbon = up.ribbon;
         match (self.battle_stage_spun_mesh, up.spun) {
             (Some(i), Some([a, b])) => {
                 self.meshes[i] = a;

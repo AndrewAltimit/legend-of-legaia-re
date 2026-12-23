@@ -1974,6 +1974,7 @@ impl PlayWindowApp {
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.
         self.sync_battle_ground_ambient();
+        self.tick_battle_ribbon_fade();
     }
 
     /// This frame's cutscene camera (`frame_step::scripted_view`); `None`

@@ -1031,6 +1031,9 @@ pub(super) struct PlayWindowApp {
     /// horizon mist ribbon. Drawn twice a frame, once per backdrop copy,
     /// under `backdrop_slot_1_basis`. `None` on a one-object draw list.
     pub(super) battle_stage_spun_mesh: Option<usize>,
+    /// What [`Self::battle_stage_spun_mesh`] was uploaded from
+    /// (`tick_battle_ribbon_fade`).
+    pub(super) battle_stage_ribbon: Option<super::battle::StageRibbon>,
     /// The untextured half of [`Self::battle_stage_spun_mesh`], in
     /// `color_meshes`.
     pub(super) battle_stage_spun_color_mesh: Option<usize>,

@@ -157,6 +157,40 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The spun slot's colour stream under one copy while a clean view wider
+    /// than 4:3 thins its mist out ahead of the edge it ends on
+    /// (`legaia_engine_scene_host::scene_host::backdrop_ribbon_fade`, the
+    /// native window's `tick_battle_ribbon_fade`). Empty when the copy keeps
+    /// its own colours, [`Self::play_battle_backdrop_spun_flat_rgba`].
+    pub fn play_battle_backdrop_spun_fade(&self, copy_b: bool) -> Vec<u8> {
+        let (Some(host), Some(br)) = (self.scene_host.host(), self.battle_render.as_ref()) else {
+            return Vec::new();
+        };
+        let (Some(spun), Some(sh)) = (br.backdrop_spun.as_ref(), br.shell.as_ref()) else {
+            return Vec::new();
+        };
+        if self.page_toggles.psx_render || self.page_toggles.view_widen <= 1.0 {
+            return Vec::new();
+        }
+        let Some(keep) = legaia_engine_scene_host::scene_host::backdrop_ribbon_fade(
+            sh.second,
+            host.world.battle_backdrop_slot_1_yaw(),
+            copy_b,
+            &self.battle_cam_pose(),
+            &spun.mesh.positions,
+            &spun.mesh.cba_tsb,
+        ) else {
+            return Vec::new();
+        };
+        let mut out = spun.flat.clone();
+        for (c, k) in out.as_chunks_mut::<4>().0.iter_mut().zip(keep) {
+            for v in &mut c[..3] {
+                *v = (f32::from(*v) * k) as u8;
+            }
+        }
+        out
+    }
+
     /// This frame's two model matrices for the spun backdrop slot, copy A
     /// then copy B, 16 column-major floats each: the slot's Y angle
     /// (`World::battle_backdrop_slot_1_yaw`, wound by `FUN_80046A20`) under

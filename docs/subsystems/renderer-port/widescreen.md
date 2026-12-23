@@ -263,7 +263,17 @@ past the outline mirrors the part before it and the two meet without a step.
 - A 4:3 view, the PSX mode and the overworld draw none of it.
 
 The empty space under the dome's rim, left of the cliff in the first seconds of
-that shot, has no sky to mirror and stays black.
+that shot, has no sky to mirror and stays black. So do the corners of
+`opdeene`'s forest shot at 21:9, where the authored floor ends in a stepped edge.
+
+**A battle's mist ribbon.** The mist round an arena is a ring of upright panels
+that face inward. A camera backed out past the ring sees the near ones from
+behind, and retail's `NCLIP` drops them, so the mist ends in a hard vertical
+edge that a 4:3 picture leaves outside and a wide one shows (`rikuroa`). On a
+clean view wider than 4:3 `scene_host::backdrop_ribbon_fade` thins each panel
+out by how squarely it faces the eye, to nothing where the next one drops. A
+camera inside the ring changes nothing, and neither does a mirrored second copy,
+which draws both its sides.
 
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
