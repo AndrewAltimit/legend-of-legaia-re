@@ -269,13 +269,14 @@ scene draw list), then the renderer's own `acquire` (swapchain wait),
 With SSAO on, `ssao` banks encoding its pre-pass and passes, which `encode`
 then excludes.
 
-Two companion knobs make it a repeatable benchmark:
+Its companion knobs make it a repeatable benchmark:
 
 | Env var | Effect |
 |---|---|
 | `LEGAIA_PROFILE=1` | Enable the breakdown. |
 | `LEGAIA_PROFILE_FRAMES=N` | Print a final summary and exit after `N` frames. |
 | `LEGAIA_VSYNC=off` | Configure the surface with an uncapped present mode. |
+| `LEGAIA_GPU=low` | Ask for the integrated graphics card where a machine has two; the default is the fast one. |
 | `LEGAIA_PROFILE_SKIP=N` | Leave the first `N` frames out of the closing `[bench]` line. |
 
 `scripts/ci/frame-bench.py` runs these over a fixed scene set

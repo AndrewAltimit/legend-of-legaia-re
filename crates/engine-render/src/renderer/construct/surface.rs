@@ -65,7 +65,7 @@ where
     crate::profile::startup("instance + surface");
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
+            power_preference: power_preference(),
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
             apply_limit_buckets: false,
@@ -81,6 +81,21 @@ where
     let mut parts = configure_surface(instance, surface, &adapter, device, queue, width, height);
     parts.upscaler_reason = upscaler_reason;
     Ok(parts)
+}
+
+/// Which of several graphics cards every window and the launcher's pipeline
+/// preparation ask for: the fast one. A laptop with two lists its integrated
+/// one first under a low-power request, and that one draws a full-HD field
+/// well under the display's rate. `LEGAIA_GPU=low` asks for the integrated one.
+pub(crate) fn power_preference() -> wgpu::PowerPreference {
+    power_preference_of(std::env::var("LEGAIA_GPU").ok().as_deref())
+}
+
+fn power_preference_of(value: Option<&str>) -> wgpu::PowerPreference {
+    match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        Some("low" | "integrated") => wgpu::PowerPreference::LowPower,
+        _ => wgpu::PowerPreference::HighPerformance,
+    }
 }
 
 /// The device every host renders through: no optional features but the
@@ -178,7 +193,7 @@ pub(super) async fn open_offscreen(format: wgpu::TextureFormat) -> Result<Surfac
     });
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
+            power_preference: power_preference(),
             compatible_surface: None,
             force_fallback_adapter: false,
             apply_limit_buckets: false,
@@ -212,4 +227,19 @@ pub(super) async fn open_offscreen(format: wgpu::TextureFormat) -> Result<Surfac
         upscaler: None,
         upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
     })
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::power_preference_of as of;
+    use wgpu::PowerPreference::{HighPerformance, LowPower};
+
+    #[test]
+    fn the_fast_card_is_asked_for_unless_the_player_says_otherwise() {
+        assert_eq!(of(None), HighPerformance);
+        assert_eq!(of(Some("")), HighPerformance);
+        assert_eq!(of(Some("high")), HighPerformance);
+        assert_eq!(of(Some(" Low ")), LowPower);
+        assert_eq!(of(Some("integrated")), LowPower);
+    }
 }

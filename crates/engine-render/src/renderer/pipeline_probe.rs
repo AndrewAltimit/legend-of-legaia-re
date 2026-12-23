@@ -514,7 +514,7 @@ impl Bench {
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
+            power_preference: construct::power_preference(),
             compatible_surface: None,
             force_fallback_adapter: false,
             apply_limit_buckets: false,

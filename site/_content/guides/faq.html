@@ -273,6 +273,9 @@
   <h3 id="no-sound">Why does the play page have no sound?</h3>
   <p>Browsers allow sound only after you click or press a key on the page. Also check the page's volume slider and <kbd>F2</kbd> (mute).</p>
 
+  <h3 id="slow-desktop">Why is the desktop game slow?</h3>
+  <p>On a laptop with two graphics chips the game asks for the faster one. Windows can overrule that under <em>Settings &gt; System &gt; Display &gt; Graphics</em>: add <code>legaia-engine.exe</code> there and pick <em>High performance</em>. If it is still slow, lower <em>Resolution</em> in the game's settings (<kbd>F12</kbd>), or turn on <em>PlayStation pixel look</em>, which draws the original 320&times;240 picture. To save battery, start the game with <code>LEGAIA_GPU=low</code> set and it uses the slower chip.</p>
+
   <h3 id="slow">Why is the play page slow, or why did the lighting turn off?</h3>
   <p>On a slow machine the page lowers its quality to keep the frame rate: it turns enhancements off and draws a smaller picture for the session. A message beside the picture says so, with a <em>Put it back</em> button. Your saved settings are not changed. The page does all its work on one thread, so the desktop game runs faster on the same machine.</p>
 </section>
