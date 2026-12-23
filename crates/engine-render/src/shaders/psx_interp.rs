@@ -249,13 +249,14 @@ fn pcsx_tri_covers(t: PrimTri, p: vec2<i32>) -> bool {
     return p.x >= s.x && s.y >= s.x && p.x < max(s.y, s.x + 1);
 }
 
-// Whether a battle's `FT3` leaf drops the packet for lying past the left edge of
-// the frame, which stands at `left`: every `SX <= 0` (kind 16, `jal 0x80044798` at
+// Whether a cued `FT3` leaf drops the packet for lying past the left edge of the
+// frame, which stands at `left`: every `SX <= 0` (kind 16, `jal 0x80044798` at
 // `0x80044D80`; `bgtz` at `0x8004483C..0x80044854`), so a corner on column `0`
 // counts as off it, and an edge-on packet there would else paint the column
 // (`pcsx_tri_covers`). The other three edges leave no pixel to a packet past
-// them. A battle draws under the depth-cued banks, whose leaf this is; bank 0's
-// (`0x800438B8`), a field's, makes no such test.
+// them. The caller asks it of a cued draw alone (`cued_leaf_packet`): at cue weight
+// `0` the dispatcher takes bank 0 (`beq zero,a2` at `0x80043494`), whose leaf
+// (`0x800438B8`) makes no such test.
 fn tri_past_left_edge(qx: vec4<f32>, left: f32) -> bool {
     return all(qx.xyz <= vec3<f32>(left));
 }

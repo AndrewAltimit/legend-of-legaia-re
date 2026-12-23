@@ -617,7 +617,13 @@ pub fn shatter_vram_mesh_placed(
             world_of,
         ),
         uvs: (0..n).map(|k| local.uvs[pick(k)]).collect(),
-        cba_tsb: (0..n).map(|k| local.cba_tsb[pick(k)]).collect(),
+        // This renderer's packets, not a dispatcher leaf's.
+        cba_tsb: (0..n)
+            .map(|k| {
+                let [cba, tsb] = local.cba_tsb[pick(k)];
+                [cba, tsb | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT]
+            })
+            .collect(),
         colors: (0..n).map(|k| local.colors[pick(k)]).collect(),
         normals: vec![[0.0; 3]; n],
         indices: (0..n as u32).collect(),

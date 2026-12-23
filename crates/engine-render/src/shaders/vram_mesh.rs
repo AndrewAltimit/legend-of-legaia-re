@@ -1182,6 +1182,16 @@ fn tri_walked(in: VsOut) -> bool {
     return u.psx_params.z > 2.5 && in.prim_n == 3u && in.quad_u.x >= 0.0;
 }
 
+// Whether a packet comes from the dispatcher's depth-cued leaves
+// (`FUN_80043390`): its draw is cued, and no other renderer built it. An actor
+// whose object effect is raised goes through the table renderer
+// (`FUN_8002735C`, `jal` at `0x80048FE4`) and a shattered one through
+// `FUN_80029888`; neither makes the leaves' off-screen test, and their packets
+// carry `TSB_RUNTIME_PACKET_BIT`.
+fn cued_leaf_packet(tsb: u32) -> bool {
+    return cue_at_vertex() && (tsb & 0x0800u) == 0u && unpack2x16float(u.tex_window.z).y < 0.5;
+}
+
 // Whether the fragment is the one a flat packet's odd span ends on
 // (`pcsx_span_odd_pixel`).
 fn pcsx_odd_pixel(in: VsOut) -> bool {
@@ -1212,7 +1222,7 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
             vec2<f32>(in.quad_x.y, in.quad_y.y),
             vec2<f32>(in.quad_x.z, in.quad_y.z),
         ) == 0.0;
-        return (back && !edge_on) || (gte_sat_params().x < 1.5
+        return (back && !edge_on) || (cued_leaf_packet(in.cba_tsb.y)
             && tri_past_left_edge(in.quad_x, psx_stage_origin().x)) || !pcsx_tri_covers(
             PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz)),
             vec2<i32>(floor(in.clip_pos.xy)),

@@ -45,7 +45,9 @@ pub const TSB_SEMI_TRANSPARENT_BIT: u16 = 0x8000;
 /// colour**: a primitive whose colour word a draw-time builder wrote (the
 /// render dispatcher's draw-kind-4 sprite arm `FUN_8002A5A4` and default arm
 /// `FUN_80028158`, which build their packets from the node's `+0xA0` block
-/// every frame), not a baked colour word of a resident TMD.
+/// every frame), not a baked colour word of a resident TMD. A battle body cut by
+/// the table renderer (`FUN_8002735C`) carries it too: the dispatcher's leaves did
+/// not write its packets, so their off-screen test does not apply to them.
 ///
 /// The prologue grade's packet half rewrites only the resident TMDs' words
 /// (`4C E6` -> `FUN_801D8280` walks `DAT_8007C018[0..=DAT_8007BB38]`), so a

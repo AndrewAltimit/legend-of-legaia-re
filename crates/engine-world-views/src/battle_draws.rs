@@ -528,7 +528,10 @@ pub fn table_clip_vram_mesh(
             mesh.indices.push(mesh.positions.len() as u32);
             mesh.positions.push((place.world)(o, c.v));
             mesh.uvs.push(c.uv);
-            mesh.cba_tsb.push(src.cba_tsb[s as usize]);
+            // The table renderer's packet, not a leaf's.
+            let [cba, tsb] = src.cba_tsb[s as usize];
+            mesh.cba_tsb
+                .push([cba, tsb | legaia_tmd::mesh::TSB_RUNTIME_PACKET_BIT]);
             if let Some(&n) = src.normals.get(s as usize) {
                 mesh.normals.push(n);
             }

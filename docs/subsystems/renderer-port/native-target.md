@@ -181,9 +181,14 @@ triangle on a 4- or 8-bit page (`drawPoly3TEx4` / `drawPoly3TEx8`, the path
 without semi-transparency or the mask test) fills `xmax = right >> 16`, less
 one only where that leaves a pixel, so a row whose edges meet in one pixel
 paints it. A body's edge-on triangles show as hairlines, except on column `0`:
-the leaves' off-screen test ([`FUN_80044798`](../renderer/dispatch.md#off-screen-reject))
-drops a packet whose every `SX <= 0`, so a battle's hairline there is never sent
-(`tri_past_left_edge`). Every other polygon
+the depth-cued leaves' off-screen test ([`FUN_80044798`](../renderer/dispatch.md#off-screen-reject))
+drops a packet whose every `SX <= 0`, so a cued draw's hairline there is never sent
+(`tri_past_left_edge`). Three kinds of body keep it, because no such leaf writes
+their packets: an uncued one (at cue weight `0` it draws through bank 0), one whose
+object effect is raised (the table renderer `FUN_8002735C`) and a shattered one
+(`FUN_80029888`). The last two carry `TSB_RUNTIME_PACKET_BIT`. `s9E`'s creature is
+the worked case: its triangle `(-18, 175)`, `(-12, 135)`, `(0, 117)` shows its one
+pixel on column `0`. Every other polygon
 path - flat, Gouraud, textured or not, semi-transparent or not, the 15-bit
 pages, the outline-walked `POLY_FT4` - fills `(right >> 16) - 1`; sprites and
 fills are whole rectangles.
