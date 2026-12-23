@@ -1403,6 +1403,30 @@ mod tests {
         assert_ne!([c.globals.0[6], c.globals.0[8]], focus, "let through: pins");
     }
 
+    /// A record that ends in the pass of its last step leaves the focus on
+    /// the player: the player tick pinned it ahead of the slice, and the
+    /// lock's fall later in the pass does not take the pin back.
+    #[test]
+    fn a_walk_that_ends_leaves_the_focus_on_the_player() {
+        let (mut w, mut c) = gated_zone_world();
+        w.actors[0].move_state.flags |= 0x0008_0000;
+        w.flags.story_flags |= CAMERA_LOCKED_EASE_FLAG;
+        let carry = |w: &mut World, c: &mut Camera, dx: i16, release: bool| {
+            w.tick();
+            w.actors[0].move_state.world_x += dx;
+            if release {
+                w.actors[0].move_state.flags &= !0x0008_0000;
+            }
+            c.tick(w);
+        };
+        carry(&mut w, &mut c, 8, false);
+        carry(&mut w, &mut c, 8, false);
+        let x = i32::from(w.actors[0].move_state.world_x);
+        assert_eq!(c.globals.0[6], 8 - x, "carried: a step behind");
+        carry(&mut w, &mut c, 0, true);
+        assert_eq!(c.globals.0[6], -x, "released: on the player");
+    }
+
     /// The focus is written on the ease's legs only: a standing player
     /// keeps a focus that is not on it (`0x801DB5A4` branches past the pin
     /// leg `0x801DB820`), which is what a seat landing a retail state's

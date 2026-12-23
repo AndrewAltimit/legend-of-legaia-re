@@ -150,7 +150,12 @@ impl Camera {
         // player brushed `town01`'s door at tile `(22, 18)`, and the focus
         // jumped the distance it had fallen behind once he walked clear.
         let engaged = world.field_player_movement_locked();
-        let locked = engaged
+        // The answer stands when the record ends later in the same pass: a
+        // carried player's pin (`0x801D1724..0x801D1740`) ran on his last
+        // step already. Read off the live bit, the focus stayed one step
+        // short of a player a record had walked until he next moved
+        // (`kor3`'s lift, focus Z `-4880` against `-4872`).
+        let locked = (engaged || world.camera_let_through_at_player_tick())
             && world.field_player_locked_at_walk_gate()
             && !world.ledge_hop_active()
             && !world.player_script_arc_live()
