@@ -428,11 +428,11 @@ impl App {
                             for r in rows.iter().filter(shown) {
                                 let sel = st.pick == Some(Pick::Monster(r.id));
                                 let text = format!(
-                                    "{:3}  {:<16} {:<7} HP {}",
+                                    "{:3}  {:<16} HP {:<5} {}",
                                     r.id,
                                     r.name,
-                                    r.badge.unwrap_or(""),
-                                    r.hp
+                                    r.hp,
+                                    r.badge.unwrap_or("")
                                 );
                                 let row = ui.selectable_label(sel, RichText::new(text).monospace());
                                 if row.clicked() {
