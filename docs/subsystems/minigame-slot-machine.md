@@ -937,7 +937,7 @@ A floating-point projection, rounded, puts most reel-face corners one pixel away
 
 ### Still comparisons
 
-In PSX mode against the PCSX-Redux captures the machine's three stills differ at the same 15 pixels each, beside the split diagonal of the cabinet's two side-strip `POLY_G4`s: that emulator draws a Gouraud quad's halves second first, each by its own truncated walk, and the port's cabinet is the TMD's triangles under the fill rule (`slot-cabinet-g4-diagonal` in the [register of pixel reasons](../tooling/pixel-reasons.md)).
+In PSX mode the machine's three stills match the PCSX-Redux captures to the pixel. Two rules of that emulator matter on this screen: it draws a Gouraud quad as two halves, second first, each by its own truncated walk (the cabinet's two side-strip `POLY_G4`s), and its sloped lines stop one column short of the drawing area, which is column 639 on this display, not the field's 319 (the paylines).
 
 ## See also
 
