@@ -761,6 +761,12 @@ pub(super) fn pad_walk(
                     break;
                 }
             }
+            // The return puts the shipped walls back and the entry script
+            // paints the story's over them on the field's first tick: a
+            // route planned ahead of it goes round a wall that is not there
+            // (`map03`'s way south, cleared on `0x378`).
+            session.host_pad(0);
+            let _ = session.tick();
             pad_field_heal(session, 500);
             pad_field_repel(session, 500);
             planned_from = None;
