@@ -272,6 +272,15 @@ window as `prims[0]`, including frames a style draws nothing on. It keeps a
 rest-pose patch from drawing additively over a live copy of itself, and keeps
 the live field hidden once the last particle expires.
 
+A style's opening pass draws no geometry, and the scatter holds it for three clock units. Retail's
+display keeps the field's picture there: a `map03` encounter filmed one screenshot a vsync goes from
+the still field to the first moving shards with no dark frame between. On the smooth path
+(`WorldToggles::smooth_actors`) `step_battle_intro` therefore holds the live field until the style
+has drawn (`BattleIntro::hold_field`), and both hosts draw that field from the scene's own VRAM: the
+capture has landed on rects its textures use. The game-frame path of `--retail` draws one frame of
+the field from the captured page instead, so its textures are wrong for that frame. Guard:
+`battle_intro_first_frame_disc`.
+
 A spin-up transition can end in black frames, as retail's does. `FUN_801D0370` decays a moving
 particle's colour by `-0x50505` per frame, and the tick's top-byte test masks it for good once
 that underflows. Run a clock unit a frame the field would expire around a third of the way in,

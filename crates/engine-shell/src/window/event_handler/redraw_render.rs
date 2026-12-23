@@ -578,7 +578,7 @@ impl PlayWindowApp {
             self.battle_intro_vram = Some(v);
         }
         let scene = match (battle_intro.as_ref(), self.battle_intro_vram.as_ref()) {
-            (Some(_), Some(v)) => RenderScene { vram: v, ..scene },
+            (Some(i), Some(v)) if !i.field_held() => RenderScene { vram: v, ..scene },
             _ => scene,
         };
         // A field-VM `43 12` copy that reads the display framebuffer

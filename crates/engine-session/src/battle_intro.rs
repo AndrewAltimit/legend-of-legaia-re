@@ -83,7 +83,17 @@ pub fn step_battle_intro(
     // them, each at its own step.
     let world = &host.world;
     let prims = if world.toggles.smooth_actors || !world.clock.game_tick_live {
-        intro.advance_to(entity.elapsed)
+        let frame = intro.advance_to(entity.elapsed);
+        // A style's opening pass draws no geometry, and the scatter holds it
+        // for three clock units. Retail's display keeps the field's picture
+        // under it, so the emitter's black backdrop stays out until the style
+        // has drawn.
+        intro.hold_field(!intro.style_opened());
+        if intro.field_held() {
+            Default::default()
+        } else {
+            frame
+        }
     } else if armed {
         // The entity's first tick is the init's own pass, still on the
         // field's step: it draws nothing over the field's picture

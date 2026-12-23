@@ -10,13 +10,13 @@ impl LegaiaRuntime {
     /// Field VRAM (1 MB) - the image every mesh below samples. The engine's own
     /// scene VRAM, not a viewer-side rebuild.
     ///
-    /// While a field-to-battle transition holds a landed capture, this is the
+    /// While a field-to-battle transition draws over a landed capture, this is the
     /// emitter's **cloned** page instead - the scene VRAM with the captured
     /// field frame (and, for the curtain, its per-frame intermediate) blitted
     /// into the texture-page rects the style bodies sample. The pristine page
     /// comes back the moment the transition drops, via the same dirty flag.
     pub fn field_vram_bytes(&self) -> Vec<u8> {
-        if let Some(page) = self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        if let Some(page) = self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             return page.as_bytes().to_vec();
         }
         self.res()
@@ -28,7 +28,7 @@ impl LegaiaRuntime {
     /// per-frame re-upload: valid until the next call into the engine, so the
     /// page hands it straight to GL.
     pub fn field_vram_view(&self) -> js_sys::Uint8Array {
-        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             Some(page) => page.as_bytes(),
             None => self.res().map(|r| r.vram.as_bytes()).unwrap_or(&[]),
         };
@@ -57,7 +57,7 @@ impl LegaiaRuntime {
         let captured = self
             .battle_intro
             .as_ref()
-            .is_some_and(|i| i.captured_vram().is_some());
+            .is_some_and(|i| i.shown_vram().is_some());
         let swapped = std::mem::take(&mut self.field_vram_full)
             || std::mem::replace(&mut self.field_vram_rows_captured, captured) != captured;
         // Both spans start over on every read: the one not shown now is
@@ -86,7 +86,7 @@ impl LegaiaRuntime {
     /// the span [`Self::field_vram_take_rows`] names. A view of the engine's
     /// own image, valid until the next call into the engine.
     pub fn field_vram_rows_view(&self, lo: u32, hi: u32) -> js_sys::Uint8Array {
-        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.captured_vram()) {
+        let bytes: &[u8] = match self.battle_intro.as_ref().and_then(|i| i.shown_vram()) {
             Some(page) => page.as_bytes(),
             None => self.res().map(|r| r.vram.as_bytes()).unwrap_or(&[]),
         };

@@ -353,6 +353,7 @@ impl BattleIntro {
             }
         }
 
+        self.style_opened |= out.style_drawn;
         out.fade = styles::intro_fade(
             self.style,
             self.sub_style,

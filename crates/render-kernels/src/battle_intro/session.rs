@@ -150,6 +150,10 @@ pub struct BattleIntro {
     /// The clock [`BattleIntro::advance_to`] last stepped to and the frame it
     /// emitted there.
     pub(super) last_frame: Option<(i16, IntroFrame)>,
+    /// See [`BattleIntro::hold_field`].
+    pub(super) field_held: bool,
+    /// See [`BattleIntro::style_opened`].
+    pub(super) style_opened: bool,
     /// Where [`BattleIntro::draw_pass`]'s next frame stands on the clock.
     pub(super) pass_clock: i16,
     /// The parts the init seated beside the style ([`IntroPartRuntime`]),
@@ -273,6 +277,8 @@ impl BattleIntro {
             display_accum_back: Vec::new(),
             pending_display_frames: 0,
             last_frame: None,
+            field_held: false,
+            style_opened: false,
             pass_clock: 0,
             parts: None,
             margin_tiles: Vec::new(),
@@ -424,6 +430,30 @@ impl BattleIntro {
     /// strips keep showing the field after the field has stopped being drawn.
     pub fn needs_capture(&self) -> bool {
         self.captured.is_none()
+    }
+
+    /// Whether the style (or one of the init's parts) has put geometry on
+    /// screen yet. Its first pass never does.
+    pub fn style_opened(&self) -> bool {
+        self.style_opened
+    }
+
+    /// Whether the live field still stands on screen for the transition
+    /// ([`Self::hold_field`]).
+    pub fn field_held(&self) -> bool {
+        self.field_held
+    }
+
+    /// Keep the live field on screen in place of the transition. It draws from
+    /// the scene's own VRAM: the capture stands on rects its textures use.
+    pub fn hold_field(&mut self, held: bool) {
+        self.field_held = held;
+    }
+
+    /// The page the frame draws from in place of the scene's VRAM: the
+    /// captured one, unless the field is held.
+    pub fn shown_vram(&self) -> Option<&Vram> {
+        self.captured_vram().filter(|_| !self.field_held)
     }
 
     /// The captured page, once [`BattleIntro::land_capture_rgba`] has run.

@@ -280,6 +280,11 @@ impl LegaiaRuntime {
         // The arming and the clock step are the step both hosts run;
         // `gl.readPixels` hands capture rows bottom-up, so the emitter flips
         // them.
+        let held = |i: &Option<_>| {
+            i.as_ref()
+                .is_some_and(legaia_render_kernels::battle_intro::BattleIntro::field_held)
+        };
+        let was_held = held(&self.battle_intro);
         match step_battle_intro(
             host,
             &mut self.battle_intro,
@@ -308,6 +313,9 @@ impl LegaiaRuntime {
                     .is_some()
                 {
                     self.field_vram_dirty = true;
+                }
+                if was_held != held(&self.battle_intro) {
+                    self.mark_field_vram_swapped();
                 }
                 Some(prims)
             }
