@@ -76,7 +76,7 @@ saved between the two gives an angle one unit short. `nivora_duel_pre_plasma_str
 state. Its film stood on `6887` where a RAM image at the cast begin reads `6888`, and one unit moved
 the cave's mist a pixel through every arm that shows it.
 
-`--backdrop-ram` names a second capture of the same state, taken with `LEGAIA_RAM_AT=0`, and the
+`--cast-ram` names a second capture of the same state, taken with `LEGAIA_RAM_AT=0`, and the
 driver reads the angle from it while its rows up to the cast begin are the recording's own. The film
 reads `exact` `.9999` with the angle and `.9919` without it. The change is to a harness seat and not
 to the engine.

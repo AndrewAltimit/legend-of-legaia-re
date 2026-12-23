@@ -34,6 +34,7 @@ import os
 import re
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -2145,7 +2146,7 @@ def recording_first_step(out: Path) -> int | None:
 def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
     """The recording's RAM image at its cast begin, or `b""`.
 
-    `beside` (`--backdrop-ram`) names another capture of the same state, taken
+    `beside` (`--cast-ram`) names another capture of the same state, taken
     with `LEGAIA_RAM_AT=0`, for a recording that holds no image. It counts only
     while its rows up to the cast begin are the recording's own: taking an image
     can move a later pass by a vsync, but not one ahead of it."""
@@ -2165,11 +2166,11 @@ def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
     d = d if d.is_absolute() else REPO / d
     try:
         if opening(d) != opening(out / "retail"):
-            print(f"[engine] --backdrop-ram {d}: not this recording's opening, ignored")
+            print(f"[engine] --cast-ram {d}: not this recording's opening, ignored")
             return b""
         return (d / name).read_bytes()
     except (OSError, KeyError, ValueError):
-        print(f"[engine] --backdrop-ram {d}: no image of vsync {cast}, ignored")
+        print(f"[engine] --cast-ram {d}: no image of vsync {cast}, ignored")
         return b""
 
 
@@ -2207,6 +2208,54 @@ def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | N
     if yaw is None:
         return None
     return (yaw - opening_pass_wind(out, cast)) & 0xFFFF
+
+
+def ram_effect_pool(ram: bytes) -> tuple[str, str] | None:
+    """The live effect pool of a RAM image, as `LEGAIA_SEAT_EFFECT_CHILDREN` and
+    `LEGAIA_SEAT_EFFECT_MASTERS` spell it (`engine-capture`'s `effect_children.rs`).
+
+    The pool head hangs off `0x8007BD30`: the batch table at `+0x08`, the script
+    table at `+0x0C`, `0x80` children of `0x20` bytes from `+0x10` and `0x20`
+    masters of `0x1C` from `+0x1010`. A child's or a master's id is the place of
+    its record in the table its cursor points into."""
+    base = ram_u32(ram, 0x8007BD30)
+
+    def inside(p: int) -> bool:
+        return RAM_BASE <= p < RAM_BASE + 0x0020_0000 - 0x1390
+    tables = [ram_u32(ram, base + k) for k in (0x08, 0x0C)] if inside(base) else [0]
+    if not all(map(inside, tables)):
+        return None
+    batches, scripts = [[ram_u32(ram, t + 4 * i) for i in range(0x100)] for t in tables]
+    children, masters = [], []
+    for slot in range(0x80):
+        c = base - RAM_BASE + 0x10 + 0x20 * slot
+        count, mirror, cursor, wait, vx, vy, vz = struct.unpack_from("<4B3h", ram, c)
+        x, y, z = struct.unpack_from("<3i", ram, c + 0x0C)
+        entry = ram_u32(ram, RAM_BASE + c + 0x1C) - (2 + 6 * cursor)
+        if count and entry in batches:
+            children.append(":".join(map(str, (batches.index(entry), count, cursor, wait, mirror, x, y, z, vx, vy, vz))))
+    for slot in range(0x20):
+        m = base - RAM_BASE + 0x1010 + 0x1C * slot
+        count, flags, cursor, wait, angle, _, x, y, z, then = struct.unpack_from("<4B2H3iI", ram, m)
+        script = then - (4 + 14 * cursor)
+        if not count or script not in scripts:
+            continue
+        legs = [struct.unpack_from("<hhh", ram, script - RAM_BASE + 6 + 14 * k)[::2] for k in range(count)] if flags & 1 else []
+        masters.append(":".join(map(str, (scripts.index(script), count, flags, cursor, wait, angle & 0xFFF, x, y, z)))
+                       + "".join(f"/{u},{v}" for u, v in legs))
+    return ";".join(children), ";".join(masters)
+
+
+def cast_effect_pool(out: Path, beside: str | None) -> tuple[str, str] | None:
+    """Retail's effect pool at the cast begin, off the RAM image taken there. A
+    `--monster-pick` recording plays rounds between its state and the cast, and
+    the dust of the last strike still hangs where the cast opens."""
+    try:
+        cast = int(read_kv(out / "retail" / "done.txt")["cast"])
+    except (KeyError, ValueError):
+        return None
+    ram = cast_ram_of(out, cast, beside)
+    return ram_effect_pool(ram) if len(ram) >= 0x0020_0000 else None
 
 
 def opening_pass_wind(out: Path, cast: int) -> int:
@@ -2393,6 +2442,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
         env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
         env["LEGAIA_FILM_POOL_SWEEPS"] = str(n)
+    # ... and past rounds of play, the pool of the image at the cast begin.
+    elif not a.physical and (pool := cast_effect_pool(out, a.cast_ram)) is not None:
+        env["LEGAIA_SEAT_EFFECT_CHILDREN"], env["LEGAIA_SEAT_EFFECT_MASTERS"] = pool
+        env["LEGAIA_FILM_POOL_SWEEPS"] = "0"
     # ... and the effect-script table's parts with their program words, the
     # hit rays and sparks of a state saved inside a swing: the replay's burst
     # stands where the replay's own hit landed, on its own age. A state that
@@ -2447,7 +2500,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # recording that played rounds to its pick met the cast on another
     # angle ([`recording_cast_backdrop_yaw`]). A harness seat.
     if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (
-            yaw := recording_cast_backdrop_yaw(out, a.backdrop_ram)) is not None:
+            yaw := recording_cast_backdrop_yaw(out, a.cast_ram)) is not None:
         env["LEGAIA_BATTLE_BACKDROP_YAW"] = str(yaw)
     if "LEGAIA_SEAT_VRAM_RECTS" in env:
         env["LEGAIA_SEAT_VRAM_RECTS_UNTIL_ACTION"] = "1"
@@ -3295,9 +3348,9 @@ def main() -> int:
     ap.add_argument("--retail-from", metavar="DIR",
                     help="use this finished retail recording (relative to the repo root) as <out>/retail, "
                          "symlinked; a film set names a re-pointed film's recording this way")
-    ap.add_argument("--backdrop-ram", metavar="DIR",
+    ap.add_argument("--cast-ram", metavar="DIR",
                     help="a capture of the same state with a RAM image at the cast begin (LEGAIA_RAM_AT=0), read "
-                         "for the backdrop's angle where the film's own recording holds no image")
+                         "for the backdrop's angle and the effect pool where the film's own recording holds no image")
     ap.add_argument("--rerecord", action="store_true",
                     help="run the engine recording even when its binary, command and inputs match the last one")
     ap.add_argument("--reseed", action="store_true", help="re-run retail-compare for the child command")
