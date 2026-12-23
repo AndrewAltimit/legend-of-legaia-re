@@ -143,8 +143,6 @@ impl LegaiaRuntime {
         // Field VRAM effects: CLUT-walk shimmer + ambient palette cyclers +
         // scripted CLUT fx, drained against the scene VRAM; the page re-reads
         // `field_vram_bytes` when `field_vram_take_dirty` reports a change.
-        let walked = self.step_field_vram_anim();
-        self.field_vram_dirty |= walked;
         self.step_field_vram_fx();
         // Battle presentation: encounter-banner arming on the Field -> Battle
         // edge, battle-event fold, HUD row refresh, popup aging
@@ -242,12 +240,23 @@ impl LegaiaRuntime {
         let Some(host) = self.scene_host.host_mut() else {
             return;
         };
+        // Taken every tick, spent or not: a step drawn before a fight or
+        // without a walker is not owed to the image after it.
+        let clut_steps = host.world.take_clut_walk_steps();
         if host.world.mode == SceneMode::Battle {
             return;
         }
         let Some(res) = host.resources.as_mut() else {
             return;
         };
+        let mut dirty = false;
+        if let Some(anim) = self.field_vram_anim.as_mut() {
+            // The retail frames drawn this tick, each with its step - the
+            // world's clock, as the native animator takes it.
+            for step in clut_steps {
+                dirty |= anim.game_tick(u32::from(step), &mut res.vram);
+            }
+        }
         // The scripted VRAM effects (op-`0x43` stamps + rect copies, the
         // ambient move-VM tree, CLUT-cell one-shots and blend fades) through
         // the shared frame-tail kernel the native window's
@@ -258,32 +267,8 @@ impl LegaiaRuntime {
         // (`play_camera_vp`'s resolved frame).
         let grab_view = self.last_frame_field_view;
         let _ = host.world.queue_vram_grabs(grab_view.as_ref());
-        let dirty = host.world.step_field_vram_effects(&mut res.vram, false);
+        dirty |= host.world.step_field_vram_effects(&mut res.vram, false);
         self.field_vram_dirty |= dirty;
-    }
-
-    /// The type-6 CLUT-walk palette animator, one step a retail frame drawn
-    /// this tick - the world's clock, as the native window's animator takes
-    /// it. `true` when it wrote the image. The bank is taken every tick, spent
-    /// or not: a step drawn before a fight or without a walker is not owed to
-    /// the image after it.
-    fn step_field_vram_anim(&mut self) -> bool {
-        let Some(host) = self.scene_host.host_mut() else {
-            return false;
-        };
-        let steps = host.world.take_clut_walk_steps();
-        if host.world.mode == SceneMode::Battle {
-            return false;
-        }
-        let (Some(res), Some(anim)) = (host.resources.as_mut(), self.field_vram_anim.as_mut())
-        else {
-            return false;
-        };
-        let mut dirty = false;
-        for step in steps {
-            dirty |= anim.game_tick(u32::from(step), &mut res.vram);
-        }
-        dirty
     }
 
     /// One sim tick of the actor layer's clip playback

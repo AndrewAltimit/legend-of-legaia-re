@@ -679,6 +679,13 @@ reason = "Builds the page's audio director on first use (off wasm; on wasm once 
 # the difference - it is a statement of where the other host does the work.
 
 [[frame_content]]
+native = "apply_world_clut_fx"
+web = "step_field_vram_fx"
+native_only = []
+web_only = ["take_clut_walk_steps"]
+reason = "The page steps the CLUT-walk palette animator inside this kernel, off the frames `World::take_clut_walk_steps` banked; the window takes the same bank in its own `advance_ocean_animation` (declared under the frame kernels)."
+
+[[frame_content]]
 native = "tick_world_effects"
 web = "tick_world_effects"
 native_only = ["entry_bytes"]
