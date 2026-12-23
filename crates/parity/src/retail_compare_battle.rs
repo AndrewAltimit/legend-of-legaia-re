@@ -287,6 +287,9 @@ pub const BATTLE_RNG_PINS: &[(&str, u32)] = &[
     ("battle_cave01_theeder_strike", 0x3C6E_F372),
     ("battle_teien_berserker_strike", 0x0BAD_F00D),
     ("battle_map01_hornet_strike", 0x9E37_79B9),
+    // The first two reaching streams land the strike's burst off the gate:
+    // the frame loses the splash the capture drew (`.985` against `.999`).
+    ("battle_map01_gomboo_strike", 0x2545_F491),
     // Pre-cast and command-input captures whose driven round lands its
     // gate a few ticks apart by stream, on a HUD bar still unfolding.
     ("nilboa_lava_face_pre_fissure", 0x2545_F491),
