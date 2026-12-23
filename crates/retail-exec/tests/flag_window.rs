@@ -295,6 +295,7 @@ fn the_flag_window_painter_matches_retail() {
             remembered: rng.below(10) as i32,
             panel_y: rng.below(200) as i16,
             panel_h: i16::from(d.rows) * 16,
+            windows_moving: false,
         };
         cpu.mem.wr16(ACTOR + 0x0A, x as u16);
         cpu.mem.wr16(ACTOR + 0x0C, state.panel_y as u16);

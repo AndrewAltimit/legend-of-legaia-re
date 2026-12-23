@@ -85,6 +85,54 @@ impl PanelSlide {
     }
 }
 
+/// The d-pad and shoulder bits the walk watches for its auto-repeat
+/// (`ori a0,zero,0xf00f` at `0x80031D44`).
+const REPEAT_BITS: u32 = 0xF00F;
+
+/// The cursor word `_DAT_8007BB84` the window walk leaves for the panels'
+/// cursor steps (`lw v0,-0x447c(v0)` at `0x801E9E4C..0x801E9F04` in the list
+/// picker): the pass's new presses, and what is held folded back in once it
+/// has stood for `0x14` frames and every three after.
+///
+/// REF: FUN_801E9DC8, FUN_80031D00 (`0x80031D04..0x80031DBC`)
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PanelRepeat {
+    /// `gp+0x854`, the watched bits held on the last walk.
+    held: u32,
+    /// `gp+0x864`, the frames they have stood.
+    stood: i32,
+    /// `gp+0x86C`, the word.
+    word: u32,
+}
+
+impl PanelRepeat {
+    /// One walk; returns the word it leaves.
+    fn walk(&mut self, edge: u32, held: u32, frame_delta: u8) -> u32 {
+        let held = held & REPEAT_BITS;
+        self.word = edge;
+        if self.held == held {
+            self.stood += i32::from(frame_delta);
+            if self.stood >= 0x14 {
+                self.stood = 0x11;
+                self.word |= held;
+            }
+        } else {
+            self.stood = 0;
+        }
+        self.held = held;
+        self.word
+    }
+
+    /// The word this pass's handler reads. Retail's reads what the walk of
+    /// the pass before left, so a cursor step lands a pass behind the confirm;
+    /// `lags = false` hands over this pass's own.
+    pub(super) fn pass(&mut self, edge: u32, held: u32, frame_delta: u8, lags: bool) -> u32 {
+        let last = self.word;
+        let new = self.walk(edge, held, frame_delta);
+        if lags { last } else { new }
+    }
+}
+
 impl SubmodeScreen {
     /// The offset from home of panel window `idx` while it is up, opening or
     /// closing. `park` is its record's park less its home.
@@ -118,6 +166,21 @@ mod tests {
             at.push(slide.offset(&[8], 8, (0, park)).map_or(0, |o| o.1));
         }
         at
+    }
+
+    /// A held Up steps at once, again after twenty frames and every three
+    /// from there; under the retail pad each step lands a pass later.
+    #[test]
+    fn a_held_direction_repeats_after_twenty_frames() {
+        const UP: u32 = 0x1000;
+        let steps = |lags: bool| -> Vec<i32> {
+            let mut r = PanelRepeat::default();
+            (0..30)
+                .filter(|&t| r.pass(if t == 0 { UP } else { 0 }, UP, 1, lags) != 0)
+                .collect()
+        };
+        assert_eq!(steps(false), [0, 20, 23, 26, 29]);
+        assert_eq!(steps(true), [1, 21, 24, 27]);
     }
 
     #[test]

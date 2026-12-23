@@ -201,6 +201,7 @@ mod tests {
             remembered: 2,
             panel_y: y as i16,
             panel_h: h as i16,
+            windows_moving: false,
         };
         let l = flag_window_lines(&s, d, [b"a", b"b"]);
         // Row 0 (the basement plate) is the lowest.

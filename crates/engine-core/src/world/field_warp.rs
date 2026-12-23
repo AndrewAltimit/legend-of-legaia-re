@@ -429,6 +429,9 @@ impl World {
                 .helper_contexts
                 .iter()
                 .any(|tl| tl.dialog.is_some() || tl.holds_player())
+            // The record that opened a shop or a counter is parked on its op
+            // until the menu session's return lift is through.
+            || self.menu_return_lift_running()
     }
 
     /// The script runner's release hold, once a tick after the field frame.

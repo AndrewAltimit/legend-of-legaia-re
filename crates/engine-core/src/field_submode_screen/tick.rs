@@ -59,6 +59,8 @@ impl World {
         s.window = window;
         s.installed_windows.clear();
         s.pad_edge_latch = 0;
+        s.repeat = PanelRepeat::default();
+        s.pad_repeat = 0;
         s.open = true;
         s.done = false;
         s.picker_result = 0;
@@ -108,6 +110,11 @@ impl World {
         {
             return false;
         }
+        let (pad, prev) = self.submode_pad_words();
+        let lags = !self.toggles.immediate_pad;
+        let screen = &mut self.field_vm.submode_screen;
+        let edge = (pad & !prev) | screen.pad_edge_latch;
+        screen.pad_repeat = screen.repeat.pass(edge, pad, frame_delta.max(1), lags);
         // The coin counter's Yes/No confirm runs over the shared two-row
         // picker (`FUN_801E9DC8`): retail's picker maintains the row cursor
         // (`counter.yes_no`, seeded to 1 = No) and its return is what the
@@ -125,15 +132,13 @@ impl World {
             && !self.field_vm.submode_screen.slide.latched()
         {
             use legaia_engine_field::world_map_panel::{CursorPad, list_cursor_input};
-            let (pad, prev) = self.submode_pad_words();
-            let edge = (pad & !prev) | self.field_vm.submode_screen.pad_edge_latch;
+            let screen = &mut self.field_vm.submode_screen;
             let pad = CursorPad {
                 held: edge,
-                pressed: edge,
+                pressed: screen.pad_repeat,
                 action_a_mask: SUBMODE_ACCEPT_MASK,
                 action_b_mask: SUBMODE_BACK_MASK,
             };
-            let screen = &mut self.field_vm.submode_screen;
             let (outcome, cue) = list_cursor_input(&mut screen.counter.yes_no, 2, true, &pad);
             if matches!(outcome.code(), hub::PICK_ACCEPT | hub::PICK_CANCEL) {
                 screen.picker_result = outcome.code();
@@ -203,6 +208,7 @@ impl World {
 
         let frame = hub::hub_dispatch(actor, &env, cursor, |a, g| {
             let mut f = if a.state == crate::field_submode_flag_window::FLAG_WINDOW_SLOT {
+                flag_window.windows_moving = lock_blocked;
                 legaia_engine_field::field_submode_flag_window::flag_window_slot(
                     a,
                     g,

@@ -74,6 +74,8 @@ pub struct FlagWindowState {
     /// Record 14's `+0xA` / `+0xE` as the picker sized them.
     pub panel_y: i16,
     pub panel_h: i16,
+    /// `_DAT_8007BB80` - a window is still sliding, which holds the input.
+    pub windows_moving: bool,
 }
 
 /// One flag write the picker asks for (`FUN_8003CE34` / `FUN_8003CE08`).
@@ -101,7 +103,8 @@ pub fn flag_window_slot(
     let mut frame = HubFrame::default();
     let input = FlagWindowInput {
         desc,
-        input_locked: false,
+        // `_DAT_8007BB80` (`0x801EF18C..0x801EF198`).
+        input_locked: state.windows_moving,
         selection: state.selection,
         remembered: state.remembered,
         pad,

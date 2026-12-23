@@ -199,7 +199,7 @@ impl World {
             submode: self.field_vm.submode_context.first().copied().unwrap_or(0) as i32,
             pad_edge: edge,
             pad_held: pad,
-            pad_repeat: edge,
+            pad_repeat: self.field_vm.submode_screen.pad_repeat,
             confirm_mask: SUBMODE_ACCEPT_MASK | SUBMODE_BACK_MASK,
             cancel_mask: SUBMODE_BACK_MASK,
             accept_mask: SUBMODE_ACCEPT_MASK,

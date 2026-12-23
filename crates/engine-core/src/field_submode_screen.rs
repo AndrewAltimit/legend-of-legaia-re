@@ -170,6 +170,10 @@ pub struct SubmodeScreen {
     /// The latch restores that relationship from the other side: it unions the
     /// per-vsync edges and hands the union to the pass that runs.
     pub pad_edge_latch: u32,
+    /// The window walk's cursor auto-repeat, and the word this pass's
+    /// handler reads off it.
+    pub repeat: PanelRepeat,
+    pub pad_repeat: u32,
     /// The three bytes at `_DAT_8007B450 + 1..=3` - the op-`0x49` operand's
     /// payload, which is what the start menu counts to size its panel.
     ///
