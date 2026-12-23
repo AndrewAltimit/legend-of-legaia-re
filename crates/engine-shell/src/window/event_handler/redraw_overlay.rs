@@ -545,6 +545,7 @@ impl PlayWindowApp {
             let label = |b: &str| self.mapping.prompt_label(b, self.last_pad);
             let mut line = legaia_engine_screens::cast_pace_hint::cast_pace_hint_draws(
                 &self.font,
+                &self.session.host.world,
                 &hint,
                 label("Cross").as_deref(),
                 label("Triangle").as_deref(),

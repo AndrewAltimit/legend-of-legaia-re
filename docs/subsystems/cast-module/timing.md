@@ -11,6 +11,7 @@ During a module cast, `Cross` doubles its speed and `Triangle` skips it, first t
 
 The controls change only what is drawn, and the battle's outcome is the same as for a cast watched in full. A doubled display step runs two sim ticks. A skip runs ticks undrawn, under a dip to black, as many a frame as the host's clock allows. No tick is left out, so the `rand()` order, damage, MP, spell experience, statuses and falls do not change. The controller (`engine-battle-loop::cast_pace::CastPace`) is session
 state that reads the world (`World::cast_pace_view`) and never writes to it.
+The hint line at the foot of the picture gives way to the battle's message bar, which stands on the same rows.
 A pad recording is keyed on sim ticks, so it replays to the same state at any
 pace. Waits the drive model paces (`battle_cd_drive`) count ticks too, so a
 skip cannot hang on a clip.

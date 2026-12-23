@@ -7,6 +7,7 @@
 //! controls off.
 
 use legaia_engine_battle_loop::cast_pace::CastPaceHint;
+use legaia_engine_core::world::World;
 use legaia_engine_ui::{TextDraw, pause_menu::stage_transform, text_draws_for};
 
 /// The line's baseline box on the 240-line stage: under the party panels,
@@ -30,15 +31,21 @@ pub fn cast_pace_hint_text(hint: &CastPaceHint, speed: Option<&str>, skip: Optio
 }
 
 /// The hint in surface pixels, centred at two thirds of the stage's text
-/// size, for the host to place by its UI layout's dialogue group.
+/// size, for the host to place by its UI layout's dialogue group. Empty while
+/// the battle's message bar is up: the bar stands on the line's rows, and the
+/// two printed over each other.
 pub fn cast_pace_hint_draws(
     font: &legaia_font::Font,
+    world: &World,
     hint: &CastPaceHint,
     speed: Option<&str>,
     skip: Option<&str>,
     surface_w: u32,
     surface_h: u32,
 ) -> Vec<TextDraw> {
+    if legaia_engine_battle_hud::battle_message_bar(world).is_some() {
+        return Vec::new();
+    }
     let text = cast_pace_hint_text(hint, speed, skip);
     let layout = font.layout_ascii(&text);
     let (origin, stage) = stage_transform(surface_w, surface_h);
@@ -87,7 +94,15 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         for (w, h) in [(320, 240), (640, 480), (960, 720), (1920, 1080)] {
             let (o, s) = stage_transform(w, h);
-            let draws = cast_pace_hint_draws(&font, &START, Some("Cross"), Some("Triangle"), w, h);
+            let draws = cast_pace_hint_draws(
+                &font,
+                &World::new(),
+                &START,
+                Some("Cross"),
+                Some("Triangle"),
+                w,
+                h,
+            );
             assert!(!draws.is_empty());
             for d in draws {
                 assert!(d.dst.0 >= o.0 && d.dst.1 >= o.1);
@@ -95,6 +110,26 @@ mod tests {
                 assert!(d.dst.1 + d.dst.3 as i32 <= o.1 + 240 * s as i32, "{w}x{h}");
             }
         }
+    }
+
+    /// The message bar stands where the line does, so the line waits for it.
+    #[test]
+    fn the_line_gives_way_to_the_message_bar() {
+        let font = legaia_font::Font::placeholder();
+        let mut world = World::new();
+        world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        let drawn = |w: &World| {
+            !cast_pace_hint_draws(&font, w, &START, Some("Z"), Some("A"), 1280, 720).is_empty()
+        };
+        assert!(drawn(&world));
+        world.battle.steal_caption = Some(legaia_engine_battle::battle_steal::StealCaption {
+            text: "stolen".into(),
+            owner: 0,
+            subject: None,
+        });
+        assert!(!drawn(&world));
+        world.battle.steal_caption = None;
+        assert!(drawn(&world));
     }
 
     /// Placed by a wide layout, the line is whole, centred and in the frame.
@@ -105,8 +140,15 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         for preset in [UiLayoutPreset::Wide, UiLayoutPreset::WideLarge] {
             for (w, h) in [(1280, 720), (1920, 1080), (2560, 1080)] {
-                let mut d =
-                    cast_pace_hint_draws(&font, &START, Some("Cross"), Some("Triangle"), w, h);
+                let mut d = cast_pace_hint_draws(
+                    &font,
+                    &World::new(),
+                    &START,
+                    Some("Cross"),
+                    Some("Triangle"),
+                    w,
+                    h,
+                );
                 let frame = LayoutFrame::new(w, h, w);
                 apply(preset, UiGroup::Dialogue, &frame, &mut [&mut d]);
                 let x0 = d.iter().map(|d| d.dst.0).min().unwrap();
