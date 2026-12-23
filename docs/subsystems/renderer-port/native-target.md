@@ -301,6 +301,14 @@ actor's drop shadow is four mode-0 `POLY_FT4` cells, and the last pixel of each
 odd row read a step brighter than the capture where the pair's average stood in
 for `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
 
+A thin Gouraud sliver over black can leave a white or full-channel pixel in a
+capture that no console draws. PCSX-Redux steps the colour from the span's edge, and at a
+sliver's end the interpolated channel can stand a hair under zero; `>> 16` makes it `-1`.
+Over a black background the blend's sum then stays negative, and the saturation test
+(`& 0x7fffff00`) reads it as an overflow and stores `31` (`getTextureTransColShadeXDither`).
+The console starts its colours half a step up. The rule does not copy the pixels: they are
+the remainder of `s9C` and the isolated white dots of the Songi casts.
+
 The same emulator draws a `POLY_FT4` whole. The console splits every quad into
 two triangles, and so does PCSX-Redux for a Gouraud one (`drawPoly4TGEx8`), but
 its `drawPoly4TEx8` walks the flat-shaded quad's left and right outline chains
