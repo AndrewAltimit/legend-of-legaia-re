@@ -1487,8 +1487,9 @@ impl World {
     ///
     /// REF: FUN_80016B6C, FUN_8001ADA4
     pub(in crate::world) fn reprice_field_frame_in_flight(&mut self) {
+        // A frame that opened with no camera may be the first the model
+        // prices, so no earlier price is asked for.
         if !std::mem::take(&mut self.field_cost_reprice_due)
-            || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.field_frame_priced_mode()
         {
@@ -1515,6 +1516,7 @@ impl World {
         let Some(cost) = priced else {
             return;
         };
+        self.field_cost_priced = true;
         self.field_cost_event_cycles = 0;
         let wait = u8::from(self.field_cost_vsync_wait);
         if self.clock.frame_cost == Some(cost) && wait == 0 {
@@ -4051,6 +4053,18 @@ mod tests {
         w.reprice_field_frame_in_flight();
         let priced = w.clock.frame_cost.unwrap();
         assert!(priced > plain + 900, "{plain} -> {priced}");
+
+        // The first frame of a world no frame was priced in before.
+        let mut cold = World::new();
+        cold.mode = legaia_engine_mode::mode::SceneMode::Field;
+        cold.toggles.field_frame_cost = true;
+        cold.install_field_cost_table(Some(FieldCostTable::default()));
+        cold.price_field_frame();
+        assert!(!cold.field_cost_priced);
+        cold.npcs.cull_view = Some(town01_view());
+        cold.reprice_field_frame_in_flight();
+        assert_eq!(cold.clock.frame_cost, Some(plain));
+        assert!(cold.field_cost_priced);
     }
 
     /// Each live `4C 61` cross-fade costs its job's frame
