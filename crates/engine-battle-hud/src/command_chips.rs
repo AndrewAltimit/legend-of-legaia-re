@@ -33,6 +33,16 @@ pub fn battle_chip_highlight(
     (world.toggles.battle_command == BattleCommandOpt::CrossButton).then_some(cursor)
 }
 
+/// Whether a message box is up over the fight, which hides the command
+/// chrome: the plates, their labels and the submenu windows alike.
+///
+/// Not `World::dialogue_owns_input`: that one also counts a field record
+/// parked on its own box, and a fight a script opened keeps such a record
+/// waiting for the field with no box on the battle's screen.
+pub fn battle_box_up(world: &legaia_engine_core::world::World) -> bool {
+    world.dialog.current.is_some() || world.dialog.inline.is_some()
+}
+
 /// The chip cluster this frame draws, or `None` when no command prompt
 /// owns the frame (a submenu, an arts session or a dialogue box wins).
 ///
@@ -57,7 +67,7 @@ pub fn battle_command_chips(
     if world.battle.battle_entry_sweeping() {
         return None;
     }
-    if world.dialog.current.is_some() || world.dialog.inline.is_some() {
+    if battle_box_up(world) {
         return None;
     }
     if world.battle.arts_input_active()
@@ -196,7 +206,7 @@ pub(super) fn dome_command_chips(
     use legaia_engine_battle_menus::battle_input::{BattleCommand, CommitChoice};
     use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
     let s = world.minigames.muscle_dome.as_ref()?;
-    if world.dialog.current.is_some() || world.dialog.inline.is_some() {
+    if battle_box_up(world) {
         return None;
     }
     let char_id = world.party_roster_slot(0) as u8 + 1;
@@ -526,10 +536,7 @@ pub fn battle_leaving_command_chips(
 ) -> Option<LeavingCommandChips> {
     use legaia_engine_battle_menus::battle_input::{AttackMode, BattleCommand, CommitChoice};
     use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
-    if world.mode != legaia_engine_mode::mode::SceneMode::Battle
-        || world.dialog.current.is_some()
-        || world.dialog.inline.is_some()
-    {
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle || battle_box_up(world) {
         return None;
     }
     if let Some(chips) = round_prompt_leaving(world) {
