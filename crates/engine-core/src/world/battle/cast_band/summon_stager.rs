@@ -196,6 +196,18 @@ impl World {
             }
             if !r.spawns.is_empty() {
                 self.stage_module_arm_spawns(r.prot_entry, r.spawns, r.camera_shot, r.arm_point);
+                // PROT 0919's arm 4 stands each eye's four parts on the pose
+                // object as it spawns them (`0x801F7164..0x801F7300`), so
+                // their first frame is already on the creature.
+                let eye = legaia_engine_cast::cast_module_camera::SpawnRecord::Module(
+                    legaia_engine_cast::cast_module_camera::SPOON_EYE_RECORDS[0],
+                );
+                if r.prot_entry == 919
+                    && r.spawns.first().is_some_and(|s| s.record == eye)
+                    && let Some(creature) = self.casting.summon_actor_slot
+                {
+                    self.seat_spoon_eye_parts(4, true, creature);
+                }
             }
             // The arm's pool spawns follow its seats (`FUN_801DFDF0` after the
             // `FUN_80021B04` calls), from the tick ahead of the walker.

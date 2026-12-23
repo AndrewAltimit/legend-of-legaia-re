@@ -1148,13 +1148,19 @@ impl World {
         }
     }
 
-    /// PROT 0919's arms 5..7, every pass: arm 4's four parts per eye stand on
+    /// PROT 0919's arms 5..7, every pass, and arm 4's on the pass that spawns
+    /// them (`World::summon_stager_tick`): arm 4's four parts per eye stand on
     /// the creature's pose objects `0..5` (`ctx+0x6F4`, twelve bytes an object,
     /// the pool the creature's draw just filled), turned by its facing and
     /// raised `8`. Arm 7 pulls eyes `1..` in to four fifths (`/ 0x1400`), holds
     /// the top eye at `0x20` above its object and drops the lower two by `0x20`;
     /// its pass retires all twenty (`0x801F7CE0..`).
-    fn seat_spoon_eye_parts(&mut self, phase: u8, passed: bool, creature: u8) {
+    pub(in crate::world::battle::cast_band) fn seat_spoon_eye_parts(
+        &mut self,
+        phase: u8,
+        passed: bool,
+        creature: u8,
+    ) {
         use legaia_engine_cast::cast_module_camera::SPOON_EYE_RECORDS;
         let Some(a) = self.actors.get(usize::from(creature)) else {
             return;
