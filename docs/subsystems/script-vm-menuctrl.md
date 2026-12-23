@@ -691,8 +691,9 @@ zeroing `+0x68`), draws one BIOS `rand()` (`FUN_80056798`), and stores
 bound clip's halfword `+2` (`0x801E2624..0x801E2670`). PC += 2.
 
 Its shape on the disc is a `CC <t> 51 .. <move>` seat followed by
-`CC <t> C0`: `town0d`'s festival crowd issues the pair for 43 villagers, so
-each dancer starts its loop at its own frame rather than in lockstep. The port
+`CC <t> C0`: `town0d`'s `P2[31]`, the village gathered round Songi, issues the
+op 41 times over sixteen placements and the player, so no two villagers run
+their loop in lockstep. The port
 takes the draw at the op and seats it when the cue's clip binds
 (`World::randomize_npc_clip_phase`), since its clip binds when the cue drains
 rather than inside the op.

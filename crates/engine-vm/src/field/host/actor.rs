@@ -283,8 +283,8 @@ pub trait FieldActorHost {
     /// `+0x68 = 0`), then draws one BIOS `rand()` (`FUN_80056798`) and seats
     /// the frame cursor at `+0x68 = (rand() % frames) << 4`, `frames` being
     /// the bound clip's halfword `+2` (`0x801E2624..0x801E2670`). `town0d`'s
-    /// festival crowd runs `CC <t> 51 .. <move>` then `CC <t> C0` per
-    /// villager, so the dancers do not move in lockstep.
+    /// crowd round Songi (`P2[31]`) runs `CC <t> 51 .. <move>` then
+    /// `CC <t> C0` per villager, so they do not move in lockstep.
     ///
     /// The return value says whether the arm drew. Default: no draw. PC
     /// always advances by 2.
