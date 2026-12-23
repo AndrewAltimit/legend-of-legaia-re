@@ -10,7 +10,7 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `4464` of `194607` vsyncs with the anchor and on `2737` without it, which is how a player runs the model. On retail's own frames (`--seat step`) it is off on `19`, so what is left is frame length. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+Over the set the camera is off on `2737` of `194607` vsyncs on the model's own price, which is what play runs on and what the baseline holds, and on `4464` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) it is off on `19`, so what is left is frame length. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Camera off, anchored | Unanchored | Where it differs |
 |---|---|---|---|
@@ -142,5 +142,4 @@ Questions the films have answered are in the settled register ([scripts](../../r
 In this order:
 
 1. The opening frames of `bubu2`: the fog walk is about `4` hblanks under the interpreter's, the actor pass `3`, the interrupts of a frame that spans two vblanks `3`.
-2. The anchor: with the model's own price nearer retail than the anchored one, the films can be scored without it.
-3. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
+2. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.

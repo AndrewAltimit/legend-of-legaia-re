@@ -260,6 +260,10 @@ def run_engine(a, film):
         LEGAIA_RC_WALK_TICKS=str(film["frames"]),
         RUST_LOG="error",
     )
+    # The model as a player runs it, unless an anchor is asked for: the level a
+    # film opens on is not one play has.
+    if not (a.state_anchor or a.film_anchor):
+        env.setdefault("LEGAIA_RC_NO_COST_ANCHOR", "1")
     if a.film_anchor and (costs := opening_costs(a.cache, film)) and "LEGAIA_RC_ANCHOR_FILM" not in env:
         env["LEGAIA_RC_ANCHOR_FILM"] = ",".join(costs)
     if film["x"] is not None:
@@ -392,6 +396,9 @@ def main():
     ap.add_argument("--cache", default=str(CACHE), help="where the retail sides are kept")
     ap.add_argument("--library", default=str(REPO / "saves/library"), help="the save-state library the engine side seeds from")
     ap.add_argument("--manifest", default=str(REPO / "scripts/scenarios.toml"), help="the scenario manifest that names its states")
+    ap.add_argument("--state-anchor", action="store_true",
+                    help="anchor the frame-cost model on the state's measured frames; a film runs on the "
+                         "model's own price without it, as play does; never with the ratchet")
     ap.add_argument("--film-anchor", action="store_true",
                     help="anchor the frame-cost model on retail's opening frames (the film's CPU core), "
                          "not the state's ring (LEGAIA_RC_ANCHOR_FILM; opt-in)")
@@ -422,6 +429,8 @@ def main():
     ratchet = a.check or a.propose or a.bless
     if ratchet and a.seat:
         ap.error("--seat is a diagnosis: the baseline holds the engine's own steps")
+    if ratchet and (a.state_anchor or a.film_anchor):
+        ap.error("an anchor is a diagnosis: the baseline holds the price play runs on")
     if ratchet:
         a.record = False
     only = set(a.only.split(",")) if a.only else None

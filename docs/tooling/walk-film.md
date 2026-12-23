@@ -635,6 +635,8 @@ Played from `korb3_field_walk` with the walk film's own script and pad (recordin
 ring reads `438..447`, so anchored on it `korb3_p2_2` stands `7` over its recording's level and
 prices `korb3`'s BGM swap read past the `0x1FE` rung.
 
+The cutscene films run without an anchor, on the price play uses (`LEGAIA_RC_NO_COST_ANCHOR=1`);
+`cutscene-films.py --state-anchor` puts the state's back.
 `cutscene-films.py --film-anchor` (`LEGAIA_RC_ANCHOR_FILM`) takes the anchor from the film's own
 frames by the same rank: the samples of the film's opening frames before the player is placed,
 with the frame in flight at the save left out. It is opt-in, because it helps some cutscene films
