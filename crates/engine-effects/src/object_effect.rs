@@ -292,7 +292,9 @@ fn fan_triangles_apart() -> bool {
 /// `0x80027884`).
 ///
 /// The walk runs on the object-local integer vertices and on the packet
-/// colours ahead of their cue, as retail's does. `unit` is the render scale a
+/// colours after their cue, as retail's does (`DPCS` at
+/// `0x80027654..0x800277D0`, the walk's call at `0x80027878`), so a caller
+/// whose colours take a cue applies it to `mesh` first. `unit` is the render scale a
 /// caller's positions already carry (`1.0` for a mesh straight off its TMD):
 /// it comes off each corner before the walk and goes back on what is kept.
 ///
@@ -568,6 +570,33 @@ mod tests {
         assert_eq!(out.positions.len(), 4);
         assert_eq!(out.positions[2], [13.5, 0.0, 0.0]);
         assert_eq!(out.uvs[2], [100, 51]);
+    }
+
+    /// The arm cues a corner before it clips, and the two floors do not
+    /// commute: under a quarter cue to black, this crossing of an edge from
+    /// `0x60` to `0x9F` lands a unit over the same crossing cued afterwards.
+    #[test]
+    fn a_crossing_is_stepped_between_cued_colours() {
+        let mut m = quad_mesh([
+            [0.0, -20.0, 0.0],
+            [9.0, -20.0, 0.0],
+            [0.0, 29.0, 0.0],
+            [9.0, 29.0, 0.0],
+        ]);
+        m.colors = vec![[0x60; 3], [0x60; 3], [0x9F; 3], [0x9F; 3]];
+        let mut t = ObjectEffectTable::boot();
+        t.reseed_for_battle();
+        let slab = t.node_slab(1, 0x1000, [0.0; 3], [0.0; 3]).unwrap();
+        let cue = |c: [u8; 3]| c.map(|v| (u32::from(v) * 3 / 4) as u8);
+        let crossed = |m: &legaia_tmd::mesh::VramMesh| {
+            let out = far_arm_mesh_fanned(m, Some(&slab), 1.0, |_| true, false);
+            out.colors[2]
+        };
+        let after = cue(crossed(&m));
+        for c in &mut m.colors {
+            *c = cue(*c);
+        }
+        assert_eq!((crossed(&m), after), ([0x5B; 3], [0x5A; 3]));
     }
 
     fn luts() -> (Vec<i16>, Vec<i16>) {

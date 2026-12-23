@@ -282,6 +282,12 @@ whose corners meet at the centre, and the floor row cuts that to the half above 
 stage. `autorun_cast_sequence.lua`'s `LEGAIA_PRIM_CALLS` shows neither record
 entering the dispatcher, and its `parts.csv` holds `+0x42 = 1` on those two alone.
 
+The arm cues each corner's packet colour (`DPCS`, `0x80027654..0x800277D0`) before it
+clips the ring (`jal 0x80027F00` at `0x80027878`), so a crossing's colour is stepped
+between two cued colours. Cued afterwards it can land a unit low: the foot of Guilty
+Cross's beam reads `0x58` in retail's packets, and one unit less moves the dither of up
+to `22` pixels a frame. Grade `disassembly` + `capture`.
+
 Port: `engine-effects::object_effect::far_arm_mesh`, a CPU clip of the node's mesh
 through `engine-world-views::effect_draws`, so both hosts read one list. Off retail's
 camera every face stays.

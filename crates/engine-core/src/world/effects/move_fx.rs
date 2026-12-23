@@ -1154,9 +1154,11 @@ impl World {
         // A raised `+0x42` draws through the table renderer, whose row clips
         // the mesh: the lower half of Neo Star Slash's pillars (record
         // `0x801F8CB8`, raised by move-VM op `0x10`) stands under the ground
-        // and none of it is drawn. The walk runs on the TMD's own vertices
-        // and colours, ahead of the object matrix and the cue, and the arm
-        // reads neither the shatter word nor the bank-3 bit.
+        // and none of it is drawn. The walk runs on the TMD's own vertices,
+        // ahead of the object matrix, and on colours the arm has cued corner
+        // by corner (`DPCS` at `0x80027654..0x800277D0`, the walk at
+        // `0x80027878`): cued after it, a crossing's colour floors a step
+        // low. The arm reads neither the shatter word nor the bank-3 bit.
         if self.part_takes_far_arm(draw) {
             let slab = self.object_effect.node_slab(
                 draw.object_effect_kind,
@@ -1165,16 +1167,19 @@ impl World {
                 draw.rot,
             );
             let scale = f32::from(draw.scale) / 4096.0;
+            let mut whole = legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw);
+            draw.cue_colours(&mut whole.colors);
             let mut mesh = legaia_engine_effects::object_effect::far_arm_mesh(
-                &legaia_tmd::mesh::tmd_to_vram_mesh(&g.tmd, &g.raw),
+                &whole,
                 slab.as_ref(),
                 1.0,
                 |c| view.is_none_or(|v| v.front(&c, scale)),
             );
-            let state = legaia_engine_effects::summon::SummonPartDraw {
+            let mut state = legaia_engine_effects::summon::SummonPartDraw {
                 shatter: 0,
                 ..*draw
             };
+            state.colour.ir0 = 0;
             state.apply_render_state(&mut mesh);
             return Some(mesh);
         }
