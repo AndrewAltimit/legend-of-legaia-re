@@ -372,6 +372,19 @@ fn fs_blur(in: VOut) -> @location(0) vec4<f32> {
     let axis = vec2<i32>(f.pass_info.xy);
     let hi = ao_dims() - vec2<i32>(1);
     let taps = i32(f.p2.x);
+    // Most of a frame is open ground at one AO value, and any mean of equal
+    // values is that value: such a texel never reads the G-buffer's words,
+    // which are sixteen bytes each.
+    var flat_ao = true;
+    for (var k = -taps; k <= taps; k = k + 1) {
+        if (textureLoad(t_ao, clamp(t + axis * k, vec2<i32>(0), hi), 0).r != a0) {
+            flat_ao = false;
+            break;
+        }
+    }
+    if (flat_ao) {
+        return vec4<f32>(a0);
+    }
     var sum = a0;
     var wsum = 1.0;
     for (var k = -taps; k <= taps; k = k + 1) {
@@ -401,6 +414,15 @@ fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
     let i0 = vec2<i32>(floor(base));
     let fr = base - floor(base);
     let hi = ao_dims() - vec2<i32>(1);
+    // Four equal texels blend to themselves (`fs_blur`'s shortcut).
+    let a00 = textureLoad(t_ao, clamp(i0, vec2<i32>(0), hi), 0).r;
+    let a10 = textureLoad(t_ao, clamp(i0 + vec2<i32>(1, 0), vec2<i32>(0), hi), 0).r;
+    let a01 = textureLoad(t_ao, clamp(i0 + vec2<i32>(0, 1), vec2<i32>(0), hi), 0).r;
+    let a11 = textureLoad(t_ao, clamp(i0 + vec2<i32>(1, 1), vec2<i32>(0), hi), 0).r;
+    if (a00 == a10 && a00 == a01 && a00 == a11) {
+        return a00;
+    }
+    let four = vec4<f32>(a00, a10, a01, a11);
     var sum = 0.0;
     var wsum = 0.0;
     for (var j = 0; j < 4; j = j + 1) {
@@ -411,7 +433,7 @@ fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
         let gt = textureLoad(t_gbuf, texel_pixel(t), 0);
         let w = select(bx * by * blur_weight(0.0, g.w, gt.w, g.xyz, gt.xyz), 0.0, ssao_is_actor(gt))
             + 1e-5 * bx * by;
-        sum = sum + textureLoad(t_ao, t, 0).r * w;
+        sum = sum + four[j] * w;
         wsum = wsum + w;
     }
     return sum / max(wsum, 1e-8);
@@ -769,12 +791,13 @@ impl SsaoPass {
 
     fn fullscreen(
         enc: &mut wgpu::CommandEncoder,
+        label: &'static str,
         pipeline: &wgpu::RenderPipeline,
         bg: &wgpu::BindGroup,
         target: &wgpu::TextureView,
     ) {
         let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("ssao pass"),
+            label: Some(label),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,
                 depth_slice: None,
@@ -787,7 +810,7 @@ impl SsaoPass {
             depth_stencil_attachment: None,
             occlusion_query_set: None,
             multiview_mask: None,
-            timestamp_writes: None,
+            timestamp_writes: super::gpu_time::pass(label),
         });
         rp.set_pipeline(pipeline);
         rp.set_bind_group(0, bg, &[]);
@@ -959,7 +982,7 @@ impl Renderer {
                 }),
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("ssao prepass"),
             });
             if let Some((x, y, w, h)) = scene_vp {
                 rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
@@ -991,9 +1014,9 @@ impl Renderer {
         if !full {
             return;
         }
-        SsaoPass::fullscreen(enc, &pass.ao, &t.bg_ao, &t.a_view);
-        SsaoPass::fullscreen(enc, &pass.blur, &t.bg_h, &t.b_view);
-        SsaoPass::fullscreen(enc, &pass.blur, &t.bg_v, &t.a_view);
+        SsaoPass::fullscreen(enc, "ssao pass", &pass.ao, &t.bg_ao, &t.a_view);
+        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_h, &t.b_view);
+        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_v, &t.a_view);
     }
 
     /// Draw the apply triangle into the open main pass: the framebuffer

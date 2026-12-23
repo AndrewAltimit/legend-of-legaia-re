@@ -104,7 +104,8 @@ fn power_preference_of(value: Option<&str>) -> wgpu::PowerPreference {
 pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some("legaia engine device"),
-        required_features: super::super::pipes::cache_features(adapter),
+        required_features: super::super::pipes::cache_features(adapter)
+            | super::super::gpu_time::features(adapter),
         required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         memory_hints: wgpu::MemoryHints::default(),
         trace: wgpu::Trace::Off,
@@ -156,7 +157,12 @@ pub(crate) fn configure_surface(
             vec![view_format]
         },
     };
-    surface.configure(&device, &config);
+    {
+        // Another renderer of this process can be warming up already.
+        let _driver = super::super::pipes::driver_lock();
+        surface.configure(&device, &config);
+    }
+    super::super::gpu_time::init(&device, &queue);
     SurfaceParts {
         instance,
         adapter_line,

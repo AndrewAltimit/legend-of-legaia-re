@@ -43,6 +43,7 @@ pub mod overworld_curvature;
 pub mod post_fx;
 pub mod prim_dispatch;
 pub mod prim_near_reject;
+pub mod quality_ladder;
 pub mod scene_lighting;
 pub mod screen_prim;
 pub mod screen_prim_raster;

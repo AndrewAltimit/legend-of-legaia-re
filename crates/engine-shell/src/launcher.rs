@@ -2138,6 +2138,9 @@ pub enum OptionRow {
     Aspect,
     /// The internal render resolution (`OptionsState::render_scale`).
     RenderScale,
+    /// Step the picture down where the graphics card cannot keep up
+    /// (`OptionsState::auto_quality`).
+    AutoQuality,
     /// Scripted scenes at 4:3 while the rest is widened.
     PillarboxCutscenes,
     /// Where the HUD, dialogue and menus sit in widescreen
@@ -2233,7 +2236,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 67] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 68] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2241,6 +2244,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 67] = [
     (None, OptionRow::WholeStepScale),
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
+    (None, OptionRow::AutoQuality),
     (None, OptionRow::UiLayout),
     (None, OptionRow::UiLayoutFile),
     (None, OptionRow::PillarboxCutscenes),
@@ -2819,6 +2823,7 @@ impl OptionRow {
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
             Self::PauseOnFocusLoss => "Pause when not focused",
+            Self::AutoQuality => "Automatic quality",
             Self::CastSpeed => "Cast speed controls",
             Self::StickDeadZone => "Stick dead zone",
             Self::TouchControls => "On-screen controls",
@@ -3005,6 +3010,10 @@ impl OptionRow {
             Self::PauseOnFocusLoss if crate::platform::get().is_some() => {
                 "Hold the game and its music still while a notification or another app is \
                  over it. The game always stops when you leave the app."
+            }
+            Self::AutoQuality => {
+                "Where the picture runs slow for a while, turn the heaviest effects off \
+                 until you close the game. Your settings stay as they are."
             }
             Self::PauseOnFocusLoss => {
                 "Hold the game and its music still while you are in another window. Off (the \
@@ -3193,6 +3202,7 @@ impl OptionRow {
                 | Self::WindowSize
                 | Self::WholeStepScale
                 | Self::RenderScale
+                | Self::AutoQuality
                 | Self::TemporalAaQuality
                 | Self::Theme
                 | Self::PalClock
@@ -3220,6 +3230,7 @@ impl OptionRow {
             Self::WholeStepScale => on_off(opts.integer_scale),
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
+            Self::AutoQuality => on_off(opts.auto_quality),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::UiLayout if opts.ui_layout_follows_touch() => "Auto".to_string(),
             Self::UiLayout => opts.ui_layout.title().to_string(),
@@ -3330,6 +3341,7 @@ impl OptionRow {
             | Self::WindowSize
             | Self::WholeStepScale
             | Self::RenderScale
+            | Self::AutoQuality
             | Self::TemporalAaQuality
             | Self::Theme
             | Self::TimeOfDay
@@ -3432,6 +3444,7 @@ impl OptionRow {
                     | Self::SpatialAa
                     | Self::TextureFilter
                     | Self::RenderScale
+                    | Self::AutoQuality
             )
         {
             return Some("No effect under the PlayStation pixel look.");
@@ -3544,6 +3557,7 @@ impl OptionRow {
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
+            Self::AutoQuality => opts.auto_quality = o.auto_quality,
             Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::TouchControls => opts.touch_controls = o.touch_controls,
@@ -3685,6 +3699,7 @@ impl OptionRow {
             Self::Mute => opts.muted ^= true,
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
+            Self::AutoQuality => opts.auto_quality ^= true,
             Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::TouchControls => opts.touch_controls = opts.touch_controls.step(dir),
@@ -5298,6 +5313,9 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
+            // The page's own step-down is always armed, and is undone with
+            // the button on its note.
+            AutoQuality => return None,
             // The page's on-screen pad has its own switch beside the canvas,
             // shown by the pointer the browser reports.
             TouchControls | TouchReturn | TouchHideOnPad | TouchOpacity | TouchSize

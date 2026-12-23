@@ -230,6 +230,15 @@
     </div>
   </details>
   <details class="knob">
+    <summary><h4 id="knob-auto-quality">Automatic quality</h4><p class="knob-what">Turns the picture down where the graphics card is too slow</p><ul class="knob-facts"><li><b>Default</b> on</li><li><b>Set by</b> Launcher and <kbd>F12</kbd> row, <code>auto_quality</code></li><li><b>Under <code>--retail</code></b> never acts</li></ul></summary>
+    <div class="knob-body">
+  <p>When the median frame of eight seconds misses the display's rate by a quarter and the wait is on the graphics card, the desktop window takes one step: ambient occlusion off, then 720 lines, then 480, then lamp shadows off. It never steps back up by itself, and it never writes the options it holds down. Changing one of them, or turning the row off, gives it back. The browser play page follows the same rules with a <em>Put it back</em> button.</p>
+    <div class="knob-code"><b>In the code</b>
+  <p class="provenance"><code>OptionsState::auto_quality</code>, default on. The rules are <code>crates/render-kernels/src/quality_ladder.rs</code>; the window's half is <code>crates/engine-shell/src/window/auto_quality.rs</code>.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
     <summary><h4 id="knob-pillarbox-cutscenes">Pillarbox cutscenes</h4><p class="knob-what">Scripted field shots ease back to 4:3 with bars</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--pillarbox-cutscenes</code></li><li><b>Under <code>--retail</code></b> moot at 4:3</li></ul></summary>
     <div class="knob-body">
   <p>While a script owns the field shot, the widened view eases back to 4:3 with black bars, and widens again after. The rest of the game stays widened.</p>

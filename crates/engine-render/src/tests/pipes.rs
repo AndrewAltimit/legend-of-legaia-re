@@ -51,7 +51,7 @@ fn a_lazy_pipeline_is_built_by_its_first_use_only() {
     );
     let a = declare(&mut pipes, &device);
     let b = declare(&mut pipes, &device);
-    let _keeper = pipes.finish(false);
+    let _keeper = pipes.finish(false, false);
     assert!(!a.is_built() && !b.is_built());
     let _: &wgpu::RenderPipeline = &a;
     assert!(a.is_built());
@@ -73,7 +73,7 @@ fn the_warm_up_builds_every_declared_pipeline() {
         "test adapter",
     );
     let all: Vec<Pipe> = (0..3).map(|_| declare(&mut pipes, &device)).collect();
-    let _keeper = pipes.finish(true);
+    let _keeper = pipes.finish(true, false);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while !all.iter().all(Pipe::is_built) {
         assert!(std::time::Instant::now() < deadline, "warm-up stalled");

@@ -427,7 +427,7 @@ impl DisplayFilterPass {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("display filter backdrop"),
             });
             rp.set_pipeline(&self.pipeline);
             rp.set_bind_group(0, &bg, &[]);
@@ -558,14 +558,14 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("display filter pass"),
             });
             rp.set_viewport(rect.0, rect.1, rect.2, rect.3, 0.0, 1.0);
             rp.set_pipeline(&pass.pipeline);
             rp.set_bind_group(0, bg, &[]);
             rp.draw(0..3, 0..1);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 }
 

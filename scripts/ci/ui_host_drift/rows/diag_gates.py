@@ -126,6 +126,31 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "0 or 1 overrides whether pipelines are created one thread at a time (on by default on NVIDIA); every pipeline is the one it was, so nothing drawn changes",
     },
     {
+        "env": "LEGAIA_DIAG_PIPELINE_SALT",
+        "additive": False,
+        "note": "a number written into every shader, so no cache of the driver's holds it: a cold start on demand; the salt reaches no output, so nothing drawn changes",
+    },
+    {
+        "env": "LEGAIA_DIAG_PIPELINE_CAREFUL",
+        "additive": False,
+        "note": "the start that follows one the driver took down: frames too take the driver one thread at a time; nothing drawn changes",
+    },
+    {
+        "env": "LEGAIA_DIAG_SHADER_LOOKS",
+        "additive": False,
+        "note": "0 builds the scene shaders whole instead of once per picture mode (an A/B of the build time); the pictures are the same bytes",
+    },
+    {
+        "env": "LEGAIA_DIAG_GPU_TIME",
+        "additive": False,
+        "note": "timestamps every render pass and prints the mean GPU time of each at the end of a profiled run; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_SLOW_CARD",
+        "additive": False,
+        "note": "every present waits N ms longer, as on a slow graphics card, so Automatic quality acts on a scripted run; what it turns down is the player-facing feature itself",
+    },
+    {
         "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
         "additive": False,
         "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",

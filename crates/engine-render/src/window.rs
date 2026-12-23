@@ -278,6 +278,22 @@ impl EngineWindow {
         }
     }
 
+    /// Whether the window has the keyboard.
+    pub fn has_focus(&self) -> bool {
+        self.window.as_ref().is_some_and(|w| w.has_focus())
+    }
+
+    /// The refresh rate of the display the window is on, where the platform
+    /// tells it.
+    pub fn refresh_hz(&self) -> Option<f32> {
+        let mhz = self
+            .window
+            .as_ref()?
+            .current_monitor()?
+            .refresh_rate_millihertz()?;
+        Some(mhz as f32 / 1000.0)
+    }
+
     /// Whether the window is fullscreen now.
     pub fn is_fullscreen(&self) -> bool {
         self.window

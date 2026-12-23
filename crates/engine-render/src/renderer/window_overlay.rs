@@ -199,14 +199,14 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("window overlay pass"),
             });
             rp.set_pipeline(&o.pipeline);
             rp.set_bind_group(0, &o.bind_group, &[]);
             rp.set_vertex_buffer(0, o.instances.slice(..));
             rp.draw(0..4, 0..data.len() as u32);
         }
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 }
 

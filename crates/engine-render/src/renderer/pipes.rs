@@ -27,6 +27,11 @@
 //! entries once full), and with pipelines made one at a time (below) a cold
 //! warm-up runs several times longer.
 //!
+//! A scene pipeline is declared once per picture mode
+//! ([`super::look::PerLook`]): the window's own mode is built in tier order,
+//! the other one a player can switch to after everything else
+//! ([`PipelineTier::OtherLook`]).
+//!
 //! A cold warm-up is long enough to wait for, so the launcher starts it
 //! before the game does: a window that builds nothing ahead can ask what the
 //! cache still lacks ([`crate::Renderer::pipeline_needs`]) and have a process
@@ -55,6 +60,12 @@
 //! for a frame is served before it: with four threads queueing on a plain
 //! mutex, the last of the 2D screens' pipelines waited fourteen seconds
 //! behind 3D ones, and the title with it.
+//!
+//! What each frame does in the driver (acquire, submit, present) is outside
+//! the lock: Vulkan allows it beside a compile, and under the lock the
+//! picture stands still for as long as one pipeline takes. Only the start
+//! after one that never finished its warm-up holds the frames to it too
+//! ([`frame_lock`]).
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -151,6 +162,44 @@ pub(crate) fn driver_lock() -> Option<DriverGuard> {
         .then(|| DRIVER.lock(WARMING.get()))
 }
 
+/// Whether the frames too take the lock ([`frame_lock`]): set for a start
+/// after one that ended while its warm-up ran ([`WarmingMark`]).
+static CAREFUL: AtomicBool = AtomicBool::new(false);
+
+/// [`driver_lock`] for what every frame does in the driver (acquiring and
+/// presenting the window's image, handing over its work): `None` but on a
+/// careful start ([`CAREFUL`]), whose loading picture then stands still for
+/// as long as one pipeline compiles. Not reentrant, and never held across
+/// the first use of a [`Pipe`]: the warm-up thread building it wants the lock.
+pub(crate) fn frame_lock() -> Option<DriverGuard> {
+    CAREFUL.load(Ordering::Relaxed).then(driver_lock).flatten()
+}
+
+/// The file beside the cache that stands for as long as a window's warm-up
+/// runs. A start that finds one follows a start that never got to the end of
+/// its own: most often a graphics driver that took the game down with it,
+/// though a power cut or a killed process leaves the same. That start is a
+/// careful one: nothing enters the driver beside a compiling pipeline.
+struct WarmingMark(PathBuf);
+
+impl WarmingMark {
+    /// Leave the file; whether one stood already.
+    fn set(cache_file: &Path) -> (Self, bool) {
+        let file = cache_file.with_extension("warming");
+        let stood = file.is_file();
+        if let Err(e) = std::fs::write(&file, b"") {
+            log::warn!("pipeline cache: could not write {}: {e}", file.display());
+        }
+        (Self(file), stood)
+    }
+}
+
+impl Drop for WarmingMark {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 /// Create a pipeline outside [`Pipes`], under [`driver_lock`]: the passes
 /// made when an effect is first drawn, which can be while the warm-up runs.
 pub(crate) fn create_pipeline(
@@ -237,16 +286,15 @@ pub enum PipelineTier {
 /// tenths of a second on the desktop NVIDIA driver: a loading bar counted in
 /// pipelines would run through thirty cheap ones at once and then stand.
 fn build_weight(label: &str) -> usize {
-    if label.starts_with("stage effect")
-        || label.ends_with("(vram mesh)") && !label.contains("shadow")
-    {
-        30
-    } else if label.contains("scene vram mesh") {
-        32
-    } else if label.contains("vram mesh") && !label.contains("shadow") {
-        8
-    } else if label.contains("overlay") || label.contains("color mesh") {
-        2
+    let blend = label.contains("blend");
+    if label.contains("shadow") {
+        1
+    } else if label.contains("vram mesh") || label.starts_with("stage effect") {
+        if blend { 7 } else { 12 }
+    } else if label.contains("overlay") {
+        3
+    } else if (label.contains("color mesh") || label.contains("colour mesh")) && !blend {
+        4
     } else {
         1
     }
@@ -425,7 +473,11 @@ impl Cache {
         if !self.keep {
             return;
         }
-        let Some(data) = self.cache.get_data() else {
+        let data = {
+            let _driver = driver_lock();
+            self.cache.get_data()
+        };
+        let Some(data) = data else {
             return;
         };
         if let Err(e) = write_atomically(&self.file, &data) {
@@ -688,13 +740,41 @@ impl Pipes {
         pipe
     }
 
+    /// The mark of the warm-up about to start, and a careful start if the
+    /// last one's still stands. The phone app's guard (`gpu_guard`) has its
+    /// own; a salted run is killed on purpose.
+    fn warming_mark(&self) -> Option<WarmingMark> {
+        if std::env::var_os("LEGAIA_DIAG_PIPELINE_CAREFUL").is_some() {
+            SERIAL.store(true, Ordering::Relaxed);
+            CAREFUL.store(true, Ordering::Relaxed);
+        }
+        let c = self.cache.as_ref()?;
+        if !c.keep || guard_dir().is_some() {
+            return None;
+        }
+        let (mark, stood) = WarmingMark::set(&c.file);
+        if stood {
+            log::warn!(
+                "pipelines: the last start ended while its graphics were being prepared; \
+                 this one keeps the driver to one thread at a time"
+            );
+            SERIAL.store(true, Ordering::Relaxed);
+            CAREFUL.store(true, Ordering::Relaxed);
+        }
+        Some(mark)
+    }
+
     /// What is left after construction: the cache to write back on drop and,
     /// when `warm`, the threads that build every declared pipeline but
     /// [`PipelineTier::Viewer`]'s now, tier by tier and in declaration order
     /// within a tier: each takes the next pipeline not yet taken
     /// ([`Queue::next`]; [`warm_threads`] of them; one, on a driver that takes
-    /// them one at a time).
-    pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
+    /// them one at a time). `window`: frames are drawn beside them
+    /// ([`WarmingMark`]).
+    pub(crate) fn finish(self, warm: bool, window: bool) -> PipeKeeper {
+        // Held by the threads: gone when the last of them ends, however.
+        let mark = (warm && window).then(|| self.warming_mark()).flatten();
+        let mark = Arc::new(mark);
         let stop = Arc::new(AtomicBool::new(false));
         let pipes = self.declared;
         let look = Arc::new(AtomicU8::new(Look::Clean as u8));
@@ -721,10 +801,12 @@ impl Pipes {
                 let (modules, next_module) = (modules.clone(), next_module.clone());
                 let (stop, queue, ui_left) = (stop.clone(), queue.clone(), ui_left.clone());
                 let cache = self.cache.clone();
+                let mark = mark.clone();
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
                     .spawn(move || {
                         WARMING.set(true);
+                        let _mark = mark;
                         while let Some(m) = modules.get(next_module.fetch_add(1, Ordering::Relaxed))
                         {
                             if stop.load(Ordering::Relaxed) {
@@ -964,6 +1046,23 @@ mod tests {
         assert!(mark.is_set());
         let newer = super::ReadyMark::new(&cache, format, "Card (Vulkan backend, driver 2)");
         assert!(!newer.is_set());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A start that ended under its warm-up leaves its mark; an orderly end
+    /// takes it away.
+    #[test]
+    fn a_warming_mark_stands_until_the_warm_up_ends() {
+        let dir = std::env::temp_dir().join(format!("legaia-warming-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("key.bin");
+        let (crashed, stood) = super::WarmingMark::set(&cache);
+        assert!(!stood);
+        std::mem::forget(crashed);
+        let (next, stood) = super::WarmingMark::set(&cache);
+        assert!(stood);
+        drop(next);
+        assert!(!super::WarmingMark::set(&cache).1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

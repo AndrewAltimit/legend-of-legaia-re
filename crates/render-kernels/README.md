@@ -123,6 +123,10 @@ or cpal, so it builds for native and `wasm32` alike.
   strength's RCAS weight, and SMAA's area and search lookup tables,
   generated rather than embedded; the passes are host code (`engine-render`'s
   `renderer/post_fx.rs`, the play page's `site/js/webgl-post-fx.js`).
+- `quality_ladder` - when a play host steps its own picture down on a slow
+  graphics card (not retail): the decision alone, over drawn frames' gaps.
+  The desktop window's *Automatic quality* applies it; the play page's
+  `site/js/play-quality-ladder.js` has the same constants, by a unit test.
 - `ssao` - the ambient-occlusion enhancement's constants and per-sample
   law (not retail): view-space reconstruction, sample spiral, Alchemy term,
   depth-aware blur, and the contact-shadow march toward enhanced

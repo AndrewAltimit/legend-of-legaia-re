@@ -1014,7 +1014,7 @@ impl Renderer {
                 label: Some("mesh rewrite copies"),
             });
         self.record_mesh_rewrites(&mut enc);
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
     }
 
     /// Upload a wireframe line mesh: position + per-vertex `[r, g, b, a]`

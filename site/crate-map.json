@@ -4455,6 +4455,7 @@
     "post_fx",
     "prim_dispatch",
     "prim_near_reject",
+    "quality_ladder",
     "scene_lighting",
     "screen_prim",
     "screen_prim_raster",

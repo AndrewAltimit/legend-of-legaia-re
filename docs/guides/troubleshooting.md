@@ -86,6 +86,11 @@ and macOS a crash in a driver leaves no such file, and neither does a crash
 that Windows itself ends at once. The launcher then shows only how the game
 ended.
 
+If the game stopped within its first half minute, start it again. The first
+start prepares the game's graphics while it draws, and the start after one that
+did not finish does the two one after the other, which is slower and avoids
+some driver faults.
+
 ## Problems while playing
 
 ### No battles start

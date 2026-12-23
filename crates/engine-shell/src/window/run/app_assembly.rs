@@ -290,6 +290,7 @@ impl PlayWindowApp {
             mobile: Default::default(),
             close_prompt: None,
             notice: None,
+            auto_quality: Default::default(),
             player_shot_pending: false,
             player_shot_key_down: false,
             focus_paused: false,

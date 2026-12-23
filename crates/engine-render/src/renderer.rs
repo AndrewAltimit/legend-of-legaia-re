@@ -23,6 +23,7 @@ mod dlss;
 mod field_ripple;
 mod fog_volume;
 mod gpu_guard;
+pub(crate) mod gpu_time;
 mod letterbox;
 mod look;
 mod native_target;

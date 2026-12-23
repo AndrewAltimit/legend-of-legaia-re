@@ -298,7 +298,7 @@ impl Renderer {
                 }),
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::super::gpu_time::pass("scene light shadow pass"),
             });
             // `slots` runs light by light, VRAM draws ahead of colour draws.
             let n_vram = scene.draws.len() as u32;
@@ -333,7 +333,7 @@ impl Renderer {
             drop(rp);
         }
         drop(bg_borrow);
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
         crate::profile::mark("shadow");
     }
 

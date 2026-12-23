@@ -1295,7 +1295,7 @@ pub(in crate::window) fn loading_atlas<'a>(
 
 /// Why a loading screen is still up, under its bar: the graphics driver keeps
 /// what it built, so only the first start on a card (or after a driver
-/// update) has all of it to build, which can take half a minute.
+/// update) has all of it to build, which takes some ten to twenty-five seconds.
 const LOADING_NOTE: &str = "Preparing graphics. Only the first start takes this long.";
 
 /// How long the loading screen stands before [`LOADING_NOTE`]: a start whose

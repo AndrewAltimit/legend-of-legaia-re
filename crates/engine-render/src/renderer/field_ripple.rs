@@ -236,7 +236,7 @@ impl FieldRipplePass {
             depth_stencil_attachment: None,
             occlusion_query_set: None,
             multiview_mask: None,
-            timestamp_writes: None,
+            timestamp_writes: super::gpu_time::pass("field ripple pass"),
         });
         rp.set_pipeline(&self.pipeline);
         rp.set_bind_group(0, bg, &[]);

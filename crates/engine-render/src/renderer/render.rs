@@ -33,7 +33,10 @@ impl Renderer {
             self.flush_mesh_rewrites();
             return Ok(());
         };
-        let frame = match surface.get_current_texture() {
+        let frame = match self.waiting(|| {
+            let _driver = super::pipes::frame_lock();
+            surface.get_current_texture()
+        }) {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             // A hidden or minimised window: nothing to present this frame,
@@ -104,7 +107,17 @@ impl Renderer {
             None => self.encode_frame(target, &view)?,
         }
         self.draw_window_overlay(&view);
-        self.queue.present(frame);
+        super::gpu_time::end_frame(&self.device, &self.queue);
+        self.waiting(|| {
+            {
+                let _driver = super::pipes::frame_lock();
+                self.queue.present(frame);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(slow) = crate::profile::slow_card() {
+                std::thread::sleep(slow);
+            }
+        });
         crate::profile::mark("present");
         Ok(())
     }
@@ -440,7 +453,7 @@ impl Renderer {
                 depth_stencil_attachment: depth_attachment,
                 occlusion_query_set: None,
                 multiview_mask: None,
-                timestamp_writes: None,
+                timestamp_writes: super::gpu_time::pass("legaia frame pass"),
             });
             // The stage rect the 3D pass and the screen-primitive overlay are
             // confined to (see `set_scene_viewport`); the text / sprite
@@ -1003,7 +1016,7 @@ impl Renderer {
                             ),
                             occlusion_query_set: None,
                             multiview_mask: None,
-                            timestamp_writes: None,
+                            timestamp_writes: super::gpu_time::pass("overlay pass"),
                         });
                         set_scene_vp(&mut rp);
                     }
@@ -1081,7 +1094,7 @@ impl Renderer {
             }
         }
         crate::profile::mark("encode");
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
         crate::profile::mark("submit");
         Ok(())
     }

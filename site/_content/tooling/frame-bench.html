@@ -70,6 +70,7 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5   # the two builds
     </tbody>
   </table>
   </div>
+  <p><code>LEGAIA_DIAG_GPU_TIME=1</code> on a <code>play-window</code> run by hand adds the graphics card's side: the mean time of each render pass. At 1920x1080 ambient occlusion is the largest single cost of a field frame in the default picture, from a third to two thirds of it by card and scene, and the lamp shadows are a few percent. In Rim Elm under the Mist the frame pass itself costs from one and a half times to twice what it does by day. Drawing 720 lines instead of 1080 takes the whole frame to about a third.</p>
   <p>The stages are the <a href="../subsystems/renderer-port.html#profiler">frame profiler&rsquo;s</a>. The worst frame&rsquo;s own stage breakdown goes to stderr beside each row, which shows the cause of a hitch. <code>LEGAIA_PROFILE_ALLOC_SITES=1</code> on a <code>bench-alloc</code> binary samples allocation call stacks and prints the heaviest at the end, as <code>[alloc-site]</code> lines.</p>
   <h3 id="entry">Scene entry</h3>
   <div class="cli"><code>scripts/ci/frame-bench.py --entry --base-exe old --repeat 7   # paired against another build

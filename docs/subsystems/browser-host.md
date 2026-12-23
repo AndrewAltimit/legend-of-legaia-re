@@ -887,8 +887,7 @@ every GL resource. It is also the smallest of the measured costs, so the context
 The workbench's embedded preview does not arm the ladder, and `?autoquality=0` leaves it
 unarmed, which is how `frame-bench-web.mjs` runs unless asked (`--auto-quality`).
 `scripts/ci/quality-ladder-web.mjs` tests the decision on synthetic gaps and, with a disc, the
-page's wiring: the exemptions, the choices and `localStorage` byte for byte. The native
-window has no ladder.
+page's wiring: the exemptions, the choices and `localStorage` byte for byte. The native window has the same rules in Rust ([Automatic quality](engine/knobs-picture.md#automatic-quality)).
 
 A capped page does not stall on a slow GPU the way an uncapped bench run does. The browser
 holds back `requestAnimationFrame` while frames are pending, so frame cost spreads evenly over

@@ -27,6 +27,7 @@ use winit::window::WindowId;
 
 #[path = "window/assets.rs"]
 mod assets;
+mod auto_quality;
 #[path = "window/battle.rs"]
 mod battle;
 #[path = "window/battle_cam.rs"]
@@ -249,10 +250,10 @@ impl PlayWindowApp {
         // options, the same ones the page's boxes edit; the renderer opening
         // later stages them itself (`resumed`).
         if let Some(r) = self.win.renderer.as_ref() {
-            r.set_dyn_shadows(self.options_state.light_shadows);
+            r.set_dyn_shadows(self.light_shadows_wanted());
             r.set_occlusion_fade(self.options_state.occlusion_fade);
             r.set_bloom(self.options_state.bloom);
-            r.set_ssao(self.options_state.ssao);
+            r.set_ssao(self.ssao_wanted());
             r.set_temporal_aa(self.options_state.temporal_aa);
             r.set_temporal_aa_quality(
                 self.window_launch

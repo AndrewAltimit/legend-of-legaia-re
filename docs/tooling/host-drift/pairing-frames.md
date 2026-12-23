@@ -183,12 +183,34 @@ warm-up threads parse the shader modules in parallel, then one of them builds th
 2D screens' first, the 3D scene's next, the ones only a battle needs last. A thread drawing a
 frame takes the lock ahead of the warm-up, so it waits for one pipeline at most.
 
-Nearly all of a pipeline's build is the driver's compile, so one at a time a cold warm-up takes
-about 35 seconds on the GB10. The logos and the title need only the first tier, which is built
-within two seconds of the window opening; a field is ready after about 19 and a battle after the
-rest. The order is what makes the difference: with several threads queueing on an ordinary mutex
-the last 2D pipeline came up after 15 seconds. The desktop game keeps a `VkPipelineCache` in the user's cache directory
-for that reason (`launcher::pipeline_cache_dir`), and a start after the first finds its
+The driver's own compiling is nearly all of a pipeline's build, so a cold warm-up is as long as
+the shaders are large. The scene shaders draw every picture mode, and most of their code is the
+PCSX-Redux scoring rules no player sees. Each scene pipeline is therefore built once per mode
+(`renderer::look`), from the source with that mode's switch written in as a constant: the VRAM
+mesh takes about a tenth of the time it took whole, and the pixels are the same. The window's own mode
+is built in tier order and the other one last, so a switch of *PlayStation pixel look* finds it
+ready, or waits behind the loading picture. The PCSX-Redux set is built only when drawn with.
+
+The logos and the title need only the first tier. With several threads queueing on an ordinary
+mutex its last pipeline came up after 15 seconds, behind 3D ones, which is why the lock serves
+a frame first and one thread builds in order.
+
+`LEGAIA_DIAG_PIPELINE_SALT=<number>` makes a cold start on demand: the number goes into every
+shader, so no driver cache holds it, and the engine's own cache is neither read nor written. A
+new number is a new cold start. `LEGAIA_DIAG_SHADER_LOOKS=0` builds the scene shaders whole, for
+an A/B. `legaia-engine prepare-graphics` builds the same set with no window, and the log line
+`loading screen done after N frames, the longest still M ms` says how the wait looked.
+
+The lock does not cover what each frame does in the driver: acquiring and presenting the window's
+image, and submitting its work. Vulkan allows all of it beside a compile, and holding the lock
+there stands the picture still for as long as one pipeline compiles. A window's warm-up leaves a
+`.warming` file beside the cache for as long as it runs. A start that finds one follows a start
+that never finished, which on a desktop is most often a driver fault, and that start is a careful one:
+frames take the lock as well (`pipes::frame_lock`), on any vendor's driver.
+`LEGAIA_DIAG_PIPELINE_CAREFUL=1` forces it.
+
+The desktop game keeps a `VkPipelineCache` in the user's cache directory
+(`launcher::pipeline_cache_dir`), and a start after the first finds its
 pipelines there.
 
 The launcher fills that cache while it is open, in a process of its own (`legaia-engine

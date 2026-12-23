@@ -103,6 +103,9 @@ pub struct Renderer {
     /// `None` while the platform holds the window back
     /// ([`Renderer::release_surface`]).
     pub(super) surface: Option<wgpu::Surface<'static>>,
+    /// Time spent waiting on the display and the graphics card since
+    /// [`Renderer::take_wait`].
+    pub(super) wait: std::cell::Cell<std::time::Duration>,
     /// What [`Renderer::set_window_overlay`] draws over the finished frame.
     pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
@@ -1549,6 +1552,33 @@ impl Renderer {
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
         self.surface_size()
+    }
+
+    /// How long [`Self::render`] has waited on the display and the graphics
+    /// card since the last call: the swapchain's acquire and present, where
+    /// a frame blocks when the card is behind. The rest of a frame's time is
+    /// the host's own. Always zero in a browser, whose frames never block.
+    pub fn take_wait(&self) -> std::time::Duration {
+        self.wait.take()
+    }
+
+    /// Run `f`, its time counted as waiting ([`Self::take_wait`]).
+    pub(super) fn waiting<T>(&self, f: impl FnOnce() -> T) -> T {
+        #[cfg(target_arch = "wasm32")]
+        return f();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let began = std::time::Instant::now();
+            let out = f();
+            self.wait.set(self.wait.get() + began.elapsed());
+            out
+        }
+    }
+
+    /// Hand `work` to the graphics card (`pipes::frame_lock`).
+    pub(super) fn submit(&self, work: impl IntoIterator<Item = wgpu::CommandBuffer>) {
+        let _driver = pipes::frame_lock();
+        self.queue.submit(work);
     }
 
     /// The graphics adapter, its backend and its driver.

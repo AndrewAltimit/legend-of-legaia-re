@@ -20,6 +20,7 @@ The picture knobs. The two directions they default in, retail shading and clean 
 | Picture preset (`legaia_engine_session::picture_preset`; the launcher's and `F12` panel's Picture row, the play page's selector) | Crisp | One switch over the six picture filters above: Crisp (all off), Smooth (temporal AA, xBR textures, 20% sharpening), Scanlines, CRT (CRT filter and CRT gamma), LCD; any other mix reads Custom. Not a stored option: it reads the filter rows back. |
 | `OptionsState::view_aspect` - widescreen (`--aspect 4:3\|16:9\|16:10\|21:9\|window`, `--no-widescreen`; the launcher's, the `F12` panel's and the play page's Aspect row) | **Match window** on both hosts | Horizontal-plus: the 3D view widens about the 4:3 stage and shows more at the sides; the HUD, message windows, menus and shops follow the UI layout below ([renderer-port](../renderer-port.md#widescreen-enhancement-not-retail)). The logos, the title and the movies stand in the frame with black beside them. `pin_retail` pins 4:3, and every scripted run (retail-compare, films, captures) draws 4:3 unless `--aspect` names one. Presentation-only: world traces are identical at every aspect. |
 | `OptionsState::render_scale` (`--render-scale window\|native\|2x\|3x\|4x`; the Resolution row) | Window | The internal resolution: the window's size, or `240 n` lines at the view's aspect magnified to the window. The player's machine, like the window size: `pin_retail` leaves it; PSX mode always draws its native 240 lines. |
+| `OptionsState::auto_quality` (the Automatic quality row; the play page steps down by itself, with a *Put it back* button) | **on** | Turns the heaviest effects off, for the session, where the graphics card misses the display's rate ([below](#automatic-quality)). |
 | `OptionsState::pillarbox_cutscenes` (`--pillarbox-cutscenes`; the Pillarbox cutscenes row) | off | While a script owns the field shot, the widened view eases back to 4:3 with black bars and widens again after. |
 | `OptionsState::ui_layout` - widescreen UI layout (`--ui-layout original\|wide\|wide-large`; the launcher's, the `F12` panel's and the play page's UI layout row, each with a picture of every preset) | **Wide Large**; **Auto** (touch-aware) on Android and a touch page | Places the battle HUD, the field party readout, the message windows, the pause menu and the shops in the widened frame by a data-driven preset: anchored to its edges and parted into columns (Wide) and an eighth larger where the surface has room, a safe margin in from its edges (Wide Large); `--ui-layout-file` or a pack's `assets/ui_layout.toml` replaces the rules ([renderer-port](../renderer-port/ui-layout-presets.md)). Every preset is the original at 4:3; `pin_retail` and scripted runs pin Original. |
 | `OptionsState::retail_static_window` -> `StaticObjectWindow::retail_windowing` | **on** | Retail's windowed static-object list (`FUN_801D7B50`): a `.MAP` placement the sub-area window sweep owns draws only while the camera's latched region box holds it. On because it is retail, and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map ([field-locomotion](../field-locomotion.md)). |
@@ -31,3 +32,29 @@ The picture knobs. The two directions they default in, retail shading and clean 
 | `World::toggles.centre_finisher_label` | **on** (off under `pin_retail` / `--retail`) | A Super or Miracle finisher's name label is centred on its own width; retail starts it where a fixed string's width puts it ([placement](../battle-hud/placement-arts-banner.md)). |
 | `CameraDistance` (`T`) / debug orbit camera (`F3`) | `Far` / off | Framing only; never feeds the simulation. Both hosts carry both knobs: the default camera on each is the engine's ([`camera_view`](../../../crates/engine-world-views/src/camera_view.rs)) - the retail zone-driven follow camera, whose pitch / yaw / `H` come from the scene's MAN section-3 camera-region record through the retail composer and ease ([`camera_zone`](../../../crates/engine-field/src/camera_zone.rs), [encounter.md](../../formats/encounter.md#man-section-3-the-camera-region-table)) - and `F3` swaps in that host's own wide vantage. |
 | Follow-camera user knobs: drag orbit / drag tilt / wheel zoom (`Camera::manual_orbit` / `manual_tilt` / `manual_zoom`) | identity (retail shot) | The player steers the retail follow camera on both hosts ([`camera::follow_knobs`](../../../crates/engine-field/src/camera.rs)). **Locked while a scripted shot owns the camera** (a live timeline, or an op-`0x45` shot a helper record or a talk staged: the ending vignettes, `town0c`'s Mei meeting Noa; `World::scripted_shot_holds_camera`): gestures drop and the view reads all four knobs, preset included, at identity, so the shot is framed as authored. Field-only: the overworld walk camera ignores them. Orbit feeds the movement compass. Double-click resets all three. A direct scene entry runs `Camera::reset_for_scene_entry` on both hosts. |
+
+## Automatic quality
+
+The desktop window steps its own picture down where the graphics card cannot keep up. The
+rules are [`render-kernels::quality_ladder`](../../../crates/render-kernels/src/quality_ladder.rs),
+which the browser play page runs too, in JavaScript
+([browser-host](../browser-host.md#the-quality-step-down-play-quality-ladderjs)); a unit test
+holds the constants of the two together. `window/auto_quality.rs` is the window's half.
+
+- **When.** Two 4-second windows in a row whose median frame gap is a quarter over the
+  display's own. A display faster than 60 Hz counts as 60, so the limit is 48 fps on either.
+  A display that does not tell its rate gets the page's limit, 25 fps.
+- **Whose time.** The renderer counts how long a frame waited in the swapchain's acquire and
+  present. What is left is the window's own work; where that is half the gap, the processor is
+  short and nothing steps.
+- **What, in order.** Ambient occlusion off, the picture drawn with 720 lines, with 480, lamp
+  shadows off. A rung that would change nothing is skipped.
+- **When not.** Under `--retail` or *No enhancements*, PSX mode, a scripted run or a profiled
+  one, no rung steps. A load, a movie, the open settings page, a window that is not in front
+  and pipelines still being built restart the count.
+- **The player's options.** A rung is window state over the option, which is never written.
+  Changing a held option makes it the player's for the session. Turning the row off puts
+  everything back.
+
+`LEGAIA_DIAG_SLOW_CARD=<ms>` makes every present wait that much longer and lets the ladder act
+on a scripted run, so its steps can be captured on a fast card.

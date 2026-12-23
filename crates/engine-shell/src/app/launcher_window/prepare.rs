@@ -2,7 +2,7 @@
 //!
 //! On a computer's first start, or after a driver update, the graphics
 //! driver compiles the game's pipelines from nothing, which takes some
-//! twenty seconds on a desktop NVIDIA card. The game does that behind its
+//! ten to twenty-five seconds on a desktop NVIDIA card. The game does that behind its
 //! logos, and a player who starts a game at once waits at a loading bar. The
 //! launcher is on the screen for as long as the player reads it, so it fills
 //! the pipeline cache meanwhile: in a process of its own

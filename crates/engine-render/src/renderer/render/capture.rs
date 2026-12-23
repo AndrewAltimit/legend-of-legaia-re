@@ -175,7 +175,7 @@ impl Renderer {
     /// instead, or it holds every frame's meshes until its capture.
     pub fn flush_frame_uploads(&self) {
         self.flush_mesh_rewrites();
-        self.queue.submit(std::iter::empty());
+        self.submit(std::iter::empty());
         let _ = self.device.poll(wgpu::PollType::Poll);
     }
 
@@ -260,7 +260,7 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.queue.submit(std::iter::once(enc.finish()));
+        self.submit(std::iter::once(enc.finish()));
 
         let (tx, rx) = std::sync::mpsc::channel();
         buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {

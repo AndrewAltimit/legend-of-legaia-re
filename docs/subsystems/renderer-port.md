@@ -282,6 +282,12 @@ Its companion knobs make it a repeatable benchmark:
 `scripts/ci/frame-bench.py` runs these over a fixed scene set
 ([`frame-bench.md`](../tooling/frame-bench.md)).
 
+The stages are the main thread's. `LEGAIA_DIAG_GPU_TIME=1` beside them times the
+graphics card: every render pass stamps its begin and end, and the run ends on a
+`[gpu]` line of JSON with the milliseconds a frame by pass
+([`gpu_time`](../../crates/engine-render/src/renderer/gpu_time.rs)). Each frame is
+read back before the next, so the frame rate of such a run means nothing.
+
 `LEGAIA_VSYNC=off` matters for measurement: with the default `AutoVsync`
 the frame time is pinned to the display refresh interval and the whole cost
 of a frame lands in `acquire`, so a vsync'd run reads the refresh rate

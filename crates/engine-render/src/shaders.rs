@@ -57,7 +57,7 @@ pub(crate) fn salted_source(source: &str, salt: u32) -> String {
         .filter_map(|stage| rest.find(stage))
         .min()
     {
-        let Some(open) = rest[at..].find('{') else {
+        let Some(open) = rest[at..].find('\u{7b}') else {
             break;
         };
         let cut = at + open + 1;

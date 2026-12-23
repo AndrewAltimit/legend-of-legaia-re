@@ -551,7 +551,7 @@ impl Renderer {
             }),
             occlusion_query_set: None,
             multiview_mask: None,
-            timestamp_writes: None,
+            timestamp_writes: super::gpu_time::pass("stage key pass"),
         });
         if let Some((x, y, w, h)) = viewport {
             rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);

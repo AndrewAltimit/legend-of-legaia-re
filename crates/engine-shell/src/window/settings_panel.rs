@@ -34,13 +34,14 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 66] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 67] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
     OptionRow::Aspect,
     OptionRow::RenderScale,
+    OptionRow::AutoQuality,
     OptionRow::UiLayout,
     OptionRow::UiLayoutFile,
     OptionRow::PillarboxCutscenes,
@@ -1058,6 +1059,7 @@ impl PlayWindowApp {
             OptionRow::WholeStepScale | OptionRow::Aspect | OptionRow::RenderScale => {
                 self.fit_frame_target()
             }
+            OptionRow::AutoQuality => self.auto_quality_switched(),
             OptionRow::Theme => self.resolve_chrome_theme(),
             OptionRow::PsxRender => {
                 self.set_psx_render(switches.switches.psx_render);
@@ -1097,6 +1099,7 @@ impl PlayWindowApp {
             }
             _ => {}
         }
+        self.quality_choice(row);
         self.session.apply_option_knobs(&self.options_state, None);
         self.persist_and_apply_options();
     }
@@ -1366,9 +1369,10 @@ impl PlayWindowApp {
             // A row another row switches off reads faint, as on the
             // launcher; its value still steps.
             let idle = !muted
-                && row
-                    .inactive_reason(&self.options_state, &switches)
-                    .is_some();
+                && (self.quality_reason(*row).is_some()
+                    || row
+                        .inactive_reason(&self.options_state, &switches)
+                        .is_some());
             // The label goes faint with its value, as the launcher's does.
             let label_at = (left, y - 2);
             let label_ink = if muted || idle { faint } else { text };
@@ -1454,7 +1458,9 @@ impl PlayWindowApp {
             return out;
         };
         // A faint row says why, in the launcher's words after its help.
-        let reason = row.faint_reason(&self.options_state, &switches);
+        let reason = row
+            .faint_reason(&self.options_state, &switches)
+            .or_else(|| self.quality_reason(row));
         // The UI layout row shows its presets as pictures beside a shorter
         // help: the picker's schematic previews (`ui_layout::preset_thumbnail`),
         // and its reason on the line under them.
@@ -1467,7 +1473,11 @@ impl PlayWindowApp {
                 reason.map(|r| self.panel_words(r)),
             )
         } else {
-            let help = panel_help(row.help(), reason);
+            let help = if row == OptionRow::AutoQuality {
+                self.quality_help()
+            } else {
+                panel_help(row.help(), reason)
+            };
             (
                 wrap_lines(&self.panel_words(&help), WIDTH - 12, &width),
                 None,
@@ -1629,7 +1639,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 66] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 67] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

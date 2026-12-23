@@ -291,7 +291,7 @@ impl Renderer {
         let (viewport_fill_vbuf, viewport_fill_ibuf) = screen_overlay::build_viewport_fill(&device);
 
         let depth_view = create_depth_view(&device, config.width, config.height);
-        let pipe_keeper = pipes.finish(warm_pipelines);
+        let pipe_keeper = pipes.finish(warm_pipelines, surface.is_some());
         crate::profile::startup("shaders + layouts (pipelines deferred)");
         Self {
             pipe_keeper,
@@ -323,6 +323,7 @@ impl Renderer {
             instance,
             adapter_line,
             surface,
+            wait: std::cell::Cell::new(std::time::Duration::ZERO),
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,

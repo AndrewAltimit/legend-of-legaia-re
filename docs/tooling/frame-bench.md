@@ -40,6 +40,14 @@ about half as slow again for those seconds; a run on a warm cache does not. A ne
 can start cold, so compare two builds only after each has run once, or both under
 `__GL_SHADER_DISK_CACHE=0` (NVIDIA), which keeps both cold.
 
+`LEGAIA_DIAG_GPU_TIME=1` on a `play-window` run by hand adds the GPU's side: the mean time
+of each render pass ([frame profiler](../subsystems/renderer-port.md#frame-profiler)). At
+1920x1080 ambient occlusion (its pre-pass, its three passes and the blend inside the frame
+pass) is the largest single cost of a field frame in the default picture, from a third to two
+thirds of it by card and scene; the lamp shadows are a few percent. In Rim Elm under the Mist
+the frame pass itself costs from one and a half times to twice what it does by day. Drawing
+720 lines instead of 1080 takes the whole frame to about a third.
+
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
