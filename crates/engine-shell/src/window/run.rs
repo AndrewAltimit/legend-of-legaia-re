@@ -812,6 +812,9 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     });
     #[cfg(feature = "oracles")]
     {
+        if let Some(film) = &film_window {
+            film.seat_overlay(&mut app.menu_runtime);
+        }
         app.film_window = film_window.map(std::cell::RefCell::new);
     }
     app.apply_launch_options(fidelity);

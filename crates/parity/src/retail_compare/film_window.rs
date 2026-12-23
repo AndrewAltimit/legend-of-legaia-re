@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use legaia_engine_core::world::SeededVramRect;
+use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_engine_mode::minigame_entry::MinigameSubId;
 use legaia_engine_session::native::NativeSession;
 
@@ -47,6 +48,8 @@ thread_local! {
     /// The window's session, waiting to be traded for the seated one.
     static WAITING: RefCell<Option<NativeSession>> = const { RefCell::new(None) };
     static SEATED: RefCell<Option<(NativeSession, Film)>> = const { RefCell::new(None) };
+    /// The shop or prize counter the seated session's drive opened.
+    static OVERLAY: RefCell<Option<MenuRuntime>> = const { RefCell::new(None) };
 }
 
 /// Trade the seated `session` for the waiting window's, when one waits.
@@ -59,15 +62,22 @@ fn hand_over(session: &mut NativeSession, film: impl FnOnce() -> Film) -> bool {
     true
 }
 
-/// [`hand_over`] for a walk film.
+/// [`hand_over`] for a walk film, with the menu-overlay runtime `overlay` when
+/// the state's drive left a screen open on it.
 pub(super) fn hand_over_walk(
     session: &mut NativeSession,
     film: &WalkFilm,
     retail: &RetailObs,
+    overlay: &mut MenuRuntime,
 ) -> bool {
-    hand_over(session, || {
+    let handed = hand_over(session, || {
         Film::Walk(Box::new((film.clone(), retail.clone())))
-    })
+    });
+    if handed && overlay.is_open() {
+        let open = std::mem::replace(overlay, MenuRuntime::new(""));
+        OVERLAY.with(|o| *o.borrow_mut() = Some(open));
+    }
+    handed
 }
 
 /// [`hand_over`] for a minigame film.
@@ -229,6 +239,20 @@ impl FilmWindow {
             .map(|r| r.unseeded.clone())
             .collect::<Vec<_>>()
             .join("; "))
+    }
+
+    /// Put the screen the seated session holds open (a shop, the prize
+    /// counter) on the window's own menu runtime, which keeps what the host
+    /// configured on it.
+    pub fn seat_overlay(&self, menu: &mut MenuRuntime) {
+        let Some(mut open) = OVERLAY.with(|o| o.borrow_mut().take()) else {
+            return;
+        };
+        open.save_dir = std::mem::take(&mut menu.save_dir);
+        open.slot_count = menu.slot_count;
+        open.equip_info = menu.equip_info.take();
+        open.retail_equipment_buy = menu.retail_equipment_buy;
+        *menu = open;
     }
 
     /// The seats ahead of the next step and the pad word it is held under.

@@ -912,7 +912,7 @@ fn seed_and_settle_cut(
         }
         session.host.world.toggles.field_frame_cost = field_cost_model;
         // The play window's film trades its own session for this one.
-        if !super::film_window::hand_over_walk(&mut session, &film, retail) {
+        if !super::film_window::hand_over_walk(&mut session, &film, retail, &mut overlay) {
             film.run(&mut session, retail, &mut overlay)?;
         }
     }
