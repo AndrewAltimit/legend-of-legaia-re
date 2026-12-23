@@ -647,9 +647,12 @@ fn apart_second(in: VsOut) -> bool {
 // halves both blend one pixel: an average keeps half of whichever came last. A
 // half drawn apart offers the whole packet's pixels and its texel is read from
 // the packet's corners (`quad_split_known`), so either host triangle can draw
-// either half.
+// either half. Not where the lone corners stand on one point: a vertex finds its
+// corner by its place (`pcsx_half_corner`), so the host then draws the first half
+// alone, and that one keeps its own.
 fn apart_swapped(in: VsOut) -> bool {
     return (in.wound.x & QUAD_HALVES_APART) != 0u && (in.cba_tsb.y & 0x8000u) != 0u
+        && !(in.quad_x.x == in.quad_x.w && in.quad_y.x == in.quad_y.w)
         && quad_split_known(in) && quad_folded(in.quad_x, in.quad_y, in.prim_n);
 }
 
