@@ -140,6 +140,63 @@ pub fn psx_gpu_draws_triangle(sxy: [[i64; 2]; 3]) -> bool {
     })
 }
 
+/// Whether PCSX-Redux's software GPU draws a triangle with these corners
+/// (`SoftRenderer::checkCoord3`): it measures a pair only from a corner on the
+/// negative side of the screen origin.
+fn pcsx_draws_triangle(p: [[i64; 2]; 3]) -> bool {
+    let limit = [1024, 512];
+    (0..2).all(|k| {
+        p.iter()
+            .all(|a| a[k] >= 0 || p.iter().all(|b| b[k] - a[k] <= limit[k]))
+    })
+}
+
+/// [`pcsx_draws_triangle`] for a quad, corners in packet order
+/// (`SoftRenderer::checkCoord4`): one pair past the limit drops all of it.
+/// The outer corners are never measured against each other, and across the
+/// screen both must fail.
+fn pcsx_draws_quad(p: [[i64; 2]; 4]) -> bool {
+    let limit = [1024, 512];
+    let past = |a: usize, b: usize, k: usize| p[a][k] < 0 && p[b][k] - p[a][k] > limit[k];
+    let outer = |a: usize, k: usize| past(a, 1, k) || past(a, 2, k);
+    let inner = |a: usize, b: usize, k: usize| past(a, 0, k) || past(a, b, k) || past(a, 3, k);
+    let sides = (0..2).any(|k| inner(1, 2, k) || inner(2, 1, k));
+    !(sides || (outer(0, 0) && outer(3, 0)) || outer(0, 1) || outer(3, 1))
+}
+
+/// [`psx_gpu_visible_indices`] under PCSX-Redux's polygon limit, for scoring a
+/// frame against that emulator's capture. Two neighbouring triangles on a
+/// shared edge are one quad's halves.
+pub fn pcsx_gpu_visible_indices(
+    view: &FieldCameraView,
+    positions: &[[f32; 3]],
+    origin: [f32; 3],
+    indices: &[u32],
+) -> Vec<u32> {
+    let sxy = psx_screen_points(view, positions, origin);
+    let at = |i: u32| sxy.get(i as usize).copied().unwrap_or([0, 0]);
+    let tris = indices.as_chunks::<3>().0;
+    let mut out = Vec::with_capacity(indices.len());
+    let mut n = 0;
+    while let Some(t) = tris.get(n) {
+        let quad = tris.get(n + 1).and_then(|u| {
+            let far = u.iter().find(|i| !t.contains(i))?;
+            let near = t.iter().find(|i| !u.contains(i))?;
+            let mut shared = t.iter().filter(|i| u.contains(i));
+            Some([*near, *shared.next()?, *shared.next()?, *far])
+        });
+        let (drawn, len) = match quad {
+            Some(q) => (pcsx_draws_quad(q.map(at)), 2),
+            None => (pcsx_draws_triangle(t.map(at)), 1),
+        };
+        if drawn {
+            out.extend(tris[n..n + len].iter().flatten());
+        }
+        n += len;
+    }
+    out
+}
+
 /// The triangles of a world-space triangle list the GPU would draw under
 /// `view`: `indices` filtered to the triples [`psx_gpu_draws_triangle`]
 /// keeps, in their original order. `origin` is added to every position first,

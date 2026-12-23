@@ -60,7 +60,7 @@ impl PlayWindowApp {
         // picks the two "reach" legends.
         self.slot_dots = self.slot_marquee_clock.frame(
             &m.frame_marquee(),
-            m.anticipation(),
+            m.frame_anticipation(),
             &assets.scene.messages,
         );
     }

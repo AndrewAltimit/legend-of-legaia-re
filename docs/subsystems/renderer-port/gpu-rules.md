@@ -23,7 +23,8 @@ exactly half way:
   midpoint Bresenham per octant that keeps the row on a tie and draws nothing
   for a zero-length line. It is that emulator's capture rule, read where its
   span rules are (`ui_tint::truncated_rows`). Its clip leaves the stage's last
-  column and row, `319` and `223`, out of a sloped line.
+  column and row, `319` and `223`, out of a sloped line (`639` on the slot
+  machine's display, `LineRule::PcsxReduxWide`).
 
 The slot machine's paylines take it on the 640-wide display
 ([paylines](../minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380));

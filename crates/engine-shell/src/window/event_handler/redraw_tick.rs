@@ -837,7 +837,19 @@ impl PlayWindowApp {
                 self.field_party_hud_scene =
                     Some(self.session.host.world.active_scene_label.clone());
             }
+            let marquee = film.marquee_seat();
+            if let Some((anim, counter, legend)) = marquee {
+                // The composer reads the scroll ahead of the frame's own
+                // advance, and the dots their palette behind it.
+                self.slot_marquee_clock.blink = anim;
+                self.slot_marquee_clock.counter = counter.wrapping_sub(1);
+                self.slot_marquee_clock.legend_msg = Some(legend);
+            }
             self.pad = film.before_tick(&mut self.session);
+            if marquee.is_some() {
+                // The clock starts over while the machine's art is unread.
+                self.refresh_slot_cabinet_gpu();
+            }
         }
     }
 

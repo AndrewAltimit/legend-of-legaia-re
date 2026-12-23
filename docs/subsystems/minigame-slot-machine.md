@@ -732,7 +732,9 @@ A negative `msg` id is `FUN_801d069c`'s **clear** command: the `bgez $a0` at its
 
 `counter` is `DAT_801d3ca0`, which the reel renderer's tail advances once a frame (`0x801CFF00..0x801CFF24`, beside the `DAT_801d3c9c` blink counter). `FUN_801d069c` resets it to `100`, and scrolls from column `0` that call, on the frame the message id differs from the last one it drew (`DAT_801d3c88`).
 
-Port: `minigame_slot_scene::attract_legend` plus the reset in `engine-ui::slot_cabinet::SlotMarqueeClock`, with the latch from `SlotMachine::anticipation`.
+The latch, like the payout caption's inputs, is the previous frame's: state `3` clears it at `0x801CF71C` and scans the pairs again at `0x801CF7FC`, both after the composer's call at `0x801CF114`. A reach legend therefore comes up, and goes, one frame after the latch changes.
+
+Port: `minigame_slot_scene::attract_legend` plus the reset in `engine-ui::slot_cabinet::SlotMarqueeClock`, with the latch from `SlotMachine::frame_anticipation`.
 
 <a id="the-two-screen-space-draws---fun_801d2cc0"></a>
 

@@ -158,7 +158,10 @@ pub struct SlotMachine {
     pub(super) frame: u32,
     /// The marquee's inputs as the frame in flight opened on them
     /// ([`SlotMachine::frame_marquee`]).
-    pub(super) marquee_at_open: Option<legaia_minigame_formats::minigame_slot_scene::MarqueeFrame>,
+    pub(super) marquee_at_open: Option<(
+        legaia_minigame_formats::minigame_slot_scene::MarqueeFrame,
+        i32,
+    )>,
     /// Whether a Cross press in the payout state banks the rest of the
     /// tally at once ([`SlotMachine::set_quick_collect`]).
     pub(super) quick_collect: bool,
@@ -682,7 +685,8 @@ impl SlotMachine {
     /// The bonus-anticipation latch (`DAT_801d3ca4`): `1` while two landed
     /// reels show a punch pair, `2` for a kick pair, `0` otherwise. Read by
     /// the marquee's legend tail, which scrolls message `4` / `5` for it
-    /// ([`legaia_minigame_formats::minigame_slot_scene::attract_legend`]).
+    /// ([`legaia_minigame_formats::minigame_slot_scene::attract_legend`]) a
+    /// frame on ([`SlotMachine::frame_anticipation`]).
     pub fn anticipation(&self) -> i32 {
         self.anticipation
     }

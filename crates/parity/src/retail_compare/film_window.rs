@@ -19,6 +19,8 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use legaia_engine_core::world::SeededVramRect;
+use legaia_engine_mode::minigame_entry::MinigameSubId;
 use legaia_engine_session::native::NativeSession;
 
 use super::minigame_film::{MinigameFilm, PolicyPad, columns, values};
@@ -27,9 +29,18 @@ use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
 /// What is left to do on the seated session: the film's opening seats, which
 /// wait until the window has bound the scene's actors.
+/// A minigame film: its schedule, the state's words, its `rand()` seed and
+/// its scrolled VRAM rects.
+type MinigameSeat = (
+    MinigameFilm,
+    RetailMinigame,
+    Option<u32>,
+    Vec<SeededVramRect>,
+);
+
 enum Film {
     Walk(Box<(WalkFilm, RetailObs)>),
-    Minigame(Box<(MinigameFilm, RetailMinigame, Option<u32>)>),
+    Minigame(Box<MinigameSeat>),
 }
 
 thread_local! {
@@ -70,8 +81,30 @@ pub(super) fn hand_over_minigame(
     // the way in, which the walk to the door painted.
     session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
     hand_over(session, || {
-        Film::Minigame(Box::new((film.clone(), *mg, retail.rand_seed)))
+        Film::Minigame(Box::new((
+            film.clone(),
+            *mg,
+            retail.rand_seed,
+            retail.scroll_rects_now.clone(),
+        )))
     })
+}
+
+/// Stand the hall's scrolled texture strips where the capture holds them. A
+/// scroller turns its rect in place, and `koin3` turns the hall's own strip
+/// (`(0x280, 0, 8, 0x100)`) before the hall does, so its phase is how long
+/// the player stood there. The hall is staged behind the first tick the
+/// window draws and takes the strips there.
+fn seat_scrolled_rects(session: &mut NativeSession, rects: &[SeededVramRect]) {
+    let world = &mut session.host.world;
+    if world.minigames.dance.is_some() {
+        let live = world.active_ambient_scroll_rects();
+        world.ambient.strip_seed = rects
+            .iter()
+            .filter(|(rect, _)| live.iter().any(|s| s.0 == *rect))
+            .cloned()
+            .collect();
+    }
 }
 
 /// A film the play window runs.
@@ -211,9 +244,10 @@ impl FilmWindow {
                 drive.before_tick(session, self.t, self.pager)
             }
             Film::Minigame(f) => {
-                let (film, mg, rand_seed) = &**f;
+                let (film, mg, rand_seed, rects) = &**f;
                 if self.t == 0 {
                     film.stand(session, mg, *rand_seed);
+                    seat_scrolled_rects(session, rects);
                     self.t = 1;
                     if let (Some(sub), Ok(mut w)) =
                         (mg.minigame_id(), std::fs::File::create(&film.out))
@@ -236,6 +270,20 @@ impl FilmWindow {
     pub fn hud_seat(&self) -> Option<(i16, (i16, i16))> {
         match &self.film {
             Film::Walk(f) if self.t == 0 => f.1.hud_countdown.zip(f.1.hud_cached),
+            _ => None,
+        }
+    }
+
+    /// The slot machine's marquee words on the film's first row: the animation
+    /// counter `DAT_801d3c9c`, the legend scroll `DAT_801d3ca0` and the last
+    /// legend, as the state holds them: the film's first row is its instant.
+    pub fn marquee_seat(&self) -> Option<(u32, i32, usize)> {
+        match &self.film {
+            Film::Minigame(f)
+                if self.t == 0 && f.1.minigame_id() == Some(MinigameSubId::SlotMachine) =>
+            {
+                Some((f.1.slot_anim, f.1.slot_legend.0, f.1.slot_legend.1 as usize))
+            }
             _ => None,
         }
     }

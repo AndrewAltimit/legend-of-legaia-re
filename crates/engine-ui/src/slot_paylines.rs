@@ -99,7 +99,7 @@ pub fn payline_screen_prims_at(segments: &[PaylineSegment], display_w: u32) -> V
 /// span rules).
 pub fn payline_line_rule() -> LineRule {
     if legaia_render_kernels::ui_tint::truncated_rows() {
-        LineRule::PcsxRedux
+        LineRule::PcsxReduxWide
     } else {
         LineRule::Console
     }

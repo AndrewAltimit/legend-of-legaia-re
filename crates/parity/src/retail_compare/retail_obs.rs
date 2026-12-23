@@ -419,6 +419,10 @@ pub struct RetailObs {
     /// ([`retail_scroll_rects`]), handed to the image child as a
     /// `LEGAIA_SEAT_VRAM_RECTS` file.
     pub scroll_rects: Vec<SeededVramRect>,
+    /// A minigame state's live scroller rects as its VRAM holds them, not
+    /// taken back to the displayed frame: a film stands on the state's own
+    /// instant.
+    pub scroll_rects_now: Vec<SeededVramRect>,
     /// The dance hall's captured palettes ([`retail_cell_sources`]), handed to
     /// the image child as a `LEGAIA_SEAT_CELL_SOURCES` file.
     pub cell_sources: Vec<SeededVramRect>,
@@ -925,6 +929,7 @@ impl RetailObs {
                 Vec::new()
             },
             scroll_rects: Vec::new(),
+            scroll_rects_now: Vec::new(),
             cell_sources: if class == StateClass::Minigame {
                 retail_cell_sources(ram)
             } else {
@@ -1582,6 +1587,9 @@ impl RetailObs {
             )
         {
             self.scroll_rects = retail_scroll_rects(ram, v);
+            if self.class == StateClass::Minigame {
+                self.scroll_rects_now = retail_scroll_rects_lagged(ram, v, 0);
+            }
             self.panel = retail_panel(ram);
             self.sprite_widgets = retail_has_sprite_widget(ram);
             self.sprite_seats = retail_sprite_seats(ram);

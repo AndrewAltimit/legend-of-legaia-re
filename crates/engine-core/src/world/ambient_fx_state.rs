@@ -169,6 +169,12 @@ pub struct AmbientFxState {
     /// these rects. Empty everywhere but the comparison's `play-window`
     /// child (`LEGAIA_SEAT_VRAM_RECTS`).
     pub vram_rect_seed: Vec<SeededVramRect>,
+    /// A film's scrolled strips for the dance hall, landed once, ahead of the
+    /// last tick the hall is owed at its staging
+    /// ([`crate::world::World::step_dance_ambient`]). A state's RAM stands a
+    /// part tick behind the pass its film opens on: at banner counter `72` the
+    /// cyclers' gate reads `25` where that pass's palettes are gate `26`'s.
+    pub strip_seed: Vec<SeededVramRect>,
     /// The battle VRAM pass drops [`Self::vram_rect_seed`] on the first pass
     /// an action runs (`ctx[7]` past `0x0A` and the intro timer `0x0B`): a capture taken ahead of a cast
     /// holds the scroller rects where the state stood, and from the cast on
@@ -238,6 +244,7 @@ impl AmbientFxState {
             frame_grab: FrameGrab::default(),
             cell_fx_seed: Vec::new(),
             vram_rect_seed: Vec::new(),
+            strip_seed: Vec::new(),
             vram_rect_seed_until_action: false,
             vram_rect_seed_until_state: None,
             vram_rect_seed_lead: 0,

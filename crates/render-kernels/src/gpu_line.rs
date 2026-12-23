@@ -49,6 +49,21 @@ pub enum LineRule {
     Console,
     /// The PCSX-Redux software GPU's (an instrument for its captures).
     PcsxRedux,
+    /// The same walk over a 640-wide drawing area, the slot machine's.
+    PcsxReduxWide,
+}
+
+impl LineRule {
+    /// The last column and row of the drawing area the emulator's sloped walks
+    /// stop short of ([`PCSX_LINE_END`]); `None` for the console, whose walk
+    /// reaches them.
+    fn walk_end(self) -> Option<(i32, i32)> {
+        match self {
+            LineRule::Console => None,
+            LineRule::PcsxRedux => Some(PCSX_LINE_END),
+            LineRule::PcsxReduxWide => Some((639, PCSX_LINE_END.1)),
+        }
+    }
 }
 
 /// The pixels a line from `a` to `b` lights, in stepping order.
@@ -62,7 +77,7 @@ pub fn line_pixels(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i3
     }
     match rule {
         LineRule::Console => console_pixels(a, b),
-        LineRule::PcsxRedux => pcsx_pixels(a, b),
+        LineRule::PcsxRedux | LineRule::PcsxReduxWide => pcsx_pixels(a, b),
     }
 }
 
@@ -159,10 +174,10 @@ fn pcsx_pixels(a: (i32, i32), b: (i32, i32)) -> Vec<(i32, i32)> {
     out
 }
 
-/// Whether the emulator writes a walked pixel of the line `a`-`b`
+/// Whether the GPU `rule` names writes a walked pixel of the line `a`-`b`
 /// ([`PCSX_LINE_END`]).
-fn pcsx_writes(a: (i32, i32), b: (i32, i32), (x, y): (i32, i32)) -> bool {
-    a.0 == b.0 || a.1 == b.1 || (x < PCSX_LINE_END.0 && y < PCSX_LINE_END.1)
+fn walk_writes(rule: LineRule, a: (i32, i32), b: (i32, i32), (x, y): (i32, i32)) -> bool {
+    a.0 == b.0 || a.1 == b.1 || rule.walk_end().is_none_or(|end| x < end.0 && y < end.1)
 }
 
 /// The pixels a Gouraud line from `a` (colour `ca`) to `b` (colour `cb`)
@@ -191,7 +206,7 @@ pub fn shaded_line_pixels(
                 (ca, cb)
             }
         }
-        LineRule::PcsxRedux => {
+        LineRule::PcsxRedux | LineRule::PcsxReduxWide => {
             if dx == 0 {
                 if dy > 0 { (ca, cb) } else { (cb, ca) }
             } else if dy == 0 {
@@ -213,7 +228,7 @@ pub fn shaded_line_pixels(
                     let step = if k == 0 { 0 } else { ((v1 - v0) << 12) / k };
                     (((v0 << 12) | 0x800) + step * i) >> 12
                 }
-                LineRule::PcsxRedux => {
+                LineRule::PcsxRedux | LineRule::PcsxReduxWide => {
                     let step = if k == 0 {
                         v1 - v0
                     } else {
@@ -227,7 +242,7 @@ pub fn shaded_line_pixels(
     };
     px.into_iter()
         .zip(0..)
-        .filter(|&(p, _)| rule == LineRule::Console || pcsx_writes(a, b, p))
+        .filter(|&(p, _)| walk_writes(rule, a, b, p))
         .map(|(p, i)| (p, colour(i)))
         .collect()
 }
@@ -237,7 +252,7 @@ pub fn shaded_line_pixels(
 pub fn line_runs(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i32, i32)> {
     let mut runs: Vec<(i32, i32, i32)> = Vec::new();
     for (x, y) in line_pixels(a, b, rule) {
-        if rule == LineRule::PcsxRedux && !pcsx_writes(a, b, (x, y)) {
+        if !walk_writes(rule, a, b, (x, y)) {
             continue;
         }
         if let Some(r) = runs.last_mut()
@@ -509,6 +524,10 @@ mod tests {
         assert_eq!(lit((319, 10), (319, 40), LineRule::PcsxRedux), 31);
         assert_eq!(lit((100, 223), (120, 223), LineRule::PcsxRedux), 21);
         assert_eq!(lit((100, 213), (110, 223), LineRule::PcsxRedux), 10);
+        // The 640-wide display's area ends at its own last column.
+        let long = ((76, 70), (430, 159));
+        assert_eq!(lit(long.0, long.1, LineRule::PcsxRedux), 319 - 76);
+        assert_eq!(lit(long.0, long.1, LineRule::PcsxReduxWide), 430 - 76 + 1);
     }
 
     #[test]

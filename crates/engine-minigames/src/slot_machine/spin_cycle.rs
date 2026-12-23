@@ -499,7 +499,16 @@ impl SlotMachine {
     /// caption's first rows. The hosts draw this; [`Self::marquee`] is the
     /// live state, which a machine no frame has run on falls back to.
     pub fn frame_marquee(&self) -> MarqueeFrame {
-        self.marquee_at_open.unwrap_or_else(|| self.marquee())
+        self.marquee_at_open
+            .map_or_else(|| self.marquee(), |(m, _)| m)
+    }
+
+    /// [`Self::anticipation`] as the composer reads it on the frame just run
+    /// (`lw a0,0x3ca4(v0)` at `0x801D0390`): state `3` clears the latch and
+    /// scans the pairs again after the call (`0x801CF71C`, `0x801CF7FC`), so
+    /// a reach legend comes up, and goes, a frame after its latch.
+    pub fn frame_anticipation(&self) -> i32 {
+        self.marquee_at_open.map_or(self.anticipation, |(_, a)| a)
     }
 
     /// What the dot matrix shows this frame, as blit placements. Pair with
