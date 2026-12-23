@@ -693,10 +693,6 @@ Save grid in `conc` matches it on every frame *(disassembly + capture)*.
 The grid draws the block cursor ahead of the d-pad's step (`jal 0x801E06C0` at `0x801DFD94`), so a
 move shows a frame after its press (`SaveScreenFlow::drawn_cursor`).
 
-Leaving the pill row for the pause menu, retail shows black for more than ninety vsyncs while the
-menu overlay is read back from the disc. The port has the root list resident and slides it in at
-once.
-
 A PCSX-Redux film of the `SLOT 2` commit (`save_select_idle`, `DOWN` at vsync
 30, `CROSS` at 90, the seven-save endgame card in port 2, card words logged
 every vsync) times it: `0x15` from vsync 93 with grace `270`; the answer at

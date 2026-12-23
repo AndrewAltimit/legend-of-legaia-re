@@ -15,7 +15,7 @@ your saves, and starts the game.
 | *Update to x.y.z* | Appears when a newer release is out. Installs it and opens the launcher again |
 | *Choose disc...*, later *Change disc...* | [Chooses the disc image](#choosing-the-disc) |
 | *Options* | Shows [the options](#finding-a-setting) on the right |
-| *Mods* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on |
+| *Mods* | Turns [expansion packs and disc patches](installing-mods.md#the-mods-page) on and off. Reads *Mods: 1 on* while a pack is on, and *Mods: error* when the packs cannot load together |
 | *Controls* | [Changes the keys and controller buttons](playing-and-viewing.md#change-the-keys-and-buttons) |
 | *Recent*, or *Continue* when you have a save | Lists your [discs, saves and memory cards](#recent-discs-saves-and-cards) |
 | *Saves folder* | Opens the folder with your saves |

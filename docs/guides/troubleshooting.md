@@ -107,6 +107,16 @@ In the browser, click or press a key on the page first. In the desktop
 version, check *Mute* (`F2`, which the game remembers) and *Master volume*,
 which starts at 25%.
 
+### The game runs slowly
+
+If the graphics card cannot keep up, the game turns its heaviest effects off
+until you close it, and a line at the bottom of the picture says so. *Automatic
+quality* on the `F12` panel shows what is off and which graphics card is in
+use. On a laptop with two graphics chips, the game asks for the faster one, but
+Windows can overrule that under *Settings > System > Display > Graphics*. The
+FAQ has [more to
+try](https://andrewaltimit.github.io/legend-of-legaia-re/guides/faq.html#slow-desktop).
+
 ### A key does nothing
 
 - `F3`, `T`, `R` and `End` work only while you walk around.
