@@ -12,7 +12,7 @@
 
 use super::*;
 use legaia_engine_battle::monster_catalog::{FormationDef, FormationSlot};
-use legaia_engine_battle::victory::{ESCAPE_TEARDOWN_FRAMES, VICTORY_EXIT_PHASE, VictoryPhase};
+use legaia_engine_battle::victory::{TeardownLoad, VICTORY_EXIT_PHASE, VictoryPhase};
 use legaia_engine_battle_vm::battle_action::BattleEndCause;
 use legaia_engine_mode::mode::SceneMode;
 
@@ -39,6 +39,50 @@ fn fled_world(skip_load_holds: bool) -> World {
     world
 }
 
+/// The loader stepped every `step` vsyncs from the signal: each state store's
+/// vsync past the signal, and the vsync the loading byte clears.
+fn loading_passes(step: u16) -> (Vec<u16>, u16) {
+    let mut load = TeardownLoad::new(false);
+    let mut stores = Vec::new();
+    for vsync in 1u16..1000 {
+        load.tick();
+        if vsync % step != 0 {
+            continue;
+        }
+        let before = load.state;
+        if !load.step(false) {
+            return (stores, vsync);
+        }
+        if load.state != before {
+            stores.push(vsync);
+        }
+    }
+    panic!("the staging never ended");
+}
+
+/// `DAT_8007B6C8` off two PCSX-Redux recordings of a granted flee, in vsyncs
+/// past the end signal: a walked `map03` fight, three vsyncs a pass, and the
+/// Rugi fight, two a pass up to its last read.
+#[test]
+fn the_teardown_staging_walks_retails_states() {
+    let (stores, clear) = loading_passes(3);
+    assert_eq!(
+        stores,
+        [
+            3, 18, 21, 24, 27, 30, 33, 54, 57, 78, 81, 102, 105, 126, 129, 132, 135, 207
+        ]
+    );
+    assert_eq!(clear, 210);
+    let (stores, clear) = loading_passes(2);
+    assert_eq!(
+        stores,
+        [
+            2, 16, 18, 20, 22, 24, 26, 46, 48, 68, 70, 90, 92, 112, 114, 116, 118, 190
+        ]
+    );
+    assert_eq!(clear, 192);
+}
+
 /// Ticks from the end signal to the battle's exit.
 fn ticks_to_exit(world: &mut World) -> u16 {
     let mut ticks = 0;
@@ -58,7 +102,7 @@ fn a_flee_holds_its_exit_until_the_teardown_staging_is_read() {
     while let Some(seq) = world.battle.victory {
         if let VictoryPhase::Exit { phase } = seq.phase
             && phase >= VICTORY_EXIT_PHASE
-            && seq.teardown_load_left > 0
+            && seq.teardown_load.is_some()
         {
             // The driver stores `0x42` back and the pass adds its step, so
             // the halfword never runs past one step over the gate.
@@ -73,8 +117,9 @@ fn a_flee_holds_its_exit_until_the_teardown_staging_is_read() {
         assert!(ticks < 2000, "the flee never left the battle");
     }
     assert!(pinned > 60, "the gate held {pinned} ticks");
-    // The pass after the read lands leaves: this world runs a pass a vsync.
-    assert_eq!(ticks, ESCAPE_TEARDOWN_FRAMES + 1);
+    // The pass after the one that finds the staging through leaves: this
+    // world runs a pass a vsync.
+    assert_eq!(ticks, loading_passes(1).1 + 1);
     assert_eq!(world.mode, SceneMode::Field);
 }
 

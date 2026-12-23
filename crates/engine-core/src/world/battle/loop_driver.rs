@@ -1189,7 +1189,11 @@ impl World {
         if let Some(st) = self.casting.sideband_turn_passes {
             if !st.summon {
                 let now = self.clock.display_frames;
-                if self.battle.sm_pass_frame != Some(self.battle_frame_id()) {
+                let frame = Some(self.battle_frame_id());
+                if self.battle.sm_pass_frame != frame && st.frame != frame {
+                    if let Some(walk) = self.casting.sideband_turn_passes.as_mut() {
+                        walk.frame = frame;
+                    }
                     self.step_sideband_passes(now);
                 }
             }
@@ -1342,6 +1346,7 @@ impl World {
                 head,
                 lba: ba::sideband_slot_lba(base),
                 issue_late: 0,
+                frame: None,
             },
         );
         self.casting.sideband_read_left = Some(1);
@@ -1765,6 +1770,7 @@ mod sideband_hold_tests {
                     head: None,
                     lba: 0,
                     issue_late: 0,
+                    frame: None,
                 },
             );
             w.battle.late_vsyncs = late;
@@ -1774,6 +1780,36 @@ mod sideband_hold_tests {
         assert!(!landed(true, 0));
         assert!(landed(true, 1));
         assert!(!landed(false, 1));
+    }
+
+    /// The command band claims no action-SM pass, and the walk steps once a
+    /// battle frame there all the same: at three vsyncs a pass a two-slot
+    /// seed holds its stage `72` vsyncs (request, issue, the poll that finds
+    /// `25.6` vsyncs of read done, and the applier behind it, a slot).
+    #[test]
+    fn a_turn_seed_walks_on_passes_in_the_command_band() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.set_battle_frame_step(3);
+        while !w.clock.display_frames.is_multiple_of(3) {
+            w.clock.display_frames += 1;
+        }
+        let seed = w.clock.display_frames;
+        w.battle_ctx.menu_open = 1;
+        w.casting.sideband_turn_passes = Some(
+            legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
+                slots_left: 2,
+                request: seed,
+                starts: [Some(seed), None],
+                frame: Some(w.battle_frame_id()),
+                ..Default::default()
+            },
+        );
+        while w.battle_ctx.menu_open != 0 {
+            w.clock.display_frames += 1;
+            w.tick_sideband_token();
+        }
+        assert_eq!(w.clock.display_frames - seed, 72);
     }
 
     /// Ticks from a summon invoke's pass to the first pass that opens with

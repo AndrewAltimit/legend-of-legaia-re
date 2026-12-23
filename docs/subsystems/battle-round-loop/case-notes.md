@@ -59,7 +59,7 @@ The rate and the sequencer's terms are PCSX-Redux measurements and apply on its 
 
 **Camera.** A PCSX-Redux run of a granted flee off `battle_menu_rugi_barra_retail` (step `2`) reads TR.z `7786` after the roll's pass (`0x2000 - 64 - 342`), `406` less a pass through the wait, `0` for the four passes the yaw still turns, then `64` less a pass, and `128` on the teardown's pass.
 
-**Teardown read.** An end film of the same flee reads the loading byte `ctx[+0xB]` set from `2` vsyncs past the signal to `192` past it, and the phase halfword held at `0x44` / `0x45` from `66`. Game mode `2` follows on the next pass, `195` vsyncs past the signal, with the screen black from the fade's end. On five end films of won fights the byte is set for `179` to `191` vsyncs from six vsyncs past the results frame, inside the results hold.
+**Teardown read.** An end film of the same flee reads the loading byte `ctx[+0xB]` set from `2` vsyncs past the signal to `192` past it, and the phase halfword held at `0x44` / `0x45` from `66`. Game mode `2` follows on the next pass, `195` vsyncs past the signal, with the screen black from the fade's end. A flee from a walked `map03` fight, at three vsyncs a pass throughout, sets the byte from `3` to `210` and leaves at `213`. Every state store of both recordings falls on the vsync the port's walk gives it (`the_teardown_staging_walks_retails_states`). The last read is `145` sectors in the first and `144` in the second. On five end films of won fights the byte is set for `179` to `191` vsyncs from six vsyncs past the results frame, inside the results hold.
 
 ## Win-pose pick
 

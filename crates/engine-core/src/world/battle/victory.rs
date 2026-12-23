@@ -147,12 +147,8 @@ impl World {
             reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
             // port's instant loads skip it with the other load holds.
-            teardown_load_left: if cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds
-            {
-                escape_teardown_window(seeking)
-            } else {
-                0
-            },
+            teardown_load: (cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds)
+                .then(|| TeardownLoad::new(seeking)),
             head_request_up: None,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
@@ -380,13 +376,17 @@ impl World {
         if seq.cause == BattleEndCause::PartyWipe {
             self.try_party_wipe_bark();
         }
-        // The staging's read runs on the drive's clock, a vsync a tick. The
-        // gate reads the byte the pass before stored, so the count the pass
-        // enters on is what it tests.
-        let teardown_reading = seq.teardown_load_left != 0;
-        seq.teardown_load_left = seq.teardown_load_left.saturating_sub(1);
+        // The driver's gate stands ahead of the sequencer, whose escape arm
+        // ticks the staging: it reads the byte the pass before stored.
+        let teardown_reading = seq.teardown_load.is_some();
+        if let Some(load) = seq.teardown_load.as_mut() {
+            load.tick();
+            if self.battle.pass_step() != 0 && !load.step(self.audio.battle_xa_busy_frames != 0) {
+                seq.teardown_load = None;
+            }
+        }
         if let Some(live) = self.battle.victory.as_mut() {
-            live.teardown_load_left = seq.teardown_load_left;
+            live.teardown_load = seq.teardown_load;
         }
         // The sequencer's head reads the request before this pass's stream
         // tick can drop it; the yaw counter's step follows that reading.

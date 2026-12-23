@@ -185,6 +185,7 @@ impl World {
                         self.battle_ctx.summon_frame_idx,
                     ),
                     issue_late: 0,
+                    frame: Some(self.battle_frame_id()),
                 },
             );
             self.casting.sideband_read_left = Some(1);
