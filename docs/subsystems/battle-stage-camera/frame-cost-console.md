@@ -248,7 +248,8 @@ and no console has been recorded. Grade `capture`, on an emulator.
 
 `WorldToggles::battle_console_twin_cost` (`LEGAIA_BATTLE_CONSOLE_TWIN=1`, off by default) prices a
 census frame on the console twin `console_cost::frame_hblanks` alone. The default keeps the fitted
-price's level and rescales it, and on the one string measured that level is `6` to `22` hblanks
+price's level and rescales it, except on a summon's opening and a capture band, which take the twin
+([the opening](frame-cost-summon-films.md#sectors-in-the-price)). On the one string measured the fitted level is `6` to `22` hblanks
 high. The toggle stays off because it lowers the one cast's `cast_corr` score:
 its prices are the nearer ones a pass at a time, and a few hblanks short on the frames at the
 step-`4` rung ([measurements](frame-cost-case-notes.md#console-twin-on-the-rage-string)). Grade `capture`.

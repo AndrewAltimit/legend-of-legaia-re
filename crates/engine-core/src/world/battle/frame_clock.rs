@@ -549,8 +549,13 @@ impl World {
                             // (`WorldToggles::battle_console_twin_cost`).
                             // So is a capture band's own cost: the fitted
                             // price stands on strike frames, and no cast's
-                            // band is among them.
+                            // band is among them. Nor is a summon's opening:
+                            // its close-up fills the view with three bodies,
+                            // and the fitted price put Theeder's last
+                            // close-up passes a hblank under the second
+                            // vertical blank retail's cross.
                             None if self.toggles.battle_console_twin_cost
+                                || opening
                                 || self.capture_band_priced() =>
                             {
                                 let gw = legaia_engine_battle_loop::grounded_cost::GroundedWorld {
@@ -5733,19 +5738,20 @@ mod tests {
     /// The console twin prices a census frame on the grounded table's console
     /// clock alone, and only on a console's or Mednafen's timing: the fitted
     /// price's level is left behind, PCSX-Redux's timing does not read it.
+    /// A summon's opening is priced so with the toggle down.
     #[test]
     fn the_console_twin_prices_the_console_table_itself() {
         use legaia_engine_battle_loop::console_cost as cc;
         use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
         use legaia_engine_battle_loop::grounded_cost::GroundedWorld;
         use legaia_engine_cast::cast_module_frame_step::CdTiming;
-        let price = |timing: CdTiming, twin: bool| {
+        let price = |state: u8, timing: CdTiming, twin: bool| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Battle;
             w.toggles.battle_cd_timing = timing;
             w.toggles.battle_console_twin_cost = twin;
             w.party.party_count = 3;
-            w.battle_ctx.action_state = 0x1E;
+            w.battle_ctx.action_state = state;
             let mut leaves = [[0; 3]; 10];
             leaves[6] = [900, 0, 700];
             leaves[8] = [600, 0, 0];
@@ -5772,14 +5778,19 @@ mod tests {
             });
             (w.battle.push_diag.0, gw, w.battle.derived_units)
         };
-        let (rescaled, _, _) = price(CdTiming::Mednafen, false);
-        let (twin, gw, units) = price(CdTiming::Mednafen, true);
+        let (rescaled, _, _) = price(0x1E, CdTiming::Mednafen, false);
+        let (twin, gw, units) = price(0x1E, CdTiming::Mednafen, true);
         assert_eq!(twin, cc::frame_hblanks(&units.unwrap(), &gw.unwrap()));
         assert_ne!(twin, rescaled);
         assert_eq!(
-            price(CdTiming::PcsxRedux, true).0,
-            price(CdTiming::PcsxRedux, false).0
+            price(0x1E, CdTiming::PcsxRedux, true).0,
+            price(0x1E, CdTiming::PcsxRedux, false).0
         );
+        for state in [0x33, 0x34] {
+            let (opening, _, _) = price(state, CdTiming::Mednafen, false);
+            assert_eq!(opening, price(state, CdTiming::Mednafen, true).0);
+            assert_eq!(opening, twin, "{state:#x}");
+        }
     }
 
     /// The arts queue builder is paid for by the pass that leaves `0x0C` on a

@@ -62,6 +62,8 @@ against that and three other fights:
   inside it (`1` call against `3`), whose eye and mouth MoveImages queue GPU transfers
   (`FUN_8005A1C0`, `2` against `6`). The engine holds the counts (bodies on the field, party
   members), but its arm tables carry rungs, not costs, so it has no base to add the term to.
+  A table of lone costs with the term added does not read nearer the full-party recordings, whose
+  stages differ by more ([the trial](frame-cost-summon-films.md#the-partys-cost-as-a-price)).
 - A longer fight runs an arm past its recording, and the last row then stands for every later pass
   ([Gimard's arm 12](frame-cost-case-notes.md#arms-past-their-recording)).
 - A long seek hold loads the frame it ends on. A module's seek arm waits on the drive when the

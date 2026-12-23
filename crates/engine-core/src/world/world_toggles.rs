@@ -282,7 +282,9 @@ pub struct WorldToggles {
     /// (`460` / `462` on every pass). Against the four Mednafen summon
     /// recordings it lifts the step agreement through `0x33..0x35` on Nighto,
     /// Swordie and Theeder and leaves Orb's, and the default ladder seed keeps
-    /// every milestone. On PCSX-Redux's timing the census read those states a
+    /// every milestone. The console table prices that census directly
+    /// (`frame_clock`, the arm [`Self::battle_console_twin_cost`] opens).
+    /// On PCSX-Redux's timing the census read those states a
     /// step over retail's ring, so that timing keeps the row either way.
     /// `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it on a native session.
     pub battle_summon_opening_census: bool,

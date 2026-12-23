@@ -31,15 +31,26 @@ hidden members' ticks are in those costs. Of `28` arms, sixteen read the step th
 holds and seven straddle a rung. Swordie's arms `2`, `4` and `5` and Orb's `5` stood a rung off and
 take the recording's step. The other modules have no such recording. Grade `capture`.
 
-### Next step for the party's cost
+<a id="next-step-for-the-partys-cost"></a>
+### The party's cost as a price
 
-The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Over the `29` lone films, `381` of `15841` band frames stand within `9` hblanks under a step threshold and `1435` within `27` (the bodies' work, and the same work at the polls' stretch), across some sixty arms, so the base is needed on most of the band. The full-party Barra and Gimard films are the only ones to check it on.
+The port does not add the hidden members' work on PCSX-Redux's timing. Tables with the lone caster's costs were built from the lone recordings and the term added to them: `8` to `9` hblanks, about `25` under a voice line, on every pass that stands that close under a threshold. Five full-party recordings do not support it: Barra, Zenoir and Iota on `battle_tower_swordie_strike`, and the lippian and spikefish flutes. *Change* is an arm's median cost in the full party's recording less the lone one's.
+
+| Arms | Change | What moves it |
+|---|---|---|
+| The stage hidden, a voice line playing (Barra `3`, `4`; lippian `3` to `6`; spikefish `3`, `4`) | `+31` to `+61` | the ticks, about `25` of it |
+| The stage shown (Barra `5` to `11`; Zenoir `6`, `7`; lippian `9`, `10`) | `-32` to `-62` | the fight's stage and enemies |
+| Iota's `3` and `11` | `+33` and `+78` | untraced |
+
+The recordings are of other fights than the lone ones, so the stage's share outweighs the party's. Barra's share of passes on retail's step falls from `.908` to `.870` with the unvoiced term, and to `.734` with the voiced one. Added only where the stage is hidden, the term corrects `3` of `2311` passes. Pricing each arm on the port's own census, with the lone recording's remainder added, lifts the spikefish flute (`.908` to `.980`) and lowers the other four (Zenoir most, `.924` to `.838`). A summon with its own price ([Gimard's](frame-cost-cd.md)) counts the bodies as every other frame does. Grade `capture`.
+
+What would settle it is one stage recorded twice, with a lone caster and with a full party.
 
 ## A summon's opening on Mednafen
 
 The opening states of a summon are `0x33` (the close-up), `0x34` (the flash) and `0x35` after it. Mednafen models the CPU's cache, load and GTE timing, so its openings test the port's price on a clock PCSX-Redux does not have. A wrong step here also moves everything after it in the cast.
 
-The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. On Theeder it prices the end of the close-up low, and the flash runs one pass short.
+The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. The opening is priced on the [console table](frame-cost-console.md#pricing-on-the-console-table-alone) itself, which carries the end of Theeder's close-up over the second vertical blank as retail's does.
 
 ### Retail's frames
 
@@ -121,9 +132,13 @@ cycles, `5.5` hblanks
 time over every sector of the pass, those that land in its wait included.
 
 With the sectors the fitted price reads the last close-up passes `504` to `507`, a hblank or two
-under the `508` at which the second blank opens, and the flash still falls early. The console table
-crosses it: Theeder's film scores `.748` on it and `.660` on the fitted price, with `186` passes and
-`193` against retail's `175`. What is left is the fitted price's level. Grade `capture`.
+under the `508` at which the second blank opens, and the flash falls early. The fitted price's level
+was fitted on strike frames, and a close-up is not one: three bodies fill the view. The port
+therefore prices `0x33` and `0x34` on the console table, whose units are the routines' own cycles.
+Theeder's film reads `.915` of vsyncs on retail's step against `.617` on the fitted price, with
+the flash at retail's `23` passes (`28` before) and the camera on retail's throughout. A second,
+longer recording of the cast gains `.07` on either timing, and no other play-clock film moves. What is left is the arrival arm behind the flash, three vsyncs
+short. Grade `capture`.
 
 ## Frames that outlast their step
 

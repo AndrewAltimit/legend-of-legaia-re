@@ -66,7 +66,7 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `player_steal_skeleton_pre` | string, voiced | `.719` | `.719` | `1.000` | `0` | `5` |
 | `party_battle_vahn_healing_leaf_pre` | item, voiced | `.087` | `.372` | `.990` | - | `25` |
 | `zora_glare_petrify_pre` | enemy cast, voiced | `.941` | `.941` | `.936` | - | `0` |
-| `theeder_summon_mid_cast` | Seru summon | `.660` | `.748` | `.637` | `0` | `0` |
+| `theeder_summon_mid_cast` | Seru summon | `.915` | `.915` | `.915` | `0` | `0` |
 | `nighto_summon_mid_cast` | Seru summon | `.896` | `.896` | `.896` | - | `0` |
 | `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `1.000` | `1.000` | `.808` | `0` | `21` |
 | `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.990` | `.990` | `.990` | `+2` | `0` |
