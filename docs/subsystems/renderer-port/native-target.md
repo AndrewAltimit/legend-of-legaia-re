@@ -283,7 +283,11 @@ in turn, the second over the first, so a walk-ground cell's first half gives way
 the second covers it (`folded_cell_covered`); another mesh's folded quad keeps the depth
 test's order there, since its second half can hold clear texels. PCSX-Redux draws the second first, so under its rule
 an opaque pixel both walks fill is the first half's, unless its texel is clear there; a
-blended one takes both, each in its own colour. A pixel of the widened host triangle that neither
+blended one takes both, each in its own colour, the first half's last. The index list
+holds the halves the other way round, so on a folded textured quad drawn apart each host
+triangle stands for the other half (`apart_swapped`): averaged in list order, the edges of
+the rays of `s8B` came out at half their red. An untextured one still blends in list order.
+A pixel of the widened host triangle that neither
 half's walk fills is not drawn, as on an unfolded quad (`winding_dropped`): a battle
 ground's horizon cells fold, and the hair they kept was a pixel or two on most battle stills.
 

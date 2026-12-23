@@ -641,6 +641,18 @@ fn apart_second(in: VsOut) -> bool {
     return (in.wound.x & QUAD_HALVES_APART) != 0u && in.prim_bary.w != 0.0;
 }
 
+// Whether the host triangle of a blended quad's half stands for the other half.
+// PCSX-Redux paints the second half first and the first over it, and the mesh's
+// index list holds them the other way round. That shows where a folded quad's
+// halves both blend one pixel: an average keeps half of whichever came last. A
+// half drawn apart offers the whole packet's pixels and its texel is read from
+// the packet's corners (`quad_split_known`), so either host triangle can draw
+// either half.
+fn apart_swapped(in: VsOut) -> bool {
+    return (in.wound.x & QUAD_HALVES_APART) != 0u && (in.cba_tsb.y & 0x8000u) != 0u
+        && quad_split_known(in) && quad_folded(in.quad_x, in.quad_y, in.prim_n);
+}
+
 // The side the fragment's packet shows: the host's verdict, turned round on the
 // half `pcsx_half_corner` winds the other way.
 fn packet_facing(in: VsOut, front_facing: bool) -> bool {
@@ -1211,7 +1223,7 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         let x = vec4<i32>(in.quad_x);
         let y = vec4<i32>(in.quad_y);
         var half = PrimTri(x.xyz, y.xyz);
-        if apart_second(in) {
+        if apart_second(in) != apart_swapped(in) {
             half = PrimTri(x.yzw, y.yzw);
         }
         return !tri_span_has(half, vec2<i32>(floor(in.clip_pos.xy)))
@@ -1378,6 +1390,9 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
     // ground cell's record lists its corners in another order, its first and
     // last in the same places.
     var take_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+    if apart_swapped(in) {
+        take_second = !take_second;
+    }
     if u.psx_params.z > 2.5 && in.prim_n == 4u {
         let a = tri_span_has(first, p);
         let b = tri_span_has(second, p);
