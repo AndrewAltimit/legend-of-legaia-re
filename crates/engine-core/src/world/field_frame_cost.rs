@@ -1986,15 +1986,38 @@ impl World {
 
     pub fn field_npc_near_rejected(&self, slot: u8, spawn: (i16, i16)) -> bool {
         let (Some(cam), Some([x, y, z])) = (
-            self.npcs.cull_camera.as_ref(),
+            self.draw_walk_camera(),
             self.field_npc_live_anchor(slot, spawn),
         ) else {
             return false;
         };
-        let depth = placed_cull_gte(cam)
+        let depth = placed_cull_gte(&cam)
             .rtps([x as i16, y as i16, z as i16])
             .mac[2];
         walker_near_rejected(depth, true, false)
+    }
+
+    /// The camera globals this frame's actor draw walk reads: the published
+    /// field view, or the survey pose the world map display stores over it
+    /// (`0x801CE8EC..0x801CE928`). Measured by the walk camera behind the
+    /// display, Zora's Floating Castle over `map03` (`y = -900`) stood inside the near reject
+    /// and the survey lost it.
+    ///
+    /// REF: FUN_801CE850, FUN_8001ADA4
+    pub(super) fn draw_walk_camera(
+        &self,
+    ) -> Option<legaia_engine_camera::retail_cam::RetailCamGlobals> {
+        use legaia_engine_field::map_display::{CAMERA_H, CAMERA_ROT, CAMERA_TR};
+        let mut cam = self.npcs.cull_camera?;
+        if let Some(d) = &self.world_map.map_display
+            && d.camera_staged
+        {
+            let g = &mut cam.0;
+            g[..3].copy_from_slice(&CAMERA_ROT.map(i32::from));
+            g[3..6].copy_from_slice(&CAMERA_TR);
+            (g[6], g[7], g[8], g[9]) = (d.cam_x, 0, d.cam_z, CAMERA_H);
+        }
+        Some(cam)
     }
 
     /// Whether a raised actor's anchor `at` (world units) stands inside the
@@ -3886,6 +3909,26 @@ mod tests {
             mesh: MeshCost::default(),
             ..CostPlaced::default()
         }
+    }
+
+    /// An actor the walk camera would drop as too near stays in the map
+    /// display's survey, which looks down from far above.
+    #[test]
+    fn the_map_display_measures_actors_from_its_survey_camera() {
+        let mut w = World::new();
+        w.npcs.cull_camera = Some(vahn_camera());
+        let castle = [2880.0, -192.0, 2368.0];
+        assert!(w.field_clone_near_rejected(castle));
+        let mut d = legaia_engine_field::map_display::MapDisplay::enter();
+        w.world_map.map_display = Some(d.clone());
+        assert!(
+            w.field_clone_near_rejected(castle),
+            "before the survey pose"
+        );
+        d.camera_staged = true;
+        (d.cam_x, d.cam_z) = (-2880, -2368);
+        w.world_map.map_display = Some(d);
+        assert!(!w.field_clone_near_rejected(castle));
     }
 
     #[test]

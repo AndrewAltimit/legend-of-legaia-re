@@ -253,6 +253,10 @@ kingdom MANs at once. See
   black for the load first.
 - **Entry.** `World::tick_world_map` opens the display when the ramp completes, and while it is up
   `World::tick` runs `tick_map_display` in place of the whole overworld arm.
+- **Actors.** The entry ramp's word stays at `0xFF` under the display, and the actor cull
+  `FUN_801D79E8` passes every actor while it is set. The draw walk's near reject reads the survey
+  camera (`World::draw_walk_camera`). Measured by the walk camera behind the display, Zora's
+  Floating Castle stands too near the eye and is lost from the map.
 - **Camera.** It is a `FieldCameraFrame::WorldMapDisplay` (`camera_view::map_display_frame`): the
   walk frame's composition under the survey pose, with the curvature bend off. Both curvature
   rebuilds run under the frame's `OFY = 114`, so from mode `1` on the overworld draws six rows
@@ -300,7 +304,8 @@ frame (`lw a0,-0x878(v0)` / `jalr` at `0x801CEC2C..0x801CEC44`), and mode `4` ra
 In the port the scene host reads the record off PROT 0981 on a kingdom map
 (`map_display::pointer_record`, `World::install_map_pointer_source`). `World::tick_map_display`
 spawns it when `MapDisplay::pointer_alive` rises, ticks it after the display's own tick, and drops
-it at mode `4`. It draws as a field part (`World::map_pointer_part_draws`, chained into
+it at mode `4`. The port keeps the leader's heading half a turn from retail's `+0x26`, so the
+spawn takes the half turn off. The pointer draws as a field part (`World::map_pointer_part_draws`, chained into
 `active_field_fx_part_draws`), which both play hosts draw on the overworld too: the render
 dispatcher's case-5 arm (`0x8001B1A8` in `FUN_8001ADA4`) reads no overworld bit. Its mesh is all
 `F*` / `G*` packets, so it draws through the field part pass's colour half. Disc pins:

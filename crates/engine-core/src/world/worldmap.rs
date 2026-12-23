@@ -63,6 +63,15 @@ impl World {
         if let Some(ctrl) = &mut self.world_map.ctrl {
             ctrl.player_engaged = player_engaged;
             ctrl.dev_panel_chords = dev_panel_chords;
+            // The ramp steps on the game frame. The smooth display spreads the
+            // frame's worth over the vsyncs of its step.
+            ctrl.entry_fade_vsyncs = if self.toggles.smooth_map_display {
+                u8::from(self.clock.actor_vsync_accum < self.clock.frame_step.max(1))
+            } else if self.clock.game_tick_fired {
+                self.clock.frame_step.max(1)
+            } else {
+                0
+            };
             ctrl.tick(pad, pad_held);
             // Retail runs the top-view screen-dim pass (`FUN_801E75DC`)
             // immediately after the toggle/camera block, gated on
@@ -433,7 +442,8 @@ impl World {
         };
         let m = &actor.move_state;
         let pos = [m.world_x, m.world_y, m.world_z];
-        let rot = [m.render_24, m.render_26, m.render_28];
+        // The port keeps the leader's `+0x26` half a turn on.
+        let rot = [m.render_24, m.render_26.wrapping_sub(0x800), m.render_28];
         let Ok(model_sel) = i16::try_from(src.pack_slot) else {
             return;
         };

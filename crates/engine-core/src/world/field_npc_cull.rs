@@ -113,11 +113,14 @@ impl World {
             return false;
         };
         let view = &FieldCullView { window, ..*view };
-        let fade = self
-            .world_map
-            .ctrl
-            .as_ref()
-            .is_some_and(|c| c.entry_fade.ramp != 0);
+        // The ramp word stays at `0xFF` under the map display: only the field
+        // init behind it clears it, so the survey shows every actor.
+        let fade = self.world_map.map_display.is_some()
+            || self
+                .world_map
+                .ctrl
+                .as_ref()
+                .is_some_and(|c| c.entry_fade.ramp != 0);
         field_actor_culled(x, z, radius, fade, view)
     }
 }
