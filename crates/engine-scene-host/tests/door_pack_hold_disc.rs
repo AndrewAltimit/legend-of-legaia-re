@@ -71,9 +71,36 @@ fn the_door_hold_follows_the_destinations_streamed_pack() {
             overlay_swap: swap,
             player_pack_read: false,
             field_overlay_read: false,
+            block_read_vsyncs: 0,
             seeking: false,
         });
         assert_eq!(got, measured, "{scene}");
+    }
+    // Out of a movie the init reads the scene's main entry itself, ahead of
+    // its counter zero, and the player pack and the field-menu overlay again:
+    // `garmel` -> `map01`, `town01` -> `town0b`.
+    let block = |name: &str| {
+        let (start, _) = host.index.block_range_extraction(name).expect(name);
+        let entry = &host.index.entries()[start as usize + 3];
+        legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(entry.size_sectors)
+    };
+    for (scene, keeps_music, source_open, measured) in
+        [("map01", false, true, 391), ("town0b", true, true, 339)]
+    {
+        let got = door_field_init_mode2_vsyncs(DoorFieldInit {
+            keeps_music,
+            source_open,
+            departure_step: 2,
+            pack_read_vsyncs: pack(scene),
+            decode_steps: decode(scene),
+            overlay_swap: true,
+            player_pack_read: true,
+            field_overlay_read: true,
+            block_read_vsyncs: block(scene),
+            seeking: false,
+        });
+        // Five reads one after another, each rounded up to a vsync.
+        assert!(got.abs_diff(measured) <= 2, "{scene}: {got} for {measured}");
     }
     assert!(pack("town01") > 80, "town01 streams its 180-sector pack");
     assert_eq!(pack("stone"), 0, "stone streams no pack");

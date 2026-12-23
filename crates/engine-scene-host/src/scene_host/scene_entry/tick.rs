@@ -175,10 +175,18 @@ impl SceneHost {
             // Loader B holds the field-menu overlay the outgoing scene's
             // world-map byte picked; the init reads the other one where the
             // door crosses a kingdom map's edge.
-            // REF: FUN_80025BA0
-            overlay_swap: departure.world_map != self.world.party.scene_save_allowed,
-            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped),
+            // Behind a movie it holds neither: loader A's read of the player's
+            // or the field's overlay marks loader B's as gone.
+            // REF: FUN_80025BA0, FUN_8003EBE4 (0x8003EC44..0x8003EC48)
+            overlay_swap: departure.movie
+                || departure.world_map != self.world.party.scene_save_allowed,
+            // The mode pass drops the pack's residency on every step to a
+            // mode outside 2 / 3, a movie's among them.
+            // REF: FUN_80016230 (0x80016398..0x800163B4)
+            player_pack_read: std::mem::take(&mut self.world.player_pack_dropped)
+                || departure.movie,
             field_overlay_read: departure.movie,
+            block_read_vsyncs: self.entered_scene_block_vsyncs(),
             seeking: self.field_drive_seeks(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
@@ -234,11 +242,7 @@ impl SceneHost {
         // steps the volume on the vsync after: `korout` -> `kor` stores
         // mode `2` on vsync 105 behind a step-`2` frame, raises the flag
         // on 108 and reads `106` on 109.
-        let zero = if departure.movie {
-            init::DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS
-        } else {
-            u16::from(departure.step.max(1)) + init::DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS
-        };
+        let zero = init::door_counter_zero_vsyncs(door);
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
@@ -281,6 +285,18 @@ impl SceneHost {
             .map_or(0, |(start, _)| self.main_entry_decode_steps(start + 3))
     }
 
+    /// The read of the main entry of the scene just entered (the block's
+    /// `+3`), where its field init makes it itself.
+    // REF: FUN_80020118
+    fn entered_scene_block_vsyncs(&self) -> u32 {
+        self.index
+            .block_range_extraction(&self.world.active_scene_label)
+            .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
+            .map_or(0, |e| {
+                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
+            })
+    }
+
     /// [`super::streamed_pack_read_vsyncs`] of the scene just entered.
     fn entered_scene_pack_vsyncs(&self) -> u32 {
         self.scene.as_ref().map_or(0, |scene| {
@@ -315,13 +331,8 @@ impl SceneHost {
             .index
             .block_range_extraction(&self.world.active_scene_label)
             .map(|(start, _)| start + 3);
-        let block_read_vsyncs = main
-            .and_then(|idx| self.index.entries().get(idx as usize))
-            .map_or(0, |e| {
-                legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs(e.size_sectors)
-            });
         legaia_engine_system::mode_entry_init::BattleReturnReads {
-            block_read_vsyncs,
+            block_read_vsyncs: self.entered_scene_block_vsyncs(),
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             track_latched: self.world.audio.battle_sound_set < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
@@ -826,6 +837,11 @@ impl SceneHost {
                     if self.door_polls_no_track() {
                         self.world.note_idle_init_poll();
                     }
+                } else if !self.world.audio.credits_latch && self.world.field_init_side_band_slot6()
+                {
+                    use legaia_engine_system::mode_entry_init as init;
+                    self.world.field_init_hold += init::DOOR_FIELD_INIT_SLOT6_READ_VSYNCS
+                        - init::DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS;
                 }
             }
             if self.world.field_init_hold == 0

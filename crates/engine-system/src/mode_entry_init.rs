@@ -282,6 +282,13 @@ pub struct DoorFieldInit {
     /// The scene change comes out of a movie, whose overlay stands where the
     /// field's does ([`DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS`]).
     pub field_overlay_read: bool,
+    /// The read of the destination's main entry (the block's `+3`), which the
+    /// init makes itself behind a movie: `FUN_80020118` reads it ahead of the
+    /// counter zero when the residency word `_DAT_8007B768` is negative, and a
+    /// door's streaming actor has it in already. Counted only with
+    /// [`Self::field_overlay_read`].
+    // REF: FUN_801D6704 (0x801D6A4C..0x801D6A58), FUN_80020118 (0x80020184..0x800201F8)
+    pub block_read_vsyncs: u32,
     /// The drive takes time to seek (a console's, Mednafen's): the poll's
     /// reads are [`door_poll_vsyncs`]'s. The block's own stay under the floor.
     pub seeking: bool,
@@ -354,8 +361,10 @@ pub const DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS: u16 = 1;
 /// over the movie player's before the init runs, as a battle return does
 /// ([`BATTLE_RETURN_OVERLAY_VSYNCS`]). `town01` -> `town0b` out of `MV2.STR`
 /// and `garmel` -> `map01` out of its movie both read the zero `42` vsyncs in
-/// on PCSX-Redux. What those two loads spend past it is longer than a door's
-/// reads account for (`297` and `349` vsyncs to mode `3`), and differs.
+/// on PCSX-Redux. The init then reads the scene's main entry, which a door's
+/// streaming actor would have read ahead of mode `2`
+/// ([`DoorFieldInit::block_read_vsyncs`]): `map01`'s takes `64` vsyncs, and
+/// that load holds `391` where one behind a door holds `227` past its zero.
 pub const DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS: u16 = BATTLE_RETURN_OVERLAY_VSYNCS;
 
 /// Vsyncs the init's close of the outgoing field-BGM source takes: with
@@ -381,6 +390,14 @@ pub const DOOR_FIELD_INIT_TRACK_READ_VSYNCS: u16 = 55;
 /// `map01` -> `town01` and `map01` -> `vozz` all settle the track pair `55`
 /// vsyncs ahead of mode `3`.
 pub const DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS: u16 = 55;
+
+/// [`DOOR_FIELD_INIT_SIDE_BAND_READ_VSYNCS`] for a bank that streams into
+/// slot `6`: two reads one after the other, `42` and `35` vsyncs, and the
+/// pass that levels the pair. `vozz` -> `map01` with side-band `3001` holds
+/// mode `2` for `208` vsyncs, `130` of them ahead of the bank.
+///
+/// REF: FUN_801D6704 (`0x801D72D4..0x801D7320`), FUN_800243F0 (`0x80024A40..0x80024A68`)
+pub const DOOR_FIELD_INIT_SLOT6_READ_VSYNCS: u16 = 78;
 
 /// What the poll loop runs past the floor when the door does not keep the
 /// music, the first mode-`3` vsync included: the track's read, then the
@@ -492,6 +509,21 @@ pub fn door_loads_overrun_vsyncs(zero: u16, door: DoorFieldInit, floor_end: u16)
     u16::try_from(end.saturating_sub(u32::from(floor_end))).unwrap_or(u16::MAX)
 }
 
+/// Vsyncs from mode `2` to the init's counter zero, which its floor counts
+/// from: the departing frame's step and a vsync, or behind a movie the field
+/// overlay's read and the scene's main entry's
+/// ([`DoorFieldInit::block_read_vsyncs`]).
+///
+/// REF: FUN_801D6704 (`0x801D6A54..0x801D6A68`), FUN_80020118
+pub fn door_counter_zero_vsyncs(door: DoorFieldInit) -> u16 {
+    if door.field_overlay_read {
+        DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS
+            .saturating_add(u16::try_from(door.block_read_vsyncs).unwrap_or(u16::MAX))
+    } else {
+        u16::from(door.departure_step.max(1)) + DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS
+    }
+}
+
 /// Vsyncs of game mode `0x02` an ordinary door's field MAIN INIT reads,
 /// from the first vsync of the mode to the last before mode `3`: the
 /// departing frame's step and a vsync to the counter zero
@@ -511,11 +543,7 @@ pub fn door_loads_overrun_vsyncs(zero: u16, door: DoorFieldInit, floor_end: u16)
 ///
 /// REF: FUN_801D6704 (`0x801D6A64` the zero, `0x801D7110..0x801D713C` the floor, `0x801D7154..0x801D718C` the close, `0x801D72D4..0x801D731C` the BGM poll), FUN_800243F0
 pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
-    let zero = if door.field_overlay_read {
-        DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS
-    } else {
-        u16::from(door.departure_step.max(1)) + DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS
-    };
+    let zero = door_counter_zero_vsyncs(door);
     let floor_end = zero + FIELD_INIT_FLOOR_VSYNCS;
     let floor_end = floor_end + door_loads_overrun_vsyncs(zero, door, floor_end);
     let (poll, _) = door_poll_vsyncs(door.keeps_music, door.seeking);
@@ -1609,6 +1637,7 @@ mod tests {
                 overlay_swap: false,
                 player_pack_read: false,
                 field_overlay_read: false,
+                block_read_vsyncs: 0,
                 seeking: false,
             },
         );
@@ -1633,6 +1662,7 @@ mod tests {
             overlay_swap: false,
             player_pack_read: false,
             field_overlay_read: false,
+            block_read_vsyncs: 0,
             seeking: false,
         };
         // The main entries' LZS steps: town01's and urudre1's, its
@@ -1662,6 +1692,20 @@ mod tests {
         assert_eq!(
             door_field_init_mode2_vsyncs(movie),
             42 + FIELD_INIT_FLOOR_VSYNCS + DOOR_FIELD_INIT_KEPT_POLL_VSYNCS
+        );
+        // The scene's main entry is read ahead of the zero, and only there.
+        let read = |d| DoorFieldInit {
+            block_read_vsyncs: 64,
+            ..d
+        };
+        assert_eq!(
+            door_field_init_mode2_vsyncs(read(movie)),
+            door_field_init_mode2_vsyncs(movie) + 64
+        );
+        let straight = door(true, true, 2, 0);
+        assert_eq!(
+            door_field_init_mode2_vsyncs(read(straight)),
+            door_field_init_mode2_vsyncs(straight)
         );
         assert_eq!(
             field_init_hold_vsyncs(true, true, door(false, true, 3, 0)),

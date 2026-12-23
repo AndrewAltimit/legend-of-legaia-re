@@ -1010,7 +1010,9 @@ impl World {
         } else if self.audio.sfx_forced_bank.is_some() || pair.requested == SIDE_BAND_PARK {
             self.land_side_band();
         } else if !self.audio.side_band_load.in_flight() {
-            self.audio.side_band_load.start();
+            let slot6 =
+                side_band_bank_for_request(pair.requested).is_some_and(|bank| bank.slot == 6);
+            self.audio.side_band_load.start(slot6);
         }
     }
 
@@ -1075,6 +1077,14 @@ impl World {
     // REF: FUN_800243F0 (0x800244C0..0x800244F0)
     pub fn field_init_side_band_parked(&self) -> bool {
         self.audio.field_init_side_band_park
+    }
+
+    /// Whether the entry script's side-band bank streams into slot `6`, whose
+    /// two reads the field init's loop waits out one after the other
+    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SLOT6_READ_VSYNCS`]).
+    pub fn field_init_side_band_slot6(&self) -> bool {
+        side_band_bank_for_request(self.audio.sound_stream.requested)
+            .is_some_and(|bank| bank.slot == 6)
     }
 
     /// The side-band bank the driver holds for the current request pair.
@@ -1254,7 +1264,8 @@ mod sfx_ring_op_tests {
         // 36 01 80 E0 07 (request 2016, slot 3): no latch.
         w.load_field_script_at(vec![0x36, 0x01, 0x80, 0xE0, 0x07, 0x21], 0);
         w.step_field();
-        let land = |w: &mut World| (0..80).for_each(|_| w.tick_side_band_load(1));
+        // Long enough for a slot-6 bank's two reads.
+        let land = |w: &mut World| (0..100).for_each(|_| w.tick_side_band_load(1));
         land(&mut w);
         assert_eq!(w.sfx_forced_slot(), None);
         // 36 01 80 1F 0C (request 3103, slot 6): the latch rises as the

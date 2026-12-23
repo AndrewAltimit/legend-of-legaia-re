@@ -374,7 +374,8 @@ fn the_init_window_the_latch_and_the_park_word_acknowledge_at_once() {
     assert!(w.request_side_band(3002));
     assert!(!w.audio.sound_stream.is_settled());
     assert!(w.audio.sfx_forced_bank.is_none());
-    for _ in 0..80 {
+    // Its two reads and the stages around them.
+    for _ in 0..100 {
         w.tick_side_band_load(1);
     }
     assert!(w.audio.sound_stream.is_settled());

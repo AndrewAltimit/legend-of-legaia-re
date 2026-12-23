@@ -343,6 +343,16 @@ impl BgmSwapPoller {
 /// `2040` in `town01` at frame step 2, and `kor5`'s own `2078` at step 3).
 pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
 
+/// The two reads of a bank that streams into slot `6` (a request of
+/// `1000..=1999` or `3000` up). Stage `2` reads the bank's first `0x25800`
+/// bytes, `75` sectors to the `105` a slot-`3` bank's `0x34800` take, and
+/// stage `4` installs them and kicks the read of the rest, which stage `5`
+/// waits for. `bubu2`'s `3103` stands in stage `3` for `44` vsyncs and in
+/// stage `5` for `36` at frame step 4; `map01`'s `3001`, read by the field
+/// init's own loop, `42` and `35`.
+// REF: FUN_800243F0 (0x800249F0..0x80024A14, 0x80024A40..0x80024A68)
+pub const SIDE_BAND_SLOT6_READS_VSYNCS: [u16; 2] = [43, 36];
+
 /// The swap poller `FUN_800243F0`'s second-slot walk, from a side-band
 /// request (`_DAT_8007BABC`) to its acknowledge (`_DAT_8007BAA0`).
 ///
@@ -352,7 +362,9 @@ pub const SIDE_BAND_READ_VSYNCS: u16 = 56;
 /// and `1` wait for CD idle, `2` kicks the payload read `FUN_8001FC00`, `3`
 /// waits for it, `4` installs the bank (`FUN_8001E54C`; a slot-3 bank leaves
 /// for stage `10` from here), `10` copies the request onto the acknowledge
-/// cell and zeroes the stage (`0x80024AE0..0x80024AF0`).
+/// cell and zeroes the stage (`0x80024AE0..0x80024AF0`). A slot-6 bank kicks
+/// its second read from stage `4`, waits for it in `5` and installs the rest
+/// in `6` ([`SIDE_BAND_SLOT6_READS_VSYNCS`]).
 ///
 /// One stage a call and one call a game frame, so the walk is counted in
 /// game frames and not in vsyncs: three passes to the kick, the read on the
@@ -377,6 +389,8 @@ pub struct SideBandLoad {
     stage: Option<SideBandStage>,
     /// The last tick found the BGM slot in flight.
     held: bool,
+    /// The bank streams into slot `6`, in two reads.
+    two_reads: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -385,6 +399,9 @@ enum SideBandStage {
     Opening { passes: u8 },
     /// Stage `3`: vsyncs of the read left.
     Reading { left: u16 },
+    /// A slot-6 bank's stage-3 pass that finds the first read done and stage
+    /// `4`, which kicks the second: passes left to that kick.
+    Halfway { passes: u8 },
     /// The stage-3 pass that finds the read done, stage `4` and stage `10`:
     /// passes left to the acknowledge.
     Closing { passes: u8 },
@@ -392,10 +409,12 @@ enum SideBandStage {
 
 impl SideBandLoad {
     /// A request parted the pair: the walk opens on the next pass. A script's
-    /// store falls behind its own frame's poller call.
-    pub fn start(&mut self) {
+    /// store falls behind its own frame's poller call. `slot6` says the bank
+    /// streams into slot `6`, in two reads.
+    pub fn start(&mut self, slot6: bool) {
         self.stage = Some(SideBandStage::Opening { passes: 3 });
         self.held = false;
+        self.two_reads = slot6;
     }
 
     /// Drop the walk: the acknowledge was written another way (the field
@@ -436,10 +455,12 @@ impl SideBandLoad {
         let mut stage = stage;
         if let SideBandStage::Reading { left } = stage {
             let left = left.saturating_sub(vsyncs);
-            stage = if left == 0 {
-                SideBandStage::Closing { passes: 3 }
-            } else {
+            stage = if left > 0 {
                 SideBandStage::Reading { left }
+            } else if std::mem::take(&mut self.two_reads) {
+                SideBandStage::Halfway { passes: 2 }
+            } else {
+                SideBandStage::Closing { passes: 3 }
             };
         } else if let SideBandStage::Opening { passes } = stage
             && game_frame
@@ -447,13 +468,27 @@ impl SideBandLoad {
         {
             stage = if passes <= 1 {
                 SideBandStage::Reading {
-                    left: SIDE_BAND_READ_VSYNCS,
+                    left: if self.two_reads {
+                        SIDE_BAND_SLOT6_READS_VSYNCS[0]
+                    } else {
+                        SIDE_BAND_READ_VSYNCS
+                    },
                 }
             } else {
                 SideBandStage::Opening { passes: passes - 1 }
             };
         }
-        if let SideBandStage::Closing { passes } = stage
+        if let SideBandStage::Halfway { passes } = stage
+            && game_frame
+        {
+            stage = if passes <= 1 {
+                SideBandStage::Reading {
+                    left: SIDE_BAND_SLOT6_READS_VSYNCS[1],
+                }
+            } else {
+                SideBandStage::Halfway { passes: passes - 1 }
+            };
+        } else if let SideBandStage::Closing { passes } = stage
             && game_frame
         {
             if passes <= 1 {
@@ -788,7 +823,7 @@ mod tests {
     fn the_side_band_walk_counts_its_stages_in_game_frames() {
         let run = |frames: &[u16]| {
             let mut l = SideBandLoad::default();
-            l.start();
+            l.start(false);
             // The request is stored in the frame that opens on vsync 0, behind
             // its poller call; each later frame opens `frames[i]` vsyncs on
             // (the last length repeating).
@@ -817,7 +852,7 @@ mod tests {
     #[test]
     fn the_side_band_walk_stands_behind_the_bgm_slot() {
         let mut l = SideBandLoad::default();
-        l.start();
+        l.start(false);
         for _ in 0..40 {
             assert!(!l.tick(1, true, false, true));
         }
@@ -830,13 +865,29 @@ mod tests {
         assert!(!l.in_flight());
     }
 
+    /// A slot-6 bank's walk at frame step 4: `bubu2`'s request of `3103` on
+    /// the frame at vsync `3643` is acknowledged on the one at `3747`, `104`
+    /// vsyncs on, where a slot-3 bank would have been by `3727`.
+    #[test]
+    fn a_slot_6_bank_takes_two_reads() {
+        let run = |slot6: bool| -> u16 {
+            let mut l = SideBandLoad::default();
+            l.start(slot6);
+            (1..=200u16)
+                .find(|n| l.tick(1, false, false, n % 4 == 0))
+                .unwrap()
+        };
+        assert_eq!(run(false), 76);
+        assert_eq!(run(true), 104);
+    }
+
     /// Stages `0` and `1` wait for the drive (`FUN_8003DE7C(1)`): a data
     /// read in flight holds the walk short of its kick, and the kick's own
     /// pass does not wait.
     #[test]
     fn the_side_band_walk_waits_out_a_read_in_flight() {
         let mut l = SideBandLoad::default();
-        l.start();
+        l.start(false);
         for _ in 0..18 {
             assert!(!l.tick(1, false, true, true));
         }
@@ -845,7 +896,7 @@ mod tests {
             .unwrap();
         assert_eq!(n, 3 + SIDE_BAND_READ_VSYNCS + 2);
         let mut l = SideBandLoad::default();
-        l.start();
+        l.start(false);
         assert!(!l.tick(1, false, false, true));
         assert!(!l.tick(1, false, false, true));
         assert!(
