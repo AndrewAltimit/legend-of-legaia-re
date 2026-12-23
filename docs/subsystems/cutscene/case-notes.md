@@ -378,6 +378,14 @@ after a scene entry. The hop left `map02` inside that window; a departure taken 
 idle. On `korout_field_door_hop` retail's state 1 waits from vsync `9` to the chunk read at `17`;
 the engine's spends seven vsyncs there.
 
+`opurud` -> `map01` in the opening (`129` sectors, step `3` then `2`) reads one frame short of the
+rule: retail hands off at vsync `8410` and the port, on retail's own frame steps, at `8412`. The
+rule times the read at `64.04` vsyncs and the port counts whole ones, `65`. State 3's poll `64`
+vsyncs after the read was issued finds one vsync left, so the hand-off waits a frame. Retail's poll
+finds the read done, which it can only do about ten hblanks later in its frame than the frame that
+issued the read. The port does not track where in a frame an actor ticks. Grade `inferred` for the
+position in the frame, `capture` for the rest.
+
 ## Battle return times
 
 | Fight | Retail vsyncs | Model |
