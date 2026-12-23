@@ -105,6 +105,13 @@ fn a_shattering_bodys_ghosts_draw_in_shards_on_the_page() {
                     shards.iter().all(|c| c.is_finite()),
                     "actor {i} ghost {g}: finite corners"
                 );
+                // The GTE-placed ghost shards, corner for corner.
+                let placed = rt.play_battle_actor_ghost_shatter_exact(i, g);
+                assert_eq!(placed.len(), corners, "actor {i} ghost {g}: placed");
+                assert!(
+                    placed.iter().all(|v| v.is_finite()),
+                    "actor {i} ghost {g}: finite placed corners"
+                );
                 ghosts_seen += 1;
             }
             frames += 1;

@@ -25,14 +25,14 @@ only the JavaScript glue: the runtime code under test is compiled into `legaia-p
 Each film prints one line, worst film first:
 
 ```text
-tunnelc_xain_strike__5C: 1.0000 / 1.0000  worst 0.9987 at [409, 619, 479]  258/405; retail 0.8086 0.8086
+tunnelc_xain_strike__5C: 1.0000 / 1.0000  worst 0.9999 at [479, 741, 412]  284/405; retail 0.8086 0.8086
 ```
 
 | Field | Meaning |
 |---|---|
 | `1.0000 / 1.0000` | Mean share of pixels equal to the window's, and within one 5-bit step of them. |
 | `worst` | The lowest frame's share within a step, and the ticks of the three worst moments. |
-| `258/405` | Frames identical to the window's. |
+| `284/405` | Frames identical to the window's. |
 | `retail` | Mean `step` against the retail recording: the page's, then the window's. |
 
 Under `<film>/page/`, `worst.png` shows window, page and difference (times four) at up to six moments,

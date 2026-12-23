@@ -708,7 +708,16 @@
                   rt.play_battle_actor_uvs(i), a.ghostCt, a.ghostFlat, a.objectIds);
                 a.ghostShards[g] = gs;
               }
-              poseInto(gs.out, gsp, gs.objectIds, pose, pose.length / 6, 0);
+              /* PSX mode stands them where the GTE puts them, as the body's.
+               * Guarded against a cached WASM without the export. */
+              const gsx = exactOn && typeof rt.play_battle_actor_ghost_shatter_exact === 'function'
+                ? rt.play_battle_actor_ghost_shatter_exact(i, g) : null;
+              if (gsx && gsx.length === gsp.length) {
+                gs.out.set(gsx);
+                ghostPlaced = true;
+              } else {
+                poseInto(gs.out, gsp, gs.objectIds, pose, pose.length / 6, 0);
+              }
               hideObjects(gs.out, gs.objectIds, hiddenOf(rt, i, g));
               this.renderer.updateSceneMeshPositions(gs.meshId, gs.out);
               ghostMeshId = gs.meshId;

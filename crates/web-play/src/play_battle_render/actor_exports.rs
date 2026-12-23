@@ -575,6 +575,68 @@ impl LegaiaRuntime {
         .into_flattened()
     }
 
+    /// [`Self::play_battle_actor_ghost_shatter`]'s corners placed where the
+    /// GTE puts them under PSX mode, in the
+    /// [`Self::play_battle_actor_shatter_exact`] shape and frame: each shard
+    /// corner through the object's own registers at the ghost's ring position
+    /// and pose, as the native window's ghost pass places it. Empty where the
+    /// ghost is whole or not active, or the placement has no pose for an
+    /// object.
+    pub fn play_battle_actor_ghost_shatter_exact(&self, i: u32, g: u32) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{gte_sweep_frame, shard_eye_point};
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(a) = br
+            .actors
+            .get(i as usize)
+            .filter(|a| !a.object_ids.is_empty())
+        else {
+            return Vec::new();
+        };
+        let draws = legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world);
+        let Some((d, input)) = draws
+            .iter()
+            .filter(|d| d.actor_slot as usize == a.actor_idx)
+            .nth(g as usize)
+            .and_then(|d| Some((d, d.shatter.as_ref()?)))
+        else {
+            return Vec::new();
+        };
+        let Some((_, angles, scale)) =
+            legaia_engine_world_views::battle_draws::battle_body_gte_inputs(
+                &host.world,
+                a.actor_idx,
+            )
+        else {
+            return Vec::new();
+        };
+        let place = legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose());
+        let pos = d.pos.map(|c| c as f32);
+        let gte = place.bones_at(pos, angles, scale, &d.pose.bone_outputs);
+        if a.object_ids.iter().any(|&o| o as usize >= gte.len()) {
+            return Vec::new();
+        }
+        let morph = self.play_battle_actor_ghost_morph(i, g);
+        let morphed = morph.as_chunks::<3>().0;
+        let positions = if morphed.len() == a.mesh.mesh.positions.len() {
+            morphed
+        } else {
+            &a.mesh.mesh.positions[..]
+        };
+        let node_t = place.eye_translation(pos);
+        legaia_render_kernels::shatter::shatter_corners_placed(
+            positions,
+            &a.mesh.mesh.indices,
+            &a.object_ids,
+            input,
+            |o| gte_sweep_frame(&gte[o as usize], node_t),
+            |o, v, off| shard_eye_point(&gte[o as usize], v, off),
+            |e| place.world_of_eye(e),
+        )
+        .into_flattened()
+    }
+
     /// Battle actor `i`'s **arts after-image ghosts** this frame - the
     /// browser seat of the retail walk `FUN_80049348`
     /// (`legaia_engine_battle::battle_afterimage`; the plan comes from the
