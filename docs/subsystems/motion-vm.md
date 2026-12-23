@@ -506,7 +506,7 @@ A villager's free-roam movement is its [tail-section-1 stream](#the-walk-half---
 
   A `4A` there counts on the leg's own `+0x54`, so the turn runs at twice the rate and its terminal frame zeroes the wait: `town01` `P1[46]+0x69` (`4C 85 1C 00 F8`, `4A 20 00`) lands the turn 12 vsyncs after the acquire and opens the box at 44.
 
-  A wait that ends before the turn zeroes the same word (`0x801E09D4..0x801E09F0`), and the turn spreads what is left over its whole budget again. The boy in `town0d` (`P1[28]+0x77`: `4C 85 12 00 F8`, `4A 12 00`) turns three quarters of the way in four frames and takes nine more for the rest. The port keeps the shared count in `wait_on_leg_count`. Grade `disassembly` + `capture`.
+  A wait that ends before the turn zeroes the same word (`0x801E09D4..0x801E09F0`), and the turn spreads what is left over its whole budget again. The woman by the hearth in `town0d` (`P1[28]+0x77`: `4C 85 12 00 F8`, `4A 12 00`) turns three quarters of the way in four frames and takes nine more for the rest. The port keeps the shared count in `wait_on_leg_count`. Grade `disassembly` + `capture`.
 
   The player's own face-at reads its target a frame earlier than a placement's does. His node is on list `_DAT_8007C34C`, which the walk `FUN_8002519C` makes before the placements' `_DAT_8007C354`, so a target walking a compass leg has not stepped yet (`World::player_face_target`). In `town01` he turns to a villager walking up to him and ends on heading `1480`, not the `1468` of the villager's new position. Grade `disassembly` + `capture`.
 

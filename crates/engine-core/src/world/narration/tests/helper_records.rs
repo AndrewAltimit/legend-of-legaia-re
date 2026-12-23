@@ -102,6 +102,43 @@ fn a_spawned_record_takes_its_first_slice_in_the_frame_that_spawned_it() {
     assert_eq!(stepped(&w), [false, true]);
 }
 
+/// A clip that first slice restarts takes the bind's step and the frame's own
+/// tick, as retail's placement list is walked after the record: `eddoman`
+/// `P2[7]`'s `A2 15 0F` reads `32` at rate `8` and frame step `2`.
+#[test]
+fn a_clip_restarted_in_the_spawn_pass_takes_the_frames_tick_too() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let poke = [0xA2, 0x15, 0x02, 0x4A, 0x10, 0x00, 0x21];
+    let (mf, man) = man_with_p2_records(&[p2_record(&[], &poke)], 0, 0);
+    let mut w = World::new();
+    w.mode = legaia_engine_mode::mode::SceneMode::Field;
+    w.clock.game_tick_live = true;
+    w.clock.game_tick_fired = true;
+    w.clock.frame_step = 2;
+    w.locomotion.scene_clip_meta = vec![(40, false, 1); 2];
+    w.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            script_id: 0x15,
+            field_6a: 8,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    assert!(w.install_helper_record(&mf, &man, 0));
+    w.step_last_helper_in_spawn_pass();
+    let c = w
+        .npcs
+        .clip_cursors
+        .get(&4)
+        .expect("the poke binds the clip");
+    assert_eq!((c.anim_id, c.cursor), (2, 32));
+}
+
 /// A modal record whose first field frame runs ahead of it takes its first
 /// slice on the next game frame, not on the vsync behind the owed one.
 #[test]

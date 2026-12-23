@@ -1425,9 +1425,18 @@ impl World {
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
+        self.with_slice_behind_the_tick(Self::step_cutscene_timeline);
+    }
+
+    /// Run a record's `slice` behind the world tick, then give every
+    /// placement clip it bound and every object it started the frame's own
+    /// tick, which retail's walk reaches after the record.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8
+    fn with_slice_behind_the_tick(&mut self, slice: impl FnOnce(&mut Self)) {
         self.npcs.owed_frame_ticks = Some(Default::default());
         self.props.late_slice = true;
-        self.step_cutscene_timeline();
+        slice(self);
         self.props.late_slice = false;
         self.tick_late_started_props();
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
@@ -2141,7 +2150,13 @@ impl World {
     /// ([`Self::record_spawn_waits_a_walk`]: `uru` `P2[30]` and `P2[34]`)
     /// leaves its record for the next frame, and this is not called.
     ///
-    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0
+    /// The placements and objects it pokes stand on later lists, so they take
+    /// the frame's tick behind it as they do behind a walk-on's first slice.
+    /// `eddoman` `P2[7]` restarts flat `21`'s clip (`A2 15 0F`) there and
+    /// waits on its end latch: the retail film reads the cursor at `32` on
+    /// that frame, the bind's step and the tick's.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BDE0, FUN_80020DE0, FUN_800204F8
     pub fn step_last_helper_in_spawn_pass(&mut self) {
         if !self.clock.game_tick_fired {
             return;
@@ -2150,7 +2165,7 @@ impl World {
             return;
         };
         let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
-        self.step_helper_contexts();
+        self.with_slice_behind_the_tick(Self::step_helper_contexts);
         self.field_vm.helper_contexts.splice(0..0, others);
     }
 

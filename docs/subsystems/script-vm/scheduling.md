@@ -185,6 +185,8 @@ A touched record's poke of the player's clip (`A2 F8 <id>`) is the same consumer
 
 The port runs a walk-on record's first slice after the world's frame, past the frame's clip ticks (`World::step_walk_on_first_slice`). A placement whose clip the slice binds takes the bind's step at the op and owes the frame's tick, which runs when the slice ends under the control word the slice left; a placed object the slice releases or binds takes its tick there too (`World::tick_late_started_props`). On a spawning crossing (`World::walk_on_spawn_due`) the placements' streams wait for that slice and run behind it, so a slice that raises the system lock or engages the player stands them on the spawn frame as retail's does ([NPC facing](../field-locomotion/npcs.md#which-writer-wins)).
 
+A record op `44` spawns takes the same treatment in the frame that spawns it (`World::step_last_helper_in_spawn_pass`). `eddoman` `P2[7]`, the credits vignette, restarts flat `21`'s clip with `A2 15 0F` and waits on its end latch (`AD 15 08`). The op's own call of `FUN_800204F8` gives the clip one step and the placement's tick a second, so retail's cursor reads `32` on that frame (rate `8`, frame step `2`), and the pull-back behind the wait starts on retail's frame. Grade `disassembly` + `capture`.
+
 ## Which context an op runs on
 
 Retail has one rule for every runner. The context runner hands the
