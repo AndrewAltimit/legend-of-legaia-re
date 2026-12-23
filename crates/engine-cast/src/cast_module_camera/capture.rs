@@ -39,6 +39,10 @@ pub struct CaptureDrift {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CapturePartWrite {
     pub records: &'static [u32],
+    /// The stores go through every word of the part pool `0x801C90F0`
+    /// instead, whoever seated the part: an effect script's rings and bursts
+    /// take them with the module's own.
+    pub pool: bool,
     pub dx: i16,
     pub dy: i16,
     pub x: Option<i16>,

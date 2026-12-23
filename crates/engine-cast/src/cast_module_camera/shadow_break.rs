@@ -30,19 +30,6 @@ pub const SHADOW_BREAK_BURST_RECORD: u32 = 0x801F_8654;
 /// The three records arm 10 seats at each of its thirteen ring points
 /// (`0x801F763C`, `0x801F7678`, `0x801F7690`).
 const RING_RECORDS: [u32; 3] = [0x801F_8430, 0x801F_84E8, 0x801F_8544];
-/// Every record the body seats: arm 11 stores `+0x90 = 0x200` through its whole
-/// handle list (`0x801C90F0`, `0x801F78B4..0x801F78D4`).
-static FADED_RECORDS: [u32; 9] = [
-    SHADOW_BREAK_OPENING_RECORD,
-    SHADOW_BREAK_BLADES[0],
-    SHADOW_BREAK_BLADES[1],
-    SHADOW_BREAK_RISE[0],
-    SHADOW_BREAK_RISE[1],
-    SHADOW_BREAK_RISE[2],
-    SHADOW_BREAK_FALL_RECORD,
-    SHADOW_BREAK_BURST_RECORD,
-    RING_RECORDS[2],
-];
 
 /// Arm 10's ring (`0x801F759C..0x801F76A4`): thirteen points at
 /// `facing + 0x9D + i * 0x1000 / 13`, `5 * sin / 12` round the caster on the
@@ -80,7 +67,7 @@ pub fn shadow_break_ring(ground: (i16, i16), facing: u16) -> Vec<ModuleSpawn> {
 /// | 5, 6 (`0x801F6FD4`, `0x801F7088`) | TR z `+s/4`, pitch `+1`, yaw `-s` | arm 6: pitch `-0x80`, yaw `0x700 - facing`, TR `(0, 0x700, 0x600)` |
 /// | 7 (`0x801F71A0`) | pitch `-1`, TR y `+2s` | pitch `0x80`, TR `(0, 0x200, 0x600)` |
 /// | 8 (`0x801F7280`) | TR z `+8s`, TR y `-s` | - |
-/// | 9, 10, 11 | TR z `+8s` | arm 11 fades every record |
+/// | 9, 10, 11 | TR z `+8s` | arm 11 fades every part in the pool |
 /// | 12, 13 | - | - |
 ///
 /// The gates and re-arms are [`ROLLING_FLARE_SWEEP`]'s, which a director turns off for
@@ -146,8 +133,11 @@ pub fn shadow_break_camera(
             arm.ctx_278 = Some(3);
         }
         11 => {
+            // `+0x90 = 0x200` through the pool's `0x80` words
+            // (`0x801F78B4..0x801F78D4`): the stomp rings of the caster's
+            // clip slow their fade with the records.
             arm.part_write = Some(CapturePartWrite {
-                records: &FADED_RECORDS,
+                pool: true,
                 level_rate: Some(0x200),
                 ..Default::default()
             });
@@ -193,6 +183,15 @@ mod tests {
         assert!(a.hold);
         assert_eq!(a.drift.map(|d| d.tr_z), Some(8));
         assert_eq!(a.party_write.render_flag, Some(0xFF));
+    }
+
+    #[test]
+    fn arm_eleven_writes_the_whole_pool() {
+        let w = shadow_break_camera(&mut ModuleCamState::default(), 11, seats())
+            .part_write
+            .expect("the fade store");
+        assert!(w.pool);
+        assert_eq!(w.level_rate, Some(0x200));
     }
 
     #[test]

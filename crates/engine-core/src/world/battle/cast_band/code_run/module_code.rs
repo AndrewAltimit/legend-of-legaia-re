@@ -2790,14 +2790,21 @@ impl World {
             {
                 self.casting.module_caption = Some(c);
             }
-            if let Some(w) = arm.part_write
-                && let Some(scene) = self.casting.active_summon.as_mut()
-            {
-                for part in scene
-                    .parts
-                    .iter_mut()
-                    .filter(|p| !p.finished && p.tag.is_some_and(|t| w.records.contains(&t)))
-                {
+            if let Some(w) = arm.part_write {
+                let direct = self.casting.module_direct_records(entry);
+                let own = |p: &legaia_engine_effects::summon::SummonPartRuntime| {
+                    p.tag.is_some_and(|t| w.records.contains(&t))
+                };
+                let parts: Vec<_> = if w.pool {
+                    self.casting.pool_parts_mut(&direct).collect()
+                } else {
+                    let scene = self.casting.active_summon.iter_mut();
+                    scene
+                        .flat_map(|s| &mut s.parts)
+                        .filter(|p| own(p))
+                        .collect()
+                };
+                for part in parts.into_iter().filter(|p| !p.finished) {
                     let x = w.x.unwrap_or(part.state.world_x.wrapping_add(w.dx));
                     let y = w.y.unwrap_or(part.state.world_y.wrapping_add(w.dy));
                     part.poke(0x14, x as u16);
