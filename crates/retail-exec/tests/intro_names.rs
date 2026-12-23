@@ -153,6 +153,7 @@ fn the_intro_banner_lays_the_names_out_as_retail_does() {
 /// [`FormationBanner`](legaia_engine_battle_menus::battle_open::FormationBanner).
 #[test]
 fn the_formation_line_names_the_leader_or_the_team_as_retail_does() {
+    differential!(prot(898, BANNER));
     use legaia_engine_battle_menus::battle_open::FormationBanner;
     use legaia_engine_battle_vm::battle_formulas::FormationAdvantage;
     use legaia_ui_formats::battle_ui_strings::{

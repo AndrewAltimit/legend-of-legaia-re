@@ -331,6 +331,7 @@ fn the_finisher_lands_what_the_port_lands() {
 /// window and combo cluster, fed the popup of each hit.
 #[test]
 fn the_finisher_counts_what_the_hud_counts() {
+    differential!(prot(898, FINISHER));
     use legaia_engine_battle::battle_hud_state::{BattleHud, DamagePopup};
     use legaia_engine_battle_vm::battle_value_readout::ComboStyle;
     const LIST: u32 = 0x801F_6978;
