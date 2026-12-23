@@ -1117,6 +1117,10 @@ the rest from an ordinary field state, on both sides:
   story flag a talk tests. The recorder takes them as `LEGAIA_RAM_POKE`, the engine as
   `LEGAIA_SEAT_WALK_RAM`, which are applied to the state's RAM ahead of the seat.
 
+A state on the save grid also needs its memory card: `card=FILE` copies a card image from
+`saves/library/cards/` into the film's own save directory, and the engine reads it before the film
+opens.
+
 A poked film keeps the camera and the ambient effects of the place it was poked from until the scene
 moves them, so its field pixels differ while its windows can be compared. Read the frames around a
 window before the film's mean.

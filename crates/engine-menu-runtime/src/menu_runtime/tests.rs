@@ -1022,6 +1022,44 @@ fn shop_ticks_raise_the_list_kernel_cues() {
     assert_eq!(runtime.take_ui_cue(), Some(0x37));
 }
 
+/// On the retail pad a list's confirm sounds on the press frame and is acted
+/// on by the next one: one cue, not one for each.
+#[test]
+fn a_shop_list_press_sounds_once_on_the_retail_pad() {
+    use legaia_engine_menus::shop::{ShopInventory, ShopItem, ShopSession};
+    use legaia_engine_system::input::PadButton;
+
+    for (button, cue) in [(PadButton::Cross, 0x20), (PadButton::Circle, 0x37)] {
+        let mut world = world_with_party(1);
+        world.party.money = 500;
+        world.toggles.immediate_pad = false;
+        let mut runtime = MenuRuntime::new("/tmp/legaia-test");
+        let (item_id, price) = (9, 10);
+        runtime.open_shop(ShopSession::new(ShopInventory::new(
+            1,
+            vec![ShopItem { item_id, price }],
+        )));
+        let frame = |runtime: &mut MenuRuntime, world: &mut World, pad: u16| {
+            world.input.set_pad(pad);
+            runtime.step_field_session(world, pad)
+        };
+        for _ in 0..200 {
+            frame(&mut runtime, &mut world, 0);
+        }
+        runtime.ctx.state = MenuState::ShopBuy.as_byte();
+        for _ in 0..40 {
+            frame(&mut runtime, &mut world, 0);
+        }
+        let mut cues: Vec<u8> = Vec::new();
+        cues.extend(frame(&mut runtime, &mut world, button.mask()));
+        for _ in 0..12 {
+            cues.extend(frame(&mut runtime, &mut world, 0));
+        }
+        assert_eq!(cues, [cue], "{button:?}");
+        assert_ne!(runtime.ctx.state, MenuState::ShopBuy.as_byte());
+    }
+}
+
 #[test]
 fn equipment_buy_opens_recipient_picker_and_equips_now() {
     use legaia_engine_menus::equipment::{DiscEquipEntry, DiscEquipInfo};

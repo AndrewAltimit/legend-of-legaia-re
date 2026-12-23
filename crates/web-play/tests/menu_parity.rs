@@ -348,6 +348,8 @@ fn load_screen_walks_the_retail_card_flow_off_an_inserted_card() {
     let before = rt.play_menu_draws_json(320, 240);
     rt.play_menu_press(RIGHT);
     rt.play_menu_press(RIGHT);
+    // The grid draws its cursor ahead of the pad's step, as retail's does.
+    rt.play_menu_press(0);
     let after = rt.play_menu_draws_json(320, 240);
     assert_ne!(
         before, after,

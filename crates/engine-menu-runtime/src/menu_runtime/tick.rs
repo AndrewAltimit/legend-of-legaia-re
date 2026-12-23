@@ -211,7 +211,10 @@ impl MenuRuntime {
                 )
             });
         }
-        if resumed || std::mem::take(&mut self.shop_cue_given) {
+        // The list kernel sounded a held confirm or cancel on its press frame;
+        // that frame's own tick has no decision to spend the mark on.
+        let decided = input.cross || input.cancel();
+        if resumed || (decided && std::mem::take(&mut self.shop_cue_given)) {
             self.ui_cue = None;
         }
         // A stay-route (refused buy / recipient open) keeps the hand on the

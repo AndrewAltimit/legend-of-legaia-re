@@ -431,6 +431,8 @@ fn rung2_the_save_panel_wears_all_three_info_modes() {
         for _ in 0..cell {
             rt.play_menu_press(RIGHT);
         }
+        // The grid draws its cursor ahead of the pad's step.
+        rt.play_menu_press(0);
         let draws = menu_draws(rt);
         unwind(rt);
         draws
