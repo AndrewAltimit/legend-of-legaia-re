@@ -66,7 +66,67 @@ pub struct ClutWalkInstall {
     pub ocean_fallback: bool,
 }
 
+/// One retail walker actor as a state's RAM holds it: the cell its table
+/// entry writes, its accumulator `+0x68` and its frame index `+0x6E`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClutWalkerSeed {
+    pub dest: (u16, u16),
+    pub accumulator: u32,
+    pub frame: usize,
+}
+
+/// A retail state's walkers and the VRAM rows their source cells lie on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ClutWalkSeat {
+    pub walkers: Vec<ClutWalkerSeed>,
+    /// `(y, the row's first words)`. A kingdom's own bundle fills only some
+    /// of the source rows, and the rest hold what the session loaded before
+    /// it: Drake's palettes, or black on a save loaded straight into
+    /// `map02` or `map03`.
+    pub rows: Vec<(u16, Vec<u16>)>,
+}
+
 impl ClutWalkAnim {
+    /// Stand the walkers where `seat` holds them over its source palettes,
+    /// and write each cell the palette its last copy left there.
+    pub fn seat(&mut self, seat: &ClutWalkSeat, vram: &mut Vram) {
+        let Self::Walk { table, state } = self else {
+            return;
+        };
+        for frame in table.entries.iter().flat_map(|e| &e.frames) {
+            let x = usize::from(frame.src_x);
+            let cell = seat
+                .rows
+                .iter()
+                .find(|(y, _)| *y == frame.src_y)
+                .and_then(|(_, row)| row.get(x..x + usize::from(clut_walk::COPY_WIDTH)));
+            if let Some(cell) = cell {
+                let bytes: Vec<u8> = cell.iter().flat_map(|w| w.to_le_bytes()).collect();
+                vram.write_clut_row(frame.src_x, frame.src_y, &bytes);
+            }
+        }
+        let seeds = &seat.walkers;
+        for (entry, slot) in table.entries.iter().zip(state.iter_mut()) {
+            let Some(s) = seeds
+                .iter()
+                .find(|s| s.dest == (entry.dest_x, entry.dest_y) && s.frame < entry.frames.len())
+            else {
+                continue;
+            };
+            *slot = (s.accumulator, s.frame);
+            let n = entry.frames.len();
+            let shown = &entry.frames[(s.frame + n - 1) % n];
+            vram.move_image(
+                shown.src_x,
+                shown.src_y,
+                clut_walk::COPY_WIDTH,
+                1,
+                entry.dest_x,
+                entry.dest_y,
+            );
+        }
+    }
+
     fn walk(table: ClutWalkTable) -> Self {
         let state = vec![(clut_walk::ACCUMULATOR_SEED, 0usize); table.entries.len()];
         Self::Walk { table, state }

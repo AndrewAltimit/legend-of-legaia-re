@@ -114,6 +114,13 @@ impl FieldSceneAnim {
         self.frame_step = frame_step.max(1);
     }
 
+    /// One retail frame of `dt` vsyncs. Returns `true` when texels changed.
+    pub fn game_tick(&mut self, dt: u32, vram: &mut psx_tim::Vram) -> bool {
+        self.clut
+            .as_mut()
+            .is_some_and(|clut| clut.game_tick(dt, vram))
+    }
+
     /// Advance `vsyncs` retail vsyncs and apply any due VRAM writes to
     /// `vram`. Returns `true` when texels changed.
     pub fn tick(&mut self, vsyncs: u32, vram: &mut psx_tim::Vram) -> bool {

@@ -20,9 +20,7 @@ use std::path::PathBuf;
 
 use legaia_engine_field::map_display::MODE_INTERACTIVE;
 use legaia_engine_scene_host::scene_host::SceneHost;
-use legaia_engine_screens::world_map_labels::{
-    map_display_compass_marks, map_display_labels_now, map_display_prims,
-};
+use legaia_engine_screens::world_map_labels::{map_display_labels_now, map_display_prims};
 use legaia_engine_system::input::PadButton;
 
 fn extracted_dir() -> Option<PathBuf> {
@@ -136,17 +134,26 @@ fn l1_opens_the_map_display_and_labels_the_discovered_places() {
             labels.iter().map(|l| (l.sx, l.sy)).collect::<Vec<_>>()
         );
 
-        // The mini-map panel: 3 sprites + the backing + 4 compass plates.
-        assert_eq!(map_display_prims(&host.world).len(), 8, "{scene}");
-        assert_eq!(map_display_compass_marks(&host.world).len(), 4, "{scene}");
+        // The mini-map panel: 3 sprites, the backing, then each compass
+        // letter ahead of its plate, so the plate draws first.
+        let panel = map_display_prims(&host.world);
+        assert_eq!(panel.len(), 12, "{scene}");
+        let pages: Vec<u16> = panel[4..]
+            .iter()
+            .map(|p| match p {
+                legaia_render_kernels::screen_prim::ScreenPrim::Textured(q) => q.tpage,
+                _ => panic!("the compass is textured"),
+            })
+            .collect();
+        assert_eq!(pages, [0x0E, 0x0D].repeat(4), "{scene}");
 
         // Step the cursor to a place (Square): from the player (`-1`) the
         // location stepper `FUN_801CF5E8` wraps backward to this kingdom's
         // last record (`0x801CEE8C..0x801CEEC4`), the survey seats on its
         // cell, and its label lands at the display's centre column.
         // The display reads the pad once a frame, and a frame spans five
-        // vsyncs: hold the press across one, then let the seat land.
-        for _ in 0..5 {
+        // or six vsyncs: hold the press across one, then let the seat land.
+        for _ in 0..6 {
             frame(&mut host, PadButton::Square as u16);
         }
         for _ in 0..10 {
@@ -183,7 +190,7 @@ fn l1_opens_the_map_display_and_labels_the_discovered_places() {
         eprintln!("[ok] {scene}: Square stepped to record {rec}");
 
         // Circle leaves, and the walk frame comes back.
-        for _ in 0..5 {
+        for _ in 0..6 {
             frame(&mut host, PadButton::Circle as u16);
         }
         let mut closed = false;

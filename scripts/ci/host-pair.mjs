@@ -445,6 +445,9 @@ const bakaPlay = (pick, throws, last) => {
   }
   return t;
 };
+/* The overworld's map display: L1 fades to it, the d-pad pans it, Square steps the place
+ * cursor, Circle leaves. Each press is held past a display frame, which reads the pad once. */
+SCENES.map_display = { scene: 'map01', ticks: 620, every: 10, hold: [[60, 80, 'L1'], [240, 300, 'Left'], [320, 360, 'Up'], [400, 407, 'Square'], [460, 470, 'Circle']] };
 const baka = (ticks, taps, more) => ({ scene: 'town01', ticks, every: 30, warp: { tick: 20, sub: 4, key: 'B' }, coins: 300, taps, ...more });
 SCENES.baka_lost = baka(3000, bakaPlay(null, 'Circle', 2600));
 SCENES.baka_noa = baka(3000, bakaPlay('Right', 'Square', 3000));

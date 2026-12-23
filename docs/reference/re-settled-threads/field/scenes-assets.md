@@ -310,7 +310,7 @@ The chain, each link byte-verified against live RAM and the disc:
 - Row-506 cols 32..47 are written wholesale by slot-5 entries 3 / 4 from the row-503 / 502 strips -
   parked disc bytes walked in place, not runtime colour math.
 - Destination cells are literal u16s in the table, not `park row + 8`.
-- **Port.** The engine consumes the table directly (`WaterAnim::Walk` in `play-window`;
+- **Port.** The engine consumes the table directly (`ClutWalkAnim` on both play hosts;
   `vram_oracle::WORLD_MAP_CLUT_CYCLE_CELLS` = the slot-5 destination fold). The park strips are raw
   CLUT-block records, not TIMs, so the scene pre-pass does not upload them; the `map02` / `map03`
   bundles ship only rows `{501, 503, 505}` and retail relies on VRAM residency from the `map01`

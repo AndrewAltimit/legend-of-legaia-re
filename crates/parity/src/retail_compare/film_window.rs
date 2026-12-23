@@ -372,6 +372,16 @@ fn pass_words(session: &NativeSession) -> [i64; 17] {
         }
         _ => session.camera.globals.0,
     };
+    // The map display stores its survey pose in the same globals.
+    let mut g = *g;
+    if let Some(d) = &world.world_map.map_display
+        && d.camera_staged
+    {
+        use legaia_engine_field::map_display::{CAMERA_H, CAMERA_ROT, CAMERA_TR};
+        g[..3].copy_from_slice(&CAMERA_ROT.map(i32::from));
+        g[3..6].copy_from_slice(&CAMERA_TR);
+        (g[6], g[8], g[9]) = (d.cam_x, d.cam_z, CAMERA_H);
+    }
     let ms = world
         .player_actor_slot
         .and_then(|s| world.actors.get(usize::from(s)))

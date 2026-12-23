@@ -119,6 +119,20 @@ pub struct FieldTerrain {
     /// (`legaia_engine_scene::clut_walk_anim`), so the pool count
     /// ([`crate::world::World::actor_pool_top`]) takes them from here.
     pub clut_walk_actors: usize,
+    /// The frame steps the walkers owe the host, one per retail frame drawn
+    /// since it last drained them
+    /// ([`crate::world::World::take_clut_walk_steps`]). The walkers step in
+    /// the draw walk (`FUN_8001ADA4` case `0xB`), so they run on every frame
+    /// the field is drawn on, the map display's included, where nothing else
+    /// on the lists ticks.
+    pub(crate) clut_walk_steps: Vec<u8>,
+    /// Where a retail state's walkers stand, for the host's animator to take
+    /// before its next step ([`legaia_engine_scene::clut_walk_anim::ClutWalkAnim::seat`]).
+    /// A harness seat, `None` in play.
+    pub clut_walk_seat: Option<legaia_engine_scene::clut_walk_anim::ClutWalkSeat>,
+    /// Vsyncs into the walkers' frame in a mode the field frame driver does
+    /// not run.
+    pub(crate) clut_walk_vsyncs: u8,
     /// Which object-grid cell bit this scene records its **standable floor**
     /// with - [`legaia_scene_formats::field_objects::CELL_WALK_VISIBLE`] (`0x1000`) for
     /// the scenes that set it, [`legaia_scene_formats::field_objects::CELL_VISIBLE`]
@@ -217,6 +231,9 @@ impl FieldTerrain {
             region_tracker: None,
             static_window: Default::default(),
             clut_walk_actors: 0,
+            clut_walk_steps: Vec::new(),
+            clut_walk_seat: None,
+            clut_walk_vsyncs: 0,
         }
     }
 }

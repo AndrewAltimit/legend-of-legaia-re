@@ -309,6 +309,13 @@ impl World {
         // half of the edges that land on a skipped pass are lost outright.
         // See `SubmodeScreen::pad_edge_latch`.
         self.latch_submode_pad_edge();
+        // The map display's mode-13 handler (`FUN_80025F2C`) calls the render
+        // tick with `a0 = 0`, which steps past every actor-list walk
+        // (`beq s0,zero` at `0x8001657C`): while it is up the pools draw and
+        // none of them ticks. `map01`'s mist sheets stand still under it, and
+        // the scripted emitters draw no `rand()`.
+        // REF: FUN_80025F2C, FUN_80016444
+        let walks_lists = runs_master_driver && self.world_map.map_display.is_none();
         // Age the post-battle spoils panel (armed by `finish_battle`) and the
         // no-encounters-here hint (armed by `arm_live_loop`).
         self.battle.spoils_frames = self.battle.spoils_frames.saturating_sub(1);
@@ -393,6 +400,7 @@ impl World {
         // against the host's VRAM. Only accumulates while effects are live
         // (capped so an undrained host can't wind up a backlog).
         if self.clock.display_frame_step == 1
+            && self.world_map.map_display.is_none()
             && !(self.ambient.clut_fx.is_empty() && self.ambient.clut_blend_fx.is_empty())
         {
             self.ambient.clut_vsync_accum += 1;
@@ -476,7 +484,7 @@ impl World {
         // the frame driver's discarded draw and the state machines' and the
         // module's draws, ahead of the bodies' burning puffs. The anim pass
         // runs them there (`World::tick_battle_anim_pass`).
-        if self.clock.display_frame_step == 1 && runs_master_driver {
+        if self.clock.display_frame_step == 1 && walks_lists {
             if self.mode == SceneMode::Battle && self.toggles.battle_sm_frame_cadence {
                 self.battle.walker_sweeps_owed = pass_vsyncs;
             } else {
@@ -485,7 +493,7 @@ impl World {
                 }
             }
         }
-        if runs_master_driver {
+        if walks_lists {
             self.tick_move_vms();
         }
         // Actor pool on the retail **game-tick** clock. Retail resolves one
@@ -535,6 +543,7 @@ impl World {
             self.seat_field_pad_sample();
         }
         self.clock.game_tick_fired = actor_tick_fired;
+        self.clock_clut_walk(runs_master_driver, actor_tick_fired);
         // Retail's frame-begin driver services the timed sound-source
         // auto-release before anything else in the frame (`FUN_800267FC`,
         // called at `0x800169FC`), ahead of the field VM's slice. It runs
@@ -650,6 +659,8 @@ impl World {
                 self.ambient.pending_game_ticks = (self.ambient.pending_game_ticks + 1).min(600);
             }
             self.ambient.walk_pass_unbanked = self.ambient.fx.is_empty() && walks;
+        }
+        if actor_tick_fired && walks_lists {
             self.tick_actor_physics();
             // The `jalr node[+0x0C]` arm of the same walk: run the ported
             // per-frame handler kernels (the colour tween, the field VM
@@ -742,7 +753,7 @@ impl World {
         // they run their length.
         let balloon_engaged = self.dialogue_owns_input()
             || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
-        if runs_master_driver && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
+        if walks_lists && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
             let engaged = balloon_engaged;
             let cadence = self.clock.display_frame_step as i16;
             if balloon.tick(engaged, cadence)
@@ -758,7 +769,7 @@ impl World {
         // both sit behind `runs_master_driver`: an actor-list handler is
         // reached only through `FUN_8002519C`, and the CARD-mode frame does not
         // walk the lists at all.
-        if runs_master_driver {
+        if walks_lists {
             self.tick_register_ramps();
         }
         // The camera vertical-offset easing `FUN_801DA390`: one call a game
@@ -781,7 +792,7 @@ impl World {
         // that one effect-actor list.
         let mut element_pass = false;
         self.cutscene.element_focus_step = [0; 2];
-        if runs_master_driver {
+        if walks_lists {
             let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
             self.tick_field_timer_actors(delta);
             // The element channel rides the same gate for the same reason -

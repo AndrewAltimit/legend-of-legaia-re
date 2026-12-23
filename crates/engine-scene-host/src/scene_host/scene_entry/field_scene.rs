@@ -250,6 +250,7 @@ impl SceneHost {
         self.world.ambient.clut_fx.clear();
         self.world.ambient.clut_blend_fx.clear();
         self.world.ambient.clut_vsync_accum = 0;
+        self.world.take_clut_walk_steps();
         self.world.ambient.clut_pending_game_ticks = 0;
         // Ambient move-VM effect parts (jou's flesh cyclers / lightning) are
         // per-scene; the auto-spawn below re-seeds the new scene's tree. The

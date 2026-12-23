@@ -3187,6 +3187,82 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
         .collect()
 }
 
+/// The pose blocks of a retail state's keyframe-pose parts (`+0x5A == 6`), in
+/// list order: behind the block's 8-byte clip header and its `count` packed
+/// entries stand `count` 24-byte records (op `0x3C`,
+/// `0x80023CA4..0x80023D60`). The model list `+0x44` leads with the count.
+pub fn retail_part_keyframes(
+    ram: &[u8],
+) -> Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::i16_at(ram, n + 0x5A) == 6
+        })
+        .filter_map(|n| {
+            let record_off = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
+            let block = game_anchors::u32_at(ram, n + 0x4C);
+            let count = game_anchors::u32_at(ram, game_anchors::u32_at(ram, n + 0x44));
+            (record_off < 0x10_0000 && block != 0 && (1..=64).contains(&count)).then_some(())?;
+            let records = block + 8 + 8 * count;
+            Some(legaia_engine_core::world::ambient::AmbientKeyframeSeed {
+                record_off,
+                cursor: game_anchors::i16_at(ram, n + 0x22),
+                latch: [0xCCu32, 0xCE, 0xD0, 0xD2].map(|o| game_anchors::u16_at(ram, n + o)),
+                frames: (0..count)
+                    .map(|i| {
+                        std::array::from_fn(|k| {
+                            game_anchors::i16_at(ram, records + 24 * i + 2 * k as u32)
+                        })
+                    })
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+/// A retail state's CLUT-walk actors, the draw-kind-`0xB` nodes
+/// `FUN_80024CFC` seats, each with its table entry at `+0x4C`; and the VRAM
+/// rows `498..=505` their palettes lie on.
+pub fn retail_clut_walk(
+    ram: &[u8],
+    vram: &[u8],
+) -> legaia_engine_scene::clut_walk_anim::ClutWalkSeat {
+    use legaia_engine_scene::clut_walk_anim::{ClutWalkSeat, ClutWalkerSeed};
+    const ROW_WORDS: usize = 320;
+    let walkers: Vec<ClutWalkerSeed> = crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| game_anchors::u16_at(ram, n + 0x56) == 0x0B)
+        .map(|n| {
+            let entry = game_anchors::u32_at(ram, n + 0x4C);
+            ClutWalkerSeed {
+                dest: (
+                    game_anchors::u16_at(ram, entry + 4),
+                    game_anchors::u16_at(ram, entry + 6),
+                ),
+                accumulator: u32::from(game_anchors::u16_at(ram, n + 0x68)),
+                frame: usize::from(game_anchors::u16_at(ram, n + 0x6E)),
+            }
+        })
+        .collect();
+    let rows = (498u16..=505)
+        .filter_map(|y| {
+            let at = usize::from(y) * 2048;
+            let row = vram.get(at..at + 2 * ROW_WORDS)?;
+            let words = row
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|w| u16::from_le_bytes(*w));
+            Some((y, words.collect()))
+        })
+        .collect();
+    ClutWalkSeat { walkers, rows }
+}
+
 /// A mode-4 scroller part's period countdown `+0xC6`: time since its spawn,
 /// which an engine that respawns the scene's tree does not replay.
 fn scroll_countdown(ram: &[u8], n: u32) -> Option<i16> {

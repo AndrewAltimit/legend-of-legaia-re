@@ -232,14 +232,10 @@ impl World {
     }
 
     /// One vsync under the map display: its frame clock. The display runs a
-    /// frame every [`MAP_DISPLAY_FRAME_VSYNCS`] vsyncs, not every vsync: the
-    /// survey view draws the whole kingdom, and a PCSX-Redux film of
-    /// `map02_field_door_hop` holds the frame-pacer ring cursor `0x8007B758`
-    /// for five vsyncs a frame (each at the `0x2BC` cost cap), with the fade
-    /// timer `0x801CF778` and the one-tile pan (`0x801CEDC8..0x801CEE44`)
-    /// stepping once a frame on it - a held d-pad pans `0x80` every five
-    /// vsyncs. Ticked once a vsync, the port's display panned five tiles to
-    /// retail's one and ran its opening and closing fades in a vsync a step.
+    /// frame every five or six vsyncs ([`map_display_frame_vsyncs`]), not
+    /// every vsync: the survey view draws the whole kingdom. The fade timer
+    /// `0x801CF778` and the one-tile pan (`0x801CEDC8..0x801CEE44`) step once
+    /// a frame on that clock.
     ///
     /// The smooth display ([`WorldToggles::smooth_map_display`], the port's
     /// default) keeps that clock for everything that steps on it - the
@@ -262,13 +258,26 @@ impl World {
             if self.toggles.smooth_map_display && self.map_display_interactive() {
                 self.step_map_display(false);
                 if !self.map_display_interactive() {
-                    self.world_map.map_display_wait = MAP_DISPLAY_FRAME_VSYNCS - 1;
+                    self.world_map.map_display_wait = self.map_display_frame_vsyncs() - 1;
                 }
             }
             return;
         }
-        self.world_map.map_display_wait = MAP_DISPLAY_FRAME_VSYNCS - 1;
+        self.world_map.map_display_wait = self.map_display_frame_vsyncs() - 1;
+        let step = map_display_frame_step(self.map_display_mode());
         self.tick_map_display();
+        self.owe_clut_walk_step(step);
+    }
+
+    /// Vsyncs the map-display frame about to run spans on this kingdom
+    /// ([`map_display_frame_vsyncs`]).
+    pub(crate) fn map_display_frame_vsyncs(&self) -> u8 {
+        map_display_frame_vsyncs(self.world_map_kingdom_index(), self.map_display_mode())
+    }
+
+    /// The display's mode word, `0` with none up.
+    fn map_display_mode(&self) -> u32 {
+        self.world_map.map_display.as_ref().map_or(0, |d| d.mode)
     }
 
     /// Whether the open display runs a frame on the next tick, from a retail
@@ -308,8 +317,8 @@ impl World {
         self.step_map_display(true);
     }
 
-    /// The display tick on a vsync: `frame` is a display frame (every
-    /// [`MAP_DISPLAY_FRAME_VSYNCS`] vsyncs), and only a frame runs the
+    /// The display tick on a vsync: `frame` is a display frame
+    /// ([`Self::map_display_frame_vsyncs`]), and only a frame runs the
     /// pointer's handler. Between frames only the smooth display calls this,
     /// in the interactive mode, whose arm steps no timer.
     fn step_map_display(&mut self, frame: bool) {
@@ -321,6 +330,7 @@ impl World {
         self.world_map.map_display_pad = raw_held;
         let player = self.world_map_player_xz();
         let kingdom = self.world_map_kingdom_index().map_or(u32::MAX, u32::from);
+        let vsyncs = self.map_display_frame_vsyncs();
         let Some(mut display) = self.world_map.map_display.take() else {
             return;
         };
@@ -335,7 +345,7 @@ impl World {
             kingdom,
         );
         if smooth {
-            display.pan_smooth(held, MAP_DISPLAY_FRAME_VSYNCS);
+            display.pan_smooth(held, vsyncs);
         }
         for id in tick.sfx {
             self.audio
@@ -451,7 +461,9 @@ impl World {
         let Some(mut scene) = self.world_map.pointer.take() else {
             return;
         };
-        scene.channel_delta = self.effect_channel_delta();
+        // One handler call covers the whole frame, by the display's own step.
+        let step = map_display_frame_step(1);
+        scene.channel_delta = u16::from(step) * legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA;
         let mut host = super::vm_hosts::MoveVmHostImpl {
             world: self,
             current_slot: None,
@@ -459,7 +471,7 @@ impl World {
             field_record_words: None,
             child_spawns: Vec::new(),
         };
-        scene.tick(&mut host, EFFECT_SCENE_GRAPH_STEP);
+        scene.tick(&mut host, EFFECT_SCENE_GRAPH_STEP * u16::from(step));
         self.world_map.pointer = Some(scene);
     }
 
@@ -583,9 +595,9 @@ impl World {
         } else if let Some(grey) = self.world_map.map_display.as_ref().and_then(|d| {
             if self.toggles.smooth_map_display {
                 // The vsyncs since the display's last frame.
-                let phase =
-                    (MAP_DISPLAY_FRAME_VSYNCS - 1).saturating_sub(self.world_map.map_display_wait);
-                d.fade_grey_between(phase, MAP_DISPLAY_FRAME_VSYNCS)
+                let vsyncs = self.map_display_frame_vsyncs();
+                let phase = (vsyncs - 1).saturating_sub(self.world_map.map_display_wait);
+                d.fade_grey_between(phase, vsyncs)
             } else {
                 d.fade_grey()
             }

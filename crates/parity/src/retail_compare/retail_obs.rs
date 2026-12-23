@@ -383,6 +383,12 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// The keyframe-pose parts' pose blocks
+    /// ([`super::seeds::retail_part_keyframes`]), seated with [`Self::part_vm`].
+    pub part_keyframes: Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>,
+    /// The CLUT-walk actors ([`super::seeds::retail_clut_walk`]), which the
+    /// film's window stands its own walkers on.
+    pub clut_walk: legaia_engine_scene::clut_walk_anim::ClutWalkSeat,
     /// A battle state's field ambient parts as the battle parked them
     /// ([`retail_stashed_part_vm`]), handed to the child as
     /// `LEGAIA_DIAG_RETURN_PART_VM` and seated on the field's first frame
@@ -904,6 +910,12 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            part_keyframes: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                super::seeds::retail_part_keyframes(ram)
+            } else {
+                Vec::new()
+            },
+            clut_walk: Default::default(),
             return_part_vm: Vec::new(),
             return_streams: Vec::new(),
             return_field: RetailStashedField::default(),
@@ -1512,6 +1524,11 @@ impl RetailObs {
     /// count is time since the effect was seated - for the Mystic Shield's
     /// page scroller (`0x80078720`), an earlier turn the replay never runs.
     pub(super) fn seat_scroll_rects(&mut self, ram: &[u8], vram: Option<&[u8]>) {
+        if let Some(v) = vram
+            && matches!(self.class, StateClass::Field | StateClass::WorldMap)
+        {
+            self.clut_walk = super::seeds::retail_clut_walk(ram, v);
+        }
         // The field the battle returns to keeps its ambient parts parked in
         // VRAM ([`retail_stashed_part_vm`]).
         if let Some(v) = vram

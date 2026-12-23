@@ -190,7 +190,9 @@ impl PlayWindowApp {
     // REF: FUN_8001f05c - asset-type dispatch case 6 installs the decoded
     // slot-5 table at DAT_8007B7C8; FUN_801d6704 (field init) spawns one
     // walker actor per entry via FUN_80024cfc.
-    pub(in crate::window) fn resolve_ocean_anim(&mut self) -> Option<WaterAnim> {
+    pub(in crate::window) fn resolve_ocean_anim(
+        &mut self,
+    ) -> Option<legaia_engine_scene::clut_walk_anim::ClutWalkAnim> {
         // Resolve + park through the one engine kernel the browser page and
         // the field-scene viewer also call (`ClutWalkAnim::install`): the
         // scene bundle's type-6 table on a field scene, the kingdom's slot-5
@@ -215,18 +217,14 @@ impl PlayWindowApp {
                  the walker will copy blank entries (strip residency gap)"
             );
         }
-        Some(WaterAnim {
-            anim: install.anim,
-            vsyncs_to_game_tick: 0,
-        })
+        Some(install.anim)
     }
 
-    /// Advance the world-map water/CLUT-cell animation one sim tick, in
-    /// retail vsync units: only the sim ticks that map to a retail vsync
-    /// (`World::clock.display_frame_step`) advance the clock, and a retail *game
-    /// tick* lands every `World::clock.frame_step` vsyncs (the adaptive
-    /// `DAT_1F800393` factor `FUN_80016B6C` writes - `3` on the overworld,
-    /// `2` in towns).
+    /// Advance the world-map water/CLUT-cell animation by the retail frames
+    /// drawn since the last call (`World::take_clut_walk_steps`), each with
+    /// its frame step (the adaptive `DAT_1F800393` factor `FUN_80016B6C`
+    /// writes - `3` on the overworld, `2` in towns, `4` under the map
+    /// display).
     ///
     /// Table path (retail): each slot-5 entry is an independent walker.
     /// Per game tick every accumulator banks `dt` vsyncs; when one crosses
@@ -248,26 +246,25 @@ impl PlayWindowApp {
         // would clobber that texture so every battle mesh samples field
         // bytes (white speckle on the party band). Hold the shimmer until
         // the field VRAM is restored at battle exit.
+        // Taken every tick, spent or not: a step drawn before a fight or
+        // without a walker is not owed to the image after it.
+        let steps = self.session.host.world.take_clut_walk_steps();
         if self.session.host.world.mode == SceneMode::Battle {
             return;
         }
-        // Only the sim ticks that map to a retail vsync advance the clock
-        // (the 100 Hz sim carries ~60 vsyncs/s; see `World::clock.display_frame_step`).
-        if self.session.host.world.clock.display_frame_step == 0 {
-            return;
-        }
-        let dt = u32::from(self.session.host.world.clock.frame_step.max(1));
-        let (Some(w), Some(base)) = (self.ocean_anim.as_mut(), self.cpu_vram_base.as_mut()) else {
+        let seat = self.session.host.world.terrain.clut_walk_seat.take();
+        let (Some(anim), Some(base)) = (self.ocean_anim.as_mut(), self.cpu_vram_base.as_mut())
+        else {
             return;
         };
-        // A retail game tick lands every `dt` vsyncs; the stepper banks `dt`
-        // on each (`legaia_engine_scene::clut_walk_anim`).
-        w.vsyncs_to_game_tick += 1;
-        if w.vsyncs_to_game_tick < dt {
-            return;
+        let mut wrote = seat.is_some();
+        if let Some(seat) = seat {
+            anim.seat(&seat, base);
         }
-        w.vsyncs_to_game_tick = 0;
-        if !w.anim.game_tick(dt, base) {
+        for dt in steps {
+            wrote |= anim.game_tick(u32::from(dt), base);
+        }
+        if !wrote {
             return;
         }
         if let Some(r) = self.win.renderer.as_ref() {

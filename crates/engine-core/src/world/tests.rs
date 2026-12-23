@@ -369,6 +369,7 @@ mod item_bag_steal;
 mod item_held_query;
 mod live_battle;
 mod locomotion;
+mod map_display_frames;
 mod minigames;
 mod model_rebind;
 mod monster_flee_disc;

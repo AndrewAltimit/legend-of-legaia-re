@@ -89,9 +89,8 @@ pub fn commit_text_balloon_measure(world: &mut World, font: &legaia_font::Font) 
 }
 
 /// The widescreen UI layout leaves the message layer where it is drawn this
-/// frame: the overworld map display's place labels and compass letters are
-/// projected (each on its world point, the compass on its plate, which is a
-/// screen primitive), not windows.
+/// frame: the overworld map display's place labels are projected (each on its
+/// world point), not windows.
 ///
 /// Placed as message windows, the labels were scaled and moved to the
 /// frame's top and bottom edges by the dialogue rules, away from the points
@@ -143,10 +142,10 @@ pub fn field_message_frame(
     }
 
     // The overworld map display (retail game mode `0x0D`, PROT 0981's label
-    // pass): one box per discovered place, then the compass letters.
+    // pass): one box per discovered place. The compass letters are the
+    // panel's own primitives (`world_map_labels::map_display_prims`).
     let labels = crate::world_map_labels::map_display_labels_now(world);
-    let marks = crate::world_map_labels::map_display_compass_marks(world);
-    if !labels.is_empty() || !marks.is_empty() {
+    if !labels.is_empty() {
         let rows: Vec<ui::MapLabelDraw<'_>> = labels
             .iter()
             .map(|l| (l.name.as_slice(), l.sx, l.sy))
@@ -158,8 +157,6 @@ pub fn field_message_frame(
         }
         out.stage_texts
             .extend(ui::map_label_text_draws_for(font, &rows));
-        out.stage_texts
-            .extend(ui::map_compass_text_draws_for(font, &marks));
     }
 
     // The tile board's quit prompt (walk-SM state 5): the field overlay's own

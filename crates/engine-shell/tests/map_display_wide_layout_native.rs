@@ -1,12 +1,10 @@
-//! Disc-gated: the overworld map display's place labels and compass letters
-//! keep their projected place under the widescreen UI layout.
+//! Disc-gated: the overworld map display's place labels keep their projected place under the widescreen UI layout.
 //!
 //! The labels (`FUN_801CE850`: a name and its class-0 box on the place's
-//! projected point) and the compass letters (on plates the screen-primitive
-//! pass draws) ride the field message layer. Placed by the dialogue rules
+//! projected point) ride the field message layer. Placed by the dialogue rules
 //! as if they were message windows, Wide Large scaled them and both presets
 //! moved them toward the frame's top and bottom edges: the labels left the
-//! points they name and each letter left its plate. What is pinned, with
+//! points they name. What is pinned, with
 //! the display open on `map01` at 1280x720, 1920x1080 and 2560x1080: under
 //! Wide and Wide Large the message layer's text and chrome are exactly the
 //! Original layout's.

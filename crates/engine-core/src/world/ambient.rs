@@ -249,6 +249,23 @@ pub struct AmbientVmSeed {
     pub scroll_countdown: Option<i16>,
 }
 
+/// A keyframe-pose part's pose block and cursor as a retail state holds them
+/// ([`World::seat_ambient_part_keyframes`]). `map01`'s mist sheets drift on
+/// these for the scene's life, so where they stand is time since the entry.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AmbientKeyframeSeed {
+    /// As [`AmbientVmSeed::record_off`].
+    pub record_off: u32,
+    /// The blend cursor `+0x22`.
+    pub cursor: i16,
+    /// `+0xCC` / `+0xCE`, the latched PCs, the cursor rate `+0xD0` and
+    /// `+0xD2`.
+    pub latch: [u16; 4],
+    /// The block's 24-byte records: six halfwords of the current keyframe,
+    /// six of the target.
+    pub frames: Vec<[i16; 12]>,
+}
+
 /// A mode-3 CLUT-cell cycler's own words (`clut_cell_fx::mode3_integrate`
 /// reads them every tick): where its adds stand, how fast they move, its
 /// white blend and its gate. Rogue's Tower's torch rows ease on these, so a
@@ -661,6 +678,39 @@ impl World {
             let st = &mut part.state;
             [st.render_24, st.render_26, st.render_28] = seed.rot;
         }
+    }
+
+    /// Seat the pose blocks of the live keyframe-pose parts (`+0x5A == 6`) on
+    /// a retail state's own, record by record in list order. A seed whose
+    /// part count is not the engine part's is left alone. Returns how many
+    /// were seated.
+    pub fn seat_ambient_part_keyframes(&mut self, seeds: &[AmbientKeyframeSeed]) -> usize {
+        let mut used: std::collections::HashMap<usize, usize> = Default::default();
+        let mut seated = 0;
+        for seed in seeds {
+            let off = seed.record_off as usize;
+            let n = used.entry(off).or_insert(0);
+            let part = self
+                .ambient
+                .fx
+                .iter_mut()
+                .filter(|p| !p.finished && p.record_off == off && p.state.move_submode == 6)
+                .nth(*n);
+            *n += 1;
+            let Some(st) = part.map(|p| &mut p.state) else {
+                continue;
+            };
+            if st.keyframe_pose.len() != seed.frames.len() {
+                continue;
+            }
+            st.keyframe_pose.clone_from(&seed.frames);
+            st.y_rot = seed.cursor;
+            for (at, word) in [0xCC, 0xCE, 0xD0, 0xD2].into_iter().zip(seed.latch) {
+                st.set_actor_u16(at, word);
+            }
+            seated += 1;
+        }
+        seated
     }
 
     /// Seat the program state of the live ambient parts on a retail state's

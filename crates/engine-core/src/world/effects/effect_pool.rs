@@ -314,12 +314,14 @@ impl World {
     /// tree of its own) has re-seeded them (`FUN_8001E1B4`,
     /// `0x8001E324..0x8001E364`). The parked pool comes back whole on the
     /// return (`0x8001E308` / `0x8001E31C`), so a field-list handler stands
-    /// still until then.
+    /// still until then. The overworld's map display walks no list either:
+    /// its handler `FUN_80025F2C` calls the render tick with `a0 = 0`.
     ///
-    /// REF: FUN_8001E1B4
+    /// REF: FUN_8001E1B4, FUN_80025F2C
     pub fn field_lists_walk(&self) -> bool {
         self.field_pool_drawn()
             && !(self.in_minigame() && self.mode != legaia_engine_mode::mode::SceneMode::Dance)
+            && self.world_map.map_display.is_none()
     }
 
     /// The battle frame's draw takes its `rand()` words from the game's one

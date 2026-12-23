@@ -552,6 +552,10 @@ impl WalkFilm {
         // settle does not replay.
         if std::env::var_os("LEGAIA_RC_NO_PART_VM").is_none() {
             let (seated, of) = session.host.world.seat_ambient_part_vm(&retail.part_vm);
+            session
+                .host
+                .world
+                .seat_ambient_part_keyframes(&retail.part_keyframes);
             if std::env::var_os("LEGAIA_RC_PART_DIAG").is_some() {
                 eprintln!(
                     "part vm seated {seated} of {of} phase {} fog {} live {} table {:?}",
@@ -562,6 +566,11 @@ impl WalkFilm {
                 );
             }
         }
+        // Where the sea's palette walkers stand in their cycles.
+        // The seed's settle banked steps the state's words already count.
+        session.host.world.take_clut_walk_steps();
+        session.host.world.terrain.clut_walk_seat =
+            (!retail.clut_walk.walkers.is_empty()).then(|| retail.clut_walk.clone());
         // The fog pool as the state left it: its live count gates the next
         // spawns (`_DAT_8007BCA8`, FUN_801D629C), so a film from an empty
         // pool draws past the cap until it fills. The seed's warm-up ticks

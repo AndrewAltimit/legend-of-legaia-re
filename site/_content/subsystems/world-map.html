@@ -373,8 +373,9 @@
 
   <h3>Survey camera</h3>
   <p>The camera has a fixed pose with a steep pitch, a long distance and its own projection distance, and the curvature table is flattened so that the continent is flat. The d-pad pans it one tile a frame inside a limited rectangle.</p>
-  <p>Drawing the whole kingdom takes five vsyncs a frame on <code>map02</code>, so the display runs at twelve frames a second there. The other two kingdoms take six; the port uses five for all three. The fades, the pan and the pad all use that rate: a held d-pad pans one tile every five vsyncs, and a tap shorter than a frame can be missed. Before the first frame the game shows black for about 25 vsyncs while it loads the module. The port's retail mode waits for the same time.</p>
-  <p>By default the port draws the display at the full rate. It keeps the original's speeds, a tile of pan per five vsyncs and the same fade lengths, but moves the camera a fifth of a tile, steps the fades and reads the pad every vsync. The retail-faithful mode (<code>--retail</code>) runs the twelve-frame display exactly.</p>
+  <p>Drawing the whole kingdom takes five vsyncs a frame on <code>map02</code> and six on <code>map03</code>. <code>map01</code> takes five while the display opens and six once it is up. The display therefore runs at ten to twelve frames a second, and the port keeps each kingdom's rate. The fades, the pan and the pad all use it: a held d-pad pans one tile a frame, and a tap shorter than a frame can be missed. Before the first frame the game shows black for about 25 vsyncs while it loads the module. The port's retail mode waits for the same time.</p>
+  <p>By default the port draws the display at the full rate. It keeps the original's speeds, a tile of pan per original frame and the same fade lengths, but moves the camera a slice of a tile, steps the fades and reads the pad every vsync. The retail-faithful mode (<code>--retail</code>) runs the original's frames.</p>
+  <p>The world under the display stands still. Its mode draws the actors and the mist without stepping them. The sea keeps moving, because its palettes are stepped while drawing.</p>
 
   <h3>Controls</h3>
   <table class="data-table compact narrow">

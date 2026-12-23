@@ -313,13 +313,15 @@ fn compose_screen_packets(
     under.extend(move_strips);
     under.extend(field_lights);
     under.extend(screen_fx_prims(world));
-    // The overworld map display's mini-map panel (bucket 1, the text's own:
-    // the compass letters the hosts' text layer draws sit on its plates).
-    under.extend(crate::world_map_labels::map_display_prims(world));
     if menu.covers_field() {
         under.clear();
     }
     let mut over = transition;
+    // The overworld map display's mini-map panel, over the place labels of
+    // the text layer (one bucket, and the labels link last).
+    if !menu.covers_field() {
+        over.extend(crate::world_map_labels::map_display_prims(world));
+    }
     // The battle screen-FX layer (weapon trails, the move-FX streak and
     // ribbons, the cast ribbon rings) links into the table at its own
     // buckets, `0x18` and deeper, behind the HUD's `1` / `0`: the status

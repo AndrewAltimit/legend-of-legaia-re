@@ -98,6 +98,46 @@ fn apply_cell_write(vram: &mut psx_tim::Vram, op: &ClutCellFxOp) {
 }
 
 impl World {
+    /// The frame steps the scene's CLUT-walk actors owe since the last call:
+    /// one per retail frame the field was drawn on. The host hands each to
+    /// `legaia_engine_scene::clut_walk_anim::ClutWalkAnim::game_tick`, which
+    /// banks it on every walker (`FUN_8001ADA4` case `0xB`).
+    pub fn take_clut_walk_steps(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.terrain.clut_walk_steps)
+    }
+
+    /// Bank one drawn frame of `step` vsyncs for the CLUT walkers. Capped,
+    /// so a host that never drains it winds up no backlog.
+    pub(crate) fn owe_clut_walk_step(&mut self, step: u8) {
+        if self.terrain.clut_walk_steps.len() < 64 {
+            self.terrain.clut_walk_steps.push(step.max(1));
+        }
+    }
+
+    /// The walkers' clock for this vsync: a frame the field driver opened,
+    /// or in a mode it does not run, every `frame_step` vsyncs. The map
+    /// display banks its own frames ([`Self::pace_map_display`]), and a
+    /// battle draws no field.
+    ///
+    /// REF: FUN_8001ADA4
+    pub(crate) fn clock_clut_walk(&mut self, runs_field_driver: bool, frame_opened: bool) {
+        if !self.field_pool_drawn() || self.world_map.map_display.is_some() {
+            self.terrain.clut_walk_vsyncs = 0;
+            return;
+        }
+        let step = self.clock.frame_step.max(1);
+        let due = if runs_field_driver {
+            frame_opened
+        } else {
+            self.terrain.clut_walk_vsyncs += 1;
+            self.terrain.clut_walk_vsyncs >= step
+        };
+        if due {
+            self.terrain.clut_walk_vsyncs = 0;
+            self.owe_clut_walk_step(step);
+        }
+    }
+
     /// Spawn a scripted CLUT-cell effect from the field-VM `0x4C` n6
     /// sub-`0x61` operand payload (the `spawn_clut_cell_fx` host hook).
     /// `frames == 0` queues the retail inline one-shot; `frames != 0` queues

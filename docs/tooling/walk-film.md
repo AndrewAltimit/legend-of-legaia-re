@@ -1088,7 +1088,10 @@ A walking film runs on retail's recorded passes, frame steps and `rand()` words
 (`LEGAIA_SEAT_WALK_OPENS`, `LEGAIA_SEAT_WALK_STEP`, `LEGAIA_SEAT_WALK_RAND`), so a picture is judged
 apart from the pacing, which the [frame-cost gates](#the-frame-cost-gates) score. Three waits are read
 from the same recording: the menu overlay's CD read, a scene load, and the frames of the overworld's
-[map display](../subsystems/world-map/map-display.md#frame-rate). The `rand()` seat ends with the
+[map display](../subsystems/world-map/map-display.md#frame-rate). The save state also supplies the
+blended pose of each ambient part in the keyframe mode (`World::seat_ambient_part_keyframes`) and the
+CLUT walkers' accumulators, frame indices and palette rows (`ClutWalkAnim::seat`), so the mist and the
+sea start on retail's frame. The `rand()` seat ends with the
 frame that stores the battle mode, because the battle intro seeds its tiles from the word that frame
 leaves.
 

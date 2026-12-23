@@ -831,7 +831,7 @@ pub(super) struct PlayWindowApp {
     /// independent 16x1 `MoveImage` walkers - ocean head + shoreline/terrain
     /// shimmer cells), with the legacy single-cell ocean-head cycle kept only
     /// as a fallback for a bundle without slot 5. `None` off the world map.
-    pub(super) ocean_anim: Option<WaterAnim>,
+    pub(super) ocean_anim: Option<legaia_engine_scene::clut_walk_anim::ClutWalkAnim>,
     /// Pristine CPU-side scene VRAM, cloned at scene-load before any battle
     /// edits. A battle injects monster texture pools into a working copy and
     /// re-uploads; leaving battle restores this base so the field renders
@@ -1587,15 +1587,6 @@ pub(super) struct FieldLitMeshes {
     pub(super) world_map: Vec<Option<usize>>,
     /// The light the variants were shaded under.
     pub(super) light: Option<legaia_render_kernels::field_light::FieldLight>,
-}
-
-/// The scene's CLUT-walk shimmer (`legaia_engine_scene::clut_walk_anim`, the
-/// one stepper both hosts run) and this host's vsync count toward the next
-/// retail game tick (a game tick spans `World::clock.frame_step` vsyncs - the
-/// retail `DAT_1F800393` factor).
-pub(super) struct WaterAnim {
-    pub(super) anim: legaia_engine_scene::clut_walk_anim::ClutWalkAnim,
-    pub(super) vsyncs_to_game_tick: u32,
 }
 
 /// The meshes' census for `LEGAIA_DIAG_DRAWS`, aligned with the upload lists

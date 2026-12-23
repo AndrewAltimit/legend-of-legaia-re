@@ -199,8 +199,13 @@ Sebucus / Karisto captures hold `map01`'s bytes on those rows.
 field-scene viewer run. `install` resolves the table (the kingdom's slot 5 on an overworld, the
 scene bundle's type-6 table on a field scene), loads the source rows, and adds the Drake rows the
 scene's own bundle lacks. All eight entries run as independent accumulators with the retail
-semantics, clocked in retail vsync units (a game tick every `World::clock.frame_step` vsyncs), and
-each fire is a CPU-VRAM 16x1 `move_image` and re-upload.
+semantics, and each fire is a CPU-VRAM 16x1 `move_image` and re-upload.
+
+The walkers step in retail's draw walk, once per drawn frame by that frame's step. The world banks
+one step for each frame it draws (`World::clock_clut_walk`, and `World::pace_map_display` under the
+map display), and each play host spends them with `World::take_clut_walk_steps`. The sea therefore
+stops with the frames and keeps moving under the
+[map display](map-display.md#what-moves-under-the-display).
 
 A single-cell ocean-head cycle (`legaia_scene_formats::ocean`) is the fallback for a bundle
 without a parseable slot 5, which no retail bundle is. The VRAM parity oracle excludes the

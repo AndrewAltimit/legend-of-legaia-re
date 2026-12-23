@@ -191,7 +191,7 @@ impl World {
         // known (`World::seat_field_pad_sample`).
         let step = self.clock.frame_step.max(1);
         let k = match self.clock.frame_cost {
-            _ if display => crate::world::config::MAP_DISPLAY_FRAME_VSYNCS - 1,
+            _ if display => self.map_display_frame_vsyncs() - 1,
             Some(cost) => ((cost.max(0) / 263) as u8).min(step - 1),
             None => step - 1,
         };
@@ -350,8 +350,7 @@ mod tests {
     /// vsync short of the next open, whatever step the walk left on the clock.
     #[test]
     fn the_map_display_samples_on_its_own_frame() {
-        use crate::world::config::MAP_DISPLAY_FRAME_VSYNCS;
-        let every = u32::from(MAP_DISPLAY_FRAME_VSYNCS);
+        let every = u32::from(crate::world::config::map_display_frame_vsyncs(None, 2));
         let left = PadButton::Left.mask();
         for press in 11..11 + every {
             let mut w = World::new();
@@ -360,7 +359,9 @@ mod tests {
             w.clock.game_tick_live = true;
             w.clock.frame_step = 4;
             w.clock.frame_cost = Some(900);
-            w.world_map.map_display = Some(legaia_engine_field::map_display::MapDisplay::enter());
+            let mut display = legaia_engine_field::map_display::MapDisplay::enter();
+            display.mode = 2;
+            w.world_map.map_display = Some(display);
             // Frames open on ticks `== 1 (mod every)`.
             let read = (1..60).find(|&tick| {
                 w.world_map.map_display_wait = u8::from(tick % every != 1);

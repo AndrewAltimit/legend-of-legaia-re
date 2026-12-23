@@ -112,26 +112,53 @@ and leaving darkens in the same steps.
 
 ### Frame rate
 
-On `map02` the display runs one frame every five vsyncs, because the survey view draws the whole
-kingdom. The other two kingdoms cost more: walk films of `map01_field_door_hop` and
-`map03_field_door_hop` hold six vsyncs a frame. The port runs all three at five
-(`MAP_DISPLAY_FRAME_VSYNCS`). A
-PCSX-Redux walk film of `map02_field_door_hop` with the display up holds the frame pacer's ring
-cursor `0x8007B758` for five vsyncs a frame, each frame time at the `0x2BC` cap; the timer
-`0x801CF778` steps on that clock (`4 -> 0` at vsyncs `56, 61, 66, 71`, interactive at `76`), and a
-held d-pad pans one tile every five vsyncs. The pad is read once a frame, on the word
-the frame before latched as its body ended, so a press shorter than
-a frame can fall between two reads and do nothing (a four-vsync Circle tap in the same film).
-Before the first frame, game mode `0x0C` loads PROT 0981 for `25` vsyncs (mode `0x0C` at vsync
-`22`, `0x0D` at `47`) on the black the ramp ended on.
+The survey view draws the whole kingdom, and the drawing decides how long a frame takes. The frame
+time sits at its `0x2BC` cap, so every frame but the first reads a frame step of `4`, but the
+frame itself lasts longer than four vsyncs. In walk films of the three overworlds the pacer's ring
+cursor `0x8007B758` holds for:
+
+| Kingdom | Opening frames | Interactive frames |
+|---|---|---|
+| `map01` | 5 vsyncs | 6 |
+| `map02` | 5 | 5 |
+| `map03` | 6 | 6 |
+
+Two opening frames differ on all three. The mode-`0` frame lasts two to four vsyncs and still reads
+the load's step of `3`. The mode-`1` frame, which rebuilds the curvature table and spawns the
+pointer, lasts one vsync more than its neighbours. The port takes the lengths from
+`map_display_frame_vsyncs` and the steps from `map_display_frame_step`, both in
+`engine-core::world::config`. No film records the closing frames; the port gives them the opening's
+length.
+
+The pan moves one tile a frame and the timer `0x801CF778` steps once a frame, so both are slower on
+the kingdoms with longer frames. The pad is read once a frame, on the word the frame before latched
+as its body ended, so a press shorter than a frame can fall between two reads and do nothing.
+Before the first frame, game mode `0x0C` loads PROT 0981 on the black the ramp ended on. The port
+waits `25` vsyncs. The films show `25` on `map01` and about `18` on `map02` and `map03`; the time
+depends on where the drive's head stands.
+
+### What moves under the display
+
+The mode handler `FUN_80025F2C` calls the render tick `FUN_80016444` with `a0 = 0`, which branches
+past every actor-list walk (`beq s0,zero` at `0x8001657C`). The actors, the ambient parts and their
+scripts stand still while the display is up, and are drawn where the walk left them: `map01`'s mist
+sheets keep their pose, and the scripted emitters draw no `rand()`.
+
+The palette walkers step in the draw walk ([CLUT walk](ground-texturing.md#port-of-the-clut-walk)),
+so the sea keeps moving, one step a display frame. The pointer turns because the display's own tick
+calls its handler.
+
+The port gates the lists on `World::field_lists_walk` and the same test in `World::tick`.
+
+### Smooth display
 
 The port's default display is smooth (`WorldToggles::smooth_map_display`, an enhancement;
 `pin_retail` and `--retail` turn it off). It keeps retail's clock for the opening and closing
 modes, the fade timer and the pointer's handler, so the open and the exit take retail's vsyncs,
 and runs the interactive mode every vsync between those frames:
 
-- The pad is read every vsync. The held d-pad pans a tile per five vsyncs in slices of
-  `0x80 * (k + 1) / 5 - 0x80 * k / 5` (`25, 26, 25, 26, 26`) and finishes a started tile after the
+- The pad is read every vsync. The held d-pad pans a tile per frame length `n` in slices of
+  `0x80 * (k + 1) / n - 0x80 * k / n` (`25, 26, 25, 26, 26` for five vsyncs) and finishes a started tile after the
   d-pad is released, so the camera rests on whole tiles as retail's does
   (`MapDisplay::pan_smooth`).
 - The fade steps between one frame's level and the next a vsync at a time
@@ -220,7 +247,7 @@ kingdom MANs at once. See
 
 - **State machine.** The stepper, the clamp and the panel geometry are
   `legaia_engine_field::map_display`. `World::pace_map_display` runs it on its own frame clock, a
-  frame every `MAP_DISPLAY_FRAME_VSYNCS` vsyncs with the edge word taken against the last frame's
+  frame every `map_display_frame_vsyncs` vsyncs with the edge word taken against the last frame's
   pad. The smooth default adds the interactive mode's per-vsync steps between frames, and the
   retail-faithful mode (`WorldToggles::skip_load_holds` off) holds `MAP_DISPLAY_LOAD_VSYNCS` of
   black for the load first.
@@ -234,9 +261,11 @@ kingdom MANs at once. See
   [renderer](../renderer/frame-setup.md#the-overworld-curvature-table-fun_800271a8)).
 - **Labels and panel.** The scene load installs the table (`World::install_world_map_locations`).
   `engine-screens::world_map_labels` gates and projects the labels and builds the panel's
-  primitives, which are in the shared screen-primitive list (`engine-screens::screen_layers`). The
-  names, their boxes and the compass letters are `engine-ui::map_label_*`, which each host calls
-  from its text and chrome passes.
+  primitives, compass letters included, for the shared screen-primitive list
+  (`engine-screens::screen_layers`). The names and their boxes are `engine-ui::map_label_*`, which
+  each host calls from its text and chrome passes. The panel draws over the labels: retail links
+  both at bucket 1, the panel first (`0x801CF020..0x801CF344`, the labels from `0x801CF368`), and
+  the packet linked last draws first.
 
 Disc pin: `crates/engine-screens/tests/map_display_disc.rs`. The retail visible tile window is not
 applied, so the port draws the whole kingdom.
