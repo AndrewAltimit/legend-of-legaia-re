@@ -115,6 +115,10 @@ pub struct SaveScreenFlow {
     /// Cursor over the previewed port's 5x3 block grid. Only meaningful
     /// while the session is past the pill row in card-ports mode.
     grid_cursor: u8,
+    /// The cell this frame's grid draws: retail hands the drawers the block
+    /// cursor (`0x801DFD94`) ahead of the d-pad's step, so a
+    /// move shows on the next frame.
+    drawn_cursor: u8,
     /// `(port, blocks)` - the result of the card read, held for as long as
     /// its grid is up.
     ///
@@ -337,6 +341,7 @@ impl SaveScreenFlow {
     /// fresh screen so a second visit does not draw the previous card.
     pub fn reset(&mut self) {
         self.grid_cursor = 0;
+        self.drawn_cursor = 0;
         self.blocks = None;
         self.io = CardIoMachine::new();
         self.io_poll = 0;
@@ -492,6 +497,7 @@ impl SaveScreenFlow {
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
         self.notice_dismissed = false;
+        self.drawn_cursor = self.grid_cursor;
         // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
         // screen's second frame on: its first frame drew before any tick.
         if self.pause_preroll {
@@ -570,6 +576,12 @@ impl SaveScreenFlow {
             .machine
             .as_ref()
             .is_some_and(SaveScreenMachine::input_active);
+        if session.backing_out() {
+            // Sub-mode `0x14` steps two timers and reads no pad.
+            self.grid_cursor = 0;
+            self.drawn_cursor = 0;
+            return 0;
+        }
         if self.card_notice(session).is_some() {
             // The grid is not walked under a notice, and any of its buttons
             // leaves for the pills (sub-mode `0x14`).
@@ -590,10 +602,12 @@ impl SaveScreenFlow {
             // the other port.
             SelectPhase::Browsing { .. } => {
                 self.grid_cursor = 0;
+                self.drawn_cursor = 0;
                 self.blocks = None;
             }
             SelectPhase::NowChecking { .. } => {
                 self.grid_cursor = 0;
+                self.drawn_cursor = 0;
                 // The card under check, once lifted, sets the block scan's
                 // length: retail's scan walks the card's Legaia saves.
                 if let Some((p, blocks)) = self.blocks.as_ref()
@@ -677,6 +691,7 @@ impl SaveScreenFlow {
     /// as the block scan ends with no save counted (`0x801DE934`).
     pub fn card_notice(&self, session: &SaveSelectSession) -> Option<CardNotice> {
         if !session.card_slots_mode()
+            || session.backing_out()
             || !matches!(session.phase(), SelectPhase::SlotPreview { .. })
             || self.read_port() != Some(session.current_slot())
         {
@@ -1060,7 +1075,10 @@ impl SaveScreenFlow {
         let checking = matches!(phase, SelectPhase::NowChecking { .. });
         let notice = self.card_notice(session);
         let preview = (layout.preview || (checking && session.card_answered())).then(|| {
-            let (blocks, cell) = self.preview(session);
+            let (blocks, mut cell) = self.preview(session);
+            if session.card_slots_mode() {
+                cell = self.drawn_cursor;
+            }
             // Cells the block walk has not flagged yet draw `USED`.
             let flagged = if checking {
                 let saves: Vec<bool> = blocks.iter().map(|b| b.present).collect();
@@ -1462,7 +1480,7 @@ mod tests {
         assert!(!m.now_checking && m.now_checking_t == 0);
         // A second check in the same screen holds the plain 0x78 grace.
         frame(&mut flow, &mut s, PadButton::Circle.mask());
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+        slide_back(&mut flow, &mut s);
         frame(&mut flow, &mut s, cross());
         while s.card_scan_elapsed().is_none() {
             frame(&mut flow, &mut s, 0);
@@ -1573,8 +1591,12 @@ mod tests {
         let out = flow.before_tick(&mut s, PadButton::Square.mask());
         assert_eq!(flow.blip_edge(out), PadButton::Cross.mask(), "cue 0x20");
         s.tick(SelectInput::from_pad_edge(out));
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
         assert_eq!(flow.card_notice(&s), None);
+        while s.backing_out() {
+            let edge = flow.before_tick(&mut s, 0);
+            s.tick(SelectInput::from_pad_edge(edge));
+        }
+        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
     }
 
     #[test]
@@ -1935,6 +1957,25 @@ mod tests {
         );
     }
 
+    /// The grid's way out (sub-mode `0x14`): the fade falls over sixteen
+    /// frames, the pill's timer from the frame it is spent on, and a press
+    /// on the way does nothing.
+    fn slide_back(flow: &mut SaveScreenFlow, s: &mut SaveSelectSession) {
+        assert!(s.backing_out());
+        for n in 1..=31u16 {
+            let edge = flow.before_tick(s, cross());
+            assert_eq!(edge, 0);
+            s.tick(SelectInput::from_pad_edge(edge));
+            assert_eq!(
+                s.info_panel_slide_anim_t(),
+                0x1000 - 0x100 * n.min(16),
+                "{n}"
+            );
+            assert_eq!(s.slide_anim_t(), 0x1000 - 0x100 * n.saturating_sub(15));
+        }
+        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+    }
+
     /// Backing out to the pill row drops the read, so picking the other port
     /// cannot draw the previous card's blocks.
     #[test]
@@ -1956,7 +1997,7 @@ mod tests {
             circle: true,
             ..Default::default()
         });
-        assert!(matches!(s.phase(), SelectPhase::Browsing { .. }));
+        slide_back(&mut flow, &mut s);
         flow.before_tick(&mut s, 0);
         assert!(flow.blocks().is_empty(), "the card read went with the grid");
         assert_eq!(flow.grid_cursor(), 0);

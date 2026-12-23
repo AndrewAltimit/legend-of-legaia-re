@@ -23,8 +23,10 @@ use legaia_engine_core::world::SeededVramRect;
 use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_engine_mode::minigame_entry::MinigameSubId;
 use legaia_engine_session::native::NativeSession;
+use legaia_engine_system::input::PadButton;
 
 use super::minigame_film::{MinigameFilm, PolicyPad, columns, values};
+use super::pause_menu_drive::CARD_READ_SETTLE_TICKS;
 use super::walk_film::{FilmDrive, WalkFilm, pager_state};
 use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
@@ -122,6 +124,10 @@ pub struct FilmWindow {
     film: Film,
     drive: Option<FilmDrive>,
     pager: u16,
+    /// Ticks still to run ahead of the film ([`Self::lead_pad`]).
+    lead: u64,
+    /// This tick is one of them.
+    leading: bool,
     /// The film tick the next step runs; retail's row `t` is its vsync `t`.
     t: u64,
     fired: bool,
@@ -184,8 +190,16 @@ impl FilmWindow {
             "pass,vsync,x,y,z,heading,clip,cursor,mode,rng,step,pitch,yaw,h,eye_x,eye_y,eye_z,focus_x,focus_z"
         )?;
         writeln!(frames, "vsync,pass,offset,width,height,bpp")?;
+        let lead = match &film {
+            Film::Walk(f) if matches!(&f.1.menu, Some(Ok(m)) if m.card_grid) => {
+                CARD_READ_SETTLE_TICKS
+            }
+            _ => 0,
+        };
         Ok(Some(Self {
             film,
+            lead,
+            leading: false,
             drive: None,
             pager: 1,
             t: 0,
@@ -257,6 +271,9 @@ impl FilmWindow {
 
     /// The seats ahead of the next step and the pad word it is held under.
     pub fn before_tick(&mut self, session: &mut NativeSession, menu: &mut MenuRuntime) -> u16 {
+        if let Some(pad) = self.lead_pad() {
+            return pad;
+        }
         match &self.film {
             Film::Walk(f) => {
                 let drive = self.drive.get_or_insert_with(|| {
@@ -296,6 +313,18 @@ impl FilmWindow {
         }
     }
 
+    /// The pad of a tick ahead of the film. The seat leaves a Load / Save
+    /// state on the pill row, because the card read behind it is the
+    /// window's own: the confirm and the read run here, unfilmed, and the
+    /// film opens on the grid. The field is frozen under the screen.
+    fn lead_pad(&mut self) -> Option<u16> {
+        let left = self.lead.checked_sub(1)?;
+        let first = self.lead == CARD_READ_SETTLE_TICKS;
+        self.lead = left;
+        self.leading = true;
+        Some(if first { PadButton::Cross.mask() } else { 0 })
+    }
+
     /// The state's party-HUD countdown and where it last cached the player.
     pub fn hud_seat(&self) -> Option<(i16, (i16, i16))> {
         match &self.film {
@@ -328,6 +357,11 @@ impl FilmWindow {
 
     /// The tick is over: the pass's words.
     pub fn after_tick(&mut self, session: &NativeSession) {
+        if std::mem::take(&mut self.leading) {
+            self.stepped = false;
+            self.fired = false;
+            return;
+        }
         self.pager = pager_state(&session.host.world);
         // The field menu's screen draws every tick, as the minigames' do; a
         // scene under load draws none.

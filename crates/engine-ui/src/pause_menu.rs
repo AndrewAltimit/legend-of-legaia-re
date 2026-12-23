@@ -3004,6 +3004,18 @@ fn tag_windows(
 }
 
 impl PauseScreenCarry {
+    /// Drop the snapshot's draws. A screen whose windows are not on the
+    /// overlay's list (Load / Save) leaves in one frame: held over that
+    /// frame, its header text stood without its windows.
+    pub fn drop_held_draws(&mut self) {
+        if let Some((draws, _, modal, panels)) = self.last.as_mut() {
+            draws.clear();
+            *modal = None;
+            *panels = usize::MAX;
+        }
+        self.last_leaving = None;
+    }
+
     /// Name the marks of the list the next [`Self::frame`] is handed.
     pub fn set_marks(&mut self, marks: CarryMarks) {
         self.modal = marks.modal;

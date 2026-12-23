@@ -5,6 +5,7 @@
 # settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad),
 # `poke=V:X:Z:H` (stand the player there on vsync V), `ram=ADDR:WIDTH:VALUE,..` (words written into the state),
 # `shift=N` (a minigame's engine pad stands N vsyncs behind retail's, as `minigame-film.py --shift`).
+# `card=FILE` (a card of `saves/library/cards` in port 1 of the engine's side).
 # A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
 # three vsyncs, every EVERY from FROM. R1 is the run button.
 # Retail states only (no `resident_patch` state). See docs/tooling/walk-film.md, "Picture films".
@@ -67,3 +68,5 @@ inn_stay retock_inn_stay_prompt walk 900 20-23:CROSS,70-73:DOWN,95-98:UP,130-133
 # A chest, the end of the story's credits.
 chest chest_open_trace_pcsx walk 300 20-23:CROSS page=25
 credits_crawl credits_edlast_casting_pcsx walk 1500 -
+# The Save screen's grid: cursor moves and the way out; nothing is written to a card.
+save_grid save_grid_endgame_card_conc walk 420 20-23:RIGHT,50-53:DOWN,80-83:DOWN,110-113:LEFT,140-143:UP,180-200:RIGHT,240-243:CIRCLE,320-323:CIRCLE card=playthrough-endgame-7saves.mcr

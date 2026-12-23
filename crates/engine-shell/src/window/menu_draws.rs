@@ -107,9 +107,22 @@ impl PlayWindowApp {
         let mut carry = carry.borrow_mut();
         carry.set_defer_occlusion(self.pause_menu_placed_by_window(surface_w, surface_h));
         carry.set_marks(marks);
-        carry.frame(
+        let out = carry.frame(
             now, origins, pending, &closing, &ctx.rects, ctx.origin, ctx.scale,
-        )
+        );
+        // The page composes the Save screen outside its carry.
+        let saving = matches!(
+            &self.boot_ui,
+            BootUiState::FieldMenu {
+                sub: Some(
+                    legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession::Save(_)
+                )
+            }
+        );
+        if saving && !pending && closing.is_empty() {
+            carry.drop_held_draws();
+        }
+        out
     }
 
     /// Windows 6 and 5 - the pair the pause menu draws when the op-`0x49`

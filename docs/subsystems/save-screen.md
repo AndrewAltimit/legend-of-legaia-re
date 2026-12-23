@@ -663,6 +663,20 @@ dialog draws while it is non-zero (`0x801DD6B8..0x801DD76C`). So the dialog
 slides back out to the right over sixteen frames as the grid opens, while
 the pill composite's timer `0x801EF194` stays landed.
 
+Circle on the grid runs the way in backwards (sub-mode `0x14`, `0x801DE030..0x801DE060`). The block
+cursor goes back to cell 0, the fade `0x801EF1A0` falls by the frame step `<< 8`, which sends the
+grid off to the right and the panel down over sixteen frames, and from the frame it is spent on the
+slide timer `0x801EF194` falls the same way and brings the picked pill back to the row. No pad is
+read on the way. The port's `SaveSelectSession::backing_out` steps the two timers, and a film of the
+Save grid in `conc` matches it on every frame *(disassembly + capture)*.
+
+The grid draws the block cursor ahead of the d-pad's step (`jal 0x801E06C0` at `0x801DFD94`), so a
+move shows a frame after its press (`SaveScreenFlow::drawn_cursor`).
+
+Leaving the pill row for the pause menu, retail shows black for more than ninety vsyncs while the
+menu overlay is read back from the disc. The port has the root list resident and slides it in at
+once.
+
 A PCSX-Redux film of the `SLOT 2` commit (`save_select_idle`, `DOWN` at vsync
 30, `CROSS` at 90, the seven-save endgame card in port 2, card words logged
 every vsync) times it: `0x15` from vsync 93 with grace `270`; the answer at

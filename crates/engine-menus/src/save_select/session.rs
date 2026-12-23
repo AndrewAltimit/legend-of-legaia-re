@@ -37,6 +37,8 @@ pub struct SaveSelectSession {
     /// engine doesn't currently break the slide into independent
     /// elements).
     pub(super) slide_anim_t: u16,
+    /// See [`Self::backing_out`].
+    pub(super) backing_out: bool,
     /// 12-bit fixed-point slide-in timer for the bottom info panel and the
     /// block grid. Mirrors retail's card-text fade `DAT_801ef1a0`, read by
     /// `FUN_801E08D8` (the panel's y) and `FUN_801E06C0` (the grid's slide,
@@ -161,6 +163,7 @@ impl SaveSelectSession {
             card_scan_saves: None,
             scan_elapsed: None,
             slide_anim_t: 0,
+            backing_out: false,
             info_panel_slide_anim_t: 0,
             now_checking_t: 0,
             card_slots_mode: false,
@@ -229,6 +232,15 @@ impl SaveSelectSession {
     /// [`SLIDE_ANIM_FULL`] for the fully-arrived sentinel.
     pub fn slide_anim_t(&self) -> u16 {
         self.slide_anim_t
+    }
+
+    /// The block grid is on its way back to the pill row: the grid and its
+    /// panel slide off, then the picked pill returns to the row. No pad is
+    /// read until it lands.
+    ///
+    /// PORT: FUN_801DD35C (sub-mode `0x14`, `0x801DE030..0x801DE060`)
+    pub fn backing_out(&self) -> bool {
+        self.backing_out
     }
 
     /// Current info-panel slide-in animation t (12-bit fixed-point
@@ -332,6 +344,10 @@ impl SaveSelectSession {
 
     pub fn tick(&mut self, input: SelectInput) -> Vec<SelectEvent> {
         let mut events = Vec::new();
+        if self.backing_out {
+            self.step_back_out();
+            return events;
+        }
         match self.phase {
             SelectPhase::Browsing { cursor } => self.tick_browsing(cursor, input, &mut events),
             SelectPhase::NowChecking {
@@ -358,6 +374,24 @@ impl SaveSelectSession {
         }
         self.advance_slide_anim();
         events
+    }
+
+    /// One frame of the way back to the pill row: the card-text fade
+    /// `0x801EF1A0` falls first, and the slide timer `0x801EF194` from the
+    /// frame it is spent on.
+    fn step_back_out(&mut self) {
+        self.now_checking_t = self.now_checking_t.saturating_sub(SLIDE_ANIM_RATE);
+        self.info_panel_slide_anim_t = self.info_panel_slide_anim_t.saturating_sub(SLIDE_ANIM_RATE);
+        if self.info_panel_slide_anim_t > 0 {
+            return;
+        }
+        self.slide_anim_t = self.slide_anim_t.saturating_sub(SLIDE_ANIM_RATE);
+        if self.slide_anim_t == 0 {
+            self.backing_out = false;
+            self.phase = SelectPhase::Browsing {
+                cursor: self.current_slot(),
+            };
+        }
     }
 
     /// Ramps `slide_anim_t` + `info_panel_slide_anim_t` based on the
@@ -626,7 +660,12 @@ impl SaveSelectSession {
         events: &mut Vec<SelectEvent>,
     ) {
         if input.circle {
-            self.phase = SelectPhase::Browsing { cursor: slot };
+            // A card's grid slides out; a flat rack has no second stage.
+            if self.card_slots_mode {
+                self.backing_out = true;
+            } else {
+                self.phase = SelectPhase::Browsing { cursor: slot };
+            }
             events.push(SelectEvent::SlotPreviewCancelled { slot });
             return;
         }

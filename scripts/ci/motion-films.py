@@ -166,6 +166,13 @@ def run_engine(film, retail, out, extra):
     cmd = [str(exe), "play-window", "--no-audio", "--retail", "--psx-render", "--scene", scene,
            "--extracted-root", str((REPO / "extracted").resolve()), "--screenshot", str(out / "unused.png"),
            "--screenshot-tick", "1000000000"]
+    if film.get("card"):
+        # The card a Load / Save screen reads: a copy, in the port the state's pill row opens on.
+        saves = out / "saves"
+        shutil.rmtree(saves, ignore_errors=True)
+        saves.mkdir()
+        shutil.copyfile(REPO / "saves/library/cards" / film["card"], saves / "memcard1.mcr")
+        cmd += ["--save-dir", str(saves)]
     with open(out / "engine.log", "w") as log:
         r = subprocess.run(["timeout", "570", *cmd], cwd=out, env=env, stdout=log, stderr=log)
     if r.returncode:
