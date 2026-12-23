@@ -15,7 +15,7 @@
     <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a gold Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
     <figcaption>The start page when Explorer has found a disc image in Downloads. If it finds none, the gold button is <em>Open disc image...</em>.</figcaption>
   </figure>
-  <p>You can also drop the <code>.bin</code> or <code>.cue</code> on the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). <em>Open extracted folder...</em> opens a folder written by <code>legaia-extract</code>. While a disc is open, the same choices and the recent list are in the <em>Open</em> menu in the top bar. The next time you start Explorer, it opens the last disc again.</p>
+  <p>You can also drop the <code>.bin</code> or <code>.cue</code> on the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). <em>Open extracted folder...</em> opens a folder written by <code>legaia-extract</code>, or the disc image inside a folder you keep one in. While a disc is open, the same choices and the recent list are in the <em>Open</em> menu in the top bar. The next time you start Explorer, it opens the last disc again.</p>
   <h3 id="explorer-offers">Discs that Explorer offers</h3>
   <ul class="bullets">
     <li><em>Open again</em>: the last eight discs and folders you opened. The <em>x</em> removes an entry.</li>
@@ -126,8 +126,8 @@
     <figcaption>The <em>Extract</em> tab after a finished run.</figcaption>
   </figure>
   <ol>
-    <li>Choose an output folder. Explorer suggests one beside the disc image, and warns you if it already contains files.</li>
-    <li>To leave a step out, open <em>Options</em> and clear its box. Keep <em>Every texture as PNG, in a tim_scan folder</em> if you want all the textures.</li>
+    <li>Choose an output folder. Explorer suggests one beside the disc image, and warns you if it already contains files. If the folder cannot be written to, Explorer says so before it starts.</li>
+    <li>To leave a step out, open <em>Options</em> and clear its box. Keep <em>Every texture as PNG</em> if you want all the textures: they go into a folder named <code>tim_scan</code>.</li>
     <li>Press <em>Start</em>. The tab shows the current step, the time so far and an estimate of the time left. You can cancel the run, or keep browsing while it continues.</li>
   </ol>
   <p>The result is the same as <code>legaia-extract --all-textures</code>. <a href="getting-started.html#one-shot-extract">Getting started</a> describes what the folder contains.</p>

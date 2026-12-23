@@ -394,10 +394,19 @@ impl Explorer {
     /// Validation runs first, synchronously, so a wrong file is reported at
     /// once.
     pub fn open(&mut self, path: &Path) {
-        if let Err(e) = library::validate(path) {
-            self.error = Some(format!("{e:#}"));
-            return;
-        }
+        let source = match library::validate(path) {
+            Ok(s) => s,
+            Err(e) => {
+                self.error = Some(format!("{e:#}"));
+                return;
+            }
+        };
+        // A folder that held a dump: the dump is what is open, and what the
+        // recent list offers again.
+        let path = match &source {
+            library::Source::Disc(bin) if path.is_dir() => bin.as_path(),
+            _ => path,
+        };
         let (tx, rx) = channel();
         let p = path.to_path_buf();
         std::thread::spawn(move || {

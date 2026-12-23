@@ -329,6 +329,9 @@ path on hover) and its *Change...* picks another (the in-app browser with a pad,
 the desktop's folder dialog otherwise); the save dialog opens there too. A
 save dialog that comes back at once (no file-dialog service, no `zenity`)
 writes the export there the same way, rather than nothing.
+A folder with no `PROT.DAT` but a dump of the game in it, or in a folder
+directly inside, opens as that disc image (`library::validate`), and the
+recent list keeps the image.
 With nothing focused on the start page, a controller's first press puts the
 focus on the disc on offer, else on *Open disc image*.
 

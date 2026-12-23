@@ -5,6 +5,8 @@ mod media_ui;
 mod place_ui;
 mod script_ui;
 mod viewport;
+#[cfg(test)]
+mod window_tests;
 
 use legaia_app_theme::crash_report;
 use std::collections::HashMap;
@@ -192,6 +194,9 @@ impl Automation {
         }
     }
 }
+
+/// An open file dialog's answer to come: what was picked, after how long.
+type DialogAnswer = std::sync::mpsc::Receiver<(Option<PathBuf>, std::time::Duration)>;
 
 /// A file dialog that comes back empty sooner than this never appeared (no
 /// player picks and cancels that fast); the in-app browser opens instead.
@@ -531,6 +536,9 @@ pub struct App {
     /// which a controller can work, and an export goes straight into the
     /// export folder.
     pad_active: bool,
+    /// The desktop file dialog that is open: its answer to come (what was
+    /// picked, after how long) and what it is for.
+    asking: Option<(DialogAnswer, crate::file_browser::Purpose)>,
     /// The in-app file browser while it is open (`crate::file_browser`).
     file_browser: Option<crate::file_browser::FileBrowser>,
     /// The disc offered on the start page's gold button: the one the game
@@ -699,6 +707,7 @@ impl App {
             pad: None,
             pad_active: false,
             file_browser: None,
+            asking: None,
             game_disc: None,
             game_disc_from: DiscOffer::Game,
         };
@@ -1339,6 +1348,12 @@ impl App {
             self.explorer.error = Some("Choose an output folder.".into());
             return;
         }
+        // Said before the run, in words: the run's own failure is the
+        // system's error text.
+        if let Err((what, fix)) = crate::extract_job::check_out_dir(&out) {
+            self.explorer.error = Some(format!("{what}. {fix}"));
+            return;
+        }
         let s = &mut self.explorer.settings;
         s.last_out_dir = Some(out.clone());
         let options = legaia_extract::Options {
@@ -1378,11 +1393,7 @@ impl App {
         if let Some(dir) = self.last_dir() {
             dialog = dialog.set_directory(dir);
         }
-        let asked = std::time::Instant::now();
-        match dialog.pick_file() {
-            Some(p) => self.open_path(&p),
-            None => self.dialog_fallback(asked, Purpose::Disc),
-        }
+        self.ask(Purpose::Disc, move || dialog.pick_file());
     }
 
     /// The native folder dialog for a `legaia-extract` output folder (the
@@ -1393,15 +1404,11 @@ impl App {
             self.open_file_browser(Purpose::ExtractedFolder);
             return;
         }
-        let mut dialog = rfd::FileDialog::new().set_title("Choose a legaia-extract output folder");
+        let mut dialog = rfd::FileDialog::new().set_title("Choose the folder an extraction wrote");
         if let Some(dir) = self.last_dir() {
             dialog = dialog.set_directory(dir);
         }
-        let asked = std::time::Instant::now();
-        match dialog.pick_folder() {
-            Some(p) => self.open_path(&p),
-            None => self.dialog_fallback(asked, Purpose::ExtractedFolder),
-        }
+        self.ask(Purpose::ExtractedFolder, move || dialog.pick_folder());
     }
 
     /// The Extract view's *Choose...*: the folder the extraction writes
@@ -1412,14 +1419,8 @@ impl App {
             self.open_file_browser(Purpose::OutputFolder);
             return;
         }
-        let asked = std::time::Instant::now();
-        match rfd::FileDialog::new()
-            .set_title("Choose the extraction output folder")
-            .pick_folder()
-        {
-            Some(p) => self.out_text = p.display().to_string(),
-            None => self.dialog_fallback(asked, Purpose::OutputFolder),
-        }
+        let dialog = rfd::FileDialog::new().set_title("Choose the extraction output folder");
+        self.ask(Purpose::OutputFolder, move || dialog.pick_folder());
     }
 
     /// The folder exports go into: the one remembered, else
@@ -1442,16 +1443,12 @@ impl App {
             self.open_file_browser(Purpose::ExportFolder);
             return;
         }
-        let asked = std::time::Instant::now();
         let mut d = rfd::FileDialog::new().set_title("Choose where exports go");
         let dir = self.export_dir();
         if dir.is_dir() {
             d = d.set_directory(&dir);
         }
-        match d.pick_folder() {
-            Some(p) => self.set_export_dir(p),
-            None => self.dialog_fallback(asked, Purpose::ExportFolder),
-        }
+        self.ask(Purpose::ExportFolder, move || d.pick_folder());
     }
 
     /// Remember `dir` as the export folder and say so.
@@ -1462,17 +1459,97 @@ impl App {
         self.explorer.save_settings();
     }
 
-    /// A file dialog that came back empty: when it came back at once it
-    /// never appeared (a desktop with no file-dialog service), so the in-app
-    /// browser opens in its place. A dialog the player closed takes longer.
-    fn dialog_fallback(
+    /// Run the desktop's file dialog without holding the window, which stood
+    /// undrawn (and, to the desktop, not responding) for as long as the
+    /// dialog was open. [`Self::poll_asking`] takes its answer. macOS shows
+    /// dialogs on the main thread only.
+    fn ask(
         &mut self,
-        asked: std::time::Instant,
         purpose: crate::file_browser::Purpose,
+        dialog: impl FnOnce() -> Option<PathBuf> + Send + 'static,
     ) {
-        if asked.elapsed() < DIALOG_NEVER_SHOWN {
-            log::warn!("the desktop file dialog did not open; using the in-app browser");
-            self.open_file_browser(purpose);
+        // One dialog at a time.
+        if self.asking.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let run = move || {
+            let asked = std::time::Instant::now();
+            let picked = dialog();
+            let _ = tx.send((picked, asked.elapsed()));
+        };
+        if cfg!(target_os = "macos") {
+            run();
+        } else {
+            std::thread::spawn(run);
+        }
+        self.asking = Some((rx, purpose));
+    }
+
+    /// Act on the file dialog's answer once it has one. A dialog that came
+    /// back empty at once never appeared (a desktop with no file-dialog
+    /// service), so the in-app browser opens in its place; one the player
+    /// closed takes longer.
+    fn poll_asking(&mut self, ctx: &egui::Context) {
+        use std::sync::mpsc::TryRecvError;
+        let Some((rx, purpose)) = &self.asking else {
+            return;
+        };
+        let purpose = *purpose;
+        let (picked, took) = match rx.try_recv() {
+            Ok(a) => a,
+            Err(TryRecvError::Empty) => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                return;
+            }
+            Err(TryRecvError::Disconnected) => (None, std::time::Duration::ZERO),
+        };
+        self.asking = None;
+        match picked {
+            Some(p) => self.picked(purpose, p),
+            None if took < DIALOG_NEVER_SHOWN => {
+                log::warn!("the desktop file dialog did not open; using the in-app browser");
+                self.open_file_browser(purpose);
+            }
+            None => {}
+        }
+    }
+
+    /// The line up while the desktop's file dialog is open, with the way on
+    /// for a player who sees none.
+    fn asking_row(&mut self, ui: &mut egui::Ui) {
+        use crate::file_browser::Purpose;
+        let Some((_, purpose)) = &self.asking else {
+            return;
+        };
+        let purpose = *purpose;
+        let what = if purpose == Purpose::Disc {
+            "file"
+        } else {
+            "folder"
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.spinner();
+            ui.label(format!("Choose the {what} in the window that opened."));
+            if ui
+                .small_button("No window? Choose here")
+                .on_hover_text("Stop waiting for the desktop's window and use Explorer's own")
+                .clicked()
+            {
+                self.asking = None;
+                self.open_file_browser(purpose);
+            }
+        });
+    }
+
+    /// A file or folder was chosen for `purpose`, in the desktop's dialog or
+    /// the in-app browser.
+    fn picked(&mut self, purpose: crate::file_browser::Purpose, p: PathBuf) {
+        use crate::file_browser::Purpose;
+        match purpose {
+            Purpose::Disc | Purpose::ExtractedFolder => self.open_path(&p),
+            Purpose::OutputFolder => self.out_text = p.display().to_string(),
+            Purpose::ExportFolder => self.set_export_dir(p),
         }
     }
 
@@ -1501,7 +1578,7 @@ impl App {
 
     /// Draw the open file browser and act on what it came to.
     fn show_file_browser(&mut self, ctx: &egui::Context) {
-        use crate::file_browser::{Outcome, Purpose};
+        use crate::file_browser::Outcome;
         let Some(b) = self.file_browser.as_mut() else {
             return;
         };
@@ -1511,11 +1588,7 @@ impl App {
             Outcome::Cancelled => self.file_browser = None,
             Outcome::Picked(p) => {
                 self.file_browser = None;
-                match purpose {
-                    Purpose::Disc | Purpose::ExtractedFolder => self.open_path(&p),
-                    Purpose::OutputFolder => self.out_text = p.display().to_string(),
-                    Purpose::ExportFolder => self.set_export_dir(p),
-                }
+                self.picked(purpose, p);
             }
         }
     }
@@ -1751,6 +1824,7 @@ impl App {
             None => self.status_seen = None,
             _ => {}
         }
+        self.asking_row(ui);
         if let Some(job) = &self.export_job {
             ui.horizontal(|ui| {
                 ui.spinner();
@@ -2121,11 +2195,8 @@ impl App {
                     self.update_failure = Some(why);
                 }
                 let resp = ui
-                    .add_enabled(
-                        self.game.is_none(),
-                        egui::Button::new(format!("Update to {} failed - retry", u.version)),
-                    )
-                    .on_hover_text("Download and install it again");
+                    .add_enabled(self.game.is_none(), egui::Button::new("Retry update"))
+                    .on_hover_text(format!("Download and install {} again", u.version));
                 if resp.clicked() {
                     self.update_failure = None;
                     self.explorer.error = None;
@@ -2343,7 +2414,7 @@ impl App {
 
     fn browser(&mut self, ui: &mut egui::Ui) {
         let Some(lib) = self.explorer.library.clone() else {
-            ui.label("Open a disc image to browse its PROT.DAT archive.");
+            ui.label("Open a disc image to browse it.");
             return;
         };
         ui.horizontal(|ui| {
@@ -2451,9 +2522,8 @@ impl App {
             ui.label(RichText::new("Nothing matches.").strong());
             ui.add(
                 egui::Label::new(
-                    "Every word has to match a scene label (town01), a place name (Rim Elm), \
-                     a kind of data (tim, vab, scene_tmd_stream) or an entry number (865 or \
-                     0x361).",
+                    "Try fewer words or another spelling: a place (Rim Elm), a character, a \
+                     monster, a song, or an entry number (865).",
                 )
                 .wrap(),
             );
@@ -2934,7 +3004,7 @@ impl App {
 
     fn textures(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
         if a.tims.is_empty() {
-            ui.label("No TIM textures in this entry.");
+            ui.label("This entry has no textures.");
             return;
         }
         self.tim_sel = self.tim_sel.min(a.tims.len() - 1);
@@ -2999,19 +3069,20 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().slider_width = slider_w;
             if t.palettes > 1 {
-                ui.label("CLUT:");
+                ui.label("Palette:")
+                    .on_hover_text("The colour set (CLUT) the texture is drawn with");
                 ui.add(egui::Slider::new(&mut self.clut, 0..=t.palettes - 1));
             } else if t.palettes == 1 {
-                ui.label("1 CLUT");
+                ui.label("1 palette");
             } else if t.bpp <= 8 {
-                ui.label("no CLUT in the file: indices shown in grey")
+                ui.label("no palette in the file: shown in grey")
                     .on_hover_text(
                         "The game draws this texture with a palette another upload left \
                          in VRAM, so the file alone has no colours. The 3D model tab's \
                          scene VRAM shows it as the game does.",
                     );
             } else {
-                ui.label("direct colour (no CLUT)");
+                ui.label("full colour, no palette");
             }
             if !stacked {
                 ui.separator();
@@ -3175,7 +3246,7 @@ impl App {
 
     fn model_tab(&mut self, ui: &mut egui::Ui, lib: &Arc<crate::Library>, a: &Analysis) {
         if a.tmds.is_empty() {
-            ui.label("No TMD meshes in this entry.");
+            ui.label("This entry has no 3D models.");
             return;
         }
         self.tmd_sel = self.tmd_sel.min(a.tmds.len() - 1);
@@ -3377,7 +3448,7 @@ impl App {
         let Some(model) = &mv.model else {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                "This TMD has no drawable triangles.",
+                "This model has nothing to draw.",
             );
             return;
         };
@@ -3397,7 +3468,7 @@ impl App {
                 // The button first: the truncated line takes what is left.
                 if ui
                     .small_button("Show the shape")
-                    .on_hover_text("Switch to Untextured + viewer light")
+                    .on_hover_text("Show the bare shape under a fixed light")
                     .clicked()
                 {
                     mv.view.shading = Shading::Lit;
@@ -3405,7 +3476,7 @@ impl App {
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!(
-                            "{:.0}% of this mesh is baked near-black on the disc.",
+                            "{:.0}% of this model is coloured nearly black on the disc.",
                             dark * 100.0
                         ))
                         .color(crate::theme::warn(ui)),
@@ -3496,7 +3567,7 @@ impl App {
 
     fn audio(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
         if a.vabs.is_empty() && a.seqs.is_empty() {
-            ui.label("No VAB sound banks or SEQ sequences in this entry.");
+            ui.label("This entry has no sounds or songs.");
             return;
         }
         self.transport_row(ui);
@@ -3678,7 +3749,7 @@ impl App {
 
     fn text(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
         if a.mes.is_empty() && a.dialog.is_empty() {
-            ui.label("No dialog text or MES blobs in this entry.");
+            ui.label("This entry has no dialog text.");
             return;
         }
         // Ctrl+E saves the first text block the tab shows.
@@ -3902,12 +3973,7 @@ impl App {
                         ui.allocate_ui_with_layout(
                             egui::vec2(value_w, ui.spacing().interact_size.y),
                             egui::Layout::left_to_right(egui::Align::Center),
-                            |ui| {
-                                ui.add(
-                                    egui::Label::new(RichText::new(&text).monospace()).truncate(),
-                                )
-                                .on_hover_text(&text)
-                            },
+                            |ui| crate::theme::path_label(ui, &text),
                         )
                         .inner
                     }
@@ -3922,11 +3988,13 @@ impl App {
                 ui.end_row();
                 ui.label("Output folder");
                 ui.horizontal(|ui| {
+                    let whole = self.out_text.clone();
                     ui.add_enabled(
                         !running,
                         egui::TextEdit::singleline(&mut self.out_text)
                             .desired_width((value_w - 145.0).clamp(120.0, 900.0)),
-                    );
+                    )
+                    .on_hover_text(whole);
                     if ui
                         .add_enabled(!running, egui::Button::new("Choose..."))
                         .clicked()
@@ -3988,9 +4056,10 @@ impl App {
                 let s = &mut self.explorer.settings;
                 ui.add_enabled_ui(!running, |ui| {
                     let mut every = !s.skip_all_textures;
-                    ui.checkbox(&mut every, "Every texture as PNG, in a tim_scan folder")
+                    ui.checkbox(&mut every, "Every texture as PNG")
                         .on_hover_text(
-                            "Finds every texture on the disc, compressed ones too. Left out, \
+                            "Finds every texture on the disc, compressed ones too, and writes \
+                             them into a folder named tim_scan. Left out, \
                              only a few images are written. Command line: --all-textures",
                         );
                     s.skip_all_textures = !every;
@@ -4093,7 +4162,7 @@ impl App {
             Some(Outcome::Cancelled) => "Cancelled".into(),
             // The reason is on the banner and in the log; a long path in the
             // bar ran off its end.
-            Some(Outcome::Failed(_)) => "Failed: the reason is on the line above".into(),
+            Some(Outcome::Failed(_)) => "Failed: the reason is at the top of the window".into(),
         };
         let frac = if matches!(outcome, Some(Outcome::Done(_) | Outcome::Failed(_))) {
             // A failed bar at its first percent is a red dot under the text.
@@ -4126,7 +4195,7 @@ impl App {
             if p.warnings > 0 {
                 ui.separator();
                 ui.label(
-                    RichText::new(format!("{} warning(s)", p.warnings))
+                    RichText::new(count_noun(p.warnings, "warning"))
                         .color(ui.visuals().warn_fg_color),
                 );
                 ui.checkbox(&mut self.log_warnings_only, "Show only warnings");
@@ -4293,6 +4362,7 @@ impl eframe::App for App {
             // Keep polling while a run goes on behind another view.
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
+        self.poll_asking(ctx);
         self.poll_game(ctx);
         self.poll_export(ctx);
         // A sound that has played out stops reading as playing.
@@ -4304,6 +4374,43 @@ impl eframe::App for App {
     /// shortcuts, the scripted screenshot) sits here: `logic` also runs
     /// while the window is hidden, on the last shown frame's events.
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.player.stop();
+        let s = &mut self.explorer.settings;
+        for (view, width) in &self.side_widths {
+            s.side_widths.insert((*view).to_string(), *width);
+        }
+        if let Some(pick) = self.actors.pick {
+            s.actor = Some(pick.key());
+        }
+        if let Some(sel) = self.media.selected() {
+            s.media = Some(sel.to_string());
+        }
+        s.mode = Some(self.mode.key().to_string());
+        s.tab = Some(self.tab.key().to_string());
+        if let (Some(lib), Some(pos)) = (&self.explorer.library, self.explorer.selected) {
+            s.entry = lib.entries.get(pos).map(|e| e.index);
+        }
+        if let Some(size) = self.window_size {
+            s.window_size = Some(size);
+        }
+        if let Some(pos) = self.window_pos {
+            s.window_pos = Some(pos);
+        }
+        self.explorer.save_settings();
+        if let Some(job) = &mut self.job {
+            job.cancel();
+            job.join();
+        }
+    }
+}
+
+impl App {
+    /// One frame of the window.
+    fn show(&mut self, ui: &mut egui::Ui) {
         // An update check or install runs on a thread: redraw to show its
         // end, and once installed, start the new Explorer and close this one.
         if self.updater.busy() {
@@ -4408,36 +4515,6 @@ impl eframe::App for App {
         }
         if self.take_export_key() {
             self.explorer.status = Some(nothing_to_export(self.mode).into());
-        }
-    }
-
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        self.player.stop();
-        let s = &mut self.explorer.settings;
-        for (view, width) in &self.side_widths {
-            s.side_widths.insert((*view).to_string(), *width);
-        }
-        if let Some(pick) = self.actors.pick {
-            s.actor = Some(pick.key());
-        }
-        if let Some(sel) = self.media.selected() {
-            s.media = Some(sel.to_string());
-        }
-        s.mode = Some(self.mode.key().to_string());
-        s.tab = Some(self.tab.key().to_string());
-        if let (Some(lib), Some(pos)) = (&self.explorer.library, self.explorer.selected) {
-            s.entry = lib.entries.get(pos).map(|e| e.index);
-        }
-        if let Some(size) = self.window_size {
-            s.window_size = Some(size);
-        }
-        if let Some(pos) = self.window_pos {
-            s.window_pos = Some(pos);
-        }
-        self.explorer.save_settings();
-        if let Some(job) = &mut self.job {
-            job.cancel();
-            job.join();
         }
     }
 }

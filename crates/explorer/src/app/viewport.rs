@@ -234,11 +234,11 @@ impl Viewport {
                 ui.selectable_value(
                     &mut self.shading,
                     Shading::Textured,
-                    "Textured (retail shading)",
+                    "Textured, as in the game",
                 )
                 .on_hover_text(textured_hint);
                 ui.selectable_value(&mut self.shading, Shading::Wireframe, "Wireframe");
-                ui.selectable_value(&mut self.shading, Shading::Lit, "Untextured + viewer light")
+                ui.selectable_value(&mut self.shading, Shading::Lit, "Shape only, lit")
                     .on_hover_text(LIT_HINT);
             })
             .response
@@ -367,13 +367,14 @@ fn key_slide(i: &egui::InputState) -> (f32, f32) {
     (n(ArrowLeft) - n(ArrowRight), n(ArrowUp) - n(ArrowDown))
 }
 
-const LIT_HINT: &str = "A viewer aid with a fixed light - not how retail shades";
+const LIT_HINT: &str =
+    "A fixed light on the bare shape, to see it clearly. The game does not draw it this way.";
 
 /// The picker's short name for a shading mode.
 fn shading_name(s: Shading) -> &'static str {
     match s {
-        Shading::Textured => "Textured (retail)",
-        Shading::Lit => "Untextured + light",
+        Shading::Textured => "Textured",
+        Shading::Lit => "Shape only, lit",
         Shading::Wireframe => "Wireframe",
     }
 }

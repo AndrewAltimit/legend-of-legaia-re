@@ -400,10 +400,7 @@ impl FileBrowser {
             ui.heading(self.purpose.title());
             ui.label(egui::RichText::new(self.purpose.hint()).weak());
             ui.add_space(4.0);
-            ui.add(
-                egui::Label::new(egui::RichText::new(self.dir.display().to_string()).monospace())
-                    .truncate(),
-            );
+            crate::theme::path_label(ui, &self.dir.display().to_string());
             if let Some(e) = &self.error {
                 ui.colored_label(ui.visuals().warn_fg_color, e);
             }

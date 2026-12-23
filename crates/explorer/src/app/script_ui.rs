@@ -121,7 +121,7 @@ enum Row<'a> {
 impl App {
     pub(super) fn script_tab(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
         if a.scripts.is_empty() {
-            ui.label("No field scripts in this entry: they live in a scene bundle's MAN.");
+            ui.label("This entry has no event scripts: a place keeps them in its scene bundle.");
             return;
         }
         // A new entry opens on its scene-entry script.

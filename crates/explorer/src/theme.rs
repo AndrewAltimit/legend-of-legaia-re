@@ -151,6 +151,36 @@ pub fn good(ui: &egui::Ui) -> Color32 {
     c(palette(ui).good)
 }
 
+/// `path` on one line in the monospace font, whole on hover. A path too long
+/// for the room loses its middle, not its end: the end is the file's or the
+/// folder's own name.
+pub fn path_label(ui: &mut egui::Ui, path: &str) -> egui::Response {
+    let font = egui::TextStyle::Monospace.resolve(ui.style());
+    let glyph = ui.ctx().fonts_mut(|f| f.glyph_width(&font, '0'));
+    let room = (ui.available_width() / glyph.max(1.0)).floor() as usize;
+    ui.add(
+        egui::Label::new(egui::RichText::new(cut_middle(path, room)).monospace())
+            .truncate()
+            .show_tooltip_when_elided(false),
+    )
+    .on_hover_text(path)
+}
+
+/// `text` in at most `room` characters: its first quarter, an ellipsis and as
+/// much of its end as fits.
+fn cut_middle(text: &str, room: usize) -> String {
+    let n = text.chars().count();
+    if n <= room {
+        return text.to_string();
+    }
+    let keep = room.saturating_sub(3);
+    let head = keep / 4;
+    let mut out: String = text.chars().take(head).collect();
+    out.push_str("...");
+    out.extend(text.chars().skip(n - (keep - head)));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,5 +326,16 @@ mod tests {
             let body = egui::TextStyle::Body.resolve(&style);
             assert!(small.size < body.size, "{theme:?}");
         }
+    }
+
+    #[test]
+    fn a_long_path_keeps_its_end() {
+        let p = "/home/player/Downloads/Legend of Legaia (USA)/Legend of Legaia (USA).bin";
+        assert_eq!(cut_middle(p, 200), p);
+        let cut = cut_middle(p, 40);
+        assert_eq!(cut.chars().count(), 40);
+        assert!(cut.starts_with("/home"), "{cut}");
+        assert!(cut.ends_with("Legend of Legaia (USA).bin"), "{cut}");
+        assert!(cut_middle(p, 0).len() <= 3);
     }
 }

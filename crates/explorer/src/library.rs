@@ -2,7 +2,7 @@
 //! `PROT.DAT` archive, its CDNAME name map and (for a disc) the ISO9660
 //! file list.
 
-use legaia_app_theme::disc_text;
+use legaia_app_theme::{disc_text, folder_list};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -55,9 +55,9 @@ pub struct Library {
     pub index: Arc<ProtIndex>,
 }
 
-/// Check that `path` is something [`Library::open`] can read, without
-/// loading it: a directory with a `PROT.DAT`, or a Mode2/2352 image (or a
-/// `.cue` naming one) whose ISO9660 tree has `PROT.DAT`.
+/// How many dumps in a folder [`validate`] tries before it gives up on it.
+const FOLDER_DUMPS: usize = 4;
+
 /// Memory-card containers, by extension: the set the game's launcher mounts
 /// (`legaia_engine_shell::launcher::CARD_EXTENSIONS`, repeated here because
 /// Explorer does not link the engine).
@@ -94,13 +94,19 @@ pub fn not_a_source(path: &Path) -> Option<String> {
     None
 }
 
+/// Check that `path` is something [`Library::open`] can read, without
+/// loading it: a directory with a `PROT.DAT`, or a Mode2/2352 image (or a
+/// `.cue` naming one) whose ISO9660 tree has `PROT.DAT`.
+///
+/// A folder with neither, but with a dump of the game in it (or in a folder
+/// directly inside), opens as that disc image.
 pub fn validate(path: &Path) -> Result<Source> {
     // Said plainly: the OS error ("No such file or directory (os error 2)")
     // reads as a fault in the program rather than a path to correct.
     if !path.exists() {
         bail!(
-            "Nothing at {} - check the path, or use Open disc image... to pick \
-             your .bin / .cue",
+            "There is no file at {}. Check the path, or choose your .bin or .cue from the \
+             Open menu.",
             path.display()
         );
     }
@@ -111,8 +117,15 @@ pub fn validate(path: &Path) -> Result<Source> {
     }
     if path.is_dir() {
         if !path.join("PROT.DAT").is_file() {
+            // The folder a player keeps the dump in is a folder to them, not
+            // a wrong answer: open the disc image inside it.
+            let dumps = folder_list::find_dumps(&[path.to_path_buf()], FOLDER_DUMPS);
+            if let Some(found) = dumps.iter().find_map(|p| validate(p).ok()) {
+                return Ok(found);
+            }
             bail!(
-                "{} has no PROT.DAT - pick a disc image or a legaia-extract output folder",
+                "This folder has no disc image and no extracted game files in it: {}. Choose \
+                 the .bin or .cue itself, or the folder an extraction wrote.",
                 path.display()
             );
         }
@@ -174,10 +187,7 @@ pub fn validate(path: &Path) -> Result<Source> {
         .iter()
         .any(|(p, _)| p.eq_ignore_ascii_case("PROT.DAT"))
     {
-        bail!(
-            "{} has no PROT.DAT - this is not a Legend of Legaia disc",
-            bin.display()
-        );
+        bail!("{name} is a disc image, but not of Legend of Legaia (it has no PROT.DAT).");
     }
     Ok(Source::Disc(bin))
 }
@@ -396,7 +406,7 @@ mod validate_tests {
             "{:#}",
             validate(&dir.path().join("Legaia.bin")).unwrap_err()
         );
-        assert!(e.starts_with("Nothing at "), "{e}");
+        assert!(e.starts_with("There is no file at "), "{e}");
         assert!(!e.contains("os error"), "{e}");
     }
 
@@ -404,6 +414,10 @@ mod validate_tests {
     fn a_folder_without_prot_says_what_it_wants() {
         let dir = tempfile::tempdir().unwrap();
         let e = format!("{:#}", validate(dir.path()).unwrap_err());
-        assert!(e.contains("has no PROT.DAT"), "{e}");
+        assert!(e.contains("no extracted game files"), "{e}");
+        // A dump that does not open is not offered in the folder's place.
+        std::fs::write(dir.path().join("Legend of Legaia (USA).bin"), b"short").unwrap();
+        let e = format!("{:#}", validate(dir.path()).unwrap_err());
+        assert!(e.contains("no extracted game files"), "{e}");
     }
 }
