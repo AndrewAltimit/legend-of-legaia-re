@@ -381,7 +381,7 @@ SCENES.door_gate = { scene: 'map01', ticks: 700, every: 5, hold: [[30, 200, 'Dow
 SCENES.battle_rikuroa = { scene: 'rikuroa', ticks: 1500, every: 15, battle: 30, taps: every(380, 1490, 40, 'Left') };
 /* The crowd in late Rim Elm: `town0d` P2[31] gathers the village round Songi. The arrival's
  * narration (flag 0x3AE) and the night before (0x3B9) are behind it. */
-SCENES.rim_elm_crowd = { scene: 'town0d', viaTown: true, flags: [0x3AE, 0x3B9], record: [2, 31], ticks: 5860, every: 60, taps: every(100, 5850, 20, 'Cross') };
+SCENES.rim_elm_crowd = { scene: 'town0d', viaTown: true, flags: [0x3AE, 0x3B9], record: [2, 31], ticks: 5820, every: 60, taps: every(100, 5820, 20, 'Cross') };
 /* A seeded rhythm of presses over the whole pad: both hosts reach whichever screens it reaches,
  * and agreeing is the point, not where it goes. */
 const monkey = (seed, from, to, step) => {
