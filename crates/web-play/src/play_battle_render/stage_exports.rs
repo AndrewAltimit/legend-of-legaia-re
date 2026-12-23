@@ -274,17 +274,14 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The grid's triangles in the emitter's tile order. It prepends each tile
+    /// to one ordering-table entry, so its first tile draws on top, and the
+    /// page's opaque pass gives an equal depth to the earlier triangle.
     pub fn play_battle_ground_indices(&self) -> Vec<u32> {
         self.battle_render
             .as_ref()
             .and_then(|b| b.ground.as_ref())
-            .map(|m| {
-                // Last tile first: the emitter prepends each tile to one
-                // ordering-table entry, so its first tile draws on top, and
-                // the page's equal depths go to the later triangle.
-                let quads = m.mesh.indices.as_chunks::<6>().0;
-                quads.iter().rev().flatten().copied().collect()
-            })
+            .map(|m| m.mesh.indices.clone())
             .unwrap_or_default()
     }
 
