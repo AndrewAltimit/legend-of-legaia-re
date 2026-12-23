@@ -1285,6 +1285,11 @@ one frame apart. A row without a cause is an engine or seating difference that i
 or a coin counter that a record opens on screen, and so does the engine's film, so the rest of such a
 talk is not compared.
 
+The score of a talk ends eight vsyncs before its recording does, and a record that acts on that
+vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record
+turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in
+retail, with the score closing at `512`.
+
 ## The frame-cost gates
 
 The [field frame-cost model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model) is
