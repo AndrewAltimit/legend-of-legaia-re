@@ -236,6 +236,7 @@ const RENDER: u32 = 0x8002_6F50;
 /// `shift - focus` on the eye is the translation retail loaded.
 #[test]
 fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
+    use legaia_engine_camera::psx_camera::{gte_own_matrix, set_fixed_point};
     use legaia_render_kernels::battle_intro::euler_rot_psx;
     use std::{cell::RefCell, rc::Rc};
     const ANGLES: u32 = 0x8007_B790;
@@ -264,6 +265,7 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
         s.borrow_mut().push(std::array::from_fn(|k| g.read_ctrl(k)));
     });
     let mut rng = Rng(0x464F_4353);
+    set_fixed_point(true);
     let (mut moved, mut edges) = (0, 0);
     for n in 0..20_000u32 {
         let ang: [i16; 3] = std::array::from_fn(|_| rng.next() as i16);
@@ -308,6 +310,27 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
                 want,
                 "n {n} translation {k}: focus words {stored:?}, shift ({sx}, {sz})"
             );
+        }
+        // The matrix the port's cell culls run under.
+        let own = gte_own_matrix(
+            ang.map(|a| f32::from(a) / 4096.0 * std::f32::consts::TAU),
+            eye.map(|e| e as f32),
+            focus,
+            4,
+            [sx, sy, sz],
+        )
+        .expect("a camera on whole words");
+        let point = [
+            (n as i32 % 57 - 28) * 0x100,
+            -1,
+            (n as i32 % 53 - 26) * 0x100,
+        ];
+        for (k, m) in own.view(point).into_iter().enumerate() {
+            let turned: i64 = (0..3)
+                .map(|c| i64::from(rot[k][c]) * i64::from(point[c]))
+                .sum();
+            let want = ((i64::from(got[5 + k] as i32) << 12) + turned) >> 12;
+            assert_eq!(m, want, "n {n} axis {k} of {point:?}");
         }
         moved += u32::from(sx != 0 && sz != 0);
         edges += u32::from(v[0] == 0 || v[2] == 0);

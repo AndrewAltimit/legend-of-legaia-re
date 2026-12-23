@@ -391,6 +391,55 @@ pub fn gte_shift_for_own_matrix(
     )
 }
 
+/// The matrix the GTE holds for a draw retail builds one of its own for: the
+/// scaled rotation and the translation floored to whole words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GteOwnMatrix {
+    rot: [[i64; 3]; 3],
+    tr: [i64; 3],
+}
+
+impl GteOwnMatrix {
+    /// `MVMVA` / `RTPT`'s `MAC1..3` of a whole vertex: `TR + R * v`, the sum
+    /// shifted right by twelve arithmetically.
+    pub fn view(&self, v: [i32; 3]) -> [i64; 3] {
+        std::array::from_fn(|i| {
+            let turned: i64 = (0..3).map(|j| self.rot[i][j] * i64::from(v[j])).sum();
+            ((self.tr[i] << 12) + turned) >> 12
+        })
+    }
+}
+
+/// The own matrix of a draw standing `shift` (raw units) off the world origin,
+/// for a camera at the GTE's precision ([`gte_view_translation`]); `None` off
+/// it. The same words [`gte_shift_for_own_matrix`] lands a host draw on, for a
+/// test that runs on whole registers.
+// REF: FUN_80026F50, FUN_8003D344, FUN_8005B3A8
+pub fn gte_own_matrix(
+    angles_rad: [f32; 3],
+    tr: [f32; 3],
+    focus: [f32; 3],
+    scale: i32,
+    shift: [i32; 3],
+) -> Option<GteOwnMatrix> {
+    let [pitch, yaw, roll] = angles_rad;
+    let scaled = focus.map(|f| f * scale as f32);
+    gte_view_translation(pitch, yaw, roll, tr, scaled)?;
+    let angles = angles_rad.map(|a| (a / std::f32::consts::TAU * 4096.0).round() as i32);
+    let e = euler_q12(angles);
+    let exact = view_fold_q12(
+        angles,
+        tr.map(|c| c.round() as i64),
+        scaled.map(|c| c.round() as i64),
+    );
+    let rot = e.map(|row| row.map(|c| i64::from(c) * i64::from(scale)));
+    let tr = std::array::from_fn(|i| {
+        let turned: i64 = (0..3).map(|j| rot[i][j] * i64::from(shift[j])).sum();
+        (exact[i] + turned) >> 12
+    });
+    Some(GteOwnMatrix { rot, tr })
+}
+
 /// [`gte_shift_for_own_matrix`] on whole angles, eye words and scaled focus.
 fn shift_onto_own_word(
     angles: [i32; 3],

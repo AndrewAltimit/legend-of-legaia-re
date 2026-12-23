@@ -75,6 +75,11 @@ shift onto the word the grid's matrix then holds (`psx_camera::shift_onto_own_wo
 rows of `gte_whole_row` on both hosts). Carried as a fraction under the bodies' `TR`, the floor
 stood a texel off over part of most battle frames. Grade `disassembly`.
 
+The two culls read the same words. The far bracket keeps a cell whose probe point has `IR3 <= 0x6500`,
+so a probe within a unit of it keeps or drops its cell on the floor of that `TR`. The port runs both
+culls on the whole matrix (`psx_camera::gte_own_matrix`, checked against the pass in
+`psx-retail-exec`'s `ground_grid`). Grade `disassembly`.
+
 The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
 loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each
 cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the
