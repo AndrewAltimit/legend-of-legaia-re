@@ -837,6 +837,10 @@ impl PlayWindowApp {
                 self.field_party_hud_scene =
                     Some(self.session.host.world.active_scene_label.clone());
             }
+            if let Some(options) = film.options_seat() {
+                self.options_pins
+                    .adopt_saved(&mut self.options_state, options);
+            }
             let marquee = film.marquee_seat();
             if let Some((anim, counter, legend)) = marquee {
                 // The composer reads the scroll ahead of the frame's own

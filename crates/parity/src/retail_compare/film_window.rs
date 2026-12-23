@@ -26,7 +26,7 @@ use legaia_engine_session::native::NativeSession;
 use legaia_engine_system::input::PadButton;
 
 use super::minigame_film::{MinigameFilm, PolicyPad, columns, values};
-use super::pause_menu_drive::CARD_READ_SETTLE_TICKS;
+use super::pause_menu_drive::{CARD_PILLS_TICKS, CARD_READ_SETTLE_TICKS};
 use super::walk_film::{FilmDrive, WalkFilm, pager_state};
 use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
@@ -72,6 +72,9 @@ pub(super) fn hand_over_walk(
     retail: &RetailObs,
     overlay: &mut MenuRuntime,
 ) -> bool {
+    // How far a scroller has turned its strip is time since the entry: the
+    // sea under `bubu1`'s jetties stood a few rows from retail's.
+    session.host.world.ambient.strip_seed = retail.scroll_rects_now.clone();
     let handed = hand_over(session, || {
         Film::Walk(Box::new((film.clone(), retail.clone())))
     });
@@ -192,7 +195,7 @@ impl FilmWindow {
         writeln!(frames, "vsync,pass,offset,width,height,bpp")?;
         let lead = match &film {
             Film::Walk(f) if matches!(&f.1.menu, Some(Ok(m)) if m.card_grid) => {
-                CARD_READ_SETTLE_TICKS
+                CARD_PILLS_TICKS + CARD_READ_SETTLE_TICKS
             }
             _ => 0,
         };
@@ -329,6 +332,15 @@ impl FilmWindow {
     pub fn hud_seat(&self) -> Option<(i16, (i16, i16))> {
         match &self.film {
             Film::Walk(f) if self.t == 0 => f.1.hud_countdown.zip(f.1.hud_cached),
+            _ => None,
+        }
+    }
+
+    /// The options the recording was played under, on the film's first row,
+    /// for the window's own copy: the options screen shows that one.
+    pub fn options_seat(&self) -> Option<legaia_save::card::RetailOptions> {
+        match &self.film {
+            Film::Walk(f) if self.t == 0 => f.1.options,
             _ => None,
         }
     }

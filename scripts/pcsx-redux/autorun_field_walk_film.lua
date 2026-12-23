@@ -44,7 +44,7 @@
 --                         with the pass that drew it (lib/probe/film_frames.lua:
 --                         passes.csv, frames.csv, frames.raw). Breakpoints:
 --                         run without --fast.
---      LEGAIA_WATCH       comma list of RAM words (hex addresses) to log
+--      LEGAIA_WATCH       comma list of RAM or scratchpad words (hex) to log
 --                         once a vsync as u32, into walk_film_watch.csv.
 --      LEGAIA_WRITES      `A-B`: from vsync A to B, log every store to the
 --                         player's `+0x14` / `+0x16` / `+0x18`, the eye and
@@ -453,7 +453,7 @@ probe.run({
         end
         if wfh then
             local vals = {}
-            for i, a in ipairs(WATCH) do vals[i] = string.format("%d", probe.read_u32(a) or 0) end
+            for i, a in ipairs(WATCH) do vals[i] = string.format("%d", (a >= 0x1F800000 and a < 0x1F800400 and probe.read_scratch_u32 or probe.read_u32)(a) or 0) end
             wfh:write(el .. "," .. table.concat(vals, ",") .. "\n")
         end
         local p = probe.read_u32(PLAYER_PTR)

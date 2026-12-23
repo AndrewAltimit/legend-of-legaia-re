@@ -89,7 +89,8 @@ def record(film, out, iso):
     tmp = out / ".tmp"
     tmp.mkdir()
     env = dict(os.environ, LEGAIA_FILM_FRAMES="1", LEGAIA_PAD_SCRIPT=film["pad"], TMPDIR=str(tmp),
-               LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"), LEGAIA_POKE=film.get("poke", ""),
+               LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"),
+               LEGAIA_POKE=":".join(film.get("poke", "").split(":")[:4]),
                LEGAIA_PAGE_AFTER=film.get("page", "0"),
                LEGAIA_RAM_POKE=",".join(f"1:{p}" for p in film.get("ram", "").split(",") if p))
     lua = "autorun_field_walk_film.lua"

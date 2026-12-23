@@ -144,6 +144,11 @@ impl World {
         let reloaded = self.reload_field_tims(vram);
         let moved = self.apply_script_vram_moves(vram);
         let copied = self.apply_vram_rect_copies(vram, back_buffer);
+        // A film's strips stand where its state held them, ahead of the
+        // rotates this pass owes.
+        for ((x, y, w, _), texels) in std::mem::take(&mut self.ambient.strip_seed) {
+            crate::world::ambient::write_rect(vram, x, y, w, &texels);
+        }
         let ambient = self.step_ambient_fx(vram);
         let clut = self.step_clut_fx(vram);
         let seeded = self.apply_vram_rect_seed(vram);

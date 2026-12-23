@@ -249,6 +249,16 @@ pub struct AmbientVmSeed {
     pub scroll_countdown: Option<i16>,
 }
 
+/// A live ambient part a retail state holds, whole
+/// ([`World::stand_up_ambient_parts`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AmbientPartSeed {
+    /// As [`AmbientVmSeed::record_off`].
+    pub record_off: u32,
+    /// The actor record's halfwords from `+0x00` (`0xD8` bytes).
+    pub words: Vec<u16>,
+}
+
 /// A keyframe-pose part's pose block and cursor as a retail state holds them
 /// ([`World::seat_ambient_part_keyframes`]). `map01`'s mist sheets drift on
 /// these for the scene's life, so where they stand is time since the entry.
@@ -811,6 +821,40 @@ impl World {
             }
         }
         (seated, seeds.len())
+    }
+
+    /// Stand up the parts of a retail state whose record the engine runs no
+    /// live part of, each on the state's own words (`words` from `+0x00`):
+    /// `kor`'s mist sheets live a few seconds behind a spawner that waits as
+    /// long, and a seed that settles between two of its turns holds none.
+    /// The part takes no first run: the state's ran at its spawn. Runs ahead
+    /// of [`Self::seat_ambient_part_vm`], which would leave them out.
+    /// Returns how many stood up.
+    pub fn stand_up_ambient_parts(&mut self, seeds: &[AmbientPartSeed]) -> usize {
+        let held: std::collections::HashSet<usize> = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| !p.finished)
+            .map(|p| p.record_off)
+            .collect();
+        let mut stood = 0;
+        for seed in seeds {
+            let off = seed.record_off as usize;
+            if held.contains(&off) {
+                continue;
+            }
+            let Some(id) = self.props.stagers.iter().position(|r| r.record_off == off) else {
+                continue;
+            };
+            let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0);
+            let pos = [0x14, 0x16, 0x18].map(|o| word(o) as i16);
+            if let Some(i) = self.push_ambient_part(id, pos, [0; 3]) {
+                self.ambient.fx[i].state.load_actor_words(word);
+                stood += 1;
+            }
+        }
+        stood
     }
 
     /// Rebase seeds whose `record_off` holds the record's absolute address

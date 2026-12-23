@@ -3,7 +3,8 @@
 # Each line: the film's name, its state, its kind (`walk`, or a `minigame-film.py` set), its length in
 # vsyncs, its pad (`-`: hands off) and any `key=value` options: `page=N` (page every box N vsyncs after it
 # settles), `scene=` (the scene a minigame's window opens on), `policy=` (a minigame's closed-loop pad),
-# `poke=V:X:Z:H` (stand the player there on vsync V), `ram=ADDR:WIDTH:VALUE,..` (words written into the state),
+# `poke=V:X:Z:H:BOX` (stand the player there on vsync V, facing H; BOX is the walk-region box retail's RAM
+# holds behind it, four hex bytes from 0x1F800384), `ram=ADDR:WIDTH:VALUE,..` (words written into the state),
 # `shift=N` (a minigame's engine pad stands N vsyncs behind retail's, as `minigame-film.py --shift`).
 # `card=FILE` (a card of `saves/library/cards` in port 1 of the engine's side).
 # A pad is a comma list of `A-B:BTN` spans and `B1/B2/..@FROM+EVERY` trains: the buttons in turn, each for
@@ -52,8 +53,8 @@ menu_options menu_root_conc_retail walk 500 20-23:DOWN,45-48:DOWN,70-73:DOWN,95-
 menu_item_use kor_field_route_walk walk 620 30-33:TRIANGLE,120-123:CROSS,180-183:CROSS,240-243:CROSS,320-323:CROSS,390-393:CIRCLE,440-443:CIRCLE,490-493:CIRCLE,540-543:CIRCLE
 menu_spell_use kor_field_route_walk walk 680 30-33:TRIANGLE,120-123:DOWN,150-153:CROSS,210-213:CROSS,270-273:CROSS,330-333:CROSS,410-413:CROSS,480-483:CIRCLE,530-533:CIRCLE,580-583:CIRCLE,630-633:CIRCLE
 # The notice windows of the field: the coin counter, a floor picker, a field art learned.
-coin_counter koin1_field_route_walk walk 700 52-56:CROSS,208-212:CROSS,264-268:CROSS,300-304:UP,320-324:UP,340-344:LEFT,360-364:UP,380-384:DOWN,400-404:UP,420-424:CROSS,450-454:RIGHT,480-484:CIRCLE,520-524:CROSS,560-564:UP,590-594:CROSS poke=5:3648:6616:2048 ram=800845A4:4:100
-floor_picker kor3_field_route_walk walk 480 60-64:CROSS,100-220:UP,275-279:UP,295-299:UP,315-319:DOWN,345-349:CIRCLE poke=5:14400:4928:2048 ram=800857D8:1:16
+coin_counter koin1_field_route_walk walk 700 52-56:CROSS,208-212:CROSS,264-268:CROSS,300-304:UP,320-324:UP,340-344:LEFT,360-364:UP,380-384:DOWN,400-404:UP,420-424:CROSS,450-454:RIGHT,480-484:CIRCLE,520-524:CROSS,560-564:UP,590-594:CROSS poke=5:3648:6616:2048:03227F7F ram=800845A4:4:100
+floor_picker kor3_field_route_walk walk 480 60-64:CROSS,100-220:UP,275-279:UP,295-299:UP,315-319:DOWN,345-349:CIRCLE poke=5:14400:4928:2048:051B7F7F ram=800857D8:1:16
 art_notice geremi_field_door_hop walk 850 52-56:CROSS,113-117:CROSS,200-204:CROSS,290-294:CROSS,390-394:CROSS,490-494:CROSS,610-614:CROSS poke=5:10560:5160:0 ram=8008488D:1:0,800857FD:1:32
 genesis_notice bubu1_field_door_hop walk 900 - page=40 poke=30:9024:1984
 # The shops, the prize counter and the inn.
@@ -70,3 +71,5 @@ chest chest_open_trace_pcsx walk 300 20-23:CROSS page=25
 credits_crawl credits_edlast_casting_pcsx walk 1500 -
 # The Save screen's grid: cursor moves and the way out; nothing is written to a card.
 save_grid save_grid_endgame_card_conc walk 420 20-23:RIGHT,50-53:DOWN,80-83:DOWN,110-113:LEFT,140-143:UP,180-200:RIGHT,240-243:CIRCLE,320-323:CIRCLE card=playthrough-endgame-7saves.mcr
+# The Save screen backed out of from its pills: the black hold run out, the row opened again and the hold cut.
+save_exit save_grid_endgame_card_conc walk 460 20-23:CIRCLE,80-83:CIRCLE,230-233:CROSS,300-303:CIRCLE,340-343:CROSS,400-403:DOWN card=playthrough-endgame-7saves.mcr

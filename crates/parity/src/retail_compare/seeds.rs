@@ -3185,8 +3185,48 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
                 pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
-                cell: None,
+                cell: cell_levels(ram, n),
                 scroll_countdown: scroll_countdown(ram, n),
+            })
+        })
+        .collect()
+}
+
+/// A mode-3 cycler's levels: a lamp's flicker and a torch row's ease stand on
+/// them. `None` on any other part, and on one that has not armed yet.
+fn cell_levels(ram: &[u8], n: u32) -> Option<legaia_engine_core::world::ambient::AmbientCellSeed> {
+    let h = |o: u32| game_anchors::i16_at(ram, n + o);
+    (h(0x5A) == 3).then(|| legaia_engine_core::world::ambient::AmbientCellSeed {
+        adds: [h(0x90), h(0x92), h(0x94)],
+        rates: [h(0x96), h(0x98), h(0x9A)],
+        white: [h(0x68), h(0x6A)],
+        gate: h(0x9C),
+        mode: game_anchors::u16_at(ram, n + 0x9E),
+    })
+}
+
+/// The live sheets and effect nodes of a retail state (`+0x5A` in `0..=2`),
+/// whole, in list order: a palette cycler, a VRAM scroller and a posed part
+/// also stand on what they captured, which these words do not hold.
+pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::AmbientPartSeed> {
+    const RECORD_BYTES: u32 = 0xD8;
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && (0..=2).contains(&game_anchors::i16_at(ram, n + 0x5A))
+        })
+        .filter_map(|n| {
+            let record_off = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
+            (record_off < 0x10_0000).then_some(())?;
+            Some(legaia_engine_core::world::ambient::AmbientPartSeed {
+                record_off,
+                words: (0..RECORD_BYTES)
+                    .step_by(2)
+                    .map(|o| game_anchors::u16_at(ram, n + o))
+                    .collect(),
             })
         })
         .collect()
@@ -3316,17 +3356,7 @@ pub fn retail_stashed_part_vm(
             loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
             field_5c: game_anchors::i16_at(ram, n + 0x5C),
             pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
-            // A mode-3 cycler's levels: the torch rows ease on them.
-            cell: (game_anchors::i16_at(ram, n + 0x5A) == 3).then(|| {
-                let h = |o: u32| game_anchors::i16_at(ram, n + o);
-                legaia_engine_core::world::ambient::AmbientCellSeed {
-                    adds: [h(0x90), h(0x92), h(0x94)],
-                    rates: [h(0x96), h(0x98), h(0x9A)],
-                    white: [h(0x68), h(0x6A)],
-                    gate: h(0x9C),
-                    mode: game_anchors::u16_at(ram, n + 0x9E),
-                }
-            }),
+            cell: cell_levels(ram, n),
             scroll_countdown: scroll_countdown(ram, n),
         })
         .collect()
@@ -3485,25 +3515,20 @@ struct RetailBalloonNode {
     killed: bool,
 }
 
-/// The text balloon a field state's **displayed** frame drew, if any - the
-/// place-name banner a capture taken under two seconds after a door shows.
-///
-/// The handler `FUN_801DA7F0` draws on every pass its timer `+0x54` stands
-/// in `1..total`, before it adds the frame step (`timer < 1` is a one-pass
-/// startup that adds `1` and draws nothing), and a new balloon's first pass
-/// kills its predecessor. The displayed frame is the pass two before the
-/// RAM's newest table, so each live balloon's timer is taken back three
-/// increments - the two passes and that pass's own - to the value it drew
-/// with. When the newest balloon was still in its startup there, the
-/// predecessor it killed on that pass (kill bit up, timer short of its
-/// total, already unlinked) is the one on screen: `kor4_field_route_walk`
-/// holds `Elevator 7F` at timer `5` and, in the freed node, a killed
-/// `Sol Dayschool` banner at `75`, and shows the latter.
-pub fn retail_balloon(
-    ram: &[u8],
-) -> Option<Option<legaia_engine_dialog::text_balloon::TextBalloon>> {
-    let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    let nodes: Vec<RetailBalloonNode> = crate::retail_compare_script::actor_nodes(ram)
+impl RetailBalloonNode {
+    /// The port's balloon on this node's words, at `timer`.
+    fn at(&self, timer: i16) -> legaia_engine_dialog::text_balloon::TextBalloon {
+        let mut out = legaia_engine_dialog::text_balloon::TextBalloon::spawn(&self.text);
+        out.timer = timer;
+        out.total = self.total;
+        out.parent_link = self.link;
+        out
+    }
+}
+
+/// The text-balloon nodes on the actor lists, spent and killed ones too.
+fn retail_balloon_nodes(ram: &[u8]) -> Vec<RetailBalloonNode> {
+    crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == BALLOON_TICK)
         .map(|n| {
@@ -3522,7 +3547,37 @@ pub fn retail_balloon(
             }
         })
         .filter(|b| !b.text.is_empty())
-        .collect();
+        .collect()
+}
+
+/// The balloon a state's RAM holds live, at the RAM's own timer: what a film
+/// opening on the state's instant goes on drawing.
+pub fn retail_live_balloon(ram: &[u8]) -> Option<legaia_engine_dialog::text_balloon::TextBalloon> {
+    retail_balloon_nodes(ram)
+        .iter()
+        .find(|b| !b.killed && b.timer < b.total)
+        .map(|b| b.at(b.timer))
+}
+
+/// The text balloon a field state's **displayed** frame drew, if any - the
+/// place-name banner a capture taken under two seconds after a door shows.
+///
+/// The handler `FUN_801DA7F0` draws on every pass its timer `+0x54` stands
+/// in `1..total`, before it adds the frame step (`timer < 1` is a one-pass
+/// startup that adds `1` and draws nothing), and a new balloon's first pass
+/// kills its predecessor. The displayed frame is the pass two before the
+/// RAM's newest table, so each live balloon's timer is taken back three
+/// increments - the two passes and that pass's own - to the value it drew
+/// with. When the newest balloon was still in its startup there, the
+/// predecessor it killed on that pass (kill bit up, timer short of its
+/// total, already unlinked) is the one on screen: `kor4_field_route_walk`
+/// holds `Elevator 7F` at timer `5` and, in the freed node, a killed
+/// `Sol Dayschool` banner at `75`, and shows the latter.
+pub fn retail_balloon(
+    ram: &[u8],
+) -> Option<Option<legaia_engine_dialog::text_balloon::TextBalloon>> {
+    let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
+    let nodes = retail_balloon_nodes(ram);
     // One handler increment undone: `step` while drawing, `1` out of the
     // startup band; `None` once it runs back past the spawn.
     let undo = |t: i16| -> Option<i16> {
@@ -3532,19 +3587,12 @@ pub fn retail_balloon(
             _ => None,
         }
     };
-    let seat = |b: &RetailBalloonNode, timer: i16| {
-        let mut out = legaia_engine_dialog::text_balloon::TextBalloon::spawn(&b.text);
-        out.timer = timer;
-        out.total = b.total;
-        out.parent_link = b.link;
-        out
-    };
     let Some(live) = nodes.iter().find(|b| !b.killed && b.timer < b.total) else {
         return Some(None);
     };
     let drawn = undo(live.timer).and_then(undo).and_then(undo);
     if let Some(t) = drawn.filter(|&t| t >= 1) {
-        return Some(Some(seat(live, t)));
+        return Some(Some(live.at(t)));
     }
     // The newest balloon was in its startup pass (or not yet spawned): the
     // predecessor its first pass killed drew that frame. The owner has
@@ -3576,17 +3624,15 @@ pub fn retail_balloon(
         .collect();
     (!text.is_empty()).then(|| {
         let timer = game_anchors::i16_at(ram, n + 0x54);
-        Some(seat(
-            &RetailBalloonNode {
-                text,
-                timer,
-                total: game_anchors::i16_at(ram, n + 0x9C),
-                link: game_anchors::u32_at(ram, n + 0x94) != 0,
-                killed: true,
-                ptr,
-            },
+        let node = RetailBalloonNode {
+            text,
             timer,
-        ))
+            total: game_anchors::i16_at(ram, n + 0x9C),
+            link: game_anchors::u32_at(ram, n + 0x94) != 0,
+            killed: true,
+            ptr,
+        };
+        Some(node.at(timer))
     })
 }
 

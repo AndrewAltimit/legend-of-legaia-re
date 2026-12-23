@@ -387,6 +387,15 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// The options screen's nine config words, which a card load restores.
+    pub options: Option<legaia_save::card::RetailOptions>,
+    /// The script runner's yielded latch `DAT_80073F02` (`lbu v0,0x3f02(v1)`
+    /// at `0x80039F1C`): a film that opens inside a record owes the release
+    /// hold when the record ends.
+    pub script_yield_latch: bool,
+    /// The live sheets whole ([`super::seeds::retail_whole_parts`]), for a
+    /// film whose seed holds no part of their record.
+    pub whole_parts: Vec<legaia_engine_core::world::ambient::AmbientPartSeed>,
     /// The keyframe-pose parts' pose blocks
     /// ([`super::seeds::retail_part_keyframes`]), seated with [`Self::part_vm`].
     pub part_keyframes: Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>,
@@ -414,6 +423,9 @@ pub struct RetailObs {
     /// place-name banner a door leaves up - for a field state, handed to the
     /// image child as `LEGAIA_SEAT_BALLOON` (`none` when it drew none).
     pub balloon: Option<Option<legaia_engine_dialog::text_balloon::TextBalloon>>,
+    /// The same balloon where the state's own instant holds it
+    /// ([`super::seeds::retail_live_balloon`]), for a film.
+    pub live_balloon: Option<legaia_engine_dialog::text_balloon::TextBalloon>,
     /// The Incense wear-off notice is up: the field overlay's notice record
     /// ([`INCENSE_NOTICE_RECORD`]) is the armed entry context
     /// `_DAT_8007B450`. Handed to the image child as
@@ -423,7 +435,7 @@ pub struct RetailObs {
     /// ([`retail_scroll_rects`]), handed to the image child as a
     /// `LEGAIA_SEAT_VRAM_RECTS` file.
     pub scroll_rects: Vec<SeededVramRect>,
-    /// A minigame state's live scroller rects as its VRAM holds them, not
+    /// The live scroller rects as the state's VRAM holds them, not
     /// taken back to the displayed frame: a film stands on the state's own
     /// instant.
     pub scroll_rects_now: Vec<SeededVramRect>,
@@ -908,6 +920,9 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            live_balloon: (class == StateClass::Field)
+                .then(|| super::seeds::retail_live_balloon(ram))
+                .flatten(),
             balloon: (class == StateClass::Field)
                 .then(|| retail_balloon(ram))
                 .flatten(),
@@ -921,6 +936,17 @@ impl RetailObs {
             part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) || menu_field_seat
             {
                 retail_part_vm(ram)
+            } else {
+                Vec::new()
+            },
+            options: ram
+                .get(0x8_4140..)
+                .and_then(legaia_save::card::read_retail_options),
+            script_yield_latch: ram.get(0x7_3F02).is_some_and(|b| *b != 0),
+            whole_parts: if matches!(class, StateClass::Field | StateClass::WorldMap)
+                || menu_field_seat
+            {
+                super::seeds::retail_whole_parts(ram)
             } else {
                 Vec::new()
             },
@@ -1602,9 +1628,7 @@ impl RetailObs {
             )
         {
             self.scroll_rects = retail_scroll_rects(ram, v);
-            if self.class == StateClass::Minigame {
-                self.scroll_rects_now = retail_scroll_rects_lagged(ram, v, 0);
-            }
+            self.scroll_rects_now = retail_scroll_rects_lagged(ram, v, 0);
             self.panel = retail_panel(ram);
             self.sprite_widgets = retail_has_sprite_widget(ram);
             self.sprite_seats = retail_sprite_seats(ram);

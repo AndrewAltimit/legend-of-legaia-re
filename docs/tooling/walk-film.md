@@ -1099,9 +1099,11 @@ A walking film runs on retail's recorded passes, frame steps and `rand()` words
 apart from the pacing, which the [frame-cost gates](#the-frame-cost-gates) score. Three waits are read
 from the same recording: the menu overlay's CD read, a scene load, and the frames of the overworld's
 [map display](../subsystems/world-map/map-display.md#frame-rate). The save state also supplies the
-blended pose of each ambient part in the keyframe mode (`World::seat_ambient_part_keyframes`) and the
-CLUT walkers' accumulators, frame indices and palette rows (`ClutWalkAnim::seat`), so the mist and the
-sea start on retail's frame. The `rand()` seat ends with the
+blended pose of each ambient part in the keyframe mode (`World::seat_ambient_part_keyframes`), the
+parts a script added since the scene opened (`World::stand_up_ambient_parts`), the CLUT walkers'
+accumulators, frame indices and palette rows (`ClutWalkAnim::seat`), and the floor ladder's
+oscillators, so the mist, the sea and a bobbing jetty start on retail's frame. The options menu's
+values, an open text balloon and a yield the script still owes are read from it too. The `rand()` seat ends with the
 frame that stores the battle mode, because the battle intro seeds its tiles from the word that frame
 leaves. The play counter `0x80084570` is seated once, at the film's start: the list arrows and the
 carets blink on its bits.
@@ -1112,7 +1114,9 @@ The pause menu's screens, the shops, the prize counter, the inn, a chest and the
 walking films too. Most open from a state that stands on the screen; two options in `motion.txt` reach
 the rest from an ordinary field state, on both sides:
 
-- `poke=V:X:Z:H` stands the player at a counter, a lift or a tile on vsync `V`.
+- `poke=V:X:Z:H:BOX` stands the player at a counter, a lift or a tile on vsync `V`. `BOX` is the
+  walk-region box retail's RAM holds from then on (four bytes from `0x1F800384`, in hex), which the
+  camera's clamp reads; without it the engine clamps to the box of the place it left.
 - `ram=ADDR:WIDTH:VALUE,..` writes words into the state before the first pass: a coin total, or the
   story flag a talk tests. The recorder takes them as `LEGAIA_RAM_POKE`, the engine as
   `LEGAIA_SEAT_WALK_RAM`, which are applied to the state's RAM ahead of the seat.

@@ -258,13 +258,16 @@ fn button(name: &str) -> Option<u16> {
 /// One `LEGAIA_RC_WALK_POKE` entry: `V:X:Z` stands the player on `(x, z)` at
 /// vsync `V` (`autorun_field_walk_film.lua`), and `V:X:Z:H` also gives him the
 /// retail heading `H` and opens the walk-region box to the whole map
-/// (`autorun_field_talk_sweep.lua`).
+/// (`autorun_field_talk_sweep.lua`). `V:X:Z:H:BOX` names the box's four bytes
+/// (hex, from `0x1F800384`) as retail's RAM holds them behind the poke: the
+/// ground pass in flight puts back the two low bounds it saved on entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Poke {
     vsync: u64,
     x: i16,
     z: i16,
     talk: Option<i16>,
+    region_box: [u8; 4],
 }
 
 impl Poke {
@@ -275,6 +278,10 @@ impl Poke {
             x: f.next()?.parse().ok()?,
             z: f.next()?.parse().ok()?,
             talk: f.next().map(str::parse).transpose().ok()?,
+            region_box: match f.next() {
+                Some(hex) => u32::from_str_radix(hex, 16).ok()?.to_be_bytes(),
+                None => [0, 0, 0x7F, 0x7F],
+            },
         })
     }
 }
@@ -551,11 +558,38 @@ impl WalkFilm {
                 );
             }
         }
+        // The floor ladder's oscillators where the state holds them: a rung's
+        // phase is time since the scene's install (`bubu1`'s sea and jetties).
+        if !retail.floor_bobs.is_empty() {
+            let bobs: Vec<_> = retail
+                .floor_bobs
+                .iter()
+                .map(|b| (b.rung, b.pos, b.vel, b.accel, b.target))
+                .collect();
+            session.host.world.seed_floor_ladder(&bobs);
+        }
+        // A place name or balloon still up: how long it stands is time since
+        // the door.
+        if let Some(b) = &retail.live_balloon {
+            session.host.world.cutscene.text_balloon = Some(b.clone());
+        }
+        // The options the recording was played under. The window's own rows
+        // take them beside this (`FilmWindow::options_seat`).
+        if let Some(options) = retail.options {
+            legaia_engine_save_state::WorldSaveState::set_retail_options(
+                &mut session.host.world,
+                options,
+            );
+        }
         // The ambient parts' programs where the state holds them: a part's
         // waits run from its spawn on the game pass, so the pass its next
         // `rand()` op lands on is time since the entry, which the seed's
         // settle does not replay.
         if std::env::var_os("LEGAIA_RC_NO_PART_VM").is_none() {
+            session
+                .host
+                .world
+                .stand_up_ambient_parts(&retail.whole_parts);
             let (seated, of) = session.host.world.seat_ambient_part_vm(&retail.part_vm);
             session
                 .host
@@ -1561,6 +1595,11 @@ pub struct FilmDrive {
     in_load: bool,
     /// What a tick lies behind the recording's vsync since the last load.
     load_shift: i64,
+    /// The state's yielded latch (`RetailObs::script_yield_latch`), owed to
+    /// the world once the screen the state holds open has closed: the record
+    /// that opened a counter is parked on it, and no port context stands for
+    /// it.
+    yield_owed: bool,
 }
 
 /// A gap between two recorded draws longer than this is a scene's load.
@@ -1681,6 +1720,7 @@ impl FilmDrive {
             hold_first,
             in_load: false,
             load_shift: 0,
+            yield_owed: retail.script_yield_latch,
         }
     }
 
@@ -1716,6 +1756,10 @@ impl FilmDrive {
         t: u64,
         pager: u16,
     ) -> u16 {
+        if self.yield_owed && !menu.is_open() {
+            self.yield_owed = false;
+            session.host.world.dialog.script_yield_latch = true;
+        }
         let score_fed = self.score.as_ref().map_or(0, |tl| {
             usize::try_from(t as i64 + self.score_shift)
                 .ok()
@@ -1826,12 +1870,19 @@ impl FilmDrive {
         }
         // Written between two passes, the probe's poke is read by the pass
         // behind its vsync.
-        for &Poke { x, z, talk, .. } in self.film.pokes.iter().filter(|p| p.vsync + 1 == t) {
+        for &Poke {
+            x,
+            z,
+            talk,
+            region_box,
+            ..
+        } in self.film.pokes.iter().filter(|p| p.vsync + 1 == t)
+        {
             let world = &mut session.host.world;
             if talk.is_some() {
                 // The talk probe's poke opens the walk-region box to the
                 // whole map, so the cull keeps no placement out.
-                world.terrain.region_attributes.box_bytes = [0, 0, 0x7F, 0x7F];
+                world.terrain.region_attributes.box_bytes = region_box;
                 // It stands the camera's focus on the player too
                 // (`0x80089118` / `0x80089120`), which a standing
                 // player's follow camera leaves where it is: left behind,
@@ -1900,6 +1951,20 @@ impl FilmDrive {
             (t.saturating_sub(from + 1)).min(u64::from(wait) - 1) as u8
         };
         seat_frame_accums(world, run);
+        // The model re-prices a frame in flight and raises the wait past the
+        // recording's, a whole pass lost where its price stands a few hblanks
+        // over a vsync, so the opening is seated too.
+        if world.seated_frame.is_none()
+            && let Some(&step) = (t as usize)
+                .checked_sub(1)
+                .and_then(|i| self.film.steps.get(i))
+        {
+            world.seated_frame = Some(SeatedFrame {
+                opens: run + 1 >= wait,
+                step: step.clamp(1, 4) as u8,
+                cost: None,
+            });
+        }
     }
 
     /// The seats behind film tick `t`'s step.

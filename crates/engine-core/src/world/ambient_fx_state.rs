@@ -174,6 +174,9 @@ pub struct AmbientFxState {
     /// ([`crate::world::World::step_dance_ambient`]). A state's RAM stands a
     /// part tick behind the pass its film opens on: at banner counter `72` the
     /// cyclers' gate reads `25` where that pass's palettes are gate `26`'s.
+    ///
+    /// A walk film's land on its first field pass
+    /// ([`crate::world::World::step_field_vram_effects`]).
     pub strip_seed: Vec<SeededVramRect>,
     /// The battle VRAM pass drops [`Self::vram_rect_seed`] on the first pass
     /// an action runs (`ctx[7]` past `0x0A` and the intro timer `0x0B`): a capture taken ahead of a cast

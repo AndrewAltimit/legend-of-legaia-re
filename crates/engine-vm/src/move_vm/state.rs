@@ -292,6 +292,42 @@ impl ActorState {
         }
     }
 
+    /// Take the part words `+0x24..+0xD4` of an actor record as a retail
+    /// state holds them, `word(off)` the halfword at `off`: the render banks,
+    /// the program's place, the level, colour and scale, the rates and the
+    /// anim block. The list links, the pointers (`+0x44..+0x4C`, and `+0xA8`
+    /// off a sheet) and
+    /// the world position are the caller's.
+    pub fn load_actor_words(&mut self, word: impl Fn(usize) -> u16) {
+        let i = |off| word(off) as i16;
+        let long = |off| u32::from(word(off)) | (u32::from(word(off + 2)) << 16);
+        [self.render_24, self.render_26, self.render_28] = [i(0x24), i(0x26), i(0x28)];
+        [self.anim_3c, self.anim_3e, self.anim_40] = [i(0x3C), i(0x3E), i(0x40)];
+        self.field_42 = word(0x42);
+        (self.field_50, self.field_52) = (word(0x50), word(0x52));
+        self.wait_timer = i(0x54);
+        (self.move_substate, self.move_submode) = (i(0x56), i(0x5A));
+        self.field_5c = i(0x5C);
+        (self.field_68, self.field_6a) = (i(0x68), i(0x6A));
+        self.pc = i(0x70);
+        (self.field_72, self.field_74) = (word(0x72), long(0x74));
+        (self.field_78, self.field_7a, self.field_7c) = (word(0x78), word(0x7A), long(0x7C));
+        [self.anim_80, self.anim_82, self.anim_84] = [i(0x80), i(0x82), i(0x84)];
+        self.field_86 = word(0x86);
+        (self.field_88, self.field_8a) = (word(0x88), word(0x8A));
+        (self.field_8c, self.field_8e) = (word(0x8C), word(0x8E));
+        [self.tween_src_x, self.tween_src_y, self.tween_src_z] = [i(0x90), i(0x92), i(0x94)];
+        [self.tween_scale_x, self.tween_scale_y, self.tween_scale_z] = [i(0x96), i(0x98), i(0x9A)];
+        for off in (0x9C..0xA8).chain(0xAC..0xD4).step_by(2) {
+            self.set_actor_u16(off, word(off));
+        }
+        // A sprite-arm sheet keeps its first texel there, not a pointer.
+        if self.move_substate == 4 && self.field_9e & 0x4000 != 0 {
+            self.set_actor_u16(0xA8, word(0xA8));
+            self.set_actor_u16(0xAA, word(0xAA));
+        }
+    }
+
     /// Store a 32-bit word at absolute actor offset `off` (`+0xA0` or
     /// `+0xA4` in practice) as two halfwords, little-endian.
     pub fn set_actor_u32(&mut self, off: usize, value: u32) {
