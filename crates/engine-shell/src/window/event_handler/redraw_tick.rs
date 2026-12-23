@@ -1066,8 +1066,15 @@ impl PlayWindowApp {
                 // ... and the numerals on the state's ring timers
                 // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first),
                 // the one its newest pass drew for the last time included: the
-                // opening frame is that pass.
+                // opening frame is that pass. An entry that goes on with a
+                // trio (`:x:y:z`) names the struck body's as that pass's
+                // readout found it.
                 if let Some(entries) = env_popup_ring("LEGAIA_FILM_POPUPS") {
+                    for (slot, trio) in env_popup_trios("LEGAIA_FILM_POPUPS") {
+                        if let Some(t) = world.battle.readout_trios.get_mut(usize::from(slot)) {
+                            *t = Some(trio);
+                        }
+                    }
                     let step = world.battle_frame_step();
                     let frame = world.battle_frame_id();
                     self.battle_hud.seat_popup_ring(&entries, step, frame);
@@ -1565,6 +1572,21 @@ fn env_popup_ring(name: &str) -> Option<Vec<(u8, i16, i32)>> {
         ))
     };
     Some(v.split(',').filter_map(entry).collect())
+}
+
+/// The trios of a popup ring's entries that carry one
+/// (`slot:value:timer:x:y:z`), by struck slot.
+fn env_popup_trios(name: &str) -> Vec<(u8, [f32; 3])> {
+    let entry = |e: &str| {
+        let f: Vec<i32> = e.split(':').filter_map(|t| t.trim().parse().ok()).collect();
+        match f[..] {
+            [slot, _, _, x, y, z] => Some((slot as u8, [x as f32, y as f32, z as f32])),
+            _ => None,
+        }
+    };
+    std::env::var(name)
+        .map(|v| v.split(',').filter_map(entry).collect())
+        .unwrap_or_default()
 }
 
 /// `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (the cast-sequence film's seat,

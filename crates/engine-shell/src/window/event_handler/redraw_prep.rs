@@ -1828,6 +1828,19 @@ impl PlayWindowApp {
                     cam.arm_module_shot(end, raw_z, u32::from(left));
                 }
             }
+            // A spell film's effect pool: the state's, walked on to the cast
+            // begin. The replay's idle clips shed their puffs on its own
+            // clock (Garnet's victim, every thirty vsyncs).
+            if !on_gate
+                && seat_now
+                && let Some(sweeps) = sc.film_pool_sweeps.take()
+            {
+                world.seat_film_effect_pool(
+                    &sc.seat_effect_children.take().unwrap_or_default(),
+                    &sc.seat_effect_masters.take().unwrap_or_default(),
+                    sweeps,
+                );
+            }
             // A gate film stands the action's plates where the state's glide
             // table holds them (`LEGAIA_SEAT_HUD_GLIDES`, the RAM's records
             // on a film): the replay raised them on its own timing, and a
@@ -1904,8 +1917,12 @@ impl PlayWindowApp {
                 // off retail's bearing from the first pass. Only on the strike
                 // band (`0x14..=0x20`), the states that re-face off the pairs:
                 // a cast module's gate stands its bodies on the module's own
-                // seats. A harness seat.
-                if (0x14..=0x20).contains(&world.battle_ctx.action_state) {
+                // seats. At a cast's begin the pass that follows runs the
+                // separation `FUN_80051078` on the pairs: two neighbours read
+                // on the replay's keyframes overlapped where retail's do not,
+                // and the push stood one of them off for as long as the
+                // action hid them both. A harness seat.
+                if !on_gate || (0x14..=0x20).contains(&world.battle_ctx.action_state) {
                     world.refresh_battle_body_pairs_now();
                 }
             }

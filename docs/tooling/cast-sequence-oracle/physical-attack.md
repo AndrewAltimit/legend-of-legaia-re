@@ -50,6 +50,12 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   `battle_noaru_songi_strike` passes draw retail's own child count frame for frame. The seated
   master's children draw their mirror bits from `rand()` as retail's walker does, so such a film
   runs on another stream after its gate.
+
+  A film that begins on a cast takes the pool from the same RAM when the cast opens within
+  `POOL_SEAT_VSYNCS` of the state. The state is a few passes older than that film's first
+  frame, so the seated pool is walked the sweeps retail ran in between
+  (`LEGAIA_FILM_POOL_SWEEPS`) without spending the stream's words. Dust from an earlier turn,
+  still settling as the cast opens, stands where retail's does: `deene_garnet_pre_heal__2E`.
 - **Hit effects and numerals.** A state saved inside a hit holds its ray burst, its sparks and
   its numeral on their own ages, where the replay lands the hit on another pass from another
   point. The child takes the RAM's effect-script parts with their program words
@@ -58,7 +64,9 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   retires the replay's, and the gate's own pass steps neither again: the RAM's have had that
   pass. Two leftovers go with them. A numeral whose timer ran out on the state's newest pass
   is out of the live ring but was still drawn on that pass, so the opening frame seats it for
-  one draw (`state_popup_ring`). A burst the replay has queued but not yet dealt is dropped,
+  one draw (`state_popup_ring`). The readout `FUN_801DF6B8` also runs ahead of the pose decode
+  that stores the struck body's display trio, so where the recording shows that store still
+  to come, the numeral carries the trio the state holds. A burst the replay has queued but not yet dealt is dropped,
   since the seated parts already hold it.
 - **The after-image ring.** A film that opens inside a swing draws its first ghosts off the
   passes behind the gate, which the replay's ring holds from its lead-in. The gate seats the

@@ -49,6 +49,9 @@ MAX_GATE_FILM_SKIP = 8
 # The action states a recording begins on: a cast's 0x28, or the item / heal
 # flow's 0x3C (`--spirit` sets the Spirit band's 0x46).
 CAST_BEGIN = (0x28, 0x3C)
+# The longest walk from a state to its cast begin that a spell film seats the
+# state's effect pool across.
+POOL_SEAT_VSYNCS = 8
 # `--page` runs on `legaia-page-film`, the same program able to lend its frames to the page.
 EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE /
            ("legaia-page-film" if "--page" in sys.argv else "legaia-engine"))
@@ -536,7 +539,7 @@ def ram_u32(ram: bytes, va: int) -> int:
 
 def state_popup_ring(out: Path, drawn: list[int] | None = None) -> str | None:
     """The state's live damage numerals as `LEGAIA_FILM_POPUPS`
-    (`slot:value:timer`, oldest first): the ring `ctx[+0x83C]` / `+0x318` /
+    (`slot:value:timer[:x:y:z]`, oldest first): the ring `ctx[+0x83C]` / `+0x318` /
     `+0x85C` from its write cursor `+0x262`, which is the draw's own order
     (`0x801DF700..0x801DF740`). Slots are the engine's, the monsters packed
     behind the party. Empty for a state with none live, which retires the
@@ -544,7 +547,10 @@ def state_popup_ring(out: Path, drawn: list[int] | None = None) -> str | None:
 
     `drawn`, the values the newest pass drew (`popup_law_values`), adds the
     entries that pass retired: the draw that steps a timer past `0x240` zeroes
-    the value and still shows the numeral, newest slot first."""
+    the value and still shows the numeral, newest slot first. The trio is the
+    struck body's where the state's pass has yet to store the next one over it
+    (`pending_target_pair`): the readout `FUN_801DF6B8` ran ahead of that."""
+    pending = pending_target_pair(out)
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if not ram:
         return None
@@ -567,8 +573,36 @@ def state_popup_ring(out: Path, drawn: list[int] | None = None) -> str | None:
         value -= (value >> 31) << 32
         seat = ram[o + 0x318 + 2 * slot]
         seat = seat if seat < 3 else party + seat - 3
-        entries.append(f"{seat}:{value}:{ram_u32(ram, ctx + 0x85C + 4 * slot)}")
+        actor = ram_u32(ram, 0x801C9370 + 4 * ram[o + 0x318 + 2 * slot]) - RAM_BASE
+        trio = ram_trio(ram, actor) if 0 <= actor < len(ram) - 0x200 else (0, 0, 0)
+        anchor = ":%d:%d:%d" % trio if (trio[0], trio[2]) == pending else ""
+        entries.append(f"{seat}:{value}:{ram_u32(ram, ctx + 0x85C + 4 * slot)}{anchor}")
     return ",".join(entries)
+
+
+def ram_trio(ram: bytes, actor: int) -> tuple[int, int, int]:
+    """An actor's display trio `+0x3C..+0x40`."""
+    return tuple(int.from_bytes(ram[actor + k:actor + k + 2], "little", signed=True) for k in (0x3C, 0x3E, 0x40))
+
+
+def pending_target_pair(out: Path) -> tuple[int, int] | None:
+    """The target's display pair at the state where the pass the state was
+    saved in has still to store it: the recording moves it before the next
+    pass opens on its `rand()`. That pass's numerals already stand on it."""
+    try:
+        with open(out / "retail" / "meta.csv") as f:
+            rand = {int(r["vsync"]): r["rand"] for r in csv.DictReader(f)}
+        with open(out / "retail" / "body.csv") as f:
+            rows = [(int(r["vsync"]), (int(r["tbx"]), int(r["tbz"]))) for r in csv.DictReader(f)]
+        opened = rand[rows[0][0]]
+    except (OSError, KeyError, ValueError, IndexError):
+        return None
+    for vsync, pair in rows:
+        if rand.get(vsync) != opened:
+            return None
+        if pair != rows[0][1]:
+            return rows[0][1]
+    return None
 
 
 def popup_law_values(law: str) -> list[int]:
@@ -1328,6 +1362,22 @@ def retail_opening_cursor(out: Path, first_row: bool = False) -> str | None:
     except OSError:
         return None
     return None if body is None else f"{body['clip']},{body['cursor']}"
+
+
+def sweeps_to_cast(out: Path) -> int | None:
+    """The effect walker's sweeps (one a vsync of each pass's step) between the
+    state and retail's cast begin, that pass included, for a spell film's
+    `LEGAIA_FILM_POOL_SWEEPS`. `None` where the cast begins further on than
+    `POOL_SEAT_VSYNCS`: the fight has spawned effects since the state."""
+    try:
+        with open(out / "retail" / "meta.csv") as f:
+            rows = list(csv.DictReader(f))
+        begin = next(i for i, r in enumerate(rows) if int(r["st7"]) in CAST_BEGIN)
+        if int(rows[begin]["vsync"]) > POOL_SEAT_VSYNCS:
+            return None
+        return sum(int(b["step"]) for a, b in zip(rows, rows[1:begin + 1]) if a["rand"] != b["rand"])
+    except (OSError, KeyError, ValueError, StopIteration):
+        return None
 
 
 def retail_begin_body_cursors(out: Path, party_count: int) -> str | None:
@@ -2336,6 +2386,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     ram_masters = env.pop("LEGAIA_SEAT_EFFECT_MASTERS_RAM", "")
     if a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env:
         env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
+    # A spell film begins on the cast, a few passes past the state: its pool is
+    # the RAM's, walked the sweeps retail ran up to there. A harness seat.
+    if not a.physical and "LEGAIA_SEAT_EFFECT_CHILDREN" in env and (n := sweeps_to_cast(out)) is not None:
+        if ram_children is not None:
+            env["LEGAIA_SEAT_EFFECT_CHILDREN"] = ram_children
+        env["LEGAIA_SEAT_EFFECT_MASTERS"] = ram_masters
+        env["LEGAIA_FILM_POOL_SWEEPS"] = str(n)
     # ... and the effect-script table's parts with their program words, the
     # hit rays and sparks of a state saved inside a swing: the replay's burst
     # stands where the replay's own hit landed, on its own age. A state that
@@ -2723,6 +2780,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_CAST_RAND_TRACK"] = str(track)
     if a.rand_callers:
         env["LEGAIA_DIAG_RAND_CALLERS"] = str(out / "engine-randcall.csv")
+    if a.fx_spawns:
+        env["LEGAIA_DIAG_FX_SPAWNS"] = str(out / "engine-fxspawn.csv")
     if a.retail_steps:
         track = out / "retail-steps.txt"
         track.write_text(retail_step_track(out, "LEGAIA_DIAG_CAST_SEQ_BEGIN" not in env))
@@ -3164,7 +3223,8 @@ def main() -> int:
     ap.add_argument("--fx-spawns", action="store_true",
                     help="retail: log every effect-pool spawn (FUN_801DFDF0 / FUN_801DFDF8) and "
                          "prototype-table spawn (FUN_80050ED4) with its arguments, ra and the rand() "
-                         "seed word (retail/fxspawn.csv; breakpoint core)")
+                         "seed word (retail/fxspawn.csv; breakpoint core), and the engine's effect masters to "
+                         "engine-fxspawn.csv (LEGAIA_DIAG_FX_SPAWNS)")
     ap.add_argument("--pose-objects", action="store_true",
                     help="retail: pose.csv, the summon creature's decoded object table at each burn emit "
                          "(breakpoint core; the engine half is LEGAIA_DIAG_CAST_PARTS's pose.csv)")

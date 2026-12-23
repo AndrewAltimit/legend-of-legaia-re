@@ -107,6 +107,25 @@ impl World {
         self.effect_pool.install_child_snapshot(&children);
     }
 
+    /// Stand the pool on a state's children and masters `sweeps` walker
+    /// sweeps on: the opening of a spell film, whose recording begins on the
+    /// cast's begin and not on the state. A cast film's seat; the world's
+    /// `rand()` stream is left where it stood.
+    pub fn seat_film_effect_pool(
+        &mut self,
+        children: &[EffectChildSeed],
+        masters: &[EffectMasterSeed],
+        sweeps: u8,
+    ) {
+        self.install_effect_child_snapshot(children);
+        self.install_effect_master_snapshot(masters);
+        let word = self.rng_state;
+        for _ in 0..sweeps {
+            self.with_effect_pool(|pool, host, catalog| pool.tick_retail(host, catalog, 1));
+        }
+        self.rng_state = word;
+    }
+
     /// Whether the pool's spawn API and walker run this frame. Both entries
     /// open on the same two tests (`0x801DFDF0..0x801DFE30`,
     /// `0x801E0080..0x801E00C4`): the pool-ready byte `0x8007BD58` and the
@@ -738,6 +757,7 @@ impl World {
         if !self.effect_pool_live() {
             return None;
         }
+        self.diag_fx_spawn(ui_id, world_pos, angle);
         let mut master = None;
         self.with_effect_pool(|pool, host, catalog| {
             master = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog);

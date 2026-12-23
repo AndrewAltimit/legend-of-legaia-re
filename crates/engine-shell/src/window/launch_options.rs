@@ -1222,6 +1222,12 @@ pub struct ScreenshotConfig {
     /// come out of the walker on the frames after the state.
     pub seat_effect_masters:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::EffectMasterSeed>>>,
+    /// `LEGAIA_FILM_POOL_SWEEPS=n`: a spell film stands
+    /// [`Self::seat_effect_children`] and [`Self::seat_effect_masters`], the
+    /// state's RAM, on its cast begin, walked the `n` sweeps retail ran in
+    /// between (`World::seat_film_effect_pool`); taken once. Set by
+    /// `cast-sequence.py`.
+    pub film_pool_sweeps: std::cell::Cell<Option<u8>>,
     /// `LEGAIA_SEAT_BATTLE_CLIPS=slot:clip:cursor,...`: each body's playing
     /// clip cursor as the capture held it, landed on the capture frame
     /// ([`legaia_engine_capture::clip_cursors`]).
@@ -2554,6 +2560,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_SEAT_EFFECT_MASTERS")
                     .ok()
                     .map(|v| legaia_engine_capture::effect_children::effect_masters_from_env(&v)),
+            ),
+            film_pool_sweeps: std::cell::Cell::new(
+                std::env::var("LEGAIA_FILM_POOL_SWEEPS")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
             ),
             seat_ghost_ring: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_GHOST_RING")

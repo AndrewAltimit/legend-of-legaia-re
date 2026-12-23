@@ -193,3 +193,31 @@ pub(crate) fn diag_rand_callers_on() -> bool {
         })
         .is_some()
 }
+
+static DIAG_FX_LOG: std::sync::OnceLock<Option<DiagRandLog>> = std::sync::OnceLock::new();
+
+impl World {
+    /// `LEGAIA_DIAG_FX_SPAWNS=<file>`: one row per effect the pool is asked
+    /// to seat (`display_frames,id,angle,seed,x,y,z`), the engine's half of
+    /// an `--fx-spawns` film beside retail's `fxspawn.csv`. A diagnostic: it
+    /// moves no draw.
+    pub(crate) fn diag_fx_spawn(&self, id: u8, at: [i16; 3], angle: u16) {
+        use std::io::Write as _;
+        let log = DIAG_FX_LOG.get_or_init(|| {
+            let path = std::env::var_os("LEGAIA_DIAG_FX_SPAWNS")?;
+            let mut f = std::io::LineWriter::new(std::fs::File::create(path).ok()?);
+            writeln!(f, "display_frames,id,angle,seed,x,y,z").ok()?;
+            Some(std::sync::Mutex::new(f))
+        });
+        if let Some(log) = log
+            && let Ok(mut f) = log.lock()
+        {
+            let [x, y, z] = at;
+            let _ = writeln!(
+                f,
+                "{},{id},{angle},{},{x},{y},{z}",
+                self.clock.display_frames, self.rng_state
+            );
+        }
+    }
+}
