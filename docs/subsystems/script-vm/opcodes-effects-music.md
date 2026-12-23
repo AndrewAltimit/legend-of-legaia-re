@@ -337,8 +337,9 @@ mode-init core reset), so the next seek after a voice line or a scene change
 holds again. The shipped field scripts carry the seek at about forty sites,
 each ahead of the line it names.
 
-The port has no drive: `World::field_xa_seek_ahead` keeps the stage count with
-stage `1`'s wait met on arrival. Stage `3` holds for the seek under
+The port has no drive: `World::field_xa_seek_ahead` keeps the stage count, and
+stage `1` waits on the reads it models, a track swap's and the battle
+pre-stage's ([sequence](../cutscene/timeline-port.md#pre-stage-sequence)). Stage `3` holds for the seek under
 PCSX-Redux's CD timing (`WorldToggles::field_cd_timing`, what every film and
 comparison child runs): a `CdlSetloc` more than `16` sectors from the head
 marks the seek pending, and `CdlSeekL` then completes four 1x sector times

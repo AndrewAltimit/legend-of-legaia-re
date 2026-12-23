@@ -1615,6 +1615,12 @@ impl FilmDrive {
                 .world
                 .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
         }
+        // The seek-ahead starter's stage, for a record parked on its op: the
+        // engine's own run to the PC starts it over. Stage `3` waits on a
+        // seek whose start the RAM does not date, so it keeps the engine's.
+        if let Some(stage) = retail.xa_seek_stage.filter(|&s| s != 3) {
+            session.host.world.seat_field_xa_seek_stage(stage);
+        }
         // The side-band pair the state holds: a script's request for the bank
         // already loaded passes at once, and the seed's entry had left the
         // scene's own there (`conc3_field_inn_night`: `2070`, not `2116`).

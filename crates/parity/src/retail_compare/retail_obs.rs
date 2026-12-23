@@ -314,6 +314,10 @@ pub struct RetailObs {
     /// counter `_DAT_8007B858`, the loader's member `gp+0xA7C` and section
     /// `gp+0xA68`. Field and world-map states only.
     pub battle_prestage: Option<[u8; 5]>,
+    /// The seek-ahead starter's stage word `0x8007B9C8` while the busy byte
+    /// `0x8007B648` still reads the `0x80` it armed (`FUN_80019794` restarts
+    /// on any other).
+    pub xa_seek_stage: Option<u8>,
     /// Sectors the CD driver's read in flight asked for (`gp+0x97C`,
     /// `0x8007BC94`): equal to [`Self::cd_read_sectors_left`] while none has
     /// arrived, so the read still has its first-sector latency to run.
@@ -879,6 +883,9 @@ impl RetailObs {
                     game_anchors::u32_at(ram, 0x8007_BD80).min(5) as u8,
                 ]
             }),
+            xa_seek_stage: (matches!(class, StateClass::Field)
+                && game_anchors::u8_at(ram, 0x8007_B648) == 0x80)
+                .then(|| game_anchors::u32_at(ram, 0x8007_B9C8).min(4) as u8),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -1423,7 +1430,10 @@ pub fn prestage_read_left_at_save(retail: &RetailObs) -> u32 {
 
 /// Seat the battle pre-stage on the state's words, with the read in flight
 /// its own when the machine stands on a poll of it (stage `1`, or loader
-/// state `2`, `7` or `9`): [`prestage_read_left_at_save`]. A harness seat;
+/// state `2`, `7` or `9`) or a seek-ahead's stage `1` does: the starter's
+/// stage `0` parks the loader over a read it leaves running, and waits it
+/// out (`garmel_zeto_defeat_pre_line`, five vsyncs into a six-sector
+/// section): [`prestage_read_left_at_save`]. A harness seat;
 /// `LEGAIA_RC_NO_PRESTAGE_SEAT=1` keeps the seed's, which its replayed field
 /// entry armed.
 pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
@@ -1433,7 +1443,8 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
     let Some([stage, loader, settle, member, section]) = retail.battle_prestage else {
         return;
     };
-    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9));
+    let parked_over = retail.xa_seek_stage == Some(1);
+    let polling = stage == 1 || (stage == 2 && matches!(loader, 2 | 7 | 9)) || parked_over;
     let read_left = if polling {
         prestage_read_left_at_save(retail).min(0xFFFF) as u16
     } else {

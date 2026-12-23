@@ -947,7 +947,7 @@ fn a_sound_cue_or_bgm_barrier_waits_as_retail_waits() {
         // The seek-ahead starter `FUN_80019794` is stubbed to `0` here,
         // which is its settled stage `4`
         // (`a_seek_ahead_holds_the_script_as_retail_holds_it` runs it).
-        w.drive_field_xa_seek_stage(4);
+        w.seat_field_xa_seek_stage(4);
         w.field_bytecode = script.clone();
         w.field_pc = 0;
         let port = match w.step_field() {
@@ -1839,7 +1839,7 @@ fn a_seek_ahead_holds_the_script_as_retail_holds_it() {
         w.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
         w.field_bytecode = script.to_vec();
         w.field_pc = 0;
-        w.drive_field_xa_seek_stage(stage as u8);
+        w.seat_field_xa_seek_stage(stage as u8);
         if entry {
             w.reset_field_xa_seek();
         }

@@ -560,7 +560,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
   <p>The shipped field scripts carry the seek at about forty sites, each ahead of the line it names.</p>
 
   <h4 id="seek-port">Seek wait in the port</h4>
-  <p>The port has no drive. <code>World::field_xa_seek_ahead</code> keeps the stage count, with stage <code>1</code>&rsquo;s wait met on arrival.</p>
+  <p>The port has no drive. <code>World::field_xa_seek_ahead</code> keeps the stage count, and stage <code>1</code> waits on the reads it models: a track swap&rsquo;s and the battle pre-stage&rsquo;s, which starts over when a voice line stops (<code>0x8003EE50</code>).</p>
   <p>Stage <code>3</code> holds for the seek under PCSX-Redux&rsquo;s CD timing (<code>WorldToggles::field_cd_timing</code>, which is what every film and comparison child runs). In that emulator a <code>CdlSetloc</code> more than <code>16</code> sectors from the head marks the seek pending, and <code>CdlSeekL</code> then completes four 1x sector times later (<code>cdReadTime * 4</code>, <code>3.2</code> vsyncs; <code>cdrom.cc</code>). So stage <code>3</code> reads the seek as running on the visit two vsyncs on, and as settled on the one four on (<code>FIELD_XA_SEEK_SETTLE_VSYNCS</code>).</p>
   <p>A breakpoint film of <code>rugi</code>&rsquo;s arrival record <code>P2[72]</code>, spawned from the first mode-<code>3</code> walk, issues its seek on the third walk, reads it running on the fourth and seats the party on the sixth. Under a console&rsquo;s timing the port holds the four passes.</p>
   <p>The port restarts the starter on a clip start and at field entry, but not on the busy byte&rsquo;s other writers: the side-band loader and two field-VM arms clear it too.</p>

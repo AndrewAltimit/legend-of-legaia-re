@@ -20,7 +20,9 @@
 //! and re-arms the whole machine as it lands (`0x800247E4`, `0x80024ACC`);
 //! the staged mode switch `FUN_801D65D8` parks it at stage `0` and restarts
 //! the loader from its first file when it switches back to `0`, as the field
-//! VM's settled `4C 54` does (`0x801E1B24`).
+//! VM's settled `4C 54` does (`0x801E1B24`). A voice line's start parks the
+//! loader (`0x8003D57C`) and its stop re-arms the machine
+//! (`0x8003EE4C..0x8003EE58`).
 //!
 //! A read runs [`PRESTAGE_READ_FIRST_CYCLES`] plus a double-speed sector
 //! time for each sector after the first, from the queue's issue
@@ -178,6 +180,11 @@ impl World {
     /// `0`.
     pub fn park_battle_prestage(&mut self) {
         self.audio.battle_prestage.loader = LOADER_PARKED;
+    }
+
+    /// The loader's state byte reads parked (`DAT_8007B648 == 0x80`).
+    pub fn battle_prestage_parked(&self) -> bool {
+        self.audio.battle_prestage.loader == LOADER_PARKED
     }
 
     /// Restart the loader from its first file (`DAT_8007B648 = 0`): the mode

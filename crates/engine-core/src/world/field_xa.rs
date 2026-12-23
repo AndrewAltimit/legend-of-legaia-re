@@ -215,6 +215,10 @@ impl World {
         if dur == 0 {
             return;
         }
+        // The starter parks the battle pre-stage's loader (`0x8003D57C`).
+        if self.toggles.field_battle_prestage {
+            self.park_battle_prestage();
+        }
         // A head the seek-ahead parked reads at once; any other seeks first
         // (`FIELD_XA_ONESHOT_SEEK_HBLANKS`), and the drive word holds through
         // the seek as through the read.
@@ -273,6 +277,16 @@ impl World {
     /// PORT: FUN_80019794
     /// PORT: FUN_801DE840 (`0x801E0430..0x801E0444`, the hold)
     pub fn field_xa_seek_ahead(&mut self) -> bool {
+        // A busy byte off `0x80` starts the walk over, and stage `0` writes it
+        // (`0x800197A8..0x800197BC`, `0x800197F4`), parking the loader.
+        if self.toggles.field_battle_prestage {
+            if !self.battle_prestage_parked() {
+                self.audio.field_xa_seek_stage = 0;
+            }
+            if self.audio.field_xa_seek_stage == 0 {
+                self.park_battle_prestage();
+            }
+        }
         if self.audio.field_xa_seek_stage >= 4 {
             return false;
         }
@@ -308,6 +322,12 @@ impl World {
         self.audio.field_xa_busy_frames = vsyncs_left;
         self.audio.field_xa_seek_parked = seek_parked;
         self.audio.field_xa_seek_left = 0;
+    }
+
+    /// Seat the seek-ahead starter's stage (`0x8007B9C8`), as a differential
+    /// or a film seeds it on retail's side.
+    pub fn seat_field_xa_seek_stage(&mut self, stage: u8) {
+        self.audio.field_xa_seek_stage = stage;
     }
 
     /// The seek-ahead starter's stage (`0x8007B9C8`, `0..=4`), as a film
@@ -363,20 +383,34 @@ impl World {
         }
     }
 
+    /// The stop watch's stop of a one-shot: with the drive word up in field
+    /// mode, it re-arms the battle pre-stage from its first read, or parks
+    /// the loader while the field's mode switch stands off `0`
+    /// (`_DAT_8007BA3C`). So the reads of the party's battle files start over
+    /// behind every voice line, and a seek-ahead waits for the one it meets:
+    /// `garmel`'s record 14 holds its second line's seek nine passes, the
+    /// first one's stop `307` vsyncs behind it.
+    ///
+    /// PORT: FUN_8003EE00 (`0x8003EE1C..0x8003EE68`)
+    fn stop_field_xa(&mut self) {
+        if !self.toggles.field_battle_prestage {
+            return;
+        }
+        if self.dialog.mode_switch.target == 0 {
+            self.rearm_battle_prestage();
+        } else {
+            self.park_battle_prestage();
+        }
+    }
+
     /// One vsync of the modelled drive (run by `World::tick`).
     pub(in crate::world) fn tick_field_xa_busy(&mut self) {
+        if self.audio.field_xa_busy_frames == 1 {
+            self.stop_field_xa();
+        }
         self.audio.field_xa_busy_frames = self.audio.field_xa_busy_frames.saturating_sub(1);
         self.audio.field_xa_seek_settle = self.audio.field_xa_seek_settle.saturating_sub(1);
         self.audio.field_xa_seek_left = self.audio.field_xa_seek_left.saturating_sub(263);
-    }
-}
-
-#[cfg(feature = "test-drivers")]
-impl World {
-    /// Seat the seek-ahead starter's stage (`0x8007B9C8`) as a differential
-    /// seeds it on retail's side.
-    pub fn drive_field_xa_seek_stage(&mut self, stage: u8) {
-        self.audio.field_xa_seek_stage = stage;
     }
 }
 
@@ -421,6 +455,40 @@ mod tests {
             assert!(c.field_xa_seek_ahead());
         }
         assert!(!c.field_xa_seek_ahead());
+    }
+
+    /// A voice line parks the pre-stage's loader and its stop re-arms the
+    /// machine, so a seek-ahead behind the line starts over at stage `0` and
+    /// waits out the read it finds in flight.
+    #[test]
+    fn a_voice_lines_stop_re_arms_the_pre_stage() {
+        let mut w = World::default();
+        w.toggles.skip_load_holds = false;
+        w.push_field_xa_cue(7, 2, 3);
+        assert!(w.battle_prestage_parked());
+        w.seat_field_xa_drive(2, false);
+        w.audio.field_xa_seek_stage = 4;
+        w.tick_field_xa_busy();
+        assert!(w.battle_prestage_parked(), "the line still reads");
+        w.tick_field_xa_busy();
+        assert!(!w.battle_prestage_parked(), "the stop re-armed it");
+        assert_eq!(w.audio.battle_prestage.stage, 0);
+        // A read issued since holds stage 1.
+        w.audio.battle_prestage.read_left = 2;
+        assert!(w.field_xa_seek_ahead());
+        assert_eq!(w.field_xa_seek_stage(), 1);
+        assert!(w.battle_prestage_parked(), "stage 0 parks the loader");
+        assert!(w.field_xa_seek_ahead());
+        assert_eq!(w.field_xa_seek_stage(), 1);
+        w.audio.battle_prestage.read_left = 0;
+        assert!(w.field_xa_seek_ahead());
+        assert_eq!(w.field_xa_seek_stage(), 2);
+        // Off target 0 the stop parks the loader instead.
+        w.restart_battle_prestage_loader();
+        w.dialog.mode_switch.target = 1;
+        w.seat_field_xa_drive(1, false);
+        w.tick_field_xa_busy();
+        assert!(w.battle_prestage_parked());
     }
 
     /// Entering the duel lists the chrome's announcer lines on the prestage
