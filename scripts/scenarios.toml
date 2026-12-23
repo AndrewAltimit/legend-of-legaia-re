@@ -7230,6 +7230,15 @@ expected_active_scene = "map01"
 topics = ["battle", "enemy attack", "map01", "harvest"]
 
 [[scenarios]]
+label = "battle_map01_evil_fly_strike_displayed"
+backup_fingerprint = "d2aa2d68b58152fcb1903abef40d7baf4f1b237193bdb9be2cbe332c36edbdf9"
+description = "map01 battle, formation [1]: monster id 1 mid physical attack (category 3, action state 0x1E), captured with its displayed-frame sidecar. RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua, LEGAIA_WANT=1 (the MAN region rows point at the formation), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), LEGAIA_HOLD=1: saved on the first strike of round 1, vsync 1407 of the run. The action is the AI's own. LEGAIA_DISPLAYED_SIDECAR=1, interpreter, headless, a scratch path to the retail image."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+topics = ["battle", "enemy attack", "map01", "harvest", "displayed sidecar"]
+
+[[scenarios]]
 label = "battle_stone_gold_face_strike"
 backup_fingerprint = "594e438db6afc1a7200bdc92eeb4b64099c23de415fd72de1cbd729464d0878b"
 description = "stone battle, formation [125]: monster id 125 mid physical attack: category 3, action state 0x1E. RETAIL disc: stone_field_door_hop played forward, formation row picked by autorun_battle_harvest.lua LEGAIA_WANT (the MAN region rows point at it), party HP restored and maximum raised to 9999 at round prompts (LEGAIA_TOUGH=2, kept on the HUD), monster HP written to 1 after the Spirit rounds (LEGAIA_FINISH); the action is the AI's own."
