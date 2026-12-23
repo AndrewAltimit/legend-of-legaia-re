@@ -397,6 +397,16 @@
             const m = rt.play_battle_actor_morph(i);
             if (m.length === a.base.length) src = m;
           }
+          /* A swapped-in variant links in its channel, not where its object is
+           * stored: the triangles go up again when that order moves. Guarded
+           * against a cached WASM without the export. */
+          if (typeof rt.play_battle_actor_index_key === 'function') {
+            const order = rt.play_battle_actor_index_key(i);
+            if (order !== a.indexKey) {
+              this.renderer.updateSceneMeshIndices(a.meshId, rt.play_battle_actor_indices(i));
+              a.indexKey = order;
+            }
+          }
           const hidden = hiddenOf(rt, i);
           /* The placement's stamp, with the hidden objects: while both hold
            * on the rest rig, the mesh keeps the corners it was sent under
@@ -1026,6 +1036,8 @@
         const rec = {
           meshId, base,
           objectIds: rt.play_battle_actor_object_ids(i),
+          indexKey: (typeof rt.play_battle_actor_index_key === 'function')
+            ? rt.play_battle_actor_index_key(i) : 0,
           out: new Float32Array(base.length),
           ghostMeshIds: [],
         };

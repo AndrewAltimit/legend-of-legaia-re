@@ -1003,6 +1003,22 @@ impl PlayWindowApp {
             } else {
                 vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs);
             }
+            // A swapped-in variant links in its channel, not where its object
+            // is stored (`battle_draws::battle_object_draw_order`).
+            if let Some(channels) =
+                legaia_engine_world_views::battle_draws::battle_object_draw_order(
+                    &self.session.host.world,
+                    ai,
+                    tmd.objects.len(),
+                )
+            {
+                let ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
+                legaia_engine_world_views::battle_draws::order_by_channel(
+                    &mut vmesh.indices,
+                    &ids,
+                    &channels,
+                );
+            }
             // The field lead's halves at their places in one walk of its
             // model, as an NPC's (`body_link_walks`). A fight draws the body
             // as its textured mesh alone, which has to count its own links:

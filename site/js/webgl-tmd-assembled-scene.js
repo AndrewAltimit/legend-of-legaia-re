@@ -718,6 +718,36 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bindVertexArray(null);
   }
 
+  /* Re-send a registered scene mesh's triangles in another order (the same
+   * vertices), and rebuild what is built from it: the semi tail and the
+   * primitives' link ordinals. A battle body whose model table swaps a
+   * variant into an attach channel links it there. No-op for an unknown
+   * meshId or the order it already holds. */
+  updateSceneMeshIndices(meshId, indices) {
+    const gl = this.gl;
+    const m = this.sceneMeshes.get(meshId);
+    if (!m || !m.baseIndices || !m.uvCt || !indices || indices.length !== m.indexCount) return;
+    m.meshKey = null;
+    const ct = new Uint16Array(m.vertexCount * 2);
+    for (let i = 0; i < m.vertexCount; i++) {
+      ct[i * 2] = m.uvCt[i * 4 + 2];
+      ct[i * 2 + 1] = m.uvCt[i * 4 + 3];
+    }
+    const flat = m.hasFlat ? m.cpuFlat : null;
+    gl.bindVertexArray(m.vao);
+    const tail = buildSemiTail(indices, ct);
+    m.semiRanges = tail ? tail.ranges : null;
+    m.semiOrder = mixedSemiOrder(tail, indices, flat);
+    this._keepSemiTail(m, tail, flat);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tail ? tail.indices : indices, gl.STATIC_DRAW);
+    m.baseIndices = indices;
+    m.cpuIndices = indices;
+    m.normalsDirty = true;
+    this._bindPrimRefs(m, m.cpuPositions, indices);
+    gl.bindVertexArray(null);
+  }
+
   hasSceneMesh(meshId) {
     return this.sceneMeshes.has(meshId);
   }

@@ -40,12 +40,41 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Battle mesh `i`'s triangles in the order this frame's draw links them:
+    /// a swapped-in variant stands in its channel, not where its object is
+    /// stored (`battle_draws::battle_object_draw_order`). The page sends them
+    /// again when [`Self::play_battle_actor_index_key`] moves.
     pub fn play_battle_actor_indices(&self, i: u32) -> Vec<u32> {
+        let Some(a) = self
+            .battle_render
+            .as_ref()
+            .and_then(|b| b.actors.get(i as usize))
+        else {
+            return Vec::new();
+        };
+        let mut indices = a.mesh.mesh.indices.clone();
+        if let Some(channels) = self.battle_actor_channels(a) {
+            legaia_engine_world_views::battle_draws::order_by_channel(
+                &mut indices,
+                &a.object_ids,
+                &channels,
+            );
+        }
+        indices
+    }
+
+    /// Names the order [`Self::play_battle_actor_indices`] is in: `0` for the
+    /// stored one.
+    pub fn play_battle_actor_index_key(&self, i: u32) -> u32 {
         self.battle_render
             .as_ref()
             .and_then(|b| b.actors.get(i as usize))
-            .map(|a| a.mesh.mesh.indices.clone())
-            .unwrap_or_default()
+            .and_then(|a| self.battle_actor_channels(a))
+            .map_or(0, |ch| {
+                ch.iter()
+                    .fold(1u32, |k, &c| k.wrapping_mul(31).wrapping_add(c))
+                    .max(1)
+            })
     }
 
     /// Whether bound actor `i` draws through the table renderer this frame
@@ -900,6 +929,18 @@ pub(crate) type BattleExact<'a> = (
 );
 
 impl LegaiaRuntime {
+    /// The channel each object of `a` is drawn in when that is not the stored
+    /// order (`battle_draws::battle_object_draw_order`).
+    fn battle_actor_channels(&self, a: &super::BattleActorRender) -> Option<Vec<u32>> {
+        let host = self.scene_host.host()?;
+        let n_objects = a.object_ids.iter().max().map_or(0, |&m| m as usize + 1);
+        legaia_engine_world_views::battle_draws::battle_object_draw_order(
+            &host.world,
+            a.actor_idx,
+            n_objects,
+        )
+    }
+
     /// Everything [`Self::play_battle_actor_exact_positions`] places actor
     /// `i` from: `(camera, pos, angles, scale, bones)`; `None` where it
     /// answers empty (no fight, a shatter, no clip).

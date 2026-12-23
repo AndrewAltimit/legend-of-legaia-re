@@ -1232,6 +1232,56 @@ pub fn battle_live_object_channels(world: &World, i: usize) -> Option<Vec<u32>> 
     Some(out)
 }
 
+/// The channel each object of actor `i`'s body is drawn in, when that is not
+/// the order the TMD stores the drawn objects in; `None` when it is, which is
+/// every body with no variant swapped in.
+///
+/// `FUN_80048A08` walks channels (`s3`, stepped at `0x80049024`) and links
+/// each channel's object as it goes, so within one ordering-table entry an
+/// earlier channel paints over a later one. A swapped-in variant is stored
+/// past the bones but takes its attach bone's place in that walk. A mesh built
+/// object by object goes through [`order_by_channel`] to stand the same way.
+// REF: FUN_80048A08
+pub fn battle_object_draw_order(world: &World, i: usize, n_objects: usize) -> Option<Vec<u32>> {
+    let channels = battle_live_object_channels(world, i).or_else(|| {
+        let (channel, object) = world
+            .casting
+            .creature_channel_object
+            .filter(|_| world.casting.summon_actor_slot == Some(i as u8))?;
+        let mut out: Vec<u32> = (0..n_objects as u32).collect();
+        *out.get_mut(usize::from(object))? = u32::from(channel);
+        Some(out)
+    })?;
+    let drawn = battle_drawn_objects(world, i, n_objects);
+    let in_order = channels
+        .iter()
+        .enumerate()
+        .filter(|(o, _)| {
+            drawn
+                .as_ref()
+                .is_none_or(|d| d.get(*o).copied().unwrap_or(true))
+        })
+        .map(|(_, &c)| c)
+        .is_sorted();
+    (!in_order).then_some(channels)
+}
+
+/// Put a mesh's triangles in channel order: `object_ids` names each vertex's
+/// object and `channels` each object's channel. The triangles of one object
+/// keep their order, so a quad's pair stays a pair.
+pub fn order_by_channel(indices: &mut Vec<u32>, object_ids: &[u32], channels: &[u32]) {
+    let channel = |t: &[u32; 3]| {
+        object_ids
+            .get(t[0] as usize)
+            .and_then(|&o| channels.get(o as usize))
+            .copied()
+            .unwrap_or(u32::MAX)
+    };
+    let mut tris: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
+    tris.sort_by_key(channel);
+    *indices = tris.into_flattened();
+}
+
 /// Actor `i`'s model table as the live draw reads it, and whether the
 /// after-image walk re-ran the swap into it this frame.
 fn battle_live_model_table(
@@ -1336,6 +1386,16 @@ fn ghost_model_step(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A variant stored past the bones takes its channel's place, whole: its
+    /// triangles keep their own order.
+    #[test]
+    fn a_swapped_variant_links_in_its_channel() {
+        let object_ids = [0, 0, 0, 1, 1, 1, 2, 2, 2, 2];
+        let mut indices = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 7, 9];
+        order_by_channel(&mut indices, &object_ids, &[0, 2, 1]);
+        assert_eq!(indices, [0, 1, 2, 6, 7, 8, 8, 7, 9, 3, 4, 5]);
+    }
 
     /// A ghost's untextured packets carry ABE and ABR 1 over whatever rule the
     /// body's texpage left, and one colour a primitive.
