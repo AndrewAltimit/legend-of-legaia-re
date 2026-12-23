@@ -371,6 +371,7 @@ within `3` hblanks of the ring entry; the difference is the pacer's own work up 
 | `--mode` | Prints |
 |---|---|
 | `parts` | a frame's parts |
+| `blanks` | the state, cycles and hblanks of the frame each vertical blank falls in |
 | `series` | the routines of each frame beside the pool's live children |
 | `walker` | each walker visit |
 | `nodes` | each move-VM part's node in the list walk and its tick, with the kind, scale, flags and ops that pick its path |

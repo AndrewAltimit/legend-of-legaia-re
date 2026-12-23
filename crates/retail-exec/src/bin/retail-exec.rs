@@ -733,6 +733,44 @@ fn battle_cost(
                 pc = OPEN;
             }
         }
+        "blanks" => {
+            // Every vertical blank from the state on, the ones a pass's wait
+            // takes with the ones its window does: the index a sequence of
+            // score calcs is read by.
+            let mut run = FrameRunner::with_routines(s, &[]);
+            run.take_interrupts();
+            if pad_exchange {
+                run.answer_pad_exchange();
+            }
+            println!("blank,frame,state,cycles,hblanks");
+            let mut n = 0usize;
+            let mut pc = s.pc;
+            for f in 0..=frames {
+                if let Some(&step) = f.checked_sub(1).and_then(|f| steps.get(f)) {
+                    run.cpu.mem.wr8(0x1F80_0393, step);
+                }
+                run.cpu.irq_log.clear();
+                let open = psx_retail_exec::pcsx_state::FRAME_END_WAIT;
+                if run.cpu.resume(pc, open, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                    bail!("blanks: frame {f} did not reach its frame end");
+                }
+                pc = open;
+                let ctx = run.cpu.mem.rd32(0x8007_BD24);
+                let state = if ctx & 0x1FFF_FFFF < 0x20_0000 && ctx != 0 {
+                    run.cpu.mem.rd8(ctx + 7)
+                } else {
+                    0
+                };
+                for i in run.cpu.irq_log.iter().filter(|i| i.bits & 1 != 0) {
+                    println!(
+                        "{n},{f},{state:#04x},{},{:.2}",
+                        i.cycles,
+                        i.cycles as f64 / PCSX_CYCLES_PER_HBLANK
+                    );
+                    n += 1;
+                }
+            }
+        }
         "reached" => {
             for (f, rows) in bc::reached_routines(s, frames)?.iter().enumerate() {
                 println!("frame {f}");
