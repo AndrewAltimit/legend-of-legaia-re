@@ -991,7 +991,8 @@ OWN_STEP = False
 
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
-                    mix_seconds: int | None = None, own_step: bool | None = None) -> Path | None:
+                    mix_seconds: int | None = None, own_step: bool | None = None,
+                    pad: str | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
 
     With `own_step` the child drops the still's pins on the frame step
@@ -1000,6 +1001,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
 
     With `mix_seconds` it is the whole mix instead, that long, whatever the state
     (`<label>.mix.wav`): a state with no gate opens on the tick its still is taken.
+    `pad` then plays from there (`A-B:BTN,...` in vsyncs of the recording).
 
     The retail comparison corpus seeds the state (its image child, kept with
     `LEGAIA_RC_CHILD_LOG=1`); the child is run again with its director on a
@@ -1042,6 +1044,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         j = args.index("--screenshot-tick") + 1
         if mix_seconds and "LEGAIA_BATTLE_DRIVE" not in env:
             env["LEGAIA_DIAG_AUDIO_WAV_FROM_TICK"] = args[j]
+            if pad:
+                args += ["--pad-script", shifted_pad(pad, int(args[j]))]
         args[j] = "40000"
     if "--extracted-root" in args:
         j = args.index("--extracted-root")
@@ -1132,11 +1136,11 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env.update({"LEGAIA_DIAG_AUDIO_WAV_SECONDS": str(mix_seconds), "LEGAIA_DIAG_AUDIO_WAV_BUS": "all"})
         # The capture drive answers every command prompt; a state whose
         # recording sits on the prompt lets go of it at the gate.
-        if label in MIX_IDLE_PROMPT_STATES:
+        if label in MIX_IDLE_PROMPT_STATES or pad:
             env["LEGAIA_DIAG_CAST_SEQ_BEGIN"] = "gate"
         if (pose := MIX_WIN_POSE.get(label)) and env.get("LEGAIA_BATTLE_DRIVE"):
             env["LEGAIA_BATTLE_DRIVE"] += f",W{pose}"
-        if label in MIX_SCORE_SEAT_STATES and (st := state_file(label, library, manifest)):
+        if (label in MIX_SCORE_SEAT_STATES or pad) and (st := state_file(label, library, manifest)):
             env["LEGAIA_SEAT_SCORE_STATE"] = str(st)
             # The seed departs from a scene whose emitter sounds; a state
             # with no cue voice was reached from where none did.
@@ -1153,15 +1157,27 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     return wav
 
 
-def engine_film_wav(exe: Path, label: str, eng: Path, library: Path, seconds: int) -> Path | None:
-    """The engine's whole mix of a field state from the walk film's session, idle
-    for `seconds` (`LEGAIA_RC_WALK_WAV`, `<label>.mix.wav`): the hosts' audio
+def shifted_pad(pad: str, by: int) -> str:
+    """A film's pad script (`A-B:BTN,...`, B exclusive) as `--pad-script` takes it
+    (B inclusive), `by` ticks later."""
+    out = []
+    for item in filter(None, pad.split(",")):
+        span, _, button = item.partition(":")
+        a, _, b = span.partition("-")
+        out.append(f"{int(a) + by}-{int(b) - 1 + by}:{button.title()}")
+    return ",".join(out)
+
+
+def engine_film_wav(exe: Path, label: str, eng: Path, library: Path, seconds: int,
+                    pad: str = "900-901:L2") -> Path | None:
+    """The engine's whole mix of a field state from the walk film's session, idle (or
+    under `pad`) for `seconds` (`LEGAIA_RC_WALK_WAV`, `<label>.mix.wav`): the hosts' audio
     director behind a detached output, the score stood on the state's bar."""
     eng.mkdir(parents=True, exist_ok=True)
     wav = Path(os.path.abspath(eng / f"{label}.mix.wav"))
     wav.unlink(missing_ok=True)
     env = dict(os.environ, RUST_LOG="error", XMODIFIERS="@im=none",
-               LEGAIA_RC_WALK_FILM="900-901:L2", LEGAIA_RC_WALK_POKE="",
+               LEGAIA_RC_WALK_FILM=pad, LEGAIA_RC_WALK_POKE="",
                LEGAIA_RC_WALK_OUT=str(eng / f"{label}.film.csv"),
                LEGAIA_RC_WALK_TICKS=str(seconds * 60), LEGAIA_RC_WALK_AUDIO="1",
                LEGAIA_RC_WALK_WAV=str(wav))

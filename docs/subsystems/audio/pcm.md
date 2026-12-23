@@ -214,3 +214,19 @@ The comparison also decides which entry a state plays when two share their openi
 entry that matches the sequence buffer furthest. [Sequencer differential](differentials.md#the-keying-differential) run fifteen minutes a track
 (`--track all --vsyncs 54000`) reads zero in `key`, `voice`, `release` and `sound`, as its
 four-minute run does.
+
+## Played sound
+
+The channels above record a state that stands still. `scripts/ci/played-sound-films.py` scores what a player hears while something happens: a door that swaps the track, a walk, a talk, a fight's start and end, a chest, a level-up, the credits and the minigames. `scripts/mednafen/play-record.py` makes the recordings, with a pad script played into mednafen as a movie, and the engine films the same state under the same pad script. The set is `scripts/ci/film-sets/played-sound.txt`.
+
+Each film gives five figures:
+
+- Within: the share of seconds whose mean difference over the frequency bands is at most `2.5` dB.
+- Level: the mean level over the film, engine less retail, in dB.
+- Missing: seconds in which retail sounds and the engine is `20` dB or more under it at every lag tried.
+- Extra: the same with the sides exchanged.
+- Clipped: samples at the SPU's clamp, retail then engine. It is printed and not held, because retail's own mix reaches the clamp in fights and minigames.
+
+A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
+
+`--propose PATH` writes a candidate baseline and `--check` holds it. Until a baseline is committed, `--check` skips. The recordings are Sony-derived and stay in `captures/`.
