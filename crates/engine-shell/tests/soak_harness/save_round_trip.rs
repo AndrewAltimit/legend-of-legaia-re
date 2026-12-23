@@ -25,11 +25,27 @@ pub(super) fn round_trip_ready(s: &NativeSession) -> bool {
         && !w.script_context_engages_player()
 }
 
+/// A save as a card load gives it back: without the scratchpad word, which
+/// the landing's field init stores afresh, and without the MAN loader's
+/// first-scene flag, which a card load raises whatever the file held
+/// (`legaia_engine_scene_host::resume::resume_card_load`). Left in, the two
+/// differ on every round trip and hide the first real difference behind them.
+fn as_loaded(sf: &legaia_save::SaveFile) -> legaia_save::SaveFile {
+    let mut out = sf.clone();
+    out.ext.story_flags = 0;
+    // System flag `0x16`: window byte `0x15A`, bit `0x02`.
+    if let Some(b) = out.ext.story_flag_bits.get_mut(0x15A) {
+        *b &= !0x02;
+    }
+    out
+}
+
 /// The first field two saves disagree on, named, with a short detail.
 pub(super) fn save_diff(
     a: &legaia_save::SaveFile,
     b: &legaia_save::SaveFile,
 ) -> Option<(String, String)> {
+    let (a, b) = (&as_loaded(a), &as_loaded(b));
     if a.party.members.len() != b.party.members.len() {
         return Some((
             "party.len".into(),
@@ -53,7 +69,6 @@ pub(super) fn save_diff(
             }
         };
     }
-    field!("ext.story_flags", a.ext.story_flags, b.ext.story_flags);
     field!(
         "ext.story_flag_bits",
         a.ext.story_flag_bits,
