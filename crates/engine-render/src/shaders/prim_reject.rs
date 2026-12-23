@@ -230,14 +230,18 @@ const PRIM_LONG_REACH: i32 = 1024;
 const PRIM_SKY_REACH: i32 = 8192;
 
 // Whether the draw is pinned to the far bucket (`pin_to_far_bucket`, whose
-// depth row is `FAR_BUCKET_DEPTH` times its `w` row): the battle ground grid.
+// depth row is `FAR_BUCKET_DEPTH` times its `w` row, or a sky copy's layer,
+// `pin_to_far_bucket_layer`; a camera's depth row is zero there or runs
+// against its `w` row):
+// the battle ground grid.
 // Its emitter `FUN_801D02C0` runs no `OTZ` test on a tile (`RTPT` / `RTPS`,
 // then `DPCS` and the link at `0x801D05F0..0x801D0700`), only its two cell
 // culls, so a tile under or behind the camera still goes to the GPU.
 fn draw_far_pinned(m: mat4x4<f32>) -> bool {
-    let w = vec4<f32>(m[0].w, m[1].w, m[2].w, m[3].w);
-    let z = vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z);
-    return all(abs(z - w * 1.0e-6) <= abs(w) * 5.0e-7);
+    let w = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let z = vec3<f32>(m[0].z, m[1].z, m[2].z);
+    return any(z != vec3<f32>(0.0)) && all(z * w >= vec3<f32>(0.0))
+        && all(abs(z) <= abs(w) * 1.0e-4);
 }
 
 fn prim_near_rejected(
@@ -280,9 +284,13 @@ fn prim_near_rejected(
     // A long ray drawn wholly in front of the eye and below that edge (the
     // Genesis Tree burst's in `vozz_tree_burst`) stays.
     // One that shows more than retail's picture also keeps a long panel that
-    // runs far ahead (`prim_near_reject::keep_long`).
+    // runs far ahead (`prim_near_reject::keep_long`), and every panel of the
+    // sky copies it draws behind the frame (`render-kernels::sky_fill`).
     if (u.psx_params.z < 0.5) {
         if (p.w < 0.0) {
+            if (draw_far_pinned(m)) {
+                return false;
+            }
             var far = max(prim_sz(m, c0.xyz, p.y), max(prim_sz(m, c1, p.y), prim_sz(m, c2, p.y)));
             if (c0.w > 3.5) {
                 far = max(far, prim_sz(m, c3, p.y));

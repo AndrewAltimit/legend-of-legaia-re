@@ -171,6 +171,7 @@ impl PlayWindowApp {
             color_meshes,
             color_tmd_src_index,
             lit_sources,
+            sky_shells,
             posed_tmds,
             world_map_hf,
             ground_src,
@@ -246,6 +247,7 @@ impl PlayWindowApp {
         self.morph_tmd_scratch.borrow_mut().clear();
         self.field_terrain_draws = field_terrain_draws;
         self.field_lit.sources = lit_sources;
+        self.field_sky_shells = sky_shells;
         self.field_lit.light = None;
         self.field_terrain_color_draws = field_terrain_color_draws;
         self.field_terrain_cell_keys = terrain_cell_keys;

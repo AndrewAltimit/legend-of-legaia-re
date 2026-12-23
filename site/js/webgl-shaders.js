@@ -715,6 +715,8 @@ bool primNearRejected(mat4 m, bool clean) {
   vec2 s2 = primSxy(m, a_prim_c2);
   if (clean) {
     if (u_prim_near.w < 0.0) {
+      /* The sky copies behind the frame (render-kernels sky_fill). */
+      if (u_far_slice != 0) return false;
       int far = max(primSz(m, a_prim_c0.xyz, u_prim_near.y),
         max(primSz(m, a_prim_c1, u_prim_near.y), primSz(m, a_prim_c2, u_prim_near.y)));
       if (a_prim_c0.w > 3.5) far = max(far, primSz(m, a_prim_c3, u_prim_near.y));
@@ -1498,6 +1500,10 @@ void main() {
      * moves every point by the eye times e / (1 - e). */
     v_world += u_light_eye * (liftE / (1.0 - liftE));
   }
+  /* A sky copy takes its layer's depth in the fragment stage; the camera's own
+   * near and far planes do not cut it, only the eye does (its pinned matrix in
+   * engine-render has no camera depth row left). */
+  if (u_far_slice > 1) gl_Position.z = 0.0;
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
   if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
@@ -2511,7 +2517,15 @@ void main() {
    * (engine-render's pin_to_far_bucket / FAR_BUCKET_DEPTH, mirrored for this
    * page's forward depth). The grid is one flat layer with no order of its
    * own to keep. */
-  if (u_far_slice != 0) far_bucket_depth = 1.0 - 1.0e-6;
+  if (u_far_slice == 1) far_bucket_depth = 1.0 - 1.0e-6;
+  /* A sky copy's layer (2 the nearest, 4 the farthest: engine-render's
+   * pin_to_far_bucket_layer, FAR_BUCKET_LAYER_DEPTHS and
+   * FAR_BUCKET_LAYER_NEAR: of two panels of one layer the nearer stands in
+   * front). */
+  else if (u_far_slice > 1) {
+    float layer = u_far_slice == 2 ? 8.0e-5 : u_far_slice == 3 ? 5.0e-5 : 2.0e-5;
+    far_bucket_depth = 1.0 - layer - 2.0e-2 / max(v_depth_w, 2.0e-2);
+  }
   gl_FragDepth = far_bucket_depth;
   /* Facet normal for the dynamic light, taken before any discard so the
    * derivatives sit in uniform control flow. Its sign follows the

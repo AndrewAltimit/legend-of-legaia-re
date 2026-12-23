@@ -77,6 +77,7 @@ impl PlayWindowApp {
             meshes: Vec::new(),
             scene_tmd_data: Vec::new(),
             field_placement_draws: Vec::new(),
+            field_sky_shells: Default::default(),
             field_posed_props: Vec::new(),
             field_posed_tmds: Vec::new(),
             field_pack_tmds: Vec::new(),

@@ -326,10 +326,18 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks,
             link_rank_marks,
             color_link_rank_marks,
+            nclip_marks,
             ..
         } = out;
         // The window sweep's objects are on a list of their own.
         let window_rank = legaia_engine_field::camera_frame::field_object_link_rank(true);
+        // A wide view continues the sky past its end (`sky_fill`). A PSX-mode
+        // frame drawn by entry keeps the authored sky alone.
+        let widened = !linked && !self.in_world_map && app.view_widen() > 1.0;
+        let frame_nclip = legaia_engine_field::camera_frame::nclip_cull_mode(
+            self.cutscene_cam.is_some(),
+            app.session.frame_draw_mode(),
+        );
         // The draws the occlusion fade may dissolve (`push_field_env`): a
         // placed draw by its object-grid cell, a posed prop by its object.
         let fade = app.occl_fade.borrow();
@@ -461,6 +469,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // on the world's windowed static-object list (a
             // no-op unless retail windowing is on).
             let static_window = &app.session.host.world.terrain.static_window;
+            let (mut skies, mut sky_draws) = (Vec::new(), Vec::new());
             for (di, (mesh_idx, model)) in app.field_placement_draws.iter().enumerate() {
                 // The draw's own actor (`field_env::placed_object_key_of`).
                 let record = legaia_engine_scene::field_env::placed_object_key_of(
@@ -579,7 +588,23 @@ impl<'m> DrawCtx<'_, 'm> {
                         mvp,
                         cue: object_cue(record),
                     });
+                    if widened && let Some(shell) = app.field_sky_shells.get(mesh_idx) {
+                        skies.push((shell, *model));
+                        sky_draws.push((mesh, object_cue(record)));
+                    }
                 }
+            }
+            for copy in legaia_render_kernels::sky_fill::sky_backing(&skies, &cam, frame_nclip) {
+                let (mesh, cue) = sky_draws[copy.sky];
+                nclip_marks.push((draws.len(), copy.nclip));
+                draws.push(SceneDraw {
+                    mesh,
+                    mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                        cam * copy.model,
+                        copy.layer,
+                    ),
+                    cue,
+                });
             }
             // Posed props (house doors, cupboards, the windmill):
             // the ones resting on frame 0 replay their baked rest

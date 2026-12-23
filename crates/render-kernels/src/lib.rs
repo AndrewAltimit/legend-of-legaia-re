@@ -48,6 +48,7 @@ pub mod screen_prim;
 pub mod screen_prim_raster;
 pub mod shatter;
 pub mod shutter_bars;
+pub mod sky_fill;
 pub mod sprite_arm;
 pub mod ssao;
 pub mod streak_pass;

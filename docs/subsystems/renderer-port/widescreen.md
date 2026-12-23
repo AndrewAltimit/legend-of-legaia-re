@@ -244,6 +244,27 @@ growth with retail's far edge.
 two slopes on to the view's edges. Held to the column, the column swayed
 between two still margins with black slivers where a row fell short.
 
+**Skies that end inside the wide view.** `opurud`'s sky is a dome round the
+village, and its opening shot films from outside it, about `8800` units off
+the dome's centre against a radius of `6900`. The dome's outline then falls
+inside the widened picture, with the clear colour past it. The kernel
+`render-kernels::sky_fill` continues the picture there: it reflects the frame's
+sky shells in the vertical plane through the eye and the outline, so the part
+past the outline mirrors the part before it and the two meet without a step.
+
+- All the shells of a frame share one plane a side. `opurud` hangs one dome in
+  front of another, and two planes left a tile of horizon between them.
+- The outline is where most rows of the picture's edge end. A row that crosses
+  the dome's lower rim ends anywhere, and is left out.
+- The reflections draw behind the whole frame, then the unreflected shells
+  behind those, each in its own far layer
+  (`pin_to_far_bucket_layer`, the page's `farLayer`). The last back the panels
+  the polygon-size limit skips past the 4:3 picture.
+- A 4:3 view, the PSX mode and the overworld draw none of it.
+
+The empty space under the dome's rim, left of the cliff in the first seconds of
+that shot, has no sky to mirror and stays black.
+
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
 authored geometry that stops just past the 4:3 edge, so the margins show

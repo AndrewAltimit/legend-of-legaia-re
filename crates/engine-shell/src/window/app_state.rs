@@ -579,6 +579,10 @@ pub(super) struct PlayWindowApp {
     /// The coplanar lift in each field draw's translation, per list
     /// ([`super::field_render::FieldDrawLifts`]).
     pub(super) field_draw_lifts: super::field_render::FieldDrawLifts,
+    /// Uploaded mesh -> the shell of a sky mesh, which a view wider than
+    /// retail's continues past its end (`legaia_render_kernels::sky_fill`).
+    pub(super) field_sky_shells:
+        std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>,
     /// Scene-bank model id (= env-pack slot) -> uploaded mesh, for a placed
     /// object whose motion stream swapped its model (op `0x0E`,
     /// `World::object_live_models`); textured and colour bridges.

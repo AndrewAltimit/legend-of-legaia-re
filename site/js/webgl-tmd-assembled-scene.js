@@ -1377,7 +1377,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * the frame's `nclipCull` until a placement carries its own. */
     let nclipOn = this.nclipCull;
     /* Whether the whole-draw far bucket (`u_far_slice`) is staged. */
-    let farOn = false;
+    let farOn = 0;
     /* The clean frame's coplanar depth lift staged (`_stageDepthLift`). */
     let depthLift = 0;
     /* Whether a placement's forced ABE (`u_force_semi`) is staged. */
@@ -1489,10 +1489,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             forceOn = wantForce;
           }
           /* A far-bucket placement (the battle ground grid) writes its depth
-           * into the far slice, behind everything else on the frame. */
-          const wantFar = !!p.farBucket;
+           * into the far slice, behind everything else on the frame; a sky
+           * copy (`farLayer`, 0 the nearest) into its layer there. */
+          const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : p.farBucket ? 1 : 0;
           if (wantFar !== farOn && this.locFarSlice) {
-            gl.uniform1i(this.locFarSlice, wantFar ? 1 : 0);
+            gl.uniform1i(this.locFarSlice, wantFar);
             farOn = wantFar;
           }
           if (!stageOnly) stageFxLink(p);
@@ -1566,6 +1567,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       gl.bindVertexArray(m.vao);
     };
+    let blendFar = 0;
     const stagePlacement = (p, m) => {
       const model = this._liftedModel(p, this._placementModel(p, m));
       depthLift = this._stageDepthLift(p, depthLift);
@@ -1597,6 +1599,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         blendMean = wantMean;
       }
       eclipOn = this._setEffectClip(p.effectClip, eclipOn);
+      /* A sky copy's blended panels stand in its layer too. */
+      const wantFar = p.farLayer !== undefined ? 2 + p.farLayer : 0;
+      if (wantFar !== blendFar && this.locFarSlice) {
+        gl.uniform1i(this.locFarSlice, wantFar);
+        blendFar = wantFar;
+      }
       stageFxLink(p);
       return model;
     };
@@ -1804,6 +1812,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.uniform1i(this.locSemiPass, 0);
     }
     if (strictOn) gl.depthFunc(gl.LEQUAL);
+    if (blendFar) gl.uniform1i(this.locFarSlice, 0);
     stageFxLink(null);
     if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
     if (eclipOn) this._setEffectClip(null, true);

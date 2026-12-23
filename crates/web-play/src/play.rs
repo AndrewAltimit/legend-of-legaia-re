@@ -51,6 +51,10 @@ pub struct FieldRender {
     /// Environment-pack subset of `res.tmds` (pack-index order) - the index
     /// space the placement records select from.
     pub env_tmds: Vec<usize>,
+    /// Env slot -> the shell of a placed sky mesh, built on the first ask
+    /// ([`LegaiaRuntime::field_sky_slots`]).
+    pub sky_shells:
+        Option<std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>>,
     /// Placed-object draws (buildings / props / landmarks). A nonzero
     /// [`EnvDraw::anim_id`] means the object's bind names a clip: its TMD
     /// objects are that clip's bones and the mesh must be **posed** from
@@ -384,6 +388,7 @@ pub fn build_field_render(
     let terrain_reach = field_env::draw_reaches(&terrain, res);
     FieldRender {
         env_tmds,
+        sky_shells: None,
         placements,
         window_keys,
         placement_records,

@@ -745,6 +745,8 @@
           || !rt.field_placed_near_culled(m[3] * d.x + m[7] * d.y + m[11] * d.z + m[15], d.placeIdx));
       }
 
+      draws = this._pushSkyBacking(rt, draws, fieldVp);
+
       /* Field party-status HUD: retail's decision kernel compares the
        * lead's PROJECTED screen Y against a band (the native window's
        * `field_hud_projected_player_y`). Project the same point the native
@@ -1181,6 +1183,38 @@
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }
+    }
+
+    /* A view wider than 4:3 continues the scene's sky past its end
+     * (`field_sky_backing`, render-kernels sky_fill, the native window's
+     * placed-object pass): copies behind everything else on the frame, each
+     * in its own far layer in the engine's order. PSX mode keeps the authored
+     * sky alone.
+     * Guarded against a cached WASM. */
+    _pushSkyBacking(rt, draws, vp) {
+      if (!vp || this.psxRender || typeof rt.field_sky_backing !== 'function') return draws;
+      let sky = this._skySlots;
+      if (!sky || sky.draws !== this.staticDraws) {
+        sky = this._skySlots = { draws: this.staticDraws, slots: new Set(rt.field_sky_slots()) };
+      }
+      if (!sky.slots.size) return draws;
+      const skies = draws.filter((d) => d.placeIdx !== undefined && sky.slots.has(d.meshId)
+        && this.renderer.sceneMeshes.has(d.meshId));
+      if (!skies.length) return draws;
+      const models = new Float32Array(skies.length * 16);
+      skies.forEach((d, i) => models.set(
+        this.renderer._placementModel(d, this.renderer.sceneMeshes.get(d.meshId)), i * 16));
+      const copies = rt.field_sky_backing(Uint32Array.from(skies, (d) => d.meshId), models, vp);
+      const COPY = 19; /* sky_fill::SKY_COPY_FLOATS */
+      const out = [];
+      for (let k = 0; k + COPY <= copies.length; k += COPY) {
+        const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
+        out.push({
+          meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
+          x: model[12], y: model[13], z: model[14], cue: d.cue, noOccl: true,
+        });
+      }
+      return draws.concat(out);
     }
 
     _settleDraws(rt, placements, vp) {

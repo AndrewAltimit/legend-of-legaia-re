@@ -115,6 +115,10 @@ pub(super) struct SceneGeometry {
             Vec<Option<legaia_tmd::mesh::LitVertex>>,
         ),
     >,
+    /// `meshes` index -> the shell of a sky mesh
+    /// (`PlayWindowApp::field_sky_shells`).
+    pub(super) sky_shells:
+        std::collections::HashMap<usize, legaia_render_kernels::sky_fill::SkyShell>,
     pub(super) posed_placement_meshes: PosedPlacementMeshes,
     pub(super) posed_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
     pub(super) world_map_hf: Option<UploadedVramMesh>,
@@ -138,6 +142,7 @@ impl SceneGeometry {
             tmd_vram_emitters: vec![Vec::new(); tmd_count],
             tmd_color_emitters: vec![Vec::new(); tmd_count],
             lit_sources: std::collections::HashMap::new(),
+            sky_shells: std::collections::HashMap::new(),
             posed_placement_meshes: PosedPlacementMeshes::new(),
             posed_tmds: Vec::new(),
             world_map_hf: None,
@@ -257,6 +262,7 @@ impl PlayWindowApp {
             tmd_vram_emitters,
             tmd_color_emitters,
             lit_sources,
+            sky_shells,
             ..
         } = geo;
         // The CPU half of every mesh's build runs in parallel - each reads
@@ -345,6 +351,9 @@ impl PlayWindowApp {
                         && legaia_engine_field::field_lit_mesh::has_lit_rows(&lit_vertices)
                     {
                         lit_sources.insert(meshes.len(), (vmesh.clone(), lit_vertices));
+                    }
+                    if let Some(shell) = legaia_engine_scene::scene_assembly::sky_shell(&vmesh) {
+                        sky_shells.insert(meshes.len(), shell);
                     }
                     tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
                     census.resize(meshes.len(), None);

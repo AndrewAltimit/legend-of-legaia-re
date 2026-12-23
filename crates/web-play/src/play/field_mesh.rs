@@ -143,6 +143,74 @@ impl LegaiaRuntime {
         ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram).to_hex()
     }
 
+    /// The env slots of the scene's placed sky meshes
+    /// (`scene_assembly::sky_shell`), which [`Self::field_sky_backing`] answers
+    /// for. Constant for a scene build.
+    pub fn field_sky_slots(&mut self) -> Vec<u32> {
+        let (Some(f), Some(host)) = (self.field.as_mut(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(res) = host.resources.as_ref() else {
+            return Vec::new();
+        };
+        if f.sky_shells.is_none() {
+            let slots: std::collections::BTreeSet<usize> =
+                f.placements.iter().map(|d| d.env_slot).collect();
+            f.sky_shells = Some(
+                slots
+                    .into_iter()
+                    .filter_map(|slot| {
+                        let rtmd = res.tmds.get(*f.env_tmds.get(slot)?)?;
+                        let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
+                        let shell = legaia_engine_scene::scene_assembly::sky_shell(&mesh)?;
+                        Some((slot, shell))
+                    })
+                    .collect(),
+            );
+        }
+        let mut slots: Vec<u32> = f
+            .sky_shells
+            .iter()
+            .flat_map(|s| s.keys().map(|&k| k as u32))
+            .collect();
+        slots.sort_unstable();
+        slots
+    }
+
+    /// The copies of the frame's skies that a view wider than 4:3 draws behind
+    /// it (`legaia_render_kernels::sky_fill::sky_backing`, which the native
+    /// window's placed-object pass draws too). `slots` are the env slots of the
+    /// sky draws ([`Self::field_sky_slots`]), `models` their models, `16`
+    /// floats each, and `vp` the view-projection. `[draw, layer, nclip, model *
+    /// 16]` a copy; empty at 4:3 and off the field.
+    pub fn field_sky_backing(&self, slots: &[u32], models: &[f32], vp: &[f32]) -> Vec<f32> {
+        let mode = self
+            .scene_host
+            .session()
+            .map_or(legaia_engine_mode::mode::SceneMode::Title, |s| {
+                s.frame_draw_mode()
+            });
+        if self.page_toggles.view_widen <= 1.0
+            || mode == legaia_engine_mode::mode::SceneMode::WorldMap
+        {
+            return Vec::new();
+        }
+        let shells: Option<Vec<_>> = self
+            .field
+            .as_ref()
+            .and_then(|f| f.sky_shells.as_ref())
+            .and_then(|known| slots.iter().map(|&s| known.get(&(s as usize))).collect());
+        let (Some(shells), Ok(vp)) = (shells, vp.try_into()) else {
+            return Vec::new();
+        };
+        legaia_render_kernels::sky_fill::sky_backing_flat(
+            &shells,
+            models,
+            vp,
+            self.play_render_nclip_mode(),
+        )
+    }
+
     /// Select + build environment-pack slot `slot`; subsequent `field_mesh_*`
     /// reads return that mesh.
     pub fn field_mesh(&mut self, slot: u32) -> Result<u32, JsValue> {
