@@ -9840,7 +9840,7 @@ expected_active_scene = "jou"
 topics = ["battle", "arts", "Gala", "Heaven's Drop", "ribbon", "jou", "harvest"]
 
 [[scenarios]]
-label = "rugi_caruban_2_pre_fire_breath"
+label = "rugi_caruban_2_pre_fire_breath_pad_only"
 backup_fingerprint = "9133842e5abad4eb24fd363454f634ded7575d1020f19378df290ecb0407bee3"
 description = "rugi battle, formation [0xAB] (one Caruban): the monster's turn at action state 0x0A, 7 vsyncs before its Fire Breath cast begins. RETAIL disc, pad only, no pokes: rugi_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_TOUGH=2, LEGAIA_SAVE_PRE=1 and LEGAIA_FINISH=1; saved 3072 vsyncs in. A pre-cast seat for the Fire Breath focus and camera rows."
 phase = "battle"
@@ -13369,3 +13369,27 @@ expected_game_mode = 0x15
 expected_active_scene = "noaru"
 ram_poked = ["MAN region rows (formation pick) and party / monster HP at round prompts"]
 topics = ["battle", "party strike", "noaru", "harvest"]
+
+[[scenarios]]
+label = "jiji_place_name_plate"
+backup_fingerprint = "d5107704f50ffcaa5526dbf2614316a0cafb0adeecac6d0044c4b7a2afe296e7"
+description = "jiji on arrival, place-name plate up. RETAIL disc: map01_field_door_hop with the player position poked onto the door tile (20:11712:14016); the door record ran as the disc wrote it."
+phase = "field"
+expected_active_scene = "jiji"
+topics = ["retail-compare", "jiji", "place-name plate"]
+
+[[scenarios]]
+label = "jiji_place_name_plate_with_readout"
+backup_fingerprint = "24d7aaafac6dc52e72d5ff1ef0cf549aa050533463395abb16f73bcd633a97d6"
+description = "The same arrival 40 vsyncs on: the field party readout stands beside the plate. RETAIL disc, same position poke as jiji_place_name_plate."
+phase = "field"
+expected_active_scene = "jiji"
+topics = ["retail-compare", "jiji", "place-name plate", "party HUD"]
+
+[[scenarios]]
+label = "town01_attack_eve"
+backup_fingerprint = "04bd152c69cec76b3f003df9f00c529a5da64940ff0ec95a46dc4b0199ba1084"
+description = "town01 on the evening the Seru break the wall. RETAIL disc: field_load_first_town with four story bytes poked at vsync 1 (LEGAIA_RAM_POKE 80085780=0x02, 8008579C=0x07, 8008579D=0x02, 80085799=0x18), saved 700 vsyncs on. The seat of the attack_wall story film."
+phase = "field"
+expected_active_scene = "town01"
+topics = ["cutscene", "town01", "attack on Rim Elm", "poked story flags"]
