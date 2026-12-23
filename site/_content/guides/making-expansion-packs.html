@@ -10,76 +10,77 @@
 
   <h3 id="first-template">1. Start from the template</h3>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/01-new-pack.png" width="1030" height="401" alt="The workbench's New pack box: pack id harbor_tales, name Harbor Tales, and Start from set to the minimal template, with Create and Cancel buttons" loading="lazy">
-    <figcaption><em>New pack ...</em>: an id, a name, and what to start from.</figcaption>
+    <img src="../img/guides/expansion/01-new-pack.png" width="1586" height="604" alt="The workbench with a disc read: a box with the pack id harbor_tales, the name Harbor Tales and Start from set to the minimal template, with Create and Cancel; below it the three starting points Open the sample pack, Start a new pack and Import a .lxpack" loading="lazy">
+    <figcaption><em>a new pack with options</em>: an id, a name, and what to start from.</figcaption>
   </figure>
-  <p>Pick your disc, then click <em>New pack ...</em>. Give the pack an id (<code>harbor_tales</code>) and a name, and start from the <em>minimal template</em>. The template has a monster based on one from the game, a fight with it, a line of dialogue, a quest to win the fight, and a small map with some ground, a few objects and two trigger zones: one shows the line, the other starts the fight.</p>
+  <p>Choose your disc. Under the three starting points, click <em>a new pack with options</em>. Give the pack an id (<code>harbor_tales</code>) and a name, and start from the <em>minimal template</em>. The template has a monster based on one from the game, a fight with it, a line of dialogue, a quest to win the fight, and a map of 14 by 10 tiles with a tree and two small objects. The map has an exit to Rim Elm and two trigger zones: one shows the line, the other starts the fight.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/02-template.png" width="1440" height="860" alt="The new pack open: the pack bar with Undo, Redo, Download .lxpack, Play in browser and Play here; the section tabs with the Manifest tab open and its format-reference link; the checks panel listing three warnings" loading="lazy">
-    <figcaption>The pack bar, one tab per file, and the checks on the right. Each tab has a <em>?</em> that links to the format reference for the file it edits.</figcaption>
+    <img src="../img/guides/expansion/02-template.png" width="1440" height="860" alt="The new pack open on the Build area: the pack bar with Undo, Redo, Pack checks out, Save .lxpack, Play pack and More; the areas Build, Story, Battle, Items and cards, Modes and music and Pack settings; the mode buttons with Place objects on; the first map in 3D with a tree and two small objects; and the pictures of the disc's objects along the bottom" loading="lazy">
+    <figcaption>The new pack on its map. The top row is the pack bar, the second the areas, the third what the mouse does in the view.</figcaption>
   </figure>
-  <p>The checks panel lists three warnings (no description, authors or licence), which you clear on the <em>Manifest</em> tab.</p>
+  <p>The pages are grouped into areas: <em>Build</em> (the maps), <em>Story</em>, <em>Battle</em>, <em>Items &amp; cards</em>, <em>Modes &amp; music</em> and <em>Pack settings</em>. Each page edits one file, and its <em>?</em> links to the format reference for that file.</p>
+  <p>The button beside <em>Save .lxpack</em> shows the result of the checks (<em>Pack checks out</em>) and opens the list of problems. The list also says what is worth filling in before you share the pack: a description, authors, a licence and a cover. You do that under <em>Pack settings</em>, <em>Pack details</em>.</p>
 
   <h3 id="first-map">2. Place objects, paint the map and add a character</h3>
   <p>A map opens in <em>Place objects</em>, with the 3D view above a palette of pictures of your disc's objects, sorted by category, with a search box. Click a picture, and a ghost of the object follows the pointer.</p>
   <p>Click the ground to put it down. <kbd>R</kbd> turns it, and <kbd>Esc</kbd> or a right click stops placing. Click a placed object to move, turn, copy or delete it. <em>+ New map</em> starts another map from a small sample that you can test-play at once, and <em>Fullscreen</em> (<kbd>F11</kbd>) enlarges the builder.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/03-map.png" width="659" height="358" alt="The tile painter: a tool bar (paint, fill, pick, select, spawn, exit, trigger, encounters, prop, NPC, sculpt) above an 11 by 6 grid of green floor tiles inside a dark wall ring, two wall pillars, the spawn as a green circle, two orange trigger zones and a purple NPC square" loading="lazy">
-    <figcaption>The painter: floor tiles in the legend's colours, walls dark, the spawn green, trigger zones orange, the NPC purple.</figcaption>
+    <img src="../img/guides/expansion/03-map.png" width="636" height="483" alt="The tile painter: the tools Paint, Fill rect, Pick, Select / move, Spawn, Exit, Trigger, Encounters, Prop, NPC and Sculpt over a 14 by 10 grid of green ground, with the outlines of three objects, the spawn as a green circle, two orange trigger zones, a blue exit at the left edge and a purple NPC square" loading="lazy">
+    <figcaption>The painter: the spawn is green, trigger zones are orange, the exit is blue and the NPC is purple. Each number is the height step of a tile.</figcaption>
   </figure>
   <p><em>Map settings</em> opens the tile painter and the map's forms in a drawer beside the view. In its <em>Map settings</em> box, pick a base scene: the map uses that scene's textures, meshes and characters on your own floor.</p>
-  <p>Paint with the legend's characters (<code>#</code> wall, <code>.</code> floor), then pick the <em>NPC</em> tool and click a tile. In the NPC's form, choose its model from the base scene's characters, its line (<code>welcome</code>) and its id (<code>harbor_master</code>, which a quest's talk objective refers to).</p>
+  <p>Paint with the legend's characters (<code>#</code> wall, <code>.</code> floor), then pick the <em>NPC</em> tool and click a tile. In the NPC's form, choose its model from the base scene's characters, its line (<code>welcome</code>) and its id (<code>harbor_master</code>, which a quest's talk objective refers to). The <em>NPCs</em> mode of the 3D view places the same characters.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/04-dialog.png" width="676" height="541" alt="The Dialog tab: the line welcome with its speaker and text, and under it the row check showing each text-box row as the game draws it" loading="lazy">
-    <figcaption>The <em>Dialog</em> tab: a line and its row check. The game's text boxes do not wrap, so a row past 36 characters is flagged.</figcaption>
+    <img src="../img/guides/expansion/04-dialog.png" width="1079" height="834" alt="The Dialogue page: the line welcome with its speaker and text, and under it the row check, which shows each text-box row with its length" loading="lazy">
+    <figcaption><em>Story</em>, <em>Dialogue</em>: a line and its row check. The game's text boxes do not wrap, so a row past 36 characters is flagged.</figcaption>
   </figure>
 
   <h3 id="first-quest">3. Write a quest</h3>
-  <p>The <em>Quests</em> tab holds the template's quest: an objective (win <code>first_fight</code>), a reward (100 gold) and whether it starts by itself. Add a talk objective on <code>harbor_master</code> to make the player speak to your NPC first.</p>
+  <p>The <em>Quests</em> page, under <em>Story</em>, holds the template's quest: an objective (win <code>first_fight</code>), a reward (100 gold) and whether it starts by itself. Add a talk objective on <code>harbor_master</code> to make the player speak to your NPC first.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/05-quest.png" width="676" height="2018" alt="The Quests tab: the quest list beside the selected quest's form - title, description, start and complete hooks, prerequisites, an objective to defeat first_fight, and a 100 gold reward" loading="lazy">
-    <figcaption>The quest form. Its pickers list the ids the pack defines.</figcaption>
+    <img src="../img/guides/expansion/05-quest.png" width="701" height="734" alt="The Objectives and Rewards of the template's quest: the objective Win the first fight, of the kind defeat_formation on first_fight, a button to add another, and a reward of 100 gold" loading="lazy">
+    <figcaption>The quest's objective and reward. The pickers list the ids the pack defines.</figcaption>
   </figure>
 
   <h3 id="first-battle">4. Make a monster and a boss</h3>
-  <p>On the <em>Battle</em> tab, a monster is one from the game with new stats. Each stat keeps the original number, takes a new value or takes a multiplier, with the original number shown beside it. <em>+ Boss</em> turns a formation into a boss fight that happens once, with its own music, an intro and outro cutscene and rewards. <em>Boss script</em> on its monster adds phases. <em>Fight in 3D</em> starts the fight in the preview.</p>
+  <p>Under <em>Battle</em>, <em>Monsters &amp; fights</em>, a monster is one from the game with new stats. Each stat keeps the original number, takes a new value or takes a multiplier, with the original number shown beside it. <em>+ Boss</em> turns a formation into a boss fight that happens once, with its own music, an intro and outro cutscene and rewards. <em>Boss script</em> on its monster adds phases. <em>Fight in 3D</em> starts the fight in the preview.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/06-boss.png" width="652" height="421" alt="The Bosses section of the Battle tab: a boss over first_fight with its music, intro and outro cutscene pickers, reward gold, no escape and once only, and a Fight in 3D button" loading="lazy">
+    <img src="../img/guides/expansion/06-boss.png" width="1041" height="642" alt="A boss on the Monsters and fights page: its formation first_fight, its music, intro and outro cutscene pickers, reward gold, no escape, once only and its battle stage, with a Fight in 3D button" loading="lazy">
     <figcaption>A boss: its formation, music, intro and outro cutscenes and rewards.</figcaption>
   </figure>
 
   <h3 id="first-card">5. Add a card</h3>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/07-card.png" width="676" height="951" alt="The Cards tab: sell prices per rarity, a new card with its name, rarity, element, art and four sides, and the Boosters, Drops, Starter deck and Dealers sections" loading="lazy">
-    <figcaption><em>+ Card</em>: four sides, an element, a rarity and one of the game's monsters as its art.</figcaption>
+    <img src="../img/guides/expansion/07-card.png" width="1079" height="1500" alt="The Trading cards page: sell prices per rarity, a new card with its name, rarity, element, art and four sides, a warning on its id that nothing in the pack grants it, and the Boosters, Drops, Starter deck and Dealers sections" loading="lazy">
+    <figcaption><em>Items &amp; cards</em>, <em>Trading cards</em>, <em>+ Card</em>: four sides, an element, a rarity and one of the game's monsters as its art.</figcaption>
   </figure>
-  <p>Add boosters, drop rules or a dealer so that players can collect the card. <em>Card faces in 3D</em> shows the cards as the engine draws them.</p>
+  <p>Add boosters, drop rules or a dealer so that players can collect the card. Until you do, a warning says that nothing grants it. <em>Card faces in 3D</em> shows the cards as the engine draws them.</p>
 
   <h3 id="first-checks">6. Read the checks</h3>
   <div class="shot-pair">
     <figure class="screenshot">
-      <img src="../img/guides/expansion/08-checks.png" width="342" height="595" alt="The checks panel after the fight was renamed: errors under quests.toml and the map file naming a formation that is not there, beside the three manifest warnings" loading="lazy">
-      <figcaption>Errors after the fight was renamed: the quest's objective and the map's trigger still use the old name.</figcaption>
+      <img src="../img/guides/expansion/08-checks.png" width="506" height="494" alt="The Problems list with three errors after the fight was deleted: the boss in battle.toml, the quest's objective in quests.toml and a trigger in the map file all name the formation first_fight, which is not defined" loading="lazy">
+      <figcaption>Errors after the fight was deleted: the boss, the quest's objective and the map's trigger still name it.</figcaption>
     </figure>
     <figure class="screenshot">
-      <img src="../img/guides/expansion/09-jump.png" width="424" height="324" alt="The quest's objective opened by clicking the error: kind defeat_formation, its formation shown as first_fight (not defined), the box outlined" loading="lazy">
-      <figcaption>The objective that the first error names, opened by clicking the error. Its formation reads <em>not defined</em>.</figcaption>
+      <img src="../img/guides/expansion/09-jump.png" width="701" height="288" alt="The quest's objective opened by clicking the error: kind defeat_formation, its formation outlined in red and shown as first_fight (not defined), with the error under it" loading="lazy">
+      <figcaption>The objective that the second error names, opened by clicking the error. Its formation reads <em>not defined</em>.</figcaption>
     </figure>
   </div>
-  <p>The checks run after every edit, against your disc. Each one names its file and field. Click it to open the tab on that field, or press <kbd>F8</kbd> to step through them. A pack with an error does not export.</p>
+  <p>The checks run after every edit, against your disc. Each one names its file and field. Click it to open the page on that field, or press <kbd>F8</kbd> to step through them. A pack with an error does not export. If you change an id in its own field, the workbench changes every reference to it as well.</p>
 
   <h3 id="first-play">7. Play it</h3>
-  <p><em>Play this map</em> (under <em>More</em> when the window is narrow) opens the play page on the map you are editing. While that page is open, clicking <em>Play this map</em> again reloads the pack in place, without a fade and with the player where they stand. <em>Live</em> does the same after every edit. <em>Play pack</em> opens the play page with the pack loaded, from the start.</p>
+  <p><em>Play this map</em> (under <em>More</em> on the <em>Build</em> area and in a narrow window) opens the play page on the map you are editing. While that page is open, clicking <em>Play this map</em> again reloads the pack in place, without a fade and with the player where they stand. <em>Live</em> does the same after every edit. <em>Play pack</em> opens the play page with the pack loaded, from the start.</p>
 
   <h3 id="first-share">8. Export and share</h3>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/10-packbar.png" width="1030" height="92" alt="The pack bar after a download: Harbor Tales, version 0.1.0, autosaved, with Download .lxpack, TOML files, Share, Play in browser and Play here" loading="lazy">
-    <figcaption>The pack bar: download, the TOML files, Share, and the two ways to play.</figcaption>
+    <img src="../img/guides/expansion/10-packbar.png" width="1480" height="174" alt="The pack bar after a download: Harbor Tales, version 0.1.0, autosaved, with Undo, Redo, Pack checks out, Save .lxpack, Play pack, Play this map, Live, Files, Share, Keys and Disc and pack" loading="lazy">
+    <figcaption>The pack bar on the other areas: the checks, the download, the two ways to play, the TOML files and Share.</figcaption>
   </figure>
   <p><em>Save .lxpack</em> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the pack file. This one is under 2&nbsp;KB, because it holds no game data. Anyone with their own disc can drop it on the play page or the launcher, pick it with <em>Install another pack</em> in the Mods panel, or pass it to the native port with <code>--expansion</code>.</p>
-  <p><em>Share</em> sets a cover image, compares the pack with an older <code>.lxpack</code> to write a changelog and raise the version, downloads the editable sources as a zip, and adds the pack to the play page's library. The <em>Files</em> tab downloads each TOML file separately, for a pack kept as a folder. <a href="contributing-mods.html">Contributing mods</a> is the checklist for sharing a pack.</p>
+  <p><em>Share</em> sets a cover image, compares the pack with an older <code>.lxpack</code> to write a changelog and raise the version, downloads the editable sources as a zip, and adds the pack to the play page's library. <em>Files</em> opens the <em>Pack files</em> page, which downloads each TOML file separately, for a pack kept as a folder. <a href="contributing-mods.html">Contributing mods</a> is the checklist for sharing a pack.</p>
   <figure class="screenshot">
-    <img src="../img/guides/expansion/11-files.png" width="676" height="914" alt="The Files tab listing the exported battle.toml, cards.toml, dialog.toml, maps/first_map.toml, pack.toml and quests.toml with their sizes, the map file open on its TOML: its name, floor heights and base scene town01" loading="lazy">
+    <img src="../img/guides/expansion/11-files.png" width="1079" height="1394" alt="The Pack files page listing battle.toml, cards.toml, dialog.toml, maps/first_map.toml, pack.toml and quests.toml with their sizes, the map file open on its text: its name, floor heights and base scene town01" loading="lazy">
     <figcaption>The TOML files in the pack. They refer to disc content by number.</figcaption>
   </figure>
 </section>
@@ -89,10 +90,10 @@
   <p>The workbench reads the monsters, items, scenes and music from your disc for its pickers. A pack stores the number, such as <code>{ kind = "monster", id = 109 }</code>, and no name from the disc. You can load the <a href="sample-pack.html">sample pack</a>, a <code>.lxpack</code> or a pack folder of your own, or start a new pack: empty, from the minimal template, or as a copy of the sample pack.</p>
   <h3 id="workbench-editing">Editing</h3>
   <ul class="bullets">
-    <li>There is one tab per file. Undo and redo cover the whole pack.</li>
+    <li>There is one page per file, grouped into areas. Undo and redo cover the whole pack.</li>
     <li><em>Find</em> lists every place an id or a disc number is used.</li>
     <li><em>Rename</em> changes an id and every reference to it. It shows a preview first and is one undo step.</li>
-    <li>The <em>Flow</em> tab draws the pack's progression as a graph. It marks what the player cannot reach, flags that are read and never set, and rewards that nothing grants.</li>
+    <li>The <em>Story map</em> page draws the pack's progression as a graph. It marks what the player cannot reach, flags that are read and never set, and rewards that nothing grants.</li>
   </ul>
   <h3 id="workbench-maps">Maps</h3>
   <ul class="bullets">
@@ -113,7 +114,7 @@
   </table>
   <p>A cutscene's timeline draws its camera path in the same view, and you can scrub it frame by frame.</p>
   <h3 id="workbench-saving">Saving</h3>
-  <p>The browser saves the pack as you work, so closing the tab loses nothing. When you come back and load your disc, the workbench offers to resume. A file you did not edit exports byte for byte as it was loaded, comments included. The <a href="../tooling/expansion-workbench.html">workbench reference</a> covers every tab (also <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/expansion-workbench.md" target="_blank" rel="noopener">as Markdown</a>).</p>
+  <p>The browser saves the pack as you work, so closing the tab loses nothing. When you come back and load your disc, the workbench offers to resume. A file you did not edit exports byte for byte as it was loaded, comments included. The <a href="../tooling/expansion-workbench.html">workbench reference</a> covers every page (also <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/expansion-workbench.md" target="_blank" rel="noopener">as Markdown</a>).</p>
 </section>
 
 <section class="doc-section" id="by-hand" data-doc="writing-the-files-by-hand">

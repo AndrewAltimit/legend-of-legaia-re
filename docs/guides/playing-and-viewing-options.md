@@ -364,7 +364,7 @@ and does not pause the game.
 
 ### Settings
 
-![The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then picture, fullscreen, pixel-exact scaling, aspect, resolution, UI layout, pillarbox cutscenes, menu colours, the PlayStation pixel look, texture filter and temporal AA, each toggle with its key after its label, and the focused row's help and the controls line below](../../site/img/desktop/port-settings.jpg)
+![The F12 panel over a dimmed town on its Settings page: the Start here section, 1 of 5, with Look and feel focused on Enhanced, then picture, fullscreen with its key F11, pixel-exact scaling, aspect, resolution, automatic quality, UI layout, UI layout file, pillarbox cutscenes, menu colours and the PlayStation pixel look, and the focused row's help and the controls line below](../../site/img/desktop/port-settings.jpg)
 
 This page has every launcher option except *Window size*, in the same order.
 Changes apply at once and are stored for the next time.
@@ -398,7 +398,7 @@ minigame.
 
 ### Tools
 
-![The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music and teach-the-lead pickers, the story flag and the GameShark file row, with the focused row's help and the controls line below](../../site/img/desktop/port-tools.jpg)
+![The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music, teach-a-spell and teach-to pickers and the story flag, with the focused row's help and the controls line below](../../site/img/desktop/port-tools.jpg)
 
 - *Memory card 2* inserts a card from the launcher's recent cards or the saves
   folder into slot 2 ([memory
@@ -447,7 +447,7 @@ and are not stored:
 
 ### Keys
 
-![The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind: Options, Key Config. Reset: Delete](../../site/img/desktop/port-help.jpg)
+![The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind pad keys: Options, Key Config](../../site/img/desktop/port-help.jpg)
 
 This page lists the port's keys with their current state, the key for each
 PlayStation button, and the mouse controls. To reset every key and controller

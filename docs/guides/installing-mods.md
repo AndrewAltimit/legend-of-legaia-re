@@ -77,7 +77,7 @@ refused:
 
 *Mods* on the launcher opens the Mods page:
 
-![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder.](../../site/img/guides/launcher-mods-page.png)
+![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The Mods button reads Mods: 2 on, and the help box says Harder Climb was installed in the packs folder.](../../site/img/guides/launcher-mods-page.png)
 
 The Mods page with two packs on: the sample pack, and an add-on that requires
 it and so loads after it.
@@ -147,7 +147,7 @@ settings that one pack overrides in another. Its buttons are:
 - *Disable* below the list turns every pack off.
 - *Remove* deletes a pack from the browser.
 
-![The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and the two settings harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc.](../../site/img/guides/play-mods-panel.png)
+![The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc.](../../site/img/guides/play-mods-panel.png)
 
 The Mods panel with two packs on and a randomizer seed applied to the disc.
 
@@ -216,7 +216,7 @@ launcher and the play page name the problem:
   art on the same arrows for one hero, or an entrance on the same tiles.
 - A pack needs another that is not on, or lists another in its `conflicts`.
 
-![The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash.](../../site/img/guides/launcher-mods-clash.png)
+![The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3 in orange, the line under them starts Clash: sample and, the Mods button reads Mods: error, and the help box says These packs cannot play together: sample and clash both define dialog.toml: lines.guide_intro.](../../site/img/guides/launcher-mods-clash.png)
 
 A pack that defines a line of the sample pack again. The launcher refuses the
 set and names the clash.

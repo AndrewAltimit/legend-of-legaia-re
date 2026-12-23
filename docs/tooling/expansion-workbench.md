@@ -997,7 +997,7 @@ the disc picker.
 
 - **Identity**: the cover (set from a PNG, stored as `assets/cover.png`),
   the version, authors, the pack format and minimum engine against this
-  engine, and each dependency as parsed. The Manifest tab edits the fields.
+  engine, and each dependency as parsed. The Pack details page edits the fields.
 - **Compare with an older .lxpack**: the
   [diff](../formats/expansion-pack.md#diff-and-changelog) file by file and
   entry by entry, each changed field with its old and new value, the bump it

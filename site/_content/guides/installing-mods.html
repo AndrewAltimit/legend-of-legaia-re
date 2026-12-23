@@ -52,7 +52,7 @@
   <h3 id="mods-page">The Mods page</h3>
   <p><em>Mods</em> on the launcher opens the Mods page:</p>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder." loading="lazy">
+    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The Mods button reads Mods: 2 on, and the help box says Harder Climb was installed in the packs folder." loading="lazy">
     <figcaption>The Mods page with two packs on: the sample pack, and an add-on that requires it and so loads after it.</figcaption>
   </figure>
   <ul class="bullets">
@@ -95,7 +95,7 @@
     <li><em>Remove</em> deletes a pack from the browser.</li>
   </ul>
   <figure class="screenshot">
-    <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and the two settings harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
+    <img src="../img/guides/play-mods-panel.png" width="898" height="601" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and what harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
     <figcaption>The Mods panel with two packs on and a randomizer seed applied to the disc.</figcaption>
   </figure>
 
@@ -136,7 +136,7 @@
     <li>A pack needs another that is not on, or lists another in its <code>conflicts</code>.</li>
   </ul>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash." loading="lazy">
+    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3 in orange, the line under them starts Clash: sample and, the Mods button reads Mods: error, and the help box says These packs cannot play together: sample and clash both define dialog.toml: lines.guide_intro." loading="lazy">
     <figcaption>A pack that defines a line of the sample pack again. The launcher refuses the set and names the clash.</figcaption>
   </figure>
   <p>The first two are allowed when the later pack lists the earlier one in <code>requires</code>. Its content and encounters then replace the earlier pack's, and an <em>Override:</em> line says so. Two entrances on the same tiles are both kept. Two arts on the same arrows always clash. <a href="../formats/expansion-pack-bundle.html#one-active-pack">How packs are merged</a> has the full rules.</p>

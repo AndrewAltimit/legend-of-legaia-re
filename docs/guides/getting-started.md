@@ -102,7 +102,7 @@ Clicking it downloads the archive for your system, checks it against
 `SHA256SUMS` and installs it over the unpacked folder. Your settings and saves
 are kept ([details](../tooling/releases.md#updating-in-place)).
 
-![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.51.0](../../site/img/guides/launcher-update.png)
+![The launcher with the disc ready: Play, then Play online beside a gold Update 1.65.0 button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.64.0](../../site/img/guides/launcher-update.png)
 
 The launcher with an update available: the gold button beside *Play online*.
 

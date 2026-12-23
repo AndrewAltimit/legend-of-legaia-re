@@ -24,7 +24,7 @@ Explorer.exe` on Windows, `Legaia Explorer.app` on macOS) and
    selected to write all the textures to `tim_scan/`. The result is the same
    as `legaia-extract --all-textures`.
 
-![The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right](../../site/img/desktop/explorer-browse.jpg)
+![The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview is on the right, with links to the people and music that also match](../../site/img/desktop/explorer-browse.jpg)
 
 *Browse*: search by place name, then preview and export.
 
