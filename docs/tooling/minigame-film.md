@@ -174,8 +174,9 @@ hub's arm byte `0x801D1A78` and its counter family (`0x801D1A70`, `0x801D1A7C..0
 agree on every game frame from the Welcome hold through the ROUND card's fade-out,
 and the hub hands the leg over on the same vsync. The engine's own scene mode rides
 along as an engine-only `emode` column: retail spends the vsyncs after the hand-over
-in game mode `0x14` before the fight's `0x15`, while the engine enters the fight on the
-hand-over tick.
+in game mode `0x14` before the fight's `0x15`, while the engine's `emode` turns to the
+battle on the hand-over tick and holds the load there
+([the leg's load](../subsystems/minigame-muscle-dome.md#the-legs-load)).
 
 ## The Muscle Dome fight
 

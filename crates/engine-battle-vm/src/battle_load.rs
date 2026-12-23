@@ -24,6 +24,16 @@
 //! | `tower` | 3 | 2 | 37 | `37` / `37` | `116` / `121` |
 //! | `retona` | 3 | 2 | 28 | `37` / `37` | `118` / `117` |
 //!
+//! A Muscle Dome leg has no intro, and it spends the two stretches otherwise.
+//! `FUN_80055B6C` asks the overlay loader for the battle overlay
+//! (`FUN_8003EBE4(3)` at `0x80055DAC`), which returns at once where `gp+0x924`
+//! already names it (`beq s1,v0` at `0x8003EC18`). An intro's phase 5 has read
+//! it; the arena's own overlay stands there, so the leg's init reads PROT 0898
+//! whole. The leg's one species then loads with the stage. From
+//! `minigame_muscle_dome_retail_round_card` retail spends `48` vsyncs in mode
+//! `0x14` and `94` in the loader's pass (model `49` and `95`), all of it on the
+//! black the round card fades to.
+//!
 //! The retail-faithful mode holds both (`WorldToggles::skip_load_holds` off);
 //! with the port's instant loads the fight opens at once.
 //!
@@ -59,7 +69,11 @@ const WALK_FILES: [(u32, u32); 5] = [
     (PROT_LBA + 36_998, 4),
 ];
 /// Where the intro's phase 5 left the head: the battle overlay, PROT 0898.
-const BATTLE_OVERLAY_END_LBA: u32 = PROT_LBA + 47_227;
+const BATTLE_OVERLAY_END_LBA: u32 = BATTLE_OVERLAY_LBA + BATTLE_OVERLAY_SECTORS;
+const BATTLE_OVERLAY_LBA: u32 = PROT_LBA + 47_146;
+const BATTLE_OVERLAY_SECTORS: u32 = 81;
+/// Where the arena's own overlay, PROT 0977, left it.
+const ARENA_OVERLAY_END_LBA: u32 = PROT_LBA + 47_765 + 7;
 
 /// Mode `0x14`'s init ahead of its read, in thousandths of a vsync: `8` on
 /// every film.
@@ -93,6 +107,9 @@ pub struct BattleLoad {
     pub banks: Vec<(u32, u32)>,
     /// The drive takes time to seek (a console's, Mednafen's).
     pub seeking: bool,
+    /// The battle overlay is not resident: a Muscle Dome leg, whose init reads
+    /// it in place of a species.
+    pub overlay: bool,
 }
 
 /// The loader's step walk behind its pass: one read a step, issued on one pass
@@ -147,7 +164,11 @@ pub struct BattleLoadHolds {
 impl BattleLoad {
     /// The load's two holds.
     pub fn holds(&self) -> BattleLoadHolds {
-        let mut head = BATTLE_OVERLAY_END_LBA;
+        let mut head = if self.overlay {
+            ARENA_OVERLAY_END_LBA
+        } else {
+            BATTLE_OVERLAY_END_LBA
+        };
         let mut read = |lba: u32, sectors: u32| {
             let milli = if self.seeking {
                 cd::seeking_read_vsyncs_milli(head, lba, sectors)
@@ -167,8 +188,13 @@ impl BattleLoad {
         let mut blocks = self.species.iter().map(|&id| {
             MONSTER_ARCHIVE_LBA + u32::from(id.saturating_sub(1)) * MONSTER_BLOCK_SECTORS
         });
-        let first = blocks.next().unwrap_or(MONSTER_ARCHIVE_LBA);
-        let opening = work(INIT_MILLI) + read(first, MONSTER_BLOCK_SECTORS);
+        let opening = if self.overlay {
+            // The field init's work holds its species' unpacking.
+            work(INIT_MILLI - SPECIES_MILLI) + read(BATTLE_OVERLAY_LBA, BATTLE_OVERLAY_SECTORS)
+        } else {
+            let first = blocks.next().unwrap_or(MONSTER_ARCHIVE_LBA);
+            work(INIT_MILLI) + read(first, MONSTER_BLOCK_SECTORS)
+        };
         let mut loader = work(PARTY_BASE_MILLI + u32::from(self.party) * PARTY_MEMBER_MILLI);
         for lba in blocks {
             loader += read(lba, MONSTER_BLOCK_SECTORS) + work(SPECIES_MILLI);
@@ -234,6 +260,22 @@ mod tests {
                 h.loader + 1
             );
         }
+    }
+
+    /// A Muscle Dome leg on PCSX-Redux: `48` vsyncs in mode `0x14`, `94` in
+    /// the loader's pass.
+    #[test]
+    fn a_dome_leg_reads_the_battle_overlay() {
+        let h = BattleLoad {
+            party: 1,
+            species: vec![61],
+            stage: (58_725, 39),
+            overlay: true,
+            ..Default::default()
+        }
+        .holds();
+        assert!(h.opening.abs_diff(48) <= 1, "{}", h.opening);
+        assert!((h.loader + 1).abs_diff(94) <= 1, "{}", h.loader + 1);
     }
 
     /// `karisto_sol_pre_encounter` on PCSX-Redux: the walk's first read opens

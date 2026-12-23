@@ -94,8 +94,9 @@ impl World {
     /// ([`legaia_engine_battle_vm::battle_load`]): `opening` vsyncs ahead of
     /// the sweep's first pass, and the stage loader's read time inside its
     /// pass. The host calls it on the tick the fight is entered, since the
-    /// stage stream is its to place; a fight no intro led into (a seated
-    /// battle state, a direct entry) has nothing to hold.
+    /// stage stream is its to place; a fight nothing led into (a seated
+    /// battle state, a direct entry) has nothing to hold. A Muscle Dome leg
+    /// follows the arena hub, not an intro, and holds its own load.
     pub fn arm_battle_load(&mut self, stage: (u32, u32)) {
         use legaia_engine_battle_vm::{battle_cam_script, battle_load};
         let Some(first_step) = self.battle.opening_first_step else {
@@ -132,6 +133,7 @@ impl World {
             stage,
             banks,
             seeking: self.toggles.battle_cd_timing != crate::world::CdTiming::PcsxRedux,
+            overlay: self.minigames.muscle_leg_in_battle,
         };
         let holds = load.holds();
         self.battle.loader_walk = Some(battle_load::LoaderWalk::new(load.behind()));
