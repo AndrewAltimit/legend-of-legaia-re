@@ -1753,7 +1753,9 @@ pub type QuadTris = [[f32; 2]; 6];
 /// [`run_tris`]), and - semi-transparent - none of them overlaps a triangle
 /// already in it. A semi run draws in two passes (STP-clear texels, then the
 /// blend), so quads that share no pixel draw the same in one run as in two;
-/// opaque quads draw in order within one draw as across several. Overlap is
+/// opaque quads draw in order within one draw as across several, and so do
+/// untextured semi ones (`true` in the third field), which the first pass
+/// leaves out: a stretch of those joins with no test. Overlap is
 /// the triangles' interiors (a separating axis), so two cells of one drop
 /// shadow that only share an edge merge: the rasteriser's fill rule gives
 /// each pixel on it to one of them either way. A host drawing primitives
@@ -1761,19 +1763,23 @@ pub type QuadTris = [[f32; 2]; 6];
 /// draws a stretch of them with one draw per merged run. `chain` is working
 /// storage.
 pub fn merge_disjoint_runs(
-    runs: impl IntoIterator<Item = (DrawRun, Option<QuadTris>)>,
+    runs: impl IntoIterator<Item = (DrawRun, Option<QuadTris>, bool)>,
     out: &mut Vec<DrawRun>,
     chain: &mut Vec<QuadTris>,
 ) {
     let mut open = false;
-    for (r, tris) in runs {
+    let mut plain = false;
+    for (r, tris, untextured) in runs {
         if open
             && let Some(t) = tris
             && let Some(last) = out.last_mut()
             && last.class == r.class
             && last.index_start + last.index_count == r.index_start
-            && (r.class == BlendClass::Opaque || !chain.iter().any(|c| quads_meet(c, &t)))
+            && (r.class == BlendClass::Opaque
+                || (plain && untextured)
+                || !chain.iter().any(|c| quads_meet(c, &t)))
         {
+            plain &= untextured;
             last.index_count += r.index_count;
             chain.push(t);
             continue;
@@ -1782,6 +1788,7 @@ pub fn merge_disjoint_runs(
         chain.clear();
         chain.extend(tris);
         open = tris.is_some();
+        plain = untextured;
     }
 }
 
@@ -2460,19 +2467,32 @@ mod tests {
         let mut geo = OverlayGeometry::default();
         let mut spans = Vec::new();
         append_geometry_each(&mut geo, &prims, 320, 240, 1.0, |_, r| spans.push(r));
-        let runs: Vec<_> = geo.runs.iter().map(|r| (*r, run_tris(&geo, r))).collect();
-        assert!(runs.iter().all(|(_, t)| t.is_some()));
+        let runs: Vec<_> = geo
+            .runs
+            .iter()
+            .map(|r| (*r, run_tris(&geo, r), false))
+            .collect();
+        assert!(runs.iter().all(|(_, t, _)| t.is_some()));
         let (mut out, mut chain) = (Vec::new(), Vec::new());
         merge_disjoint_runs(runs.iter().copied(), &mut out, &mut chain);
         assert_eq!(
             out.iter().map(|r| r.index_count / 6).collect::<Vec<_>>(),
             vec![3, 2]
         );
+        // Untextured, the overlapping ones join too.
+        let plain = runs.iter().map(|&(r, t, _)| (r, t, true));
+        out.clear();
+        merge_disjoint_runs(plain, &mut out, &mut chain);
+        assert_eq!(out.len(), 1);
         // Two quads over each other wholly off the screen draw no pixel.
         let off = [quad(400, 0, 8), quad(402, 2, 8)];
         let mut g = OverlayGeometry::default();
         append_geometry_each(&mut g, &off, 320, 240, 1.0, |_, _| {});
-        let r: Vec<_> = g.runs.iter().map(|r| (*r, run_tris(&g, r))).collect();
+        let r: Vec<_> = g
+            .runs
+            .iter()
+            .map(|r| (*r, run_tris(&g, r), false))
+            .collect();
         let mut o = Vec::new();
         merge_disjoint_runs(r, &mut o, &mut chain);
         assert_eq!(o.len(), 1);

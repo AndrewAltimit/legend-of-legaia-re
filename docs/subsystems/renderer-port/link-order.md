@@ -30,6 +30,14 @@ Retail has no depth buffer, and three rules set the link:
   each step over a cell without bit `0x1000` (`FUN_80019278` at
   `0x80019314..0x80019328`).
 
+A battle's effect parts never take the last rule. The bit's writers are the move VM's
+extension op `0x2F` sub-op `0x15`, which only the field overlay holds, the prologue flag ops
+and the floor sampler; no battle module image (PROT `0898`..`0970`) stores it at a `+0x10`, and no part of the
+library's battle states carries it. In battle the bit belongs to the after-image walk, which
+raises it on a body's node for the ghosts' draws and takes it off
+(`0x800493E0..0x800493EC`, `0x8004954C..0x8004956C`), and there it means twenty entries
+[farther](#an-arts-ghost-links-farther). Grade `disassembly` + `capture`.
+
 The hosts pass the last two per draw (natively `Renderer::set_draw_order`,
 `DRAW_ORDER_FAR_CORNER` / `DRAW_ORDER_NEAR_BUCKETS`; on the play page the placement's
 `meanDepth` word, from `field_terrain_draw_order` and `field_placement_draw_order`). A ground cell keeps the bucket
@@ -509,6 +517,7 @@ so the tie lands on the same node on both
 A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), under which no leaf's two-half `NCLIP` test turns a face away for its winding (`0x80044E68..0x80044EAC` in `FUN_80044DC8`; a kind-17 quad whose first half has no area is [still dropped](../renderer/dispatch.md#the-masked-flat-quad)), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
 `backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `1.000`, `battle_garmel_party_gala_flying_knee_mid` `.993`). Grade `disassembly` + `capture`.
 
+<a id="an-arts-ghost-links-farther"></a>
 An arts after-image ghost links twenty buckets behind its own corners. The ghost
 walk draws each ghost through the body draw `FUN_80048A08` on a node whose `+0x10`
 carries `0x800000`, and that arm adds `0x50` bytes to the table base before the
@@ -539,11 +548,13 @@ streak and ribbon the anchor's own depth, so a body linked nearer covers them an
 they cover what is linked behind. The bands also sort among the scene's
 semi-transparent primitives, as the last of their entry to draw
 (`battle_trail::ot_entry_scene_key`): a seat's trail links ahead of its after-images
-and body. The streak and the ribbon still draw after those primitives. The clean
+and body. The streak and the ribbon sort the same way at their anchor's entry
+(`screen_passes::ribbon_link`), and so do Deadly Rain's streaks, whose routine
+(`FUN_801F7B88`, PROT 0920) the draw tick calls ahead of the bodies (`0x800481A0`): a
+shadow disc linked nearer than a streak subtracts from it. The clean
 frame composites them all over the 3D frame.
 
-Not modelled: the order of the streak and the ribbon among the scene's
-semi-transparent primitives, and of a band against an earlier seat's packets and the
+Not modelled: the order of a band against an earlier seat's packets and the
 effect pool's on one entry, which draw after it on retail. Clean rendering keeps
 per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.

@@ -1604,6 +1604,8 @@ pub(super) struct SortedOverlay {
     /// Its quad's triangles when it stages as one quad
     /// (`screen_prim::run_tris`); `None` draws it unmerged.
     pub tris: Option<legaia_render_kernels::screen_prim::QuadTris>,
+    /// It samples no texture: such quads merge whether or not they overlap.
+    pub untextured: bool,
     /// Its index in the under list's scene-sorted primitives, the order a
     /// frame with no blend pass draws them in.
     pub source: usize,

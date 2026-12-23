@@ -256,6 +256,10 @@ impl Renderer {
                     scene_key: sorted[k].scene_key().unwrap_or(f32::NAN),
                     runs,
                     tris: None,
+                    untextured: matches!(
+                        sorted[k],
+                        legaia_render_kernels::screen_prim::ScreenPrim::Flat(_)
+                    ),
                     source: order[k].0,
                 });
             });
@@ -578,7 +582,8 @@ impl Renderer {
     /// [`Self::screen_overlay_sorted`] (indices into that list, which the
     /// blend pass draws in list order) from inside the scene pass's blend
     /// pass, and mark them drawn. Their runs merge where no two quads of a
-    /// merged run share a pixel (`screen_prim::merge_disjoint_runs`), so the
+    /// merged run share a pixel, or none is textured
+    /// (`screen_prim::merge_disjoint_runs`), so the
     /// stretch costs a draw per merged run, not per primitive.
     pub(super) fn draw_screen_overlay_sorted(
         &self,
@@ -596,7 +601,7 @@ impl Renderer {
                 all.get(o.runs.clone())
                     .unwrap_or_default()
                     .iter()
-                    .map(|r| (*r, o.tris))
+                    .map(|r| (*r, o.tris, o.untextured))
             }),
             merged,
             chain,
