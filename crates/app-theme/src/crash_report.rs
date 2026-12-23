@@ -142,8 +142,8 @@ fn write_panic(info: &std::panic::PanicHookInfo<'_>) {
 
 /// `text` without the name of the account it came from.
 fn cut_home(text: &str) -> String {
-    match crate::game_exit::home_folder().filter(|h| h.len() > 1) {
-        Some(h) => text.replace(&h, "~"),
+    match crate::game_exit::home_folder() {
+        Some(h) => crate::game_exit::cut_home(text, &h),
         None => text.to_string(),
     }
 }

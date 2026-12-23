@@ -210,11 +210,10 @@ pub fn report_text(
         out.push_str("--- end of the log ---\n");
         let lines: Vec<&str> = log.lines().collect();
         for line in &lines[lines.len().saturating_sub(REPORT_LOG_LINES)..] {
-            let cut: String = line.chars().take(REPORT_LINE_MAX).collect();
-            match home.filter(|h| !h.is_empty()) {
-                Some(h) => out.push_str(&cut.replace(h, "~")),
-                None => out.push_str(&cut),
-            }
+            // The folder goes first: cut in the middle of it, a line would
+            // keep the account's name.
+            let line = home.map_or_else(|| line.to_string(), |h| cut_home(line, h));
+            out.extend(line.chars().take(REPORT_LINE_MAX));
             out.push('\n');
         }
     }
@@ -229,6 +228,23 @@ pub fn with_crash_file(mut report: String, crash: &str) -> String {
         report.push('\n');
     }
     report
+}
+
+/// `text` with `home` as `~`, in each way a path under it is printed: as it
+/// is, with the doubled backslashes of a Windows path in quotes (`{:?}`),
+/// and with forward slashes.
+pub fn cut_home(text: &str, home: &str) -> String {
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.is_empty() {
+        return text.to_string();
+    }
+    let mut out = text.replace(home, "~");
+    if home.contains('\\') {
+        for spelling in [home.replace('\\', "\\\\"), home.replace('\\', "/")] {
+            out = out.replace(&spelling, "~");
+        }
+    }
+    out
 }
 
 /// The account's home folder, as [`report_text`] takes it.
@@ -295,6 +311,20 @@ mod tests {
         assert!(r.contains("line 99 ~/disc.bin"), "{r}");
         assert!(!r.contains("line 59 "), "only the last lines: {r}");
         assert!(!r.contains("/home/someone"), "{r}");
+    }
+
+    /// A path in quotes has its backslashes doubled, and a long line is not
+    /// cut inside the folder's name.
+    #[test]
+    fn a_report_names_no_windows_account_either() {
+        let home = r"C:\Users\Someone";
+        let disc = format!(r"{home}\Downloads\disc.bin");
+        let long = "x".repeat(REPORT_LINE_MAX - home.len() + 1);
+        let log = format!("open {disc}\nopen {disc:?}\nC:/Users/Someone/a\n{long}{disc}\n");
+        let r = report_text("x", "1", "It stopped.", None, Some(&log), Some(home));
+        assert!(!r.contains("Someon"), "{r}");
+        assert!(r.contains(r"open ~\Downloads\disc.bin"), "{r}");
+        assert_eq!(cut_home("/a", "/"), "/a");
     }
 
     #[test]
