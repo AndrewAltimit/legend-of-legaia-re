@@ -380,7 +380,7 @@
     /* ---------- retail pause menu (engine-driven) ---------- */
 
     /* What follows a frame's menu steps: a committed key rebind and an
-     * in-canvas card Load. */
+     * in-canvas card Load. `true` when a Load was handed to the page. */
     _afterMenuTicks() {
       const rt = this.rt;
     /* A rebind committed inside Options > Key Config. The page folded the
@@ -408,7 +408,9 @@
     }
     if (loaded && typeof this.opts.onCardLoad === 'function') {
       this.opts.onCardLoad();
+      return true;
     }
+    return false;
     }
 
     /* The naming prompt committed: hand the entered name to the page. */

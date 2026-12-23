@@ -111,7 +111,10 @@
        * canvas the stopped view has just handed back: this frame draws
        * nothing more, or its `over` pass would hide that canvas again. */
       if (handedOver) return false;
-      if (r.menu_ticked) this._afterMenuTicks();
+      /* A card Load closed the menu and is being landed: the menu's last
+       * picture stands until the landing draws, or the scene being left
+       * would flash up, lit, for one frame in between. */
+      if (r.menu_ticked && this._afterMenuTicks()) return false;
       return true;
     }
 
