@@ -173,6 +173,11 @@ Sony-derived and belongs in a scratch directory only.
 | `slots5_equip`, `slots5_status`, `steal5`, `steal5_after` | a run with five accessory slots through Equip and Status, and Void Accessories on a member who wears five |
 | `door_of_wind`, `badge`, `flute`, `prizes` | a Door of Wind's flight, the passive badge over the lead, a summon flute, the casino's prize counter (`LEGAIA_SEAT_PRIZE`, `debug_arm_prize_exchange`) |
 | `catch`, `level_up`, `magic_growth` | a Seru absorbed on the killing blow, a level gained, a spell's level under the growth rule |
+| `save_load` | a save written and then loaded from the pause menu, down to the music's restart |
+| `art_item` | a fight where Vahn enters Hyper Elbow by hand and a party member uses a Healing Leaf from the ring's Item window |
+| `door_house`, `door_gate` | a house door in and out within `town01`; a town gate, `map01` into `town0c` and back |
+| `battle_rikuroa` | a fight on Mt. Rikuroa, for the mist ribbon past the 4:3 frame in the widened modes |
+| `rim_elm_crowd` | `town0d` `P2[31]`: the village gathered round Songi, 41 random clip seats (flag `0x3AE` holds back the arrival's narration) |
 | `battle_vozz` | a fight among Voz Forest's trunks, whose entries hold a backdrop and a ground shadow both |
 | `cast_double`, `cast_skip` | a summon doubled by Cross and skipped by Triangle |
 | `monkey_*` | a seeded rhythm of presses over the whole pad. Where it goes does not matter, only that both go there |
