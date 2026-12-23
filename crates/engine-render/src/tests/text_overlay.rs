@@ -81,8 +81,8 @@ fn a_scaled_quads_boundary_pixels_read_one_side() {
             if tie > 0.0 {
                 // The rounding either triangle can be off by.
                 for err in [-5e-5, 5e-5] {
-                    let texel = (at + tie + err).floor() as u32;
-                    assert_eq!(texel, twice / (2 * dst), "{dst}/{src} pixel {px}");
+                    let texel = (at - tie + err).floor() as u32;
+                    assert_eq!(texel, (twice - 1) / (2 * dst), "{dst}/{src} pixel {px}");
                 }
             }
         }

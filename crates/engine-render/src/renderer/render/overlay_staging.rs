@@ -26,13 +26,13 @@ struct TextVertex {
     texels: [f32; 4],
 }
 
-/// How far past its rect a quad axis reads the atlas, in texels.
+/// How far short of its rect a quad axis reads the atlas, in texels.
 ///
 /// At a fractional magnification (*Wide Large* draws a 720-line frame's HUD
 /// at 3.5) some pixel centres stand exactly on a texel boundary. The quad's
 /// two triangles interpolate that boundary from different corners and round
 /// it to different texels, which notched the glyphs and panels along the
-/// quad's diagonal. The nudge puts every such pixel on the texel after the
+/// quad's diagonal. The nudge puts every such pixel on the texel before the
 /// boundary, as the browser page's canvas does. It is under the distance from
 /// a boundary to any other pixel centre, so nothing else moves, and a
 /// whole-step quad, which has no centre there, takes none.
@@ -120,10 +120,10 @@ impl Renderer {
                     if ties { texel_tie_nudge(dst, src) } else { 0.0 }
                 };
                 let (tu, tv) = (tie(dw, sw), tie(dh, sh));
-                let u0 = (sx as f32 + tu) / atlas_w;
-                let v0 = (sy as f32 + tv) / atlas_h;
-                let u1 = ((sx + sw) as f32 + tu) / atlas_w;
-                let v1 = ((sy + sh) as f32 + tv) / atlas_h;
+                let u0 = (sx as f32 - tu) / atlas_w;
+                let v0 = (sy as f32 - tv) / atlas_h;
+                let u1 = ((sx + sw) as f32 - tu) / atlas_w;
+                let v1 = ((sy + sh) as f32 - tv) / atlas_h;
                 let color = draw.color;
                 let texels = if smooth {
                     [sx as f32, sy as f32, (sx + sw) as f32, (sy + sh) as f32]
@@ -403,7 +403,7 @@ impl Renderer {
             let ties = self.texel_ties.get();
             for v in geo.vertices.iter_mut().filter(|_| ties) {
                 if v.flags & legaia_render_kernels::screen_prim::FLAG_TEXTURED != 0 {
-                    v.uv = v.uv.map(|t| t + TEXEL_TIE_NUDGE);
+                    v.uv = v.uv.map(|t| t - TEXEL_TIE_NUDGE);
                 }
             }
         }

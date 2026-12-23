@@ -4457,6 +4457,7 @@
     "screen_prim_raster",
     "shatter",
     "shutter_bars",
+    "sky_fill",
     "sprite_arm",
     "ssao",
     "streak_pass",
