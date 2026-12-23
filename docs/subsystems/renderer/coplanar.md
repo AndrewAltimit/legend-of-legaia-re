@@ -49,7 +49,9 @@ mirror) and the site's single-mesh `buildMvp` (X and Y flipped together, a
 half turn about Z). A Y-only flip draws the mirror image - Noa's Ra-Seru on
 the wrong forearm against the retail battle frame - and inverts the facing.
 The WebGL shader takes the parity as the `u_pair_front` uniform (`0` on those
-chains); the native shader's is fixed by its field frame.
+chains; a single-mesh matrix is read for its own, `mvpTurnsWinding`); the
+native shader's is fixed by its field frame. The minigame venues run the pass in
+the clean frame (`venue_link::mark_twins`).
 
 ## Intra-mesh decals
 

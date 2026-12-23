@@ -145,6 +145,7 @@ impl PlayWindowApp {
             positions: &scene.positions,
             uvs: &scene.uvs,
             cba_tsb: &scene.cba_tsb,
+            keep_twins: self.retail_session(),
             colors: &scene.colors,
             flat_rgba: &scene.flat_rgba,
             ground_refs: &ground_refs,

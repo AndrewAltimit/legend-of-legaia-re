@@ -40,7 +40,8 @@ fn fighter_build(raw: &[u8]) -> Option<(bca::AssembledCharacter, VramMesh, Vec<u
     let mut asm = bca::assemble_character(raw, &pack, &[0u8; 5]).ok()?;
     bca::relocate_tsb_cba(&mut asm.tmd, 0).ok()?;
     let tmd = legaia_tmd::parse(&asm.tmd).ok()?;
-    let (mesh, oids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(&tmd, &asm.tmd);
+    let (mut mesh, oids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(&tmd, &asm.tmd);
+    crate::venue_link::mark_twins(&mut mesh);
     (!mesh.indices.is_empty()).then_some((asm, mesh, oids))
 }
 
@@ -117,7 +118,8 @@ impl MuscleDomeAssets {
         }
         let monster_mesh = monster_archive::mesh(&archive, monster_id).ok()??;
         // Injects the monster's pool at slot 0's CLUT row + page origin.
-        let mmesh = monster_mesh.battle_render_mesh(0, &mut vram)?;
+        let mut mmesh = monster_mesh.battle_render_mesh(0, &mut vram)?;
+        crate::venue_link::mark_twins(&mut mmesh);
         let mtmd = legaia_tmd::parse(monster_mesh.tmd_bytes()).ok()?;
         let moids =
             legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(&mtmd, monster_mesh.tmd_bytes()).1;

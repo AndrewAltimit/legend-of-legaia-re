@@ -3,7 +3,7 @@
  * modularity; consumed by webgl-tmd.js's TmdRenderer class.
  *
  * Loads as a classic global script - exposes: IDENTITY4, MESH_SCALE,
- * compileProgram, mulMat4, perspective, translate, rotateY, rotateX,
+ * mvpTurnsWinding, compileProgram, mulMat4, perspective, translate, rotateY, rotateX,
  * scaleMat, buildMvp, placementModelScaled, placementModelScaledY,
  * placementModelEuler,
  * placementModelCentered,
@@ -18,6 +18,18 @@ const IDENTITY4 = new Float32Array([
   0, 0, 1, 0,
   0, 0, 0, 1,
 ]);
+
+/* Whether a view-projection turns a retail mesh's winding the other way from
+ * `buildMvp` and the assembled views: which of the two faces of a sheet
+ * modelled twice is the near one (`u_pair_front`). The sign of the screen
+ * rows against depth, read off the W row, or off Z for an orthographic one. */
+function mvpTurnsWinding(m) {
+  const d = Math.hypot(m[3], m[7], m[11]) > 1e-12 ? 3 : 2;
+  const det = m[0] * (m[5] * m[8 + d] - m[9] * m[4 + d])
+    - m[4] * (m[1] * m[8 + d] - m[9] * m[d])
+    + m[8] * (m[1] * m[4 + d] - m[5] * m[d]);
+  return det < 0;
+}
 
 /* A program started ahead of its first use (`startProgram`): compiled and
  * linked with no status query, so the main thread does not wait on it, and

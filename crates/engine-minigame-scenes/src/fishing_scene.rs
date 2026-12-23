@@ -277,8 +277,9 @@ impl FishingSceneAssets {
                 continue;
             };
             let bones = tmd.objects.len();
-            let (mesh, oids, shading) =
+            let (mut mesh, oids, shading) =
                 legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &tmd_bytes);
+            crate::venue_link::mark_twins(&mut mesh);
             let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
             let venue_rec = (seat.clip as usize).saturating_sub(1);
             let (frames, gate) = (!seat.party_bank)

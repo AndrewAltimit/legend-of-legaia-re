@@ -11,7 +11,9 @@ pub fn arena_hybrid(buf: &[u8]) -> Option<(VramMesh, Vec<u8>)> {
     let stream = scene_tmd_stream::detect(buf)?;
     let tmd_bytes = buf.get(stream.tmd_range())?;
     let tmd = legaia_tmd::parse(tmd_bytes).ok()?;
-    let (mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, tmd_bytes);
+    let (mut mesh, oids, shading) =
+        legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, tmd_bytes);
+    crate::venue_link::mark_twins(&mut mesh);
     let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
     if !oids.iter().any(|&o| o != 0) {
         return Some((mesh, flat));

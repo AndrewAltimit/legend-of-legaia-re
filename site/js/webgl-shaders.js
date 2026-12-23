@@ -1596,8 +1596,8 @@ uniform vec4 u_palette;
  * u_pair_front != 0, the back-facing one otherwise. The value encodes the
  * view chain's reflection parity: the assembled views (Y flip + the retail
  * screen-X mirror) and buildMvp (X + Y flip) are both two reflections, a
- * rotation, so they keep back (0); an engine-built single-mesh override
- * keeps front (1). */
+ * rotation, so they keep back (0); a single-mesh matrix is read for its own
+ * parity (mvpTurnsWinding). 2 keeps both. */
 uniform int u_pair_front;
 /* Retail GTE **NCLIP** winding rejection, as a fragment test. 0 (the GL
  * default) draws both sides - the engine's rasterizer pipelines do the same,
@@ -2536,7 +2536,8 @@ void main() {
   /* Double-sided pair copies: draw only the copy facing the camera under
    * this view's parity (see u_pair_front). The CLUT decode below masks the
    * flag bit out ((cba >> 6) & 511 covers CBA bits 6..14 only). */
-  if ((cba & 0x8000u) != 0u && frontFacing() != (u_pair_front != 0)) discard;
+  if ((cba & 0x8000u) != 0u && u_pair_front < 2
+      && frontFacing() != (u_pair_front != 0)) discard;
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */

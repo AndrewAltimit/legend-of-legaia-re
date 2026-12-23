@@ -544,6 +544,7 @@ impl PlayWindowApp {
     /// this host uploads the posed buffers and the redraw's venue branch
     /// draws them under the venue camera. Dropped whenever no venue is up.
     pub(in crate::window) fn refresh_dance_cast_gpu(&mut self) {
+        let keep_twins = self.retail_session();
         let game = if self.dance_venue_gpu.is_some() {
             self.session.host.world.minigames.dance.as_ref()
         } else {
@@ -597,6 +598,7 @@ impl PlayWindowApp {
             let _ = std::fs::write(p, out);
         }
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
+        let cba_tsb = super::venue_words(r, &scene.cba_tsb, keep_twins);
         // Both halves at their primitives' places in one walk of the bodies.
         let walk = {
             use legaia_render_kernels::prim_near_reject::{prim_corner_plan, prim_link_ordinals};
@@ -625,7 +627,7 @@ impl PlayWindowApp {
                 r.upload_vram_mesh_linked(
                     &scene.positions,
                     &scene.uvs,
-                    &scene.cba_tsb,
+                    &cba_tsb,
                     &normals,
                     &scene.colors,
                     &scene.textured_indices,
@@ -649,7 +651,7 @@ impl PlayWindowApp {
                     &scene.positions,
                     &fill,
                     &scene.untextured_indices,
-                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&scene.cba_tsb),
+                    &legaia_engine_render::psx_blend::blend_words_of_tsb(&cba_tsb),
                     walk_u,
                 )
                 .map_err(|e| log::warn!("dance cast: untextured upload failed: {e:#}"))

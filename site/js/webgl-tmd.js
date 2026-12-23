@@ -1539,10 +1539,12 @@ class TmdRenderer {
     if (this.locGrade) gl.uniform4f(this.locGrade, 1, 1, 1, 0);
     if (this.locPalette) gl.uniform4f(this.locPalette, 1, 1, 1, 0);
     this._setCue(null);
-    /* buildMvp is a rotation (X and Y flipped), the same parity as
-     * renderAssembled's Y flip + screen-X mirror, so it takes that pass's
-     * pair flag. An engine-built override keeps the flag it always had. */
-    gl.uniform1i(this.locPairFront, this.mvpOverride ? 1 : 0);
+    /* The far face of a sheet modelled twice goes by this matrix's own
+     * parity. An engine view-projection under PSX mode judges every
+     * primitive's winding itself, and `keepTwins` (the play page's
+     * No enhancements) draws both faces. */
+    gl.uniform1i(this.locPairFront, this.mvpOverride && (this.psxMode || this.keepTwins)
+      ? 2 : mvpTurnsWinding(mvp) ? 1 : 0);
     gl.uniform1i(this.locNoDisc, 0);  /* per-mesh inspector: keep cutout discard */
     /* Single-mesh inspector: legacy single pass (no semi-transparency defer,
      * ABE prims draw opaque) - only renderAssembled runs the blend pass. */

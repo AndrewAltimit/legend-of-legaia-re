@@ -1214,6 +1214,7 @@
       if (S.game) teardown(rt, view);
       build(rt, view, info);
     }
+    if (view.renderer) view.renderer.keepTwins = !!rt.retail_mode();
     try {
       if (info.game === 'slot') slotFrame(rt, view, skipDraw);
       else if (info.game === 'muscle') muscleFrame(rt, view, skipDraw);

@@ -63,8 +63,9 @@ impl CatchBodies {
                 let model = legaia_engine_fishing::fishing_actors::CATCH_FISH_MODEL_BASE + s as i16;
                 let bytes = bank.tmd_bytes(scene, model)?;
                 let tmd = legaia_tmd::parse(&bytes).ok()?;
-                let (mesh, oids, shading) =
+                let (mut mesh, oids, shading) =
                     legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &bytes);
+                crate::venue_link::mark_twins(&mut mesh);
                 let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
                 let frames = anm
                     .and_then(|a| crate::fishing_scene::clip_frames(a, s, tmd.objects.len()))

@@ -733,7 +733,8 @@ impl BakaDuelScene {
 
     /// Append one TMD's hybrid mesh with its packet colours scaled by `keep`.
     fn push_tmd(&mut self, tmd: &legaia_tmd::Tmd, raw: &[u8], keep: f32) -> Range<usize> {
-        let (mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        let (mut mesh, oids, shading) = legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw);
+        crate::venue_link::mark_twins(&mut mesh);
         let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
         let start = self.base.len();
         let scale = |c: u8| (f32::from(c) * keep).round().clamp(0.0, 255.0) as u8;
