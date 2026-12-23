@@ -28,6 +28,7 @@
  * `../packs/sample.json`, written by site/_gen.py from packs/sample/.
  */
 
+import { discProblem } from './disc-problem.js';
 import {
   h, renderManifest, renderBattle, renderProgression, drawXpChart, renderQuests,
   renderDialog, renderCards, renderItems, renderModes,
@@ -722,8 +723,9 @@ function renderIssues() {
   const errs = S.issues.filter((i) => i.severity === 'error').length;
   const warns = S.issues.length - errs;
   const hints = S.hints || [];
+  const many = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
   $('xw-issue-sum').textContent = S.checking && !S.issues.length ? 'checking ...'
-    : `${errs} error(s), ${warns} warning(s)${hints.length ? `, ${hints.length} hint(s)` : ''}${S.cat ? '' : ' - load a disc to check coordinates'}`;
+    : `${many(errs, 'error')}, ${many(warns, 'warning')}${hints.length ? `, ${many(hints.length, 'hint')}` : ''}${S.cat ? '' : ' - load a disc to check coordinates'}`;
   if (hints.length) box.append(renderHints(hints));
   if (share.length) box.append(renderShareNotes(share));
   if (!S.issues.length) {
@@ -1135,18 +1137,37 @@ async function ensureWasm() {
 
 async function openDisc(file) {
   setStatus(`Reading ${file.name} (nothing is uploaded) ...`);
+  let mod;
   try {
-    const mod = await ensureWasm();
+    mod = await ensureWasm();
+  } catch (e) {
+    setStatus(errText(e), 'err');
+    return undefined;
+  }
+  let wb = null;
+  try {
     const buf = new Uint8Array(await file.arrayBuffer());
     setStatus('Reading the monster archive, names and scenes on your disc ...');
     await tick();
-    if (S.wb) { try { S.wb.free(); } catch (e) { /* already freed */ } }
-    S.wb = trackSession(new mod.ExpansionWorkbench());
+    wb = trackSession(new mod.ExpansionWorkbench());
     // The validation worker opens its own session from the disc files this
     // one keeps (an older bundle has no worker: validation stays here).
-    const keep = typeof S.wb.open_disc_keep === 'function';
-    S.cat = JSON.parse(keep ? S.wb.open_disc_keep(buf) : S.wb.open_disc(buf));
-    if (keep) startValidator(S.wb.take_disc_parts());
+    const keep = typeof wb.open_disc_keep === 'function';
+    const cat = JSON.parse(keep ? wb.open_disc_keep(buf) : wb.open_disc(buf));
+    // The session changes only once the disc has been read: a refused file
+    // leaves the page as it was, with no half-open session behind the
+    // starting points.
+    if (S.wb) { try { S.wb.free(); } catch (e) { /* already freed */ } }
+    S.wb = wb;
+    S.cat = cat;
+  } catch (e) {
+    if (wb && wb !== S.wb) { try { wb.free(); } catch (err) { /* already freed */ } }
+    setStatus(`${file.name} can't be used. ${discProblem(errText(e))}`, 'err');
+    // The page does not keep a file it cannot use for the next visit.
+    return { rejected: true };
+  }
+  try {
+    if (typeof S.wb.take_disc_parts === 'function') startValidator(S.wb.take_disc_parts());
     S.discName = file.name;
     setStatus(`Disc read: ${file.name} - ${S.cat.monsters.length} monsters, ${S.cat.items.length} items, ${S.cat.scenes.length} scenes.${S.pack ? '' : ' Pick a starting point below.'}`, 'ok');
     updateStart();
@@ -1155,11 +1176,12 @@ async function openDisc(file) {
     // resume offer (the choice was the newer intent).
     const pending = S.pending;
     S.pending = null;
-    if (pending) { await pending.run(); return; }
-    await offerResume();
+    if (pending) await pending.run();
+    else await offerResume();
   } catch (e) {
     setStatus('Error: ' + errText(e), 'err');
   }
+  return undefined;
 }
 
 function needDisc() {
@@ -1340,7 +1362,7 @@ function blockedByErrors(what) {
   if (!errs.length) return false;
   S.issueAt = 0;
   jumpTo(errs[0]);
-  setStatus(`${what}: the pack has ${errs.length} error(s). The first is highlighted below; F8 steps through the rest.`, 'err', 'xw-export-status');
+  setStatus(`${what}: the pack has ${errs.length === 1 ? 'an error' : `${errs.length} errors`}. The first is highlighted below; F8 steps through the rest.`, 'err', 'xw-export-status');
   return true;
 }
 

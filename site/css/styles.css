@@ -128,6 +128,7 @@
   --text-dim:      #808999;    /* AA (4.5:1) on --bg and --bg-card */
 
   --accent:        #6ba3ff;    /* electric blue - links, active states */
+  --on-accent:     #06231f;    /* text on an accent (or ok) fill, 4.5:1 or better */
   --accent-hi:     #8fb8ff;
   --acc:           #3d84ff;    /* saturated step - meters, rules, fills */
   --acc-fill:      #2f6fe6;    /* behind white text: 4.5:1 */
@@ -205,6 +206,7 @@
   --text-dim:      #626c7b;
 
   --accent:        #1d5bcc;
+  --on-accent:     #ffffff;
   --accent-hi:     #154599;
   --acc:           #2264dc;
   --acc-fill:      #2264dc;
