@@ -10,18 +10,32 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the summed last-op lag is `11` vsyncs, the summed widest lag `33`, and the camera is off on `1814` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
+Over the set the camera is off on `4464` of `194607` vsyncs with the anchor and on `2737` without it, which is how a player runs the model. On retail's own frames (`--seat step`) it is off on `19`, so what is left is frame length. Every field cost term is on by default ([the terms together](../engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
-| Film | Last op | Widest | Camera off | Where it differs |
-|---|---|---|---|---|
-| `korb3` `P2[2]` | `+6` | `8` | `470` of `5500` | `+3` at `+0x1CD` (vsync `495`), then by ones to `+8` at `+0xC46`; yaw and pitch from vsync `545` |
-| `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
-| `uru` `P2[34]` | `-1` | `2` | `547` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
-| `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8` |
-| `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` threshold on the anchor's level |
-| `uru` `P2[30]` | `0` | `1` | `183` of `2199` | eye `y` from vsync `822`, then every other pair from `1888` |
+| Film | Camera off, anchored | Unanchored | Where it differs |
+|---|---|---|---|
+| `bubu2` `P2[2]` | `1295` | `116` | vsync `3159`, `511` where retail's frame costs `505` |
+| `bylon` `P2[17]` | `483` | `1` | vsync `3596`, `241` where retail's frame costs `235`, over the `0xF0` threshold |
+| `conc2` `P2[12]` | `74` | `56` | frames of `508..514` about the `0x1FE` threshold |
+| `korb3` `P2[2]` | `472` | `479` | from vsync `495`; [below](#korb3-on-its-own-anchor) |
+| `nilboa` `P2[11]` | `150` | `0` | vsync `6608`: a press on a dialogue box is read a frame early, the frame `2` hblanks long |
+| `ropeway` `P2[31]` | `361` | `1` | vsync `3410`, `721` where retail's frame costs `718` |
+| `uru` `P2[30]` | `470` | `684` | from vsync `822`; [below](#frames-that-decide-the-uru-films) |
+| `uru` `P2[32]` | `500` | `499` | from vsync `468` |
+| `uru` `P2[34]` | `652` | `894` | from vsync `449` |
 
 Grade `capture`.
+
+### Price against retail's frames
+
+A camera count is a poor measure of the price: one frame a hblank over a threshold moves the rest of a film. Run on retail's own frames, the price can be set against the recorder's figure frame by frame. Over the `91189` frames of the set that the ring does not clamp:
+
+| Price | Within `3` hblanks | Within `8` | Median error |
+|---|---|---|---|
+| the model's own | `62.6%` | `88.6%` | `-1` |
+| with the anchor | `58.0%` | `86.3%` | `+1` |
+
+The anchor now adds more error than it removes. It is the difference between the state's ring and the model on the film's opening frames, so a shortfall there is carried to every later frame: `bubu2` opens about `15` hblanks under the interpreter's work, and the anchor's `+7` carries frames over the threshold that the model's own price keeps under. Grade `capture`.
 
 ## Starting cost of the save states
 
@@ -119,7 +133,7 @@ On that level, with the parts' ticks and spawns priced, the film keeps retail's 
 
 ## Explanations ruled out
 
-- Charging the work outside the passes at its measured `5.5`. Three films then leave retail's steps: the camera of `bubu2` `P2[2]` goes from `3` vsyncs off to `115`, `conc2` `P2[12]` from `0` to `40`, and `uru` `P2[32]` from `592` to `604`. Grade `capture`.
+- Charging the work outside the passes at its measured `5.5`. It helps the set with the anchor (the camera is off on `3825` vsyncs, not `4464`) and hurts it without (`3279`, not `2737`: `bylon` `P2[17]`, `nilboa` `P2[11]`, `ropeway` `P2[31]` and `kor5` `P2[3]` leave retail's steps), so it is the anchor's error that it makes up for. Grade `capture`.
 
 Questions the films have answered are in the settled register ([scripts](../../reference/re-settled-threads/field/scripts.md), [camera and drawing](../../reference/re-settled-threads/field/camera-render.md)), and the readings they disproved are in the falsified one ([field scripts](../../reference/re-do-not-re-walk/field-scripts.md), [measurement](../../reference/re-do-not-re-walk/measurement.md)).
 
@@ -127,6 +141,6 @@ Questions the films have answered are in the settled register ([scripts](../../r
 
 In this order:
 
-1. The tick pass: a script actor's tick by the ops it runs, as the system script's is priced, in place of one mean an actor. It is the largest difference left on `conc2`, `bubu2` and `uru`.
-2. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Its passes now stand at retail's, so what is left is the state's anchor and the frames within a few hblanks of a threshold, which the recompiler's own frame times decide.
-3. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
+1. The opening frames of `bubu2`: the fog walk is about `4` hblanks under the interpreter's, the actor pass `3`, the interrupts of a frame that spans two vblanks `3`.
+2. The anchor: with the model's own price nearer retail than the anchored one, the films can be scored without it.
+3. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
