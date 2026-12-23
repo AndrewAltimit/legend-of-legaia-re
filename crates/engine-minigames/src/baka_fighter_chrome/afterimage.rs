@@ -52,6 +52,14 @@ pub struct AfterimageFrame {
     pub passes: Vec<AfterimagePass>,
 }
 
+impl AfterimageFrame {
+    /// The passes that reach the mesh renderer. A ghost whose lagged cursor
+    /// is still ahead of the clip's first frame draws, and costs, nothing.
+    pub fn drawn(&self) -> usize {
+        self.passes.iter().filter(|p| p.drawn).count()
+    }
+}
+
 /// PORT: FUN_801d49e8 - the special attack's **afterimage** (two lagged,
 /// darkened ghosts of the attacker).
 ///

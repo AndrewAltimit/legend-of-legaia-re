@@ -209,11 +209,7 @@ impl BakaFight {
         if let Some(xa) = self.chrome_frame.xa {
             self.pacer.cue_xa(xa.dur);
         }
-        let passes: usize = self
-            .afterimage_frames
-            .iter()
-            .map(|(_, f)| f.passes.len())
-            .sum();
+        let passes: usize = self.afterimage_frames.iter().map(|(_, f)| f.drawn()).sum();
         let work = super::pacing::frame_work(ran, passes as u32);
         let cost = self.pacer.frame_cost(work);
         let span = self.pacer.end_frame(cost, self.step_floor);

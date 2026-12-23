@@ -309,6 +309,7 @@ fn afterimage_ghosts_lag_three_frames_each_and_darken() {
     assert_eq!(f.passes[0].cue, AFTERIMAGE_CUE_START);
     assert_eq!(f.passes[1].cue, AFTERIMAGE_CUE_START + AFTERIMAGE_CUE_STEP);
     assert!(f.passes.iter().all(|p| !p.drawn && !p.expired));
+    assert_eq!(f.drawn(), 0, "nothing for the frame's price");
 }
 
 #[test]
@@ -321,7 +322,7 @@ fn afterimage_ghosts_expire_on_the_clip_end() {
     // Inside the clip a ghost draws.
     let f = afterimage_pass(0b01, 0x100, 0, 0, 1, 0x40);
     assert!(f.passes[0].drawn);
-    assert_eq!(f.live_mask, 0b01);
+    assert_eq!((f.live_mask, f.drawn()), (0b01, 1));
 }
 
 #[test]

@@ -173,12 +173,15 @@ def cue_stores(rows, ring):
     """`(vsync, id)` per cue stored. Retail's column is the ring's four slots
     (`ring`): a store is an id that newly fills one (the ager empties a played
     slot to `-1` the frame after, so a re-store shows as a new fill). The
-    engine's column is the ids its tick stored (`-` none)."""
-    out, prev = [], ["-1"] * 4
+    engine's column is the ids its tick stored (`-` none); an id it stores
+    again on the next vsync is one store here, as the ring shows no more."""
+    out, prev, last = [], ["-1"] * 4, {}
     for r in rows:
         c = r.get("cues") or "-"
         if not ring:
-            out += [(r["vsync"], int(x)) for x in c.split(";") if x.lstrip("-").isdigit()]
+            ids = [int(x) for x in c.split(";") if x.lstrip("-").isdigit()]
+            out += [(r["vsync"], i) for i in ids if last.get(i) != r["vsync"] - 1]
+            last.update((i, r["vsync"]) for i in ids)
             continue
         cur = c.split(";")
         if len(cur) != 4:
