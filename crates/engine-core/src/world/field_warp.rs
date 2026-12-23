@@ -13,6 +13,11 @@
 use super::*;
 use legaia_engine_field::field_warp_tile as warp_tile;
 
+/// The clip control word `+0x62` a new player object starts with: the
+/// halfword at `+2` of its spawn template `0x800705FC` (`FUN_80020DE0`
+/// copies it at `0x80020EB8`). No hold, no clamp: the clip loops.
+pub const PLAYER_SPAWN_CLIP_WORD: u16 = 0x15;
+
 /// What one frame of the warp timer did, for the scene host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldWarpTick {
@@ -233,6 +238,40 @@ impl World {
         self.locomotion.player_live_model = None;
         self.locomotion.player_rig_dirty = false;
         self.locomotion.player_rig_bound = Some(self.player_rig_source());
+    }
+
+    /// Give the player the clip words of a freshly spawned actor.
+    ///
+    /// Every field load allocates a new player object, the return from a
+    /// battle or a minigame included: MAIN INIT spawns it from the template
+    /// `0x800705FC` (`0x801D6D6C..0x801D6D7C`), whose `+2` halfword is the
+    /// clip control word ([`PLAYER_SPAWN_CLIP_WORD`]), with nothing bound
+    /// (`+0x5E = -1`), and the MAN loader then seats the idle base, the
+    /// party-bank bit and the clip rate `8` (`0x8003B304..0x8003B364`).
+    ///
+    /// A record can therefore end in a fight with the clamp bit up and never
+    /// take it down: `town0b` `P2[26]` raises it (`AB F8 03`) for a scene
+    /// gesture, ends on `3E 00 02` and leaves the rest to the reload. A
+    /// player who keeps the old word plays each clip once and stops on its
+    /// last frame.
+    ///
+    /// The op-`4C CE` clip override is not touched: its clear at
+    /// `0x8003B6F0` sits on the loader's ordinary arm, which the
+    /// back-from-battle entry skips.
+    ///
+    /// REF: FUN_801D6704, FUN_80020DE0, FUN_8003AEB0
+    pub(in crate::world) fn respawn_player_clip(&mut self) {
+        self.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_IDLE;
+        self.locomotion.player_party_bank = true;
+        self.locomotion.player_clip_rate = legaia_engine_field::field_anim::CLIP_RATE as i16;
+        if let Some(anim) = self.locomotion.player_anim.as_mut() {
+            anim.respawn();
+        }
+        if let Some(slot) = self.player_actor_slot
+            && let Some(actor) = self.actors.get_mut(slot as usize)
+        {
+            actor.move_state.local_flags = PLAYER_SPAWN_CLIP_WORD;
+        }
     }
 
     /// The tail of every map install: `FUN_8003ADAC`, the one call at the

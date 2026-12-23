@@ -258,11 +258,15 @@ impl SceneHost {
         if self.last_trigger_tile == Some(tile) {
             // Same tile as last tick: triggers fire on crossings, except
             // that a record which raised the re-poll bit (op `2E 13`) is
-            // re-run every tick the player stays - kind-1 only, and not
-            // under the player's movement lock (`0x801D2090..0x801D20F8`).
+            // re-run every game frame the player stays - kind-1 only, and
+            // not under the player's movement lock
+            // (`0x801D2090..0x801D20F8`). Between game frames no script
+            // steps, so a record spawned there would stand unstepped into
+            // the next frame and take the pad and the walk clip from the
+            // player for it.
             // Rim Elm's "stand here and press" beats (`town01` P2[12..14]
             // and their `town0b..0e` twins) poll the pad this way.
-            if self.world.flags.story_flags & repoll != 0
+            if repoll_due(&self.world)
                 && let Some(trigger) = legaia_engine_field::field_warp_tile::walk_on_repoll(
                     locked,
                     tile,
@@ -281,8 +285,7 @@ impl SceneHost {
         // next frame; compared at once, its record engaged the player a
         // vsync before the frame retail's settle spawns it on.
         // The scene-entry arrival compare (no stored tile yet) stays on the
-        // entry's first tick, where the port seats the arrival, and the
-        // re-poll above keeps the port's per-tick rerun.
+        // entry's first tick, where the port seats the arrival.
         if !self.world.clock.game_tick_fired && self.last_trigger_tile.is_some() {
             return;
         }
@@ -443,5 +446,40 @@ impl SceneHost {
             tile.1,
             legaia_engine_field::field_warp_tile::landing_world(dest),
         );
+    }
+}
+
+/// Whether the same-tile arm looks its record up on this world tick: the
+/// re-poll bit is up and the tick is a game frame. Retail reaches the
+/// dispatcher from the player's tick alone (`FUN_801D1BA0`, `jal 0x801D1EC4`
+/// at `0x801D1D80`), once a game frame, and the record it spawns runs and
+/// ends in that frame.
+///
+/// REF: FUN_801D1EC4 (`0x801D2090..0x801D20F8`), FUN_801D1BA0
+fn repoll_due(world: &legaia_engine_core::world::World) -> bool {
+    world.flags.story_flags & legaia_engine_core::world::WALK_ON_REPOLL_FLAG != 0
+        && world.clock.script_slice_due()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repoll_due;
+    use legaia_engine_core::world::{WALK_ON_REPOLL_FLAG, World};
+
+    #[test]
+    fn the_repoll_runs_on_game_frames_only() {
+        let mut w = World::new();
+        w.clock.game_tick_live = true;
+        w.clock.game_tick_fired = true;
+        assert!(!repoll_due(&w), "no record raised the bit");
+        w.flags.story_flags |= WALK_ON_REPOLL_FLAG;
+        assert!(repoll_due(&w));
+        // A record spawned between frames would stand unstepped into the
+        // next one and hold the player for it.
+        w.clock.game_tick_fired = false;
+        assert!(!repoll_due(&w));
+        // With no game-tick clock every tick is a frame.
+        w.clock.game_tick_live = false;
+        assert!(repoll_due(&w));
     }
 }

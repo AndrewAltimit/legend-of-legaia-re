@@ -86,7 +86,7 @@ The chain runs with nothing poked but the two trigger tiles and the enemy HP. A 
 
 ### The same-tile re-poll
 
-On an unchanged tile the dispatcher re-runs the tile's kind-1 record every tick while scratchpad `0x1F800394 & 0x80000` is set and the player's lock is clear (`0x801D2090..0x801D20F8`; kind-1 only, without the changed-tile arm's clip reset). A crossing clears the bit first (`0x801D2110..0x801D2120`).
+On an unchanged tile the dispatcher re-runs the tile's kind-1 record every game frame while scratchpad `0x1F800394 & 0x80000` is set and the player's lock is clear (`0x801D2090..0x801D20F8`; kind-1 only, without the changed-tile arm's clip reset). A crossing clears the bit first (`0x801D2110..0x801D2120`). The dispatcher runs inside the player's tick, so the record is spawned, stepped and ended within one frame and never holds the player: a PCSX-Redux run along `town01`'s row 19 covers 16 units and steps the walk clip on every game frame with the bit up.
 
 Its only setter is field-VM op `2E 13`, its script clear `2F 13`, and every mode entry clears it. The users are Rim Elm's "stand here and press" beats - `town01` P2[12..14] on tiles `(30..32, 19)` and their `town0b..0e` twins: each record raises the bit, tests the held pad (`42 01 00 05 00`), and on a press clears it and runs its beat.
 
@@ -117,7 +117,7 @@ A beat that should play once `0x50 SET`s the very flag its `C1` lists. The `town
 `SceneHost::dispatch_walk_on_trigger` is the per-frame tile compare. It ticks the warp first, compares against the host's last-tile mirror, and on a crossing runs the kind-1 arm (`World::install_gated_p2_record`, C1 / C2 checked through `World::p2_gate_flag_set` = `system_flag_test`) then the kind-0 arm. A scene entry or warp arrival marks the compare stale so the arrival tile fires on the first tick. It mirrors the retail rules above:
 
 - A crossing is **consumed** whenever a script owns the player - a cutscene timeline, a dialogue, or a concurrent helper record (`World::script_context_engages_player`). Deferring it instead bounces the player between `rugi`'s two warp pads forever, and lets `taiku` P2[16] (Zora Castle's post-boss cutscene, which walks the player onto P2[15]'s tile `(16, 28)`) re-arm itself.
-- The re-poll is `world::WALK_ON_REPOLL_FLAG`.
+- The re-poll is `world::WALK_ON_REPOLL_FLAG`, looked up on game frames only (`repoll_due`). A record spawned between two frames would stand unstepped into the next one and hold the player for it, which halves his speed and drops him to the idle pose.
 - `World::field_scripts_held_for_battle` holds the compare.
 - It runs in field and world-map mode. On the overworld a gate-1 record that is a portal (carries a `0x3F`; `SceneHost::p2_record_is_portal`) is left to the world-map entity SM (`OverworldPortal`), and only non-portal beat records spawn here - the Drake mist-wall bands, whose records are an inert `21 26 FE FF` park.
 - The changed-tile arm is the kernel `field_warp_tile::walk_on_crossing` and the same-tile arm `walk_on_repoll`, both held to `FUN_801D1EC4` over every field scene by the [retail kernel differential](../../tooling/retail-kernel-differential.md). The crossing applies the `cell & 0x600` filter to the live object cells. The kind-1 lookup takes the first record on the tile whatever its gate; a gate-`0` record spawns nothing and hides a later one, and any non-zero gate spawns. The clip-base reset under `_DAT_8007B6A8` follows every kind-1 hit, gate `0` included.

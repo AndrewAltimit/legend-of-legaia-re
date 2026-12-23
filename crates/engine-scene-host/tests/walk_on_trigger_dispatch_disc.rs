@@ -443,7 +443,7 @@ fn tick_pressing_through_dialogs(world: &mut legaia_engine_core::world::World, t
 }
 
 /// A walk-on record that raises the re-poll bit (`2E 13`, scratchpad
-/// `0x1F800394 & 0x80000`) is re-run every tick the player stays on its
+/// `0x1F800394 & 0x80000`) is re-run every game frame the player stays on its
 /// tile (`FUN_801D1EC4` `0x801D2090..0x801D20F8`), which is how Rim Elm's
 /// "stand here and press" beats read the pad: `town01` P2[12] at `(30,19)`
 /// sets the bit, tests the held d-pad for Down (`42 01 00 ..`, compass
@@ -474,12 +474,17 @@ fn a_repoll_record_reruns_until_the_press() {
         host.tick().expect("tick");
     }
     assert_ne!(host.world.flags.story_flags & repoll, 0);
-    // Each tick re-spawns the record fresh (the dispatcher runs after the
-    // world tick that stepped - and finished - the previous one).
-    assert_eq!(
-        host.world.cutscene.timeline.as_ref().map(|t| t.frames),
-        Some(0),
-        "the poll record was re-spawned this tick"
+    // Each game frame spawns, steps and ends the record, so none stands
+    // between frames to hold the player.
+    for _ in 0..4 {
+        host.tick().expect("tick");
+        assert!(host.world.cutscene.timeline.is_none());
+        assert!(!host.world.script_context_engages_player());
+    }
+    assert!(
+        host.repoll_record()
+            .is_some_and(|bc| bc.windows(3).any(|op| op == [0x42, 0x01, 0x00])),
+        "the tile's record polls the pad for Down"
     );
     // Hold Down on the tile: the next re-run sees it, clears the bit and
     // runs the beat. The seat is re-pinned each tick so the held d-pad

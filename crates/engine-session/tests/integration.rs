@@ -70,6 +70,7 @@ mod pack_audio_disc;
 mod pause_menu_slide_lock_disc;
 mod picker_party_disc;
 mod picker_switch_audio_disc;
+mod player_clip_follows_walk_disc;
 mod player_one_shot_clip_disc;
 mod player_tilt_live_disc;
 mod prop_player_turn_spot_disc;

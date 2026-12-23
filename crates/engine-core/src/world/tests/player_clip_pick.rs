@@ -450,3 +450,44 @@ fn a_player_seat_writes_the_party_bank_bit_from_its_depth_byte() {
         Some(1)
     );
 }
+
+/// A field-back load spawns a new player object (`FUN_801D6704`
+/// `0x801D6D6C..0x801D6D7C`), so no bit a script raised on the old one's
+/// clip word outlives a fight. `town0b` `P2[26]` starts the first fight of
+/// the Seru attack with the clamp up and never takes it down.
+#[test]
+fn a_battle_return_spawns_the_player_with_a_looping_clip() {
+    use legaia_engine_vm::actor_tick::CLIP_CLAMP;
+    let mut w = world_with_anim();
+    w.actors[0].move_state.local_flags |= CLIP_CLAMP;
+    w.locomotion.player_party_bank = false;
+    w.locomotion.player_clip_rate = 4;
+    w.locomotion.clip_base = legaia_engine_field::field_player_clip::BASE_RUN;
+    w.locomotion.clip_override = 0x24;
+    w.seat_warp_field_return();
+    assert_eq!(
+        w.actors[0].move_state.local_flags,
+        crate::world::PLAYER_SPAWN_CLIP_WORD
+    );
+    assert_eq!(w.actors[0].move_state.local_flags & CLIP_CLAMP, 0);
+    assert!(w.locomotion.player_party_bank);
+    assert_eq!(w.locomotion.player_clip_rate, 8);
+    assert_eq!(
+        w.locomotion.clip_base,
+        legaia_engine_field::field_player_clip::BASE_IDLE
+    );
+    // The loader's back-from-battle arm skips the override's clear.
+    assert_eq!(w.locomotion.clip_override, 0x24);
+}
+
+/// The next scene's player is a new object too.
+#[test]
+fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
+    let mut w = world_with_anim();
+    w.actors[0].move_state.local_flags |= legaia_engine_vm::actor_tick::CLIP_CLAMP;
+    w.install_field_player(0);
+    assert_eq!(
+        w.actors[0].move_state.local_flags,
+        crate::world::PLAYER_SPAWN_CLIP_WORD
+    );
+}

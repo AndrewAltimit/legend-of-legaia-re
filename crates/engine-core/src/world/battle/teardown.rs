@@ -427,8 +427,12 @@ impl World {
     ///   the entry script's `4C 3A` hands the player back facing the way
     ///   they stood ([`Self::store_arrival_facing_from_player`]).
     ///
+    /// - The player's clip words as a fresh spawn has them
+    ///   ([`Self::respawn_player_clip`]).
+    ///
     /// REF: FUN_801D6704, FUN_801D7518, FUN_8003ADAC, FUN_8003AEB0
     pub(in crate::world) fn seat_warp_field_return(&mut self) {
+        self.respawn_player_clip();
         self.store_arrival_facing_from_player();
         self.field_vm.slot_table[3] = self.minigames.winnings as i16;
         self.retire_actors_by_handler(

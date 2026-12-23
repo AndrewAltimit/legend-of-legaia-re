@@ -143,23 +143,21 @@ pub(super) fn script_pad(session: &NativeSession, f: usize) -> u16 {
 /// record) sitting on op `42 01 <i>`, the held-pad compare against the
 /// compass table (`0x801F28D0`: Down, Down+Left, Left, Left+Up, Up,
 /// Up+Right, Right, Right+Down). Rim Elm's "stand here and press" beats
-/// (`town01` P2[12..14], `town0e` P2[0..4]) re-run every tick the player
+/// (`town01` P2[12..14], `town0e` P2[0..4]) re-run every game frame the player
 /// stands on the tile (the `2E 13` re-poll bit) and take their action only
 /// while the direction is held.
 pub(super) fn held_pad_poll(session: &NativeSession) -> Option<u16> {
     let w = &session.host.world;
-    let (bc, pc) = if let Some(tl) = w.cutscene.timeline.as_ref() {
-        (&tl.bytecode, tl.pc)
+    // The re-polled record is spawned and ended inside a frame, so it is read
+    // off the tile it stands on, past the `2E 13` that raises its bit.
+    let standing = session.host.repoll_record();
+    let (bc, mut pc) = if let Some(tl) = w.cutscene.timeline.as_ref() {
+        (&tl.bytecode[..], tl.pc)
+    } else if let Some(h) = w.field_vm.helper_contexts.first() {
+        (&h.bytecode[..], h.pc)
     } else {
-        let h = w.field_vm.helper_contexts.first()?;
-        (&h.bytecode, h.pc)
-    };
-    // The record re-spawns every tick, so between ticks it usually sits on
-    // the `2E 13` that raises the re-poll bit, one op ahead of the poll.
-    let mut pc = if bc.get(pc..pc + 2) == Some(&[0x2E, 0x13]) {
-        pc + 2
-    } else {
-        pc
+        let bc = standing.as_deref()?;
+        (bc, bc.windows(2).position(|op| op == [0x2E, 0x13])? + 2)
     };
     if bc.get(pc) != Some(&0x42) || bc.get(pc + 1) != Some(&0x01) {
         // A modal timeline waiting ahead of its poll: the test runs on the

@@ -595,6 +595,28 @@ impl FieldPlayerAnim {
         Some(anim)
     }
 
+    /// Stand the player as a freshly spawned one: nothing bound (`+0x5E =
+    /// -1`), the leader's idle the pick, so the next tick binds a clip from
+    /// its first frame.
+    ///
+    /// REF: FUN_80020DE0 (`0x80020E94..0x80020E9C`)
+    pub fn respawn(&mut self) {
+        self.moved_this_frame = false;
+        self.pad_drove_this_frame = false;
+        self.script_walk_hold = 0;
+        self.walking = false;
+        self.idle.rewind();
+        self.walk.rewind();
+        self.retail_slot = Some(legaia_actor_formats::character_pack::LOCOMOTION_IDLE_SLOT);
+        self.playing_slot = None;
+        self.scene_record = None;
+        self.playing_scene = None;
+        self.last_pose = None;
+        self.scene_wait = 0;
+        self.owed = 0;
+        self.holding = false;
+    }
+
     /// Set the player's clip rate (`actor+0x6A`), which the picked clip -
     /// scene record or bank slot - steps at from its next tick. The motion
     /// pair keeps [`CLIP_RATE`].
