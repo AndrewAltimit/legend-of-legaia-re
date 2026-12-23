@@ -1487,7 +1487,7 @@ once where the table queues one.
 
 ### Films that fall with the table
 
-Of `458` films, `14` score more than `.01` under the fitted price with the table on. The pass that parts each from retail's steps, with retail's entry and the table's (hblanks). The ring clamps an entry of `720` or more:
+Of the battle sets' `850` films, `21` score more than `.01` under the fitted price with the table on. They are the fifteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
 
 | Film | Fitted | Grounded | Retail | Table | Threshold |
 |---|---:|---:|---|---|---|
@@ -1495,8 +1495,6 @@ Of `458` films, `14` score more than `.01` under the fitted price with the table
 | Rolling Combo | `.9971` | `.9629` | over `720` | `718` | `0x2D1` |
 | Maximum Blow | `.9356` | `.9090` | `720` or less | `725` | `0x2D1` |
 | Side Kick | `.9990` | `.9791` | over `720` | `720` | `0x2D1` |
-| Gala's chain (`jou_gala_chain_mid`) | `.9999` | `.9429` | none | none | none |
-| Green Slime's strike | `.9511` | `.9234` | none | none | ahead of the return |
 | Poisonous Bubbles (Zeto) | `.9134` | `.8943` | `509` | `530` | `0x1FF` |
 | Fire Breath (`rugi_caruban_3`) | `1.0000` | `.9816` | `719` | `722` | `0x2D1` |
 | Fire Breath (`rugi_caruban_2`) | `1.0000` | `.9823` | `720` or less | `725` | `0x2D1` |
@@ -1505,10 +1503,13 @@ Of `458` films, `14` score more than `.01` under the fitted price with the table
 | Plasma Strike (Nivora) | `.9739` | `.9611` | `713` | `721` | `0x2D1` |
 | Rogue's Flame, second state | `.9952` | `.9777` | none | none | ahead of the band |
 | Aluru's cannon (`korb2`) | `.9837` | `.9716` | over `720` | `640` | `0x2D1` |
+| Sonic Javelin, voiced (`ropeway_noa`) | `1.0000` | `.9813` | not traced | | |
+| The spikefish flute, voiced | `.9606` | `.9393` | not traced | | |
+| Gimard's kill (`gaza2_s81`) | `.9748` | `.9645` | `513` | `532` | `0x1FF` |
 
 - **Tough Love.** The recording's pass holds `14` hblanks the interpreter's does not. Run from the same state, retail's own code puts a calc of `3.6` hblanks on that pass's first blank, as the table does, and the burst of `13.6` beside it falls outside the pass.
-- **Gala's chain.** Every step is retail's. The film opens on a spark burst the harness's lead-in leaves behind (`25` live parts for retail's `13`), and a score calc of `105` hblanks lands a pass sooner. Three other films that open mid-chain carry the same burst.
-- **Green Slime.** State `0x1F` runs `8` vsyncs for retail's `6`, so the return opens on step `3` where retail's first three passes run `2`. From there every step agrees and the entries stand within `8` hblanks.
+- **Green Slime's strike, `map01_party_gala_2143_vs_31_43` and `map01_approach_m031_05`** fell only because the replay reached the gate on another frame step than the recording's. With the gate frame opened on the recording's step (`World::seat_gate_frame`) all three read `.9948` or more with the table on.
+- **The battle ends.** The battle-end gate reads `25` rows under its baseline with the table on, on five films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`), Gimard's kill, and `rugi_flee` (the run band's opening, `474` to `487` against `683` to `719`).
 - **Fissure.** The table's pass holds a score burst of `16.7` hblanks.
 - **Aluru's cannon.** The film opens inside a voice line, and retail's frames stay long for two passes after the port's polls end. With the line's remaining span seated from the recording, the film parts two passes later and scores `.9727`.
 - **Call Wave on all.** Retail's frame stays long for one pass after the module arm's fixed table hands over. Not traced.

@@ -29,6 +29,12 @@ interpreter share, a packet a glyph with each surface's plate fitted (`13` empty
 `49` the readout bar at thirteen digits and `2` a digit either side of it, `42` a roster panel)
 reads the linked count within `3.4` packets rms.
 
+A plaque, caption or message line stays linked after its closing glide lands, off the screen, and
+its frame goes on paying for it until the list is wiped: at the next action's seed (`0x801E2CF4`),
+the battle's teardown (`0x801E6170`) or the end of an absorption's hold (`0x801E640C`).
+`battle_hud_surfaces` counts it so. On `rikuroa_absorb` that takes the table's mean residual over
+passes `200..340` from `-9.5` hblanks to `-2.1`. Grade `disassembly` + `capture`.
+
 A battle end's windows add to the plaques: `61` packets for the report window, `36` for the level
 window, `41` for a banner line's plate, `91` for the loss window, and one packet a glyph that is not
 a space (the text emitter `0x80036888`). The port counts the glyphs its own windows show

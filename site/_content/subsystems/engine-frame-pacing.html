@@ -101,7 +101,7 @@
     <summary><h4 id="knob-battle-grounded">Grounded battle frame cost</h4><p class="knob-what">Prices a battle frame as one table of retail's own routines, each on its own path</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Switch</b> <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code></li></ul></summary>
     <div class="knob-body">
   <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it. The table covers a primitive's leaf pass and the edge it leaves the off-screen test at, a draw's objects, angles, clip morph and decode path, the fixed routines by action state and actors, the interrupts as a step at each vertical blank (<a href="battle-frame-cost-case-notes.html#the-grounded-table">battle frame cost: the grounded table</a>).</p>
-  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set scores lower with it. It is off because fourteen of <code>458</code> films drop by more than <code>.01</code> and the battle-end gate fails.</p>
+  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set scores lower with it. It is off because <code>21</code> of <code>850</code> films drop by more than <code>.01</code> and the battle-end gate fails on five films.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> turns it on, and it prices PCSX-Redux's battle timing alone (a player's session runs on a console's). It takes precedence over the derived pricing when both are on.</p>
     </div>

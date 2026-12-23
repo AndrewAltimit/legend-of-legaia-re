@@ -30,8 +30,9 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
 - **Frame phase.** A recording can start in the middle of the state's frame, while the engine's
   gate tick has just opened one and shows its next pass a whole step later. The driver counts the vsyncs to the
   recording's first change of pose (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT`), and the child opens its
-  next frame that many ticks after the gate (`World::seat_battle_frame_phase`), keeping the
-  frame's id and step.
+  next frame that many ticks after the gate (`World::seat_gate_frame`), keeping the
+  frame's id. A replay that reached the gate on another step than the recording's takes the
+  recording's for that frame, and the next takes the step of the seated cost ring.
 - **Effect pool.** The child stands the pool on the RAM's children
   (`LEGAIA_SEAT_EFFECT_CHILDREN_RAM`) and live masters (`LEGAIA_SEAT_EFFECT_MASTERS_RAM`), not
   on the displayed frame's list the still seats
