@@ -520,7 +520,7 @@ mod tests {
             rgb: [0x40, 0x40, 0x40],
             depth: 0x1000,
         };
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let p = rain_line_prims(&[line], |sz| sz / 65536.0, Some(rule));
             let px = shaded_line_pixels((100, 100), (90, 60), [0x40; 3], [0; 3], rule);
             let mut lit = 0;

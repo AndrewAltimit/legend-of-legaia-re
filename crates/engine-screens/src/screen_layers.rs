@@ -133,7 +133,7 @@ pub fn line_walk(psx: bool) -> Option<legaia_render_kernels::gpu_line::LineRule>
     use legaia_render_kernels::gpu_line::LineRule;
     psx.then(|| {
         if legaia_render_kernels::ui_tint::truncated_rows() {
-            LineRule::PcsxRedux
+            LineRule::PCSX_STAGE
         } else {
             LineRule::Console
         }
@@ -232,7 +232,7 @@ pub fn compose_screen_prims(
     // In PSX mode the packets reach the GPU, which reads each coordinate as
     // a signed 11-bit field (`screen_prim::gpu_wrap_packets`).
     if let Some(rule) = rule {
-        let redux = rule == legaia_render_kernels::gpu_line::LineRule::PcsxRedux;
+        let redux = rule.is_pcsx();
         legaia_render_kernels::screen_prim::gpu_wrap_packets(&mut under, redux);
         legaia_render_kernels::screen_prim::gpu_wrap_packets(&mut over, redux);
     }

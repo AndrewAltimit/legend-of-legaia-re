@@ -99,8 +99,15 @@ mod tests {
     fn a_zero_length_line_draws_nothing() {
         assert!(fishing_line_prim((5, 5), (5, 5), [0; 3], [0; 3], 0).is_none());
         assert!(
-            fishing_line_prims((5, 5), (5, 5), [0; 3], [0; 3], 0, Some(LineRule::PcsxRedux))
-                .is_empty()
+            fishing_line_prims(
+                (5, 5),
+                (5, 5),
+                [0; 3],
+                [0; 3],
+                0,
+                Some(LineRule::PCSX_STAGE)
+            )
+            .is_empty()
         );
     }
 
@@ -108,7 +115,7 @@ mod tests {
     /// bucket: one quad a run, covering each pixel once.
     #[test]
     fn psx_mode_draws_the_gpus_line() {
-        for rule in [LineRule::Console, LineRule::PcsxRedux] {
+        for rule in [LineRule::Console, LineRule::PCSX_STAGE] {
             let p = fishing_line_prims((10, 100), (160, 20), [0x30; 3], [0x80; 3], 7, Some(rule));
             let mut lit = 0;
             for prim in &p {
