@@ -1211,7 +1211,9 @@
         const d = skies[copies[k]], model = copies.subarray(k + 3, k + COPY);
         out.push({
           meshId: d.meshId, model, nclip: copies[k + 2], farLayer: copies[k + 1],
-          x: model[12], y: model[13], z: model[14], cue: d.cue, noOccl: true,
+          /* The scene's environment, as natively: the see-through fade never
+           * opens it and it takes ambient occlusion like the dome it copies. */
+          x: model[12], y: model[13], z: model[14], cue: d.cue, occlSolid: true,
         });
       }
       return draws.concat(out);
