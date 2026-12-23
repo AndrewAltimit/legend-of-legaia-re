@@ -175,6 +175,11 @@ const TOWN0E_EPILOGUE: &str = "mid-beat capture inside the ending's Rim Elm (tow
      Genesis Tree and re-seats and parks the village as it plays, after retail's entry \
      (inference, not traced per slot)";
 
+const TOWN0D_CROWD: &str = "mid-beat capture inside town0d P2[31] (the village gathered round \
+     Songi): its first ops park placements 13, 15, 16, 18 and 19 (`CC <t> 51 7F 7F`) and seat \
+     2..=12 round him (`CC <t> 51`, +0x001D..+0x00B0), where a cold entry keeps the seats of \
+     the village's own day";
+
 const VOZZ_TREE: &str = "mid-beat capture inside the vozz Genesis Tree revival (P1[7], after \
      the Songi fight): the revival's beats park the clearing's actors around the tree after \
      retail's entry, where a cold entry seats them (inference, not traced per slot)";
@@ -1025,6 +1030,30 @@ const KNOWN_DIVERGENCES: &[KnownDivergence] = &[
         key: "pos:*",
         class: "b",
         note: JUUI1_VORTEX,
+    },
+    KnownDivergence {
+        label: "town0d_crowd_songi",
+        key: "vis:*",
+        class: "b",
+        note: TOWN0D_CROWD,
+    },
+    KnownDivergence {
+        label: "town0d_crowd_songi",
+        key: "pos:*",
+        class: "b",
+        note: TOWN0D_CROWD,
+    },
+    KnownDivergence {
+        label: "town0d_crowd_wide",
+        key: "vis:*",
+        class: "b",
+        note: TOWN0D_CROWD,
+    },
+    KnownDivergence {
+        label: "town0d_crowd_wide",
+        key: "pos:*",
+        class: "b",
+        note: TOWN0D_CROWD,
     },
     KnownDivergence {
         label: "town0e_epilogue_mei_closeup",
