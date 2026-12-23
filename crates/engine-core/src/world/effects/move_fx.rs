@@ -117,11 +117,26 @@ impl World {
         staged_scene || spawned_alt
     }
 
-    /// Live table-form effect-script scenes [`Self::spawn_action_table_effect`]
-    /// keeps at once. Retail allocates from a `0x60`-slot pool shared with
-    /// every other effect actor; a battle action's script names at most eight
-    /// records, so a small cap keeps the honest shape without the pool.
-    const ACTION_FX_CAP: usize = 8;
+    /// Whether the battle effect pool has a slot for another part. The wrapper
+    /// `FUN_80050ED4` takes the first null word of the `0x60` at
+    /// `DAT_801C90F0` and returns nothing with none
+    /// (`0x80050EF0..0x80050F1C`); one part is one slot. Eight scenes at once,
+    /// the limit this had been, dropped the newest slash rings of Multi
+    /// Cutter's third and fourth blades.
+    ///
+    /// REF: FUN_80050ED4
+    fn action_fx_slot_free(&self) -> bool {
+        let scenes = self.casting.active_action_fx.iter();
+        let live: usize = scenes
+            .chain(self.casting.active_move_fx.iter())
+            .map(|s| s.parts.iter().filter(|p| !p.finished).count())
+            .sum();
+        live < Self::ACTION_FX_SLOTS
+    }
+
+    /// Words of the pointer pool `DAT_801C90F0` the wrapper searches
+    /// (`slti v0,v1,0x60` at `0x80050F10`).
+    const ACTION_FX_SLOTS: usize = 0x60;
 
     /// Spawn one **table-form effect-script record**: effect id `0x00..=0x31`
     /// indexes the `0x801F6324` prototype table for a summon-format move-VM
@@ -178,7 +193,7 @@ impl World {
     /// walk queues the spawn (`World::step_actor_effect_script`), so
     /// `effect_id` arrives already substituted.
     // PORT: FUN_801DEA50 (the table-form spawn arm; the pool allocator it
-    // calls, FUN_80050ED4, is modeled by the scene list + cap).
+    // calls, FUN_80050ED4, is modeled by the scene list + its slot count).
     pub fn spawn_action_table_effect_posed(
         &mut self,
         effect_id: u8,
@@ -186,7 +201,7 @@ impl World {
         rot: [i16; 3],
         scale: u16,
     ) -> bool {
-        if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+        if !self.action_fx_slot_free() {
             return false;
         }
         let Some(off) = self
@@ -459,7 +474,7 @@ impl World {
         scale: u16,
     ) -> bool {
         use legaia_game_tables::move_power;
-        if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+        if !self.action_fx_slot_free() {
             return false;
         }
         let Some(overlay) = self.tables.move_power_overlay.clone() else {
@@ -546,7 +561,7 @@ impl World {
             1
         };
         // A trigger's burst seats children, whose own programs may queue
-        // more: bounded, as the scene cap bounds the list.
+        // more: bounded, as the pool bounds the list.
         for _ in 0..4 {
             if self.casting.pending_burst_triggers.is_empty()
                 && self.casting.pending_bursts.is_empty()
@@ -610,7 +625,7 @@ impl World {
             let Some(part) = record_at(&mut offs, va) else {
                 continue;
             };
-            if self.casting.active_action_fx.len() >= Self::ACTION_FX_CAP {
+            if !self.action_fx_slot_free() {
                 continue;
             }
             let mut scene = legaia_engine_effects::summon::SummonScene::spawn_parts(
@@ -729,7 +744,7 @@ impl World {
                 };
                 scene.seat_unrun(&mut host);
             }
-            if self.casting.active_action_fx.len() < Self::ACTION_FX_CAP {
+            if self.action_fx_slot_free() {
                 self.casting.active_action_fx.push(scene);
             }
         }
