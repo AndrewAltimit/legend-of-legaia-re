@@ -263,9 +263,11 @@ const ctx = {
   },
   // The object palette's pictures and names (expansion-workbench-palette.js).
   starterMap: (name) => starterMap(name),
-  pageKey: (k) => {
+  pageKey: (k, n) => {
     if (k === 'fullscreen') setFullscreen(!S.fs);
     else if (k === 'deselect' && S.fs) setFullscreen(false);
+    else if (k === 'area') goArea(n);
+    else if (k === 'tab') stepTab(n);
   },
   thumbs: () => S.thumbs || (S.thumbs = createThumbs({ ask: askSceneMeshes, discKey: () => (S.wb && S.wb.disc_key ? S.wb.disc_key() : '') })),
   meshCatalog: () => {
@@ -305,6 +307,19 @@ function tabCounts(tab) {
   const mine = S.issues.filter((i) => (file === 'maps/' ? i.path.startsWith('maps/') : file ? i.path === file : !TABS.some((x) => x[2] && (x[2] === i.path || (x[2] === 'maps/' && i.path.startsWith('maps/'))))));
   const errs = mine.filter((i) => i.severity === 'error').length;
   return [errs, mine.length - errs];
+}
+
+// The nth area, on the tab it was left on (Alt+1 ..).
+function goArea(n) {
+  const a = AREAS[(n | 0) - 1];
+  if (a) goTab(a.last || a.tabs[0]);
+  return !!a;
+}
+
+// The tab beside this one, round the ends (Alt+[ and Alt+]).
+function stepTab(by) {
+  const i = TABS.findIndex((t) => t[0] === S.tab);
+  goTab(TABS[(i + by + TABS.length) % TABS.length][0]);
 }
 
 function goTab(tab) {
@@ -1711,8 +1726,7 @@ function onShortcut(ev) {
   }
   if (k === 'f8') { ev.preventDefault(); jumpIssue(ev.shiftKey ? -1 : 1); return; }
   if (ev.altKey && !mod && /^[1-9]$/.test(ev.key)) {
-    const a = AREAS[parseInt(ev.key, 10) - 1];
-    if (a) { ev.preventDefault(); goTab(a.last || a.tabs[0]); }
+    if (goArea(parseInt(ev.key, 10))) ev.preventDefault();
     return;
   }
   // 1 .. 6 pick a build mode on the Build area.
@@ -1722,8 +1736,7 @@ function onShortcut(ev) {
   }
   if (ev.altKey && !mod && (ev.key === '[' || ev.key === ']')) {
     ev.preventDefault();
-    const i = TABS.findIndex((t) => t[0] === S.tab);
-    goTab(TABS[(i + (ev.key === ']' ? 1 : -1) + TABS.length) % TABS.length][0]);
+    stepTab(ev.key === ']' ? 1 : -1);
     return;
   }
   if (k === '?' && !TEXT_INPUT(ev.target)) { ev.preventDefault(); toggleKeys(); return; }

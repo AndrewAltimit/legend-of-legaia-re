@@ -970,7 +970,7 @@ export function renderMaps(ctx, el) {
         const box = side.querySelector('.xw-selbox');
         if (box) box.scrollIntoView({ block: 'start' });
       },
-      pageKey: (k) => { if (ctx.pageKey) ctx.pageKey(k); },
+      pageKey: (k, n) => { if (ctx.pageKey) ctx.pageKey(k, n); },
       hasDisc: () => !!ctx.cat,
       scenes: () => (ctx.cat && ctx.cat.scenes) || [],
       thumbs: () => ctx.thumbs(),
