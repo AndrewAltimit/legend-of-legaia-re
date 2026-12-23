@@ -140,7 +140,7 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.9703,
+      "image": 0.9748,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -198,7 +198,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9971,
+          "image": 0.9973,
           "cam_yaw": 1,
           "cam_tr": 42
         }
@@ -209,7 +209,7 @@
     },
     "gimard_solo": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9922,
+      "image": 0.9923,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -267,7 +267,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9992,
+          "image": 0.9996,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -278,7 +278,7 @@
     },
     "gimard_solo_held": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9922,
+      "image": 0.9923,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -336,7 +336,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9992,
+          "image": 0.9996,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -347,7 +347,7 @@
     },
     "gimard_solo_mash": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9922,
+      "image": 0.9923,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -405,7 +405,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9992,
+          "image": 0.9996,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -416,7 +416,7 @@
     },
     "gobu_s81_kill": {
       "recording": "3c15001eab61",
-      "image": 0.9993,
+      "image": 0.9995,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -474,7 +474,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9933,
+          "image": 0.9951,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -485,7 +485,7 @@
     },
     "jou_gala_ironhead_kill": {
       "recording": "abaa1e8151d4",
-      "image": 0.9996,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -543,7 +543,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9964,
+          "image": 0.9997,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -579,7 +579,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9997,
+          "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -605,7 +605,7 @@
     },
     "rikuroa_absorb": {
       "recording": "1c5e5f4c48a1",
-      "image": 0.9998,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -663,7 +663,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9992,
+          "image": 0.9997,
           "cam_yaw": 0,
           "cam_tr": 1
         }
@@ -674,7 +674,7 @@
     },
     "ropeway_noa_javelin_kill": {
       "recording": "d6b9c5866ce5",
-      "image": 0.9943,
+      "image": 0.9945,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -732,7 +732,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9975,
+          "image": 0.9985,
           "cam_yaw": 0,
           "cam_tr": 0
         }
@@ -743,16 +743,16 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.9934,
+      "image": 0.9987,
       "states": {
         "escape_exit": {
           "retail": 195,
           "reached": 1,
-          "gap": 1,
+          "gap": 18,
           "rand": 0,
-          "image": 0.9942,
+          "image": 0.9991,
           "cam_yaw": 0,
-          "cam_tr": 94
+          "cam_tr": 42
         },
         "return_load": {
           "retail": 354,
@@ -765,7 +765,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.994,
+          "image": 0.9983,
           "cam_yaw": 0,
           "cam_tr": 0
         }

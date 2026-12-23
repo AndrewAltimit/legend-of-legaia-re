@@ -112,6 +112,12 @@
     "battle_bylon_theeder_v2_thunderbolt_mid_cast": {
       "battle_track": 1.0
     },
+    "battle_cave01_approach_m021_09": {
+      "battle_track": 1.0
+    },
+    "battle_cave01_approach_m021_09_displayed": {
+      "battle_track": 1.0
+    },
     "battle_cave01_black_piura_strike": {
       "battle_track": 1.0
     },
@@ -121,6 +127,12 @@
     "battle_cave01_mushroom_strike": {
       "battle_track": 1.0
     },
+    "battle_cave01_party_vahn_2143_vs_21_m21": {
+      "battle_track": 1.0
+    },
+    "battle_cave01_party_vahn_3412_vs_22_21": {
+      "battle_track": 1.0
+    },
     "battle_cave01_red_piura_strike": {
       "battle_track": 1.0
     },
@@ -128,6 +140,12 @@
       "battle_track": 1.0
     },
     "battle_cave01_theeder_thunderbolt_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_chitei2_approach_m170_090708090606": {
+      "battle_track": 1.0
+    },
+    "battle_chitei2_approach_m170_090708090606_displayed": {
       "battle_track": 1.0
     },
     "battle_chitei2_cort_guilty_cross_mid_cast": {
@@ -151,6 +169,39 @@
     "battle_chitei2_kemaro_lv2_strike": {
       "battle_track": 1.0
     },
+    "battle_chitei2_party_gala_2143_vs_170_m170": {
+      "battle_track": 1.0
+    },
+    "battle_chitei2_party_noa_1243_vs_170_m170": {
+      "battle_track": 1.0
+    },
+    "battle_chitei2_party_vahn_2143_vs_170_m170": {
+      "battle_track": 1.0
+    },
+    "battle_conc_party_noa_1243_vs_145_145_m145": {
+      "battle_track": 1.0
+    },
+    "battle_conc_party_vahn_2143_vs_145_145_m145": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m059_08": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m059_08_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m129_06060706": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m129_06060706_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m167_07070607060606": {
+      "battle_track": 1.0
+    },
+    "battle_deene_approach_m167_07070607060606_displayed": {
+      "battle_track": 1.0
+    },
     "battle_deene_garnet_heal_mid_cast": {
       "battle_track": 1.0
     },
@@ -170,6 +221,30 @@
       "battle_track": 1.0
     },
     "battle_deene_neo_bison_strike": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_gala_2143_vs_153_129": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_gala_2143_vs_167_m167": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_gala_3421_vs_111_59": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_noa_1243_vs_153_129": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_noa_1243_vs_167_m167": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_noa_4312_vs_111_59": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_vahn_2143_vs_111_59": {
+      "battle_track": 1.0
+    },
+    "battle_deene_party_vahn_3412_vs_153_129": {
       "battle_track": 1.0
     },
     "battle_deroa_iota_v2_paralyzing_wave_mid_cast": {
@@ -196,6 +271,24 @@
     "battle_deroa_spoon_v2_strike_displayed": {
       "battle_track": 1.0
     },
+    "battle_dohaty_approach_m080_080808": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_approach_m080_080808_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_approach_m092_070808": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_approach_m092_070808_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_approach_m138_060707": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_approach_m138_060707_displayed": {
+      "battle_track": 1.0
+    },
     "battle_dohaty_dohati_chaos_breath_mid_cast": {
       "battle_track": 1.0
     },
@@ -211,6 +304,45 @@
     "battle_dohaty_nova_v2_strike": {
       "battle_track": 1.0
     },
+    "battle_dohaty_party_gala_2143_vs_138_m138": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_gala_3421_vs_80_101": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_gala_3421_vs_80_92": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_gala_3421_vs_80_98": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_noa_1243_vs_138_m138": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_noa_1243_vs_80_98": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_noa_4312_vs_80_101": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_noa_4312_vs_80_92": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_vahn_2143_vs_80_92": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_vahn_3412_vs_80_101": {
+      "battle_track": 1.0
+    },
+    "battle_dohaty_party_vahn_3412_vs_80_98": {
+      "battle_track": 1.0
+    },
+    "battle_dolk_approach_m013_0709": {
+      "battle_track": 1.0
+    },
+    "battle_dolk_approach_m013_0709_displayed": {
+      "battle_track": 1.0
+    },
     "battle_dolk_drake_ghost_strike": {
       "battle_track": 1.0
     },
@@ -218,6 +350,12 @@
       "battle_track": 1.0
     },
     "battle_dolk_gimard_strike": {
+      "battle_track": 1.0
+    },
+    "battle_dolk_party_vahn_2143_vs_10_13": {
+      "battle_track": 1.0
+    },
+    "battle_dolk_party_vahn_3412_vs_13_13": {
       "battle_track": 1.0
     },
     "battle_dolk_skeleton_strike": {
@@ -241,6 +379,111 @@
     "battle_doman_killer_wolf_terror_scream_mid_cast": {
       "battle_track": 1.0
     },
+    "battle_doman_party_gala_2143_vs_93_48": {
+      "battle_track": 1.0
+    },
+    "battle_doman_party_gala_3421_vs_93_41": {
+      "battle_track": 1.0
+    },
+    "battle_doman_party_noa_4312_vs_93_41": {
+      "battle_track": 1.0
+    },
+    "battle_doman_party_noa_4312_vs_93_48": {
+      "battle_track": 1.0
+    },
+    "battle_doman_party_vahn_2143_vs_93_41": {
+      "battle_track": 1.0
+    },
+    "battle_doman_party_vahn_3412_vs_93_48": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_gala_vs_55": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_gala_vs_55_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_gala_vs_64": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_gala_vs_64_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m011": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m011_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m026": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m026_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m029": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m029_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m049": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m049_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m064": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m064_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m075_0706": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m075_0706_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m075_0806": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m075_0806_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_noa_vs_55": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_noa_vs_55_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_noa_vs_64": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_noa_vs_64_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_vahn_vs_55": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_vahn_vs_55_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_vahn_vs_64": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_vahn_vs_64_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_gala_2143_vs_29_49": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_gala_2143_vs_64_55": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_gala_3421_vs_11_26": {
+      "battle_track": 1.0
+    },
     "battle_garmel_party_gala_flying_knee_mid": {
       "battle_track": 1.0
     },
@@ -248,6 +491,18 @@
       "battle_track": 1.0
     },
     "battle_garmel_party_gala_thunder_punch_open_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_noa_1243_vs_29_49": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_noa_1243_vs_64_55": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_noa_1243_vs_75_m75": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_noa_4312_vs_11_26": {
       "battle_track": 1.0
     },
     "battle_garmel_party_noa_frost_breath_open": {
@@ -260,6 +515,18 @@
       "battle_track": 1.0
     },
     "battle_garmel_party_noa_lizard_tail_open": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_vahn_2143_vs_11_26": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_vahn_2143_vs_75_m75": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_vahn_3412_vs_29_49": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_vahn_3412_vs_64_55": {
       "battle_track": 1.0
     },
     "battle_garmel_party_vahn_hyper_elbow_mid": {
@@ -313,6 +580,21 @@
     "battle_geremi_ogre_strike": {
       "battle_track": 1.0
     },
+    "battle_geremi_party_gala_2143_vs_107_67_m107": {
+      "battle_track": 1.0
+    },
+    "battle_geremi_party_gala_2143_vs_50_70_m70": {
+      "battle_track": 1.0
+    },
+    "battle_geremi_party_noa_1243_vs_107_67_m107": {
+      "battle_track": 1.0
+    },
+    "battle_geremi_party_noa_1243_vs_50_70_m50": {
+      "battle_track": 1.0
+    },
+    "battle_geremi_party_vahn_2143_vs_50_70_m50": {
+      "battle_track": 1.0
+    },
     "battle_geremi_spikefish_strike": {
       "battle_track": 1.0
     },
@@ -320,6 +602,18 @@
       "battle_track": 1.0
     },
     "battle_gimard_tail_fire_b": {
+      "battle_track": 1.0
+    },
+    "battle_jagaroom_approach_m137_060608": {
+      "battle_track": 1.0
+    },
+    "battle_jagaroom_approach_m137_060608_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_jagaroom_party_noa_1243_vs_137_m137": {
+      "battle_track": 1.0
+    },
+    "battle_jagaroom_party_vahn_2143_vs_137_m137": {
       "battle_track": 1.0
     },
     "battle_jagaroom_van_saryu_earthquake_mid_cast": {
@@ -332,6 +626,12 @@
       "battle_track": 1.0
     },
     "battle_jou_aluru_v3_strike": {
+      "battle_track": 1.0
+    },
+    "battle_jou_approach_m158_07080707": {
+      "battle_track": 1.0
+    },
+    "battle_jou_approach_m158_07080707_displayed": {
       "battle_track": 1.0
     },
     "battle_jou_barra_v3_multi_cutter_mid_cast": {
@@ -496,6 +796,12 @@
     "battle_jou_party_gala_super_ironhead_super_open": {
       "battle_track": 1.0
     },
+    "battle_jou_party_noa_1243_vs_158_158_158": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_4312_vs_161_161_161": {
+      "battle_track": 1.0
+    },
     "battle_jou_party_noa_acrobatic_blitz_open": {
       "battle_track": 1.0
     },
@@ -548,6 +854,12 @@
       "battle_track": 1.0
     },
     "battle_jou_party_noa_vulture_blade_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_2143_vs_158_158_158": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_3412_vs_161_161_161": {
       "battle_track": 1.0
     },
     "battle_jou_party_vahn_burning_flare_open": {
@@ -679,6 +991,30 @@
     "battle_jouind_gilium_lv3_thunder_storm_mid_cast": {
       "battle_track": 1.0
     },
+    "battle_kor_approach_m089_070807": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m089_070807_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m114_09": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m114_09_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m120_080808": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m120_080808_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m165_07070909": {
+      "battle_track": 1.0
+    },
+    "battle_kor_approach_m165_07070909_displayed": {
+      "battle_track": 1.0
+    },
     "battle_kor_dead_bone_curse_all_mid_cast": {
       "battle_track": 1.0
     },
@@ -692,6 +1028,39 @@
       "battle_track": 1.0
     },
     "battle_kor_ghost_knight_v_windhash_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_gala_2143_vs_147_18": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_gala_2143_vs_165_m165": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_gala_2143_vs_89_114": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_gala_3421_vs_15_120": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_noa_1243_vs_147_18": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_noa_1243_vs_15_120": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_noa_1243_vs_165_m165": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_noa_1243_vs_89_114": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_vahn_2143_vs_147_18": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_vahn_2143_vs_15_120": {
+      "battle_track": 1.0
+    },
+    "battle_kor_party_vahn_3412_vs_89_114": {
       "battle_track": 1.0
     },
     "battle_kor_shade_fatal_decision_mid_cast": {
@@ -736,7 +1105,28 @@
     "battle_korb2_warhalf_strike": {
       "battle_track": 1.0
     },
+    "battle_map01_approach_m031_05": {
+      "battle_track": 1.0
+    },
+    "battle_map01_approach_m031_05_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_map01_approach_m037_0505": {
+      "battle_track": 1.0
+    },
+    "battle_map01_approach_m037_0505_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_map01_approach_m061_06": {
+      "battle_track": 1.0
+    },
+    "battle_map01_approach_m061_06_displayed": {
+      "battle_track": 1.0
+    },
     "battle_map01_evil_fly_strike": {
+      "battle_track": 1.0
+    },
+    "battle_map01_evil_fly_strike_displayed": {
       "battle_track": 1.0
     },
     "battle_map01_frog_strike": {
@@ -767,6 +1157,75 @@
       "battle_track": 1.0
     },
     "battle_map01_ostrich_strike": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_gala_2143_vs_31_43": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_gala_2143_vs_43_37": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_gala_2143_vs_5_61": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_gala_3421_vs_61_52": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_1243_vs_4": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_1243_vs_5_61": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_1243_vs_7_7": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_4312_vs_31_43": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_4312_vs_43_37": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_noa_4312_vs_61_52": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_2143_vs_25": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_2143_vs_31_43": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_2143_vs_43_37": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_2143_vs_7_7": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_3412_vs_31_43_43": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_3412_vs_5_61": {
+      "battle_track": 1.0
+    },
+    "battle_map01_party_vahn_3412_vs_61_52": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m003_05": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m003_05_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m035_04": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m035_04_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m040_0807": {
+      "battle_track": 1.0
+    },
+    "battle_map02_approach_m040_0807_displayed": {
       "battle_track": 1.0
     },
     "battle_map02_death_wings_strike": {
@@ -812,6 +1271,33 @@
       "battle_track": 1.0
     },
     "battle_map02_ogre_power_charge_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_gala_2143_vs_107_2": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_gala_2143_vs_8_35": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_gala_3421_vs_40_3": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_noa_1243_vs_107_2": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_noa_1243_vs_8_35": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_noa_4312_vs_40_3": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_vahn_2143_vs_107_2": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_vahn_2143_vs_8_35": {
+      "battle_track": 1.0
+    },
+    "battle_map02_party_vahn_3412_vs_40_3": {
       "battle_track": 1.0
     },
     "battle_map02_poisonous_worm_strike": {
@@ -862,6 +1348,24 @@
     "battle_map03_moldy_worm_strike": {
       "battle_track": 1.0
     },
+    "battle_map03_party_gala_2143_vs_104_9": {
+      "battle_track": 1.0
+    },
+    "battle_map03_party_gala_3421_vs_42_39": {
+      "battle_track": 1.0
+    },
+    "battle_map03_party_noa_1243_vs_104_9": {
+      "battle_track": 1.0
+    },
+    "battle_map03_party_noa_4312_vs_42_39": {
+      "battle_track": 1.0
+    },
+    "battle_map03_party_vahn_3412_vs_104_9": {
+      "battle_track": 1.0
+    },
+    "battle_map03_party_vahn_3412_vs_42_39": {
+      "battle_track": 1.0
+    },
     "battle_map03_scale_lizard_earthquake_mid_cast": {
       "battle_track": 1.0
     },
@@ -878,6 +1382,12 @@
       "battle_track": 1.0
     },
     "battle_menu_rugi_barra_retail": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa2_approach_m105_0908080809": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa2_approach_m105_0908080809_displayed": {
       "battle_track": 1.0
     },
     "battle_nilboa_aluru_v2_aluru_cannon_mid_cast": {
@@ -943,6 +1453,12 @@
     "battle_nilboa_warfish_strike": {
       "battle_track": 1.0
     },
+    "battle_noaru_approach_m179_06040405": {
+      "battle_track": 1.0
+    },
+    "battle_noaru_approach_m179_06040405_displayed": {
+      "battle_track": 1.0
+    },
     "battle_noaru_barra_v2_multi_cutter_mid_cast": {
       "battle_track": 1.0
     },
@@ -953,6 +1469,12 @@
       "battle_track": 1.0
     },
     "battle_noaru_gilium_lv2_thunder_storm_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_noaru_party_gala_2143_vs_179_m179": {
+      "battle_track": 1.0
+    },
+    "battle_noaru_party_noa_1243_vs_179_m179": {
       "battle_track": 1.0
     },
     "battle_noaru_slippery_v2_big_wave_mid_cast": {
@@ -985,6 +1507,24 @@
     "battle_retockin_skull_knight_strike": {
       "battle_track": 1.0
     },
+    "battle_retona_approach_m045_0607060607": {
+      "battle_track": 1.0
+    },
+    "battle_retona_approach_m045_0607060607_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_retona_approach_m101_06": {
+      "battle_track": 1.0
+    },
+    "battle_retona_approach_m101_06_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_retona_approach_m136_0a070708": {
+      "battle_track": 1.0
+    },
+    "battle_retona_approach_m136_0a070708_displayed": {
+      "battle_track": 1.0
+    },
     "battle_retona_hells_rat_steal_mid_cast": {
       "battle_track": 1.0
     },
@@ -1004,6 +1544,30 @@
       "battle_track": 1.0
     },
     "battle_retona_mushura_strike": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_gala_2143_vs_101_45": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_gala_2143_vs_136_m136": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_gala_3421_vs_33_68": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_noa_1243_vs_101_45": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_noa_1243_vs_136_m136": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_noa_4312_vs_33_68": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_vahn_2143_vs_33_68": {
+      "battle_track": 1.0
+    },
+    "battle_retona_party_vahn_3412_vs_101_45": {
       "battle_track": 1.0
     },
     "battle_retona_songi_hyper_crush_mid_cast": {
@@ -1036,10 +1600,31 @@
     "battle_rikuroa2_vera_strike": {
       "battle_track": 1.0
     },
+    "battle_rikuroa_approach_m046_06": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_approach_m046_06_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_approach_m073_080606": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_approach_m073_080606_displayed": {
+      "battle_track": 1.0
+    },
     "battle_rikuroa_caruban_fire_breath_mid_cast": {
       "battle_track": 1.0
     },
     "battle_rikuroa_caruban_strike": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_party_vahn_2143_vs_34_46": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_party_vahn_2143_vs_73_m73": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa_party_vahn_3412_vs_28_46": {
       "battle_track": 1.0
     },
     "battle_rikuroa_party_vahn_chain_open": {
@@ -1052,6 +1637,12 @@
       "battle_track": 1.0
     },
     "battle_rikuroa_worm_strike": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_approach_m083_070707": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_approach_m083_070707_displayed": {
       "battle_track": 1.0
     },
     "battle_ropeway_curry_devil_cross_beam_mid_cast": {
@@ -1072,16 +1663,61 @@
     "battle_ropeway_orb_strike": {
       "battle_track": 1.0
     },
+    "battle_ropeway_party_gala_2143_vs_62_53": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_gala_2143_vs_83_62": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_gala_3421_vs_116_62": {
+      "battle_track": 1.0
+    },
     "battle_ropeway_party_gala_flying_knee_late": {
       "battle_track": 1.0
     },
     "battle_ropeway_party_gala_flying_knee_mid": {
       "battle_track": 1.0
     },
+    "battle_ropeway_party_noa_1243_vs_83_62": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_noa_4312_vs_116_62": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_noa_4312_vs_62_53": {
+      "battle_track": 1.0
+    },
     "battle_ropeway_party_noa_sonic_javelin_open": {
       "battle_track": 1.0
     },
+    "battle_ropeway_party_vahn_2143_vs_116_62": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_vahn_2143_vs_62_53": {
+      "battle_track": 1.0
+    },
+    "battle_ropeway_party_vahn_3412_vs_83_62": {
+      "battle_track": 1.0
+    },
     "battle_ropeway_party_vahn_slash_kick_mid": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m148_07080807": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m148_07080807_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m150_0807070707": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m150_0807070707_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m153_0708070909": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_approach_m153_0708070909_displayed": {
       "battle_track": 1.0
     },
     "battle_rugi_barra_strike": {
@@ -1126,6 +1762,30 @@
     "battle_rugi_iota_strike": {
       "battle_track": 1.0
     },
+    "battle_rugi_party_gala_2143_vs_148_150_150": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_gala_3421_vs_153_99": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_noa_1243_vs_148_150_150": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_noa_1243_vs_168_m168": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_noa_4312_vs_153_99": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_vahn_2143_vs_153_99": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_vahn_2143_vs_168_m168": {
+      "battle_track": 1.0
+    },
+    "battle_rugi_party_vahn_3412_vs_148_150_150": {
+      "battle_track": 1.0
+    },
     "battle_rugi_puera_v2_death_game_mid_cast": {
       "battle_track": 1.0
     },
@@ -1162,13 +1822,67 @@
     "battle_stone_gold_face_strike": {
       "battle_track": 1.0
     },
+    "battle_stone_party_noa_1243_vs_125_m125": {
+      "battle_track": 1.0
+    },
+    "battle_stone_party_vahn_2143_vs_125_m125": {
+      "battle_track": 1.0
+    },
     "battle_stone_zenoir_v2_fire_claw_mid_cast": {
       "battle_track": 1.0
     },
     "battle_stone_zenoir_v2_strike": {
       "battle_track": 1.0
     },
+    "battle_taiku_approach_m112_06": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m112_06_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m127_0605": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m127_0605_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m141_0707": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m141_0707_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m169_0706060707": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_approach_m169_0706060707_displayed": {
+      "battle_track": 1.0
+    },
     "battle_taiku_mushura_v2_strike": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_gala_2143_vs_141_127": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_gala_2143_vs_169_m169": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_gala_3421_vs_112_91": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_noa_1243_vs_141_127": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_noa_1243_vs_169_m169": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_noa_4312_vs_112_91": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_vahn_2143_vs_112_91": {
+      "battle_track": 1.0
+    },
+    "battle_taiku_party_vahn_3412_vs_141_127": {
       "battle_track": 1.0
     },
     "battle_taiku_puera_death_game_mid_cast": {
@@ -1210,6 +1924,12 @@
     "battle_target_cursor_rugi_slippery_retail": {
       "battle_track": 1.0
     },
+    "battle_teien_approach_m077_0808": {
+      "battle_track": 1.0
+    },
+    "battle_teien_approach_m077_0808_displayed": {
+      "battle_track": 1.0
+    },
     "battle_teien_berserker_spore_gas_mid_cast": {
       "battle_track": 1.0
     },
@@ -1217,6 +1937,27 @@
       "battle_track": 1.0
     },
     "battle_teien_berserker_strike": {
+      "battle_track": 1.0
+    },
+    "battle_teien_party_gala_2143_vs_77_m77": {
+      "battle_track": 1.0
+    },
+    "battle_teien_party_vahn_2143_vs_77_m77": {
+      "battle_track": 1.0
+    },
+    "battle_tower_approach_m050_08": {
+      "battle_track": 1.0
+    },
+    "battle_tower_approach_m050_08_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_tower_approach_m070_07": {
+      "battle_track": 1.0
+    },
+    "battle_tower_approach_m070_07_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_tower_approach_m086_09": {
       "battle_track": 1.0
     },
     "battle_tower_guardian_strike": {
@@ -1231,6 +1972,24 @@
     "battle_tower_nighto_v2_strike": {
       "battle_track": 1.0
     },
+    "battle_tower_party_gala_2143_vs_17_70": {
+      "battle_track": 1.0
+    },
+    "battle_tower_party_gala_3421_vs_86_50": {
+      "battle_track": 1.0
+    },
+    "battle_tower_party_noa_1243_vs_17_70": {
+      "battle_track": 1.0
+    },
+    "battle_tower_party_noa_4312_vs_86_50": {
+      "battle_track": 1.0
+    },
+    "battle_tower_party_vahn_2143_vs_86_50": {
+      "battle_track": 1.0
+    },
+    "battle_tower_party_vahn_3412_vs_17_70": {
+      "battle_track": 1.0
+    },
     "battle_tower_swordie_strike": {
       "battle_track": 1.0
     },
@@ -1238,6 +1997,15 @@
       "battle_track": 1.0
     },
     "battle_town01_long_monster_bank_under_slot8_forced": {
+      "battle_track": 1.0
+    },
+    "battle_town01_party_vahn_2143_vs_10_10": {
+      "battle_track": 1.0
+    },
+    "battle_town01_party_vahn_2143_vs_7": {
+      "battle_track": 1.0
+    },
+    "battle_town01_party_vahn_3412_vs_4": {
       "battle_track": 1.0
     },
     "battle_town01_queen_bee_strike": {
@@ -1252,6 +2020,24 @@
     "battle_tunnela_mad_bird_strike": {
       "battle_track": 1.0
     },
+    "battle_tunnelb_approach_m024_07": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_approach_m024_07_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_approach_m113_09": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_approach_m113_09_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_approach_m122_05": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_approach_m122_05_displayed": {
+      "battle_track": 1.0
+    },
     "battle_tunnelb_gel_frog_strike": {
       "battle_track": 1.0
     },
@@ -1264,6 +2050,24 @@
     "battle_tunnelb_nova_strike": {
       "battle_track": 1.0
     },
+    "battle_tunnelb_party_gala_2143_vs_113_24_24": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_party_gala_3421_vs_95_122": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_party_noa_1243_vs_113_24_24": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_party_noa_4312_vs_95_122": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_party_vahn_2143_vs_95_122": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelb_party_vahn_3412_vs_113_24_24": {
+      "battle_track": 1.0
+    },
     "battle_tunnelb_stone_lizard_strike": {
       "battle_track": 1.0
     },
@@ -1274,6 +2078,12 @@
       "battle_track": 1.0
     },
     "battle_tunnelc_freed_water_crystals_mid_cast": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_party_noa_1243_vs_139_m139": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_party_vahn_2143_vs_139_m139": {
       "battle_track": 1.0
     },
     "battle_tunnelc_xain_bloody_horns_2_mid_cast": {
@@ -1315,6 +2125,27 @@
     "battle_vell_nighto_49_strike": {
       "battle_track": 1.0
     },
+    "battle_vell_party_vahn_2143_vs_49_28": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m023_07": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m023_07_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m055_060505": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m055_060505_displayed": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m074_080907": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_approach_m074_080907_displayed": {
+      "battle_track": 1.0
+    },
     "battle_vozz_gizam_strike": {
       "battle_track": 1.0
     },
@@ -1322,6 +2153,30 @@
       "battle_track": 1.0
     },
     "battle_vozz_mushrin_strike": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_gala_3421_vs_52_23_23": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_gala_3421_vs_55_49": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_noa_1243_vs_55_49": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_noa_1243_vs_74_74_m74": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_noa_4312_vs_52_23_23": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_vahn_2143_vs_52_23_23": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_vahn_2143_vs_74_74_m74": {
+      "battle_track": 1.0
+    },
+    "battle_vozz_party_vahn_3412_vs_55_49": {
       "battle_track": 1.0
     },
     "battle_vozz_twin_tomb_strike": {
@@ -1992,6 +2847,20 @@
       "battle_track": 1.0
     },
     "jiji_field_door_hop": {
+      "ambient": 1.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "jiji_place_name_plate": {
+      "ambient": 1.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "jiji_place_name_plate_with_readout": {
       "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -2838,7 +3707,13 @@
     "party_basic_attack_vs_gobu_gobu": {
       "battle_track": 1.0
     },
+    "party_battle_gala_string_pre": {
+      "battle_track": 1.0
+    },
     "party_battle_gobu_gobu": {
+      "battle_track": 1.0
+    },
+    "party_battle_gobu_gobu_strike_pre": {
       "battle_track": 1.0
     },
     "party_battle_noa_spirit_pre": {
@@ -3015,6 +3890,9 @@
       "battle_track": 1.0
     },
     "rugi_caruban_2_pre_fire_breath": {
+      "battle_track": 1.0
+    },
+    "rugi_caruban_2_pre_fire_breath_pad_only": {
       "battle_track": 1.0
     },
     "rugi_caruban_3_pre_fire_breath": {
@@ -3228,6 +4106,9 @@
     "terra_party_battle": {
       "battle_track": 1.0
     },
+    "terra_party_battle_terra_string_pre": {
+      "battle_track": 1.0
+    },
     "terra_summon_mid_cast": {
       "battle_track": 1.0
     },
@@ -3279,6 +4160,10 @@
       "tempo": 1.0,
       "track": 1.0
     },
+    "town01_attack_eve": {
+      "playing": 1.0,
+      "track": 1.0
+    },
     "town01_field_card_boot": {
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -3307,6 +4192,18 @@
     },
     "town0d_arrival_narration": {
       "ambient": 1.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "town0d_crowd_songi": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "town0d_crowd_wide": {
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,

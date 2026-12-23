@@ -1,0 +1,2461 @@
+{
+  "films": {
+    "bubu1_p2_1": {
+      "recording": "3a8a6d1914a0",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 323,
+        "paired": 323,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "bubu2_p2_2": {
+      "recording": "f077e9acd0fd",
+      "cues": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 4,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 4,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 4,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 2,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 997,
+        "paired": 995,
+        "widest": 3,
+        "engine_only": 0
+      }
+    },
+    "bylon_p2_17": {
+      "recording": "e2ac7b0286e0",
+      "cues": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1642,
+        "paired": 1642,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "chitei2_p2_13": {
+      "recording": "ee2bd25e7a7b",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1643,
+        "paired": 1643,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc2_p2_11": {
+      "recording": "a9b705870ca6",
+      "cues": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 625,
+        "paired": 625,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc2_p2_12": {
+      "recording": "4ddd3a9cc0b0",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 4,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 318,
+        "paired": 318,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc2_p2_13": {
+      "recording": "e6a5d6613fe9",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 698,
+        "paired": 698,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc2_p2_19": {
+      "recording": "d066bd85ea47",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 570,
+        "paired": 570,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc2_p2_9": {
+      "recording": "a358c953846a",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 119,
+        "paired": 119,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc3_p2_12": {
+      "recording": "582d2bbf2a16",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 96,
+        "paired": 96,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc3_p2_9": {
+      "recording": "d1bb5aaf5b69",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 79,
+        "paired": 79,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc_p2_12": {
+      "recording": "b9ebe343c5f8",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 97,
+        "paired": 97,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "conc_p2_16": {
+      "recording": "55cb54366372",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 98,
+        "paired": 98,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "deroa_p2_9": {
+      "recording": "ebdd4e432055",
+      "cues": {
+        "retail": 37,
+        "paired": 37,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 9,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 42,
+        "paired": 42,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1766,
+        "paired": 1766,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "dohaty_p2_10": {
+      "recording": "7a5b9cc8a1eb",
+      "cues": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 355,
+        "paired": 355,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "dohaty_p2_9": {
+      "recording": "3c39e6984c1b",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 34,
+        "paired": 34,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "dolk_p2_9": {
+      "recording": "f6dc8dc15f56",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1502,
+        "paired": 1502,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "doman_p2_1": {
+      "recording": "963111e5e21d",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 105,
+        "paired": 105,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "doman_p2_7": {
+      "recording": "85f0ed57f9be",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 2
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 39,
+        "paired": 39,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "garmel_p2_0": {
+      "recording": "f52621b70376",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 271,
+        "paired": 271,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jiji_p2_10": {
+      "recording": "145521bdce56",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 130,
+        "paired": 130,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jiji_p2_7": {
+      "recording": "f207b9cdc5e6",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 322,
+        "paired": 322,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jouinb_p2_6": {
+      "recording": "68aec768badf",
+      "cues": {
+        "retail": 14,
+        "paired": 14,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 14,
+        "paired": 14,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 404,
+        "paired": 404,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jouinb_p2_7": {
+      "recording": "cd9b4a3deca4",
+      "cues": {
+        "retail": 13,
+        "paired": 13,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 13,
+        "paired": 13,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 389,
+        "paired": 389,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jouinb_p2_8": {
+      "recording": "7d73623872bb",
+      "cues": {
+        "retail": 18,
+        "paired": 18,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 18,
+        "paired": 18,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 572,
+        "paired": 572,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "jouind_p2_4": {
+      "recording": "596a9ead0130",
+      "cues": {
+        "retail": 15,
+        "paired": 14,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 14,
+        "paired": 14,
+        "widest": 3,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 246,
+        "paired": 246,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "koin1b_p2_5": {
+      "recording": "69b15dd9fe30",
+      "cues": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 10,
+        "paired": 10,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1429,
+        "paired": 1428,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "kor5_p2_3": {
+      "recording": "0664c945eda4",
+      "cues": {
+        "retail": 16,
+        "paired": 16,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 27,
+        "paired": 27,
+        "widest": 3,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 1166,
+        "paired": 1166,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "kor_p2_8": {
+      "recording": "49d5de91967b",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 291,
+        "paired": 291,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "korb3_p2_2": {
+      "recording": "ec061435a1d9",
+      "cues": {
+        "retail": 16,
+        "paired": 16,
+        "widest": 10,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 8,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 6,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 14,
+        "paired": 14,
+        "widest": 9,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 1130,
+        "paired": 1130,
+        "widest": 7,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_0": {
+      "recording": "4b206b278b2f",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 444,
+        "paired": 444,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_1": {
+      "recording": "22e2b422576d",
+      "cues": {
+        "retail": 4,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 222,
+        "paired": 222,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_11": {
+      "recording": "dffb216efeba",
+      "cues": {
+        "retail": 36,
+        "paired": 36,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 14,
+        "paired": 14,
+        "widest": 1,
+        "engine_only": 15
+      },
+      "score": {
+        "retail": 1561,
+        "paired": 1561,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_2": {
+      "recording": "1e5d7b42c254",
+      "cues": {
+        "retail": 4,
+        "paired": 3,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 2,
+        "widest": 1,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 197,
+        "paired": 197,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_20": {
+      "recording": "f9beb9b7c743",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 92,
+        "paired": 92,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "nilboa_p2_33": {
+      "recording": "ff207c2a6836",
+      "cues": {
+        "retail": 19,
+        "paired": 19,
+        "widest": 0,
+        "engine_only": 1
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 18,
+        "paired": 18,
+        "widest": 1,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 467,
+        "paired": 467,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "noaru_p2_29": {
+      "recording": "143d769bfcfd",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 528,
+        "paired": 528,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "noaru_p2_30": {
+      "recording": "32263a30dac5",
+      "cues": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1443,
+        "paired": 1443,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "noaru_p2_31": {
+      "recording": "f9de83aac649",
+      "cues": {
+        "retail": 19,
+        "paired": 19,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 12,
+        "paired": 12,
+        "widest": 1,
+        "engine_only": 25
+      },
+      "score": {
+        "retail": 1409,
+        "paired": 1409,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "rayman_p2_14": {
+      "recording": "f650255a2837",
+      "cues": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 310,
+        "paired": 310,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "retock_p2_17": {
+      "recording": "2ca253f5eee9",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 118,
+        "paired": 118,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "retona_p2_10": {
+      "recording": "5a64c04991b7",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 279,
+        "paired": 279,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "ropeway_p2_31": {
+      "recording": "0f61c6390c8d",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 991,
+        "paired": 991,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "taiku_p2_13": {
+      "recording": "cfaf9ce08ba3",
+      "cues": {
+        "retail": 21,
+        "paired": 21,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 21,
+        "paired": 21,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 355,
+        "paired": 355,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "taiku_p2_18": {
+      "recording": "8d32e301fb5e",
+      "cues": {
+        "retail": 55,
+        "paired": 55,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 53,
+        "paired": 53,
+        "widest": 1,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 852,
+        "paired": 852,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "taiku_p2_24": {
+      "recording": "1dc80e4e2d4c",
+      "cues": {
+        "retail": 22,
+        "paired": 22,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 27,
+        "paired": 27,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 1496,
+        "paired": 1496,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "teien_p2_1": {
+      "recording": "8071b24753f7",
+      "cues": {
+        "retail": 19,
+        "paired": 19,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 18,
+        "paired": 18,
+        "widest": 3,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 335,
+        "paired": 335,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "town01_p2_20": {
+      "recording": "8b52a386f7eb",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 4,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 845,
+        "paired": 845,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "town01_p2_4": {
+      "recording": "041ddea2fee0",
+      "cues": {
+        "retail": 5,
+        "paired": 5,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1143,
+        "paired": 1143,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "town0b_p2_19": {
+      "recording": "2a42aab3dac5",
+      "cues": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 1,
+        "paired": 1,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 1439,
+        "paired": 1439,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "town0b_p2_28": {
+      "recording": "3b5016eaabbe",
+      "cues": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 544,
+        "paired": 544,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "town0e_p2_6": {
+      "recording": "3de0d4ee8023",
+      "cues": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 339,
+        "paired": 339,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "tunnelc_p2_14": {
+      "recording": "9f81987f9c15",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 516,
+        "paired": 516,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "tunnelc_p2_5": {
+      "recording": "e77d26043450",
+      "cues": {
+        "retail": 20,
+        "paired": 20,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 17,
+        "paired": 17,
+        "widest": 0,
+        "engine_only": 5
+      },
+      "score": {
+        "retail": 248,
+        "paired": 248,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "tunnelc_p2_6": {
+      "recording": "a098e600e761",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 542,
+        "paired": 542,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_29": {
+      "recording": "69f229a020c3",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 584,
+        "paired": 584,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_30": {
+      "recording": "78cdc9c7ea15",
+      "cues": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 334,
+        "paired": 334,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_31": {
+      "recording": "6bc642fd8bd9",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 3,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 1,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 552,
+        "paired": 552,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_32": {
+      "recording": "7eb395d113e1",
+      "cues": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 3,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 5,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 4,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 328,
+        "paired": 328,
+        "widest": 3,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_33": {
+      "recording": "578585104267",
+      "cues": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 3,
+        "paired": 3,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 1,
+        "engine_only": 2
+      },
+      "score": {
+        "retail": 554,
+        "paired": 554,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "uru_p2_34": {
+      "recording": "8a07bcc96c47",
+      "cues": {
+        "retail": 6,
+        "paired": 6,
+        "widest": 5,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 8,
+        "paired": 8,
+        "widest": 5,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 2,
+        "engine_only": 1
+      },
+      "score": {
+        "retail": 353,
+        "paired": 353,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "urudre1_p2_1": {
+      "recording": "f07cd65142f6",
+      "cues": {
+        "retail": 10,
+        "paired": 10,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 4,
+        "paired": 4,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 2,
+        "paired": 2,
+        "widest": 2,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 7,
+        "paired": 7,
+        "widest": 1,
+        "engine_only": 4
+      },
+      "score": {
+        "retail": 709,
+        "paired": 709,
+        "widest": 1,
+        "engine_only": 0
+      }
+    },
+    "urudre1_p2_2": {
+      "recording": "9ce923010ac5",
+      "cues": {
+        "retail": 19,
+        "paired": 19,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "heard": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "word": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "emitter": {
+        "retail": 0,
+        "paired": 0,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "cuekey": {
+        "retail": 19,
+        "paired": 19,
+        "widest": 1,
+        "engine_only": 0
+      },
+      "score": {
+        "retail": 144,
+        "paired": 144,
+        "widest": 1,
+        "engine_only": 0
+      }
+    }
+  }
+}

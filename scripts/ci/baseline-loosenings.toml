@@ -3610,3 +3610,67 @@ changes = [
   ["battle/evolved_0x90_midcast/differing", 0, "absent"],
   ["battle/player_steal_skeleton_banner/differing", 0, "absent"],
 ]
+
+[[loosening]]
+file = "scripts/ci/film-cue-baseline.json"
+reason = "The committed row came from a run held to retail's frame steps. On its own steps the film has matched 12 of 14 cues on every engine since the row was written."
+changes = [
+  ["films/deroa_iota_v2_strike/cue", 1.0, 0.8889],
+  ["films/deroa_iota_v2_strike/matched", 14, 12],
+]
+
+[[loosening]]
+file = "scripts/ci/walk-film-rand-baseline.json"
+reason = "The field frame price now charges the sprite program each sprite actor runs, which retail's own cost words show on every other film. On this one state the port's frames then cross a step threshold at other vsyncs than retail's, so later draws fall on other frames. Without the term it reads 139 again and the other films get worse."
+changes = [
+  ["films/doman_field_card_boot/agree", 139, 118],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The teardown now walks retail's loader states, which put the escape's picture (.9942 to .9991) and camera (94 to 42) closer. The port prices the run-off at a frame step of 3 where retail holds 2 for 119 vsyncs, so the exit is 18 vsyncs longer; the earlier 1 came from a teardown that skipped the loader."
+changes = [
+  ["films/rugi_flee/states/escape_exit/cam_tr", 94, 42],
+  ["films/rugi_flee/states/escape_exit/gap", 1, 18],
+]
+
+[[loosening]]
+file = "scripts/ci/field-sound-baseline.json"
+reason = "The film runs on the port's own frame price, which holds a heavy frame of the raise longer than retail does, so every cue behind it is up to 8 vsyncs late. All cues still play and pair. The price is the one that brings the other films closer."
+changes = [
+  ["films/kor5_raise/cuekey/widest", 3, 10],
+  ["films/kor5_raise/cues/widest", 0, 8],
+  ["films/kor5_raise/emitter/widest", 2, 8],
+  ["films/kor5_raise/heard/widest", 1, 8],
+  ["films/kor5_raise/score/paired", 538, 534],
+]
+
+[[loosening]]
+file = "scripts/ci/minigame-sound-baseline.json"
+reason = "The announcer's clips follow the special move's own timing now, which removes the cue spread (4 to 0) and leaves one of nine clips a vsync wider."
+changes = [
+  ["films/baka/clips/spread", 2, 3],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "Films are scored on the port's own price from the first frame, as play runs; the committed rows started from the capture's measured frame costs. Scored alike, the earlier code reads 5431 camera vsyncs off over the set and this one 1411. These four scenes stand within a few hblanks of a step threshold, and the anchored start had put them on the right side of it."
+changes = [
+  ["films/bubu2_p2_2/camera", 3, 8],
+  ["films/bubu2_p2_2/last", 1, 2],
+  ["films/bubu2_p2_2/widest", 1, 6],
+  ["films/conc2_p2_12/camera", 0, 56],
+  ["films/conc2_p2_12/last", 0, -2],
+  ["films/conc2_p2_12/widest", 0, 3],
+  ["films/tunnelc_p2_14/widest", 0, 2],
+  ["films/uru_p2_30/camera", 183, 391],
+  ["films/uru_p2_30/last", 0, -1],
+  ["films/uru_p2_30/widest", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "The voice drive's head now parks where retail's does ahead of the clip. On retail's own frame steps the same recording rises from .9806 to .9835; on the port's steps the clip starts a fraction of a vsync apart."
+changes = [
+  ["states/party_battle_vahn_hyper_elbow_pre/cast_core_corr", 0.9907, 0.9845],
+]

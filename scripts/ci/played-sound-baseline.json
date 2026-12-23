@@ -1,0 +1,202 @@
+{
+  "films": {
+    "baka": {
+      "within": 0.759,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        71,
+        852
+      ],
+      "recording": "dade7ee9b0a5"
+    },
+    "chest": {
+      "within": 1.0,
+      "level": -0.05,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "7a117c79b497"
+    },
+    "credits": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "e61d52783b21"
+    },
+    "dome": {
+      "within": 0.58,
+      "level": 0.29,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        1658,
+        1856
+      ],
+      "recording": "b002091d5e81"
+    },
+    "fishing": {
+      "within": 0.931,
+      "level": 0.12,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "d0040431dbff"
+    },
+    "gimard_capture": {
+      "within": 0.966,
+      "level": -0.03,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "e073c655a99f"
+    },
+    "house_in": {
+      "within": 1.0,
+      "level": -0.05,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "f4e0a1b52341"
+    },
+    "karisto_walk": {
+      "within": 1.0,
+      "level": 0.11,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "575673fb93d6"
+    },
+    "levelup": {
+      "within": 1.0,
+      "level": 0.07,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        350,
+        459
+      ],
+      "recording": "76787390c7f8"
+    },
+    "levelup_field": {
+      "within": 0.862,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "64a81e5de522"
+    },
+    "map_fight": {
+      "within": 0.797,
+      "level": -0.06,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        2688,
+        2592
+      ],
+      "recording": "eb54714b1c0e"
+    },
+    "menu_close": {
+      "within": 1.0,
+      "level": -0.07,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "d01dd82244c9"
+    },
+    "party_fight": {
+      "within": 0.636,
+      "level": 0.35,
+      "missing": 0,
+      "extra": 1,
+      "clipped": [
+        698,
+        679
+      ],
+      "recording": "5f86e0a3a711"
+    },
+    "ravine_in": {
+      "within": 0.977,
+      "level": 0.1,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "d4d330faa849"
+    },
+    "tetsu_fight": {
+      "within": 0.648,
+      "level": 0.09,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        652,
+        753
+      ],
+      "recording": "080ad2a4d36c"
+    },
+    "tetsu_held_left": {
+      "within": 1.0,
+      "level": -0.04,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "afa1c4accfe4"
+    },
+    "tetsu_talk": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "64018c40e276"
+    },
+    "town_to_map": {
+      "within": 1.0,
+      "level": -0.02,
+      "missing": 0,
+      "extra": 0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "cf3ca3ec4420"
+    }
+  }
+}

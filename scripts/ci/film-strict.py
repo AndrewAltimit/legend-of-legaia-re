@@ -179,6 +179,13 @@ def cell(m: dict, c: str) -> str:
     return "-" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)
 
 
+def dump(baseline: dict[str, dict]) -> str:
+    """The baseline as text: a key a line, a film's list of vsyncs on one."""
+    films = [f" {json.dumps(f)}: {{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(r.items()))
+             + "\n }" for f, r in sorted(baseline.items())]
+    return "{\n" + ",\n".join(films) + "\n}\n"
+
+
 def identical_at(r: dict) -> list[int]:
     """The retail vsyncs of a film's scene pairs with every pixel retail's."""
     return sorted({p["retail_vsync"] for p in r["pairs"]
@@ -354,6 +361,8 @@ def self_test() -> int:
           # A baseline blessed before the list existed checks the count only.
           and check({"a": {k: v for k, v in baseline_of({"a": film(0.9, 0.5, same_at=(10,))})["a"].items()
                            if k != "identical_at"}}, {"a": film(0.9, 0.5)}) == []
+          and json.loads(dump({"b": {"identical_at": [1, 2]}, "a": {"exact": 1.0}}))
+          == {"b": {"identical_at": [1, 2]}, "a": {"exact": 1.0}}
           and len(split_rows({"a": film(1, 0), "b": film(1, 0, "free")})) == 3
           and [m["film"] for m in moment_rows({"a": film(1, 0.1), "b": film(1, 0.2)})] == ["b", "a"])
     print("self-test ok" if ok else "self-test FAILED")
@@ -441,7 +450,7 @@ def main() -> int:
             f.writelines("\t".join(cell(m, c) for c in COLUMNS) + "\n" for m in moments)
             print(f"\n[write] {a.out}: {len(moments)} moments")
     if a.bless:
-        a.bless.write_text(json.dumps(baseline_of(main_run), indent=1, sort_keys=True) + "\n")
+        a.bless.write_text(dump(baseline_of(main_run)))
         print(f"[write] {a.bless}: {len(main_run)} films")
     if a.check:
         held = json.loads(a.check.read_text())

@@ -5,7 +5,7 @@
       "cues": {
         "retail": 44,
         "paired": 44,
-        "spread": 4,
+        "spread": 0,
         "engine_only": 0
       },
       "voices": {
@@ -17,7 +17,7 @@
       "clips": {
         "retail": 9,
         "paired": 9,
-        "spread": 2,
+        "spread": 3,
         "engine_only": 0
       },
       "silent": 0
@@ -66,6 +66,34 @@
       },
       "silent": 0
     },
+    "dance_leave": {
+      "recording": "e00b68ad433e",
+      "cues": {
+        "retail": 8,
+        "paired": 8,
+        "spread": 9,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 1,
+        "paired": 1,
+        "spread": 3,
+        "engine_only": 2
+      },
+      "silent": 0
+    },
     "fishing_break": {
       "recording": "abfdcc7a4dc8",
       "cues": {
@@ -105,6 +133,34 @@
       "clips": {
         "retail": 0,
         "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "fishing_leave": {
+      "recording": "d364aa0a2e36",
+      "cues": {
+        "retail": 6,
+        "paired": 6,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 1
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
+        "retail": 1,
+        "paired": 1,
         "spread": 0,
         "engine_only": 0
       },
@@ -213,6 +269,34 @@
         "engine_only": 0
       },
       "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "silent": 0
+    },
+    "slots_quit": {
+      "recording": "bfdbcdce1053",
+      "cues": {
+        "retail": 3,
+        "paired": 3,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "voices": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 1
+      },
+      "clips": {
+        "retail": 0,
+        "paired": 0,
+        "spread": 0,
+        "engine_only": 0
+      },
+      "track": {
         "retail": 0,
         "paired": 0,
         "spread": 0,
