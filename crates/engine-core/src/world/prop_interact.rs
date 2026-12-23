@@ -256,12 +256,18 @@ impl World {
         }
         let late = self.slice_after_prop_tick();
         if let Some(p) = self.object_prop_mut(key as u16) {
-            // A held clip's tick moved nothing this frame, so a release in
-            // a late slice still has the frame's step to take.
-            let released = p.anim.flags & legaia_engine_scene::field_env::ANIM_HOLD != 0
-                && changed & legaia_engine_scene::field_env::ANIM_HOLD != 0
-                && flags.1 & legaia_engine_scene::field_env::ANIM_HOLD == 0;
-            if late && released {
+            // A tick that moved nothing this frame leaves a late slice's
+            // change the frame's step to take: a released hold, or a clip
+            // resting on its clamped end that is turned round (`kor3`'s lift
+            // doors, `AB 03 07` over the end latch; the retail film has them
+            // a step in on the record's first pass).
+            use legaia_engine_scene::field_env::{ANIM_CLAMP, ANIM_END, ANIM_HOLD, ANIM_REVERSE};
+            let was = p.anim.flags;
+            let released = was & changed & ANIM_HOLD != 0;
+            let resting = ANIM_CLAMP | ANIM_END;
+            let turned = was & (resting | ANIM_HOLD) == resting
+                && changed & (ANIM_REVERSE | ANIM_CLAMP) != 0;
+            if late && (released || turned) {
                 self.props.late_ticks.push(key as u16);
             }
             let Some(p) = self.object_prop_mut(key as u16) else {
@@ -2924,6 +2930,20 @@ mod tests {
         }
         assert_eq!(door(&w).cursor, 6 * 16 - 1);
         assert_ne!(door(&w).flags & ANIM_END, 0);
+
+        // Turned round by a record's late slice, the resting clip still has
+        // the frame's step to take; one that is moving took it already.
+        w.clock.frame_step = 1;
+        w.props.late_slice = true;
+        w.field_vm.in_spawned_record_slice = true;
+        let at = door(&w).flags;
+        w.poke_object_prop_words(0, (at, (at | ANIM_REVERSE) & !ANIM_END), (12, 12));
+        w.tick_late_started_props();
+        assert_eq!(door(&w).cursor, 5 * 16 + 3);
+        let at = door(&w).flags;
+        w.poke_object_prop_words(0, (at, at & !ANIM_REVERSE), (12, 12));
+        w.tick_late_started_props();
+        assert_eq!(door(&w).cursor, 5 * 16 + 3);
 
         // The other record's prop stayed parked.
         let other = w.props.bank.props[&(2, 2)].anim;
