@@ -3066,6 +3066,7 @@ fn the_walk_in_arrives_and_stands_off_as_the_hosts_leg_does() {
     let mut rng = Rng(0x5741_4C4B);
     let mut failures = Vec::new();
     let (mut holds, mut arrivals, mut pushed) = (0usize, 0usize, 0usize);
+    let mut turns = 0usize;
     let mut walked = std::collections::BTreeSet::new();
     for body in bodies() {
         if !cam::capture_approach_follows(body.entry, Some(body.va)) {
@@ -3141,6 +3142,8 @@ fn the_walk_in_arrives_and_stands_off_as_the_hosts_leg_does() {
                 if pass == 0 {
                     cpu.mem.wr8(ca + 0x1DA, 0);
                 }
+                // A mark no facing store writes: which arms turn the victim.
+                cpu.mem.wr16(va_ + 0x46, 0x7ABC);
                 let stop = cpu.call(body.va, &[]);
                 if !matches!(stop, Stop::Returned) {
                     failures.push(format!("{c}: {stop:?}"));
@@ -3157,6 +3160,13 @@ fn the_walk_in_arrives_and_stands_off_as_the_hosts_leg_does() {
                 };
                 if far {
                     holds += 1;
+                    let turned = cpu.mem.rd16(va_ + 0x46) != 0x7ABC;
+                    if phase == 1 {
+                        turns += usize::from(turned);
+                        if turned != cam::capture_approach_turns_victim(body.entry, Some(body.va)) {
+                            failures.push(format!("{c}: victim turned on the walk: {turned}"));
+                        }
+                    }
                     if cpu.mem.rd8(ca + 0x1DA) != 1 {
                         failures.push(format!(
                             "{c}: out of reach, caster stage {:#x}, the leg's walk clip",
@@ -3201,4 +3211,5 @@ fn the_walk_in_arrives_and_stands_off_as_the_hosts_leg_does() {
     );
     assert!(walked.len() >= 9, "approach bodies walked {}", walked.len());
     assert!(holds >= 100 && arrivals >= 150 && pushed >= 60);
+    assert!(turns > 0, "no body turned its victim on the walk");
 }

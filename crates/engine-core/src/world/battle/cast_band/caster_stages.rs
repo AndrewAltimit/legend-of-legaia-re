@@ -869,6 +869,11 @@ impl World {
         let drawn = if self.casting.module_phase == 0 {
             self.open_capture_approach(caster, victim, e, body)
         } else {
+            if legaia_engine_cast::cast_module_camera::capture_approach_turns_victim(e, body) {
+                let facing = self.actors[usize::from(caster)].battle.facing_angle;
+                self.actors[usize::from(victim)].battle.facing_angle =
+                    facing.wrapping_add(0x800) & 0xFFF;
+            }
             None
         };
         // Arm 0 stores phase `1` on its first pass and arm 1 polls the walk
