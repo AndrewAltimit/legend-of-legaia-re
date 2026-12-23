@@ -485,8 +485,8 @@ struct SsaoTargets {
 /// others, so the warm-up builds them (through the pipeline cache) before the
 /// first scene that runs SSAO.
 pub(crate) struct SsaoPass {
-    prepass_vram: Pipe,
-    prepass_color: Pipe,
+    prepass_vram: PerLook<Pipe>,
+    prepass_color: PerLook<Pipe>,
     ao: Pipe,
     blur: Pipe,
     apply: Pipe,
@@ -613,18 +613,22 @@ impl SsaoPass {
                 })
             })
         };
-        let prepass_vram = prepass(
-            pipes,
-            "ssao prepass (vram mesh)",
-            prepass_vram_source(),
-            construct::vram_vertex_layout(&VRAM_ATTRS),
-        );
-        let prepass_color = prepass(
-            pipes,
-            "ssao prepass (colour mesh)",
-            prepass_color_source(),
-            construct::color_mesh_vertex_layout(&COLOR_ATTRS),
-        );
+        let prepass_vram = PerLook::declare(pipes, |pipes, look| {
+            prepass(
+                pipes,
+                "ssao prepass (vram mesh)",
+                look_source(prepass_vram_source(), look),
+                construct::vram_vertex_layout(&VRAM_ATTRS),
+            )
+        });
+        let prepass_color = PerLook::declare(pipes, |pipes, look| {
+            prepass(
+                pipes,
+                "ssao prepass (colour mesh)",
+                look_source(prepass_color_source(), look),
+                construct::color_mesh_vertex_layout(&COLOR_ATTRS),
+            )
+        });
 
         let module = pipes.module("ssao passes", pass_source());
         let pass_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -966,7 +970,7 @@ impl Renderer {
             rp.set_bind_group(1, &scene.vram.bind_group, &[]);
             rp.set_bind_group(2, &self.scene_lights_bg, &[]);
             rp.set_bind_group(3, &pass.prepass_bg, &[]);
-            rp.set_pipeline(&pass.prepass_vram);
+            rp.set_pipeline(pass.prepass_vram.get(self.look()));
             for (i, draw) in scene.draws.iter().enumerate() {
                 rp.set_bind_group(0, bg, &[(i as u32) * stride]);
                 rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
@@ -975,7 +979,7 @@ impl Renderer {
             }
             if !scene.color_draws.is_empty() {
                 let color_base = scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
-                rp.set_pipeline(&pass.prepass_color);
+                rp.set_pipeline(pass.prepass_color.get(self.look()));
                 for (i, draw) in scene.color_draws.iter().enumerate() {
                     rp.set_bind_group(0, bg, &[(color_base + i as u32) * stride]);
                     rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));

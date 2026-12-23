@@ -165,6 +165,7 @@ impl Renderer {
         self.frame_ring_next.set(0);
         let (w, h) = self.target_size();
         self.depth_view = create_depth_view(&self.device, w, h);
+        self.prefer_look();
     }
 
     /// The native target's size, when one is set.

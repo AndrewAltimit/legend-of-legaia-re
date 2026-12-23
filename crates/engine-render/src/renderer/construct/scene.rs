@@ -65,12 +65,10 @@ pub(super) fn build_scene_uniforms(device: &wgpu::Device) -> SceneUniformParts {
     }
 }
 
-/// The scene VRAM-mesh pipeline, with the pieces its blend pipelines build
-/// on.
+/// The scene VRAM-mesh pipeline and its four per-ABR blend pipelines.
 pub(super) struct SceneVramParts {
-    pub(super) shader: Module,
-    pub(super) layout: wgpu::PipelineLayout,
-    pub(super) pipeline: Pipe,
+    pub(super) pipeline: PerLook<Pipe>,
+    pub(super) blend_pipelines: PerLook<[Pipe; 4]>,
 }
 
 /// Scene shader variants: same WGSL bodies as the single-mesh
@@ -85,10 +83,12 @@ pub(super) fn build_scene_vram_mesh(
     vertex_layout: &wgpu::VertexBufferLayout<'static>,
     pipes: &mut Pipes,
 ) -> SceneVramParts {
-    let scene_vram_mesh_shader = pipes.module(
-        "legaia scene vram mesh shader",
-        compose_scene_lit_shader(VRAM_MESH_SHADER_SRC),
-    );
+    let shaders = PerLook::declare(pipes, |pipes, look| {
+        pipes.module(
+            "legaia scene vram mesh shader",
+            look_source(compose_scene_lit_shader(VRAM_MESH_SHADER_SRC), look),
+        )
+    });
 
     let scene_vram_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia scene vram mesh pipeline layout"),
@@ -99,58 +99,69 @@ pub(super) fn build_scene_vram_mesh(
         ],
         immediate_size: 0,
     });
-    let scene_vram_mesh_pipeline = pipes.defer("legaia scene vram mesh pipeline", {
+    let pipeline = PerLook::declare(pipes, |pipes, look| {
         let (layout, shader, vertex_layout) = (
             scene_vram_mesh_layout.clone(),
-            scene_vram_mesh_shader.clone(),
+            shaders.get(look).clone(),
             vertex_layout.clone(),
         );
-        move |device, cache| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("legaia scene vram mesh pipeline"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    // Same vertex layout as the non-scene VRAM pipeline - share
-                    // it rather than restating it, so the two cannot drift (an
-                    // earlier hand-rolled copy silently omitted the prim-colour
-                    // attribute and failed pipeline validation).
-                    buffers: &[Some(vertex_layout.clone())],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: view_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache,
-            })
-        }
+        pipes.defer("legaia scene vram mesh pipeline", {
+            move |device, cache| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("legaia scene vram mesh pipeline"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        // Same vertex layout as the non-scene VRAM pipeline - share
+                        // it rather than restating it, so the two cannot drift (an
+                        // earlier hand-rolled copy silently omitted the prim-colour
+                        // attribute and failed pipeline validation).
+                        buffers: &[Some(vertex_layout.clone())],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: view_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        cull_mode: None,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Greater),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache,
+                })
+            }
+        })
+    });
+    let blend_pipelines = PerLook::declare(pipes, |pipes, look| {
+        blend::blend_pipelines(
+            pipes,
+            view_format,
+            "legaia scene vram mesh blend pipeline",
+            &scene_vram_mesh_layout,
+            shaders.get(look),
+            vertex_layout,
+        )
     });
     SceneVramParts {
-        shader: scene_vram_mesh_shader,
-        layout: scene_vram_mesh_layout,
-        pipeline: scene_vram_mesh_pipeline,
+        pipeline,
+        blend_pipelines,
     }
 }
 
@@ -224,8 +235,8 @@ pub(super) fn build_scene_wireframe(
 
 /// The vertex-colour mesh pipeline and its four per-ABR blend pipelines.
 pub(super) struct ColorMeshParts {
-    pub(super) pipeline: Pipe,
-    pub(super) blend_pipelines: [Pipe; 4],
+    pub(super) pipeline: PerLook<Pipe>,
+    pub(super) blend_pipelines: PerLook<[Pipe; 4]>,
 }
 
 /// Vertex-colour mesh pipeline (untextured F*/G* props): scene-
@@ -245,10 +256,12 @@ pub(super) fn build_scene_color_mesh(
     scene_lights_bgl: &wgpu::BindGroupLayout,
     pipes: &mut Pipes,
 ) -> ColorMeshParts {
-    let color_mesh_shader = pipes.module(
-        "legaia color mesh shader",
-        compose_scene_lit_shader(COLOR_MESH_SHADER_SRC),
-    );
+    let shaders = PerLook::declare(pipes, |pipes, look| {
+        pipes.module(
+            "legaia color mesh shader",
+            look_source(compose_scene_lit_shader(COLOR_MESH_SHADER_SRC), look),
+        )
+    });
     let scene_color_mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("legaia scene color mesh pipeline layout"),
         bind_group_layouts: &[
@@ -259,48 +272,50 @@ pub(super) fn build_scene_color_mesh(
         immediate_size: 0,
     });
     let color_mesh_vertex_layout = color_mesh_vertex_layout(&COLOR_MESH_VERTEX_ATTRIBUTES);
-    let scene_color_mesh_pipeline = pipes.defer("legaia scene color mesh pipeline", {
+    let pipeline = PerLook::declare(pipes, |pipes, look| {
         let (layout, shader, vertex_layout) = (
             scene_color_mesh_layout.clone(),
-            color_mesh_shader.clone(),
+            shaders.get(look).clone(),
             color_mesh_vertex_layout.clone(),
         );
-        move |device, cache| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("legaia scene color mesh pipeline"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(vertex_layout)],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: view_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Greater),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache,
-            })
-        }
+        pipes.defer("legaia scene color mesh pipeline", {
+            move |device, cache| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("legaia scene color mesh pipeline"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[Some(vertex_layout)],
+                        compilation_options: Default::default(),
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: view_format,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    primitive: wgpu::PrimitiveState {
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(wgpu::DepthStencilState {
+                        format: DEPTH_FORMAT,
+                        depth_write_enabled: Some(true),
+                        depth_compare: Some(wgpu::CompareFunction::Greater),
+                        stencil: wgpu::StencilState::default(),
+                        bias: wgpu::DepthBiasState::default(),
+                    }),
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache,
+                })
+            }
+        })
     });
     // PSX semi-transparency blend pipelines for the colour-mesh path,
     // one per ABR mode. Same shader module + vertex layout as the opaque
@@ -310,17 +325,19 @@ pub(super) fn build_scene_color_mesh(
     // VRAM-mesh blend pass there is no STP discard - an untextured ABE
     // prim blends every pixel. Depth: LessEqual without writing, like
     // the textured blend pass.
-    let scene_color_mesh_blend_pipelines = blend::blend_pipelines(
-        pipes,
-        view_format,
-        "legaia scene color mesh blend pipeline",
-        &scene_color_mesh_layout,
-        &color_mesh_shader,
-        &color_mesh_vertex_layout,
-    );
+    let blend_pipelines = PerLook::declare(pipes, |pipes, look| {
+        blend::blend_pipelines(
+            pipes,
+            view_format,
+            "legaia scene color mesh blend pipeline",
+            &scene_color_mesh_layout,
+            shaders.get(look),
+            &color_mesh_vertex_layout,
+        )
+    });
     ColorMeshParts {
-        pipeline: scene_color_mesh_pipeline,
-        blend_pipelines: scene_color_mesh_blend_pipelines,
+        pipeline,
+        blend_pipelines,
     }
 }
 

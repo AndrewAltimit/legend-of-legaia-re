@@ -58,10 +58,12 @@
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Instant;
+
+use super::look::Look;
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
 
@@ -221,6 +223,10 @@ pub enum PipelineTier {
     /// What only a battle draws with: its effects against the stage
     /// (`stage_links`). A field can be walked while these build.
     Battle,
+    /// The scene's pipelines in the picture mode the window is not in
+    /// (`look`): PSX mode's while it is off, the clean ones while it is on.
+    /// A player who switches finds them built.
+    OtherLook,
     /// The single-mesh targets ([`crate::RenderTarget::VramMesh`] and its
     /// siblings), which the asset viewer draws and the game never does.
     /// Never built ahead: the first draw with one builds it.
@@ -244,6 +250,19 @@ fn build_weight(label: &str) -> usize {
     } else {
         1
     }
+}
+
+/// `LEGAIA_DIAG_PIPELINE_SALT=<number>`: a cold start on demand. Every shader
+/// carries the number in a variable nothing reads, so the driver's own shader
+/// cache has no entry for it, and the pipeline cache starts empty and is not
+/// written. Two runs with one number find the driver's cache as two launches
+/// of one build do.
+fn pipeline_salt() -> Option<u32> {
+    std::env::var("LEGAIA_DIAG_PIPELINE_SALT")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// The pipeline-cache directory a host named, and whether the GPU-driver
@@ -292,6 +311,8 @@ struct Cache {
     cache: wgpu::PipelineCache,
     file: PathBuf,
     ready: ReadyMark,
+    /// Off on a salted run ([`pipeline_salt`]): nothing is written.
+    keep: bool,
 }
 
 /// The file a finished warm-up leaves beside the cache: `text` names the
@@ -374,7 +395,8 @@ impl Cache {
         }
         let key = wgpu::util::pipeline_cache_key(info)?;
         let file = dir.join(format!("{key}.bin"));
-        let data = std::fs::read(&file).ok();
+        let keep = pipeline_salt().is_none();
+        let data = keep.then(|| std::fs::read(&file).ok()).flatten();
         // SAFETY: the data is what `PipelineCache::get_data` wrote for this
         // adapter key; wgpu checks its header against the adapter and driver,
         // and `fallback` starts an empty cache when it does not match.
@@ -391,10 +413,18 @@ impl Cache {
             data.map_or(0, |d| d.len())
         );
         let ready = ReadyMark::new(&file, format, adapter_line);
-        Some(Cache { cache, file, ready })
+        Some(Cache {
+            cache,
+            file,
+            ready,
+            keep,
+        })
     }
 
     fn save(&self) {
+        if !self.keep {
+            return;
+        }
         let Some(data) = self.cache.get_data() else {
             return;
         };
@@ -406,6 +436,75 @@ impl Cache {
         } else {
             log::debug!("pipeline cache: {} bytes written", data.len());
         }
+    }
+}
+
+/// A declared pipeline and what decides when the warm-up takes it.
+#[derive(Clone)]
+struct Declared {
+    tier: PipelineTier,
+    /// The picture mode it draws, for a pipeline built once per mode.
+    look: Option<Look>,
+    weight: usize,
+    pipe: Pipe,
+}
+
+impl Declared {
+    /// The tier it is in while the window draws `current`.
+    fn tier_in(&self, current: Look) -> PipelineTier {
+        match self.look {
+            None => self.tier,
+            Some(l) if l == current => self.tier,
+            // An instrument's pictures: never ahead for a player.
+            Some(Look::Instrument) => PipelineTier::Viewer,
+            Some(_) => self.tier.max(PipelineTier::OtherLook),
+        }
+    }
+}
+
+/// What the warm-up threads have left to build, first things first.
+struct Queue {
+    left: Mutex<QueueState>,
+    /// The window's picture mode ([`Look`] as a number).
+    look: Arc<AtomicU8>,
+}
+
+struct QueueState {
+    pipes: Vec<Declared>,
+    /// Taken and not yet [`Queue::finished`].
+    building: usize,
+    built: usize,
+}
+
+impl Queue {
+    /// Take the next pipeline: the lowest tier there is as the window stands
+    /// now, the first declared within it.
+    fn next(&self) -> Option<(PipelineTier, Pipe)> {
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        let mut left = self.left.lock().unwrap_or_else(|e| e.into_inner());
+        let (i, tier) = left
+            .pipes
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (i, d.tier_in(look)))
+            .filter(|(_, t)| *t < PipelineTier::Viewer)
+            .min_by_key(|(i, t)| (*t, *i))?;
+        left.building += 1;
+        Some((tier, left.pipes.remove(i).pipe))
+    }
+
+    /// A pipeline of [`Self::next`] is built. Returns how many are when that
+    /// was the last there is to build ahead.
+    fn finished(&self) -> Option<usize> {
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        let mut left = self.left.lock().unwrap_or_else(|e| e.into_inner());
+        left.building -= 1;
+        left.built += 1;
+        let none_left = left
+            .pipes
+            .iter()
+            .all(|d| d.tier_in(look) == PipelineTier::Viewer);
+        (left.building == 0 && none_left).then_some(left.built)
     }
 }
 
@@ -454,11 +553,13 @@ fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
 pub(crate) struct Pipes {
     device: wgpu::Device,
     cache: Option<Arc<Cache>>,
-    declared: Vec<(PipelineTier, usize, Pipe)>,
+    declared: Vec<Declared>,
     /// Every module declared, for the warm-up to parse ahead.
     modules: std::cell::RefCell<Vec<Module>>,
     /// The tier [`Self::defer`] gives the pipelines it declares.
     tier: PipelineTier,
+    /// The picture mode of what [`Self::defer`] and [`Self::module`] declare.
+    look: Option<Look>,
 }
 
 impl Pipes {
@@ -484,6 +585,7 @@ impl Pipes {
             declared: Vec::new(),
             modules: std::cell::RefCell::new(Vec::new()),
             tier: PipelineTier::Scene,
+            look: None,
         }
     }
 
@@ -491,6 +593,10 @@ impl Pipes {
     pub(crate) fn module(&self, label: &'static str, source: impl Into<String>) -> Module {
         let device = self.device.clone();
         let source = crate::shaders::platform_source(source.into());
+        let source = match pipeline_salt() {
+            Some(n) => crate::shaders::salted_source(&source, n),
+            None => source,
+        };
         let module = Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             // A one-time build, not a frame's cost (`profile::uncounted`).
@@ -529,13 +635,22 @@ impl Pipes {
             );
             m
         }))));
-        self.modules.borrow_mut().push(module.clone());
+        // Parsed ahead, but for an instrument's.
+        if self.look != Some(Look::Instrument) {
+            self.modules.borrow_mut().push(module.clone());
+        }
         module
     }
 
     /// The tier the pipelines declared from here on belong to.
     pub(crate) fn set_tier(&mut self, tier: PipelineTier) {
         self.tier = tier;
+    }
+
+    /// The picture mode the modules and pipelines declared from here on draw
+    /// ([`super::look::PerLook`]); `None` for every mode's.
+    pub(super) fn set_look(&mut self, look: Option<Look>) {
+        self.look = look;
     }
 
     /// Declare a pipeline: `build` makes it from the device and the cache
@@ -564,8 +679,12 @@ impl Pipes {
             );
             p
         }))));
-        self.declared
-            .push((self.tier, build_weight(label), pipe.clone()));
+        self.declared.push(Declared {
+            tier: self.tier,
+            look: self.look,
+            weight: build_weight(label),
+            pipe: pipe.clone(),
+        });
         pipe
     }
 
@@ -573,42 +692,34 @@ impl Pipes {
     /// when `warm`, the threads that build every declared pipeline but
     /// [`PipelineTier::Viewer`]'s now, tier by tier and in declaration order
     /// within a tier: each takes the next pipeline not yet taken
-    /// ([`warm_threads`] of them; one, on a driver that takes them one at a
-    /// time).
+    /// ([`Queue::next`]; [`warm_threads`] of them; one, on a driver that takes
+    /// them one at a time).
     pub(crate) fn finish(self, warm: bool) -> PipeKeeper {
         let stop = Arc::new(AtomicBool::new(false));
-        let mut pipes = self.declared;
-        pipes.sort_by_key(|(tier, ..)| *tier);
+        let pipes = self.declared;
+        let look = Arc::new(AtomicU8::new(Look::Clean as u8));
         if warm {
-            let declared: Arc<[(PipelineTier, Pipe)]> = pipes
-                .iter()
-                .filter(|(tier, ..)| *tier < PipelineTier::Viewer)
-                .map(|(tier, _, p)| (*tier, p.clone()))
-                .collect();
+            let queue = Arc::new(Queue {
+                left: Mutex::new(QueueState {
+                    pipes: pipes.clone(),
+                    building: 0,
+                    built: 0,
+                }),
+                look: look.clone(),
+            });
             // Parsed first, in parallel: a pipeline's build then waits only
             // on the driver (on a serial one, on the driver lock).
             let modules: Arc<[Module]> = self.modules.take().into();
             let next_module = Arc::new(AtomicUsize::new(0));
-            let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let left = Arc::new(std::sync::atomic::AtomicUsize::new(declared.len()));
-            let ui_left = Arc::new(std::sync::atomic::AtomicUsize::new(
-                declared
-                    .iter()
-                    .filter(|(t, _)| *t == PipelineTier::Ui)
-                    .count(),
+            let ui_left = Arc::new(AtomicUsize::new(
+                pipes.iter().filter(|d| d.tier == PipelineTier::Ui).count(),
             ));
             let t0 = Instant::now();
             let threads = warm_threads();
             for n in 0..threads {
                 let stop_flag = stop.clone();
                 let (modules, next_module) = (modules.clone(), next_module.clone());
-                let (stop, declared, next, left, ui_left) = (
-                    stop.clone(),
-                    declared.clone(),
-                    next.clone(),
-                    left.clone(),
-                    ui_left.clone(),
-                );
+                let (stop, queue, ui_left) = (stop.clone(), queue.clone(), ui_left.clone());
                 let cache = self.cache.clone();
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
@@ -630,12 +741,11 @@ impl Pipes {
                             if stop.load(Ordering::Relaxed) {
                                 return;
                             }
-                            let i = next.fetch_add(1, Ordering::Relaxed);
-                            let Some((tier, p)) = declared.get(i) else {
+                            let Some((tier, p)) = queue.next() else {
                                 return;
                             };
                             let built = Instant::now();
-                            let _ = &**p;
+                            let _ = &*p;
                             // Kept at once when it took long: whichever way
                             // this process ends, the next need not repeat it.
                             if built.elapsed() >= SLOW_BUILD
@@ -643,7 +753,7 @@ impl Pipes {
                             {
                                 crate::profile::uncounted(|| c.save());
                             }
-                            if *tier == PipelineTier::Ui
+                            if tier == PipelineTier::Ui
                                 && ui_left.fetch_sub(1, Ordering::AcqRel) == 1
                             {
                                 log::info!(
@@ -652,16 +762,18 @@ impl Pipes {
                                 );
                             }
                             // The last one built writes the cache back.
-                            if left.fetch_sub(1, Ordering::AcqRel) == 1 {
+                            if let Some(n) = queue.finished() {
                                 log::info!(
                                     "pipelines: {} built ahead in {:.1} ms on {threads} thread(s)",
-                                    declared.len(),
+                                    n,
                                     t0.elapsed().as_secs_f64() * 1e3
                                 );
                                 if let Some(c) = cache {
                                     crate::profile::uncounted(|| {
                                         c.save();
-                                        c.ready.set();
+                                        if c.keep {
+                                            c.ready.set();
+                                        }
                                     });
                                 }
                                 return;
@@ -683,6 +795,7 @@ impl Pipes {
         }
         PipeKeeper {
             stop,
+            look,
             cache: self.cache,
             pipes,
         }
@@ -719,7 +832,9 @@ fn warm_threads() -> usize {
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
     cache: Option<Arc<Cache>>,
-    pipes: Vec<(PipelineTier, usize, Pipe)>,
+    /// The window's picture mode, which the warm-up reads ([`Queue`]).
+    look: Arc<AtomicU8>,
+    pipes: Vec<Declared>,
 }
 
 impl PipeKeeper {
@@ -727,11 +842,18 @@ impl PipeKeeper {
     /// done, of how much ([`build_weight`]): equal once every one is built.
     pub(crate) fn built(&self, tier: PipelineTier) -> (usize, usize) {
         let mut sum = (0, 0);
-        for (_, weight, p) in self.pipes.iter().filter(|(t, ..)| *t <= tier) {
-            sum.0 += if p.is_built() { *weight } else { 0 };
-            sum.1 += *weight;
+        let look = Look::from_u8(self.look.load(Ordering::Relaxed));
+        for d in self.pipes.iter().filter(|d| d.tier_in(look) <= tier) {
+            sum.0 += if d.pipe.is_built() { d.weight } else { 0 };
+            sum.1 += d.weight;
         }
         sum
+    }
+
+    /// The window draws in `look` from here on: its pipelines count into
+    /// their tiers and the warm-up takes them ahead of the other modes'.
+    pub(crate) fn prefer(&self, look: Look) {
+        self.look.store(look as u8, Ordering::Relaxed);
     }
 
     /// What the cache still has to be filled for

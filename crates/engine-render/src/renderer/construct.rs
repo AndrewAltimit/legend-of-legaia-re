@@ -159,7 +159,7 @@ impl Renderer {
         }
         let r = Self::from_parts(parts, true);
         loop {
-            let (built, total) = r.pipelines_built();
+            let (built, total) = r.pipelines_built_for(PipelineTier::OtherLook);
             progress(built, total);
             if built >= total {
                 return Ok(true);
@@ -251,14 +251,6 @@ impl Renderer {
             &vram_vertex_layout,
         );
         pipes.set_tier(pipes::PipelineTier::Scene);
-        let scene_vram_mesh_blend_pipelines = blend::blend_pipelines(
-            &mut pipes,
-            view_format,
-            "legaia scene vram mesh blend pipeline",
-            &scene_vram.layout,
-            &scene_vram.shader,
-            &vram_vertex_layout,
-        );
         let scene_lines_pipeline = scene::build_scene_wireframe(
             &device,
             view_format,
@@ -350,7 +342,7 @@ impl Renderer {
             vram_mesh_blend_pipelines,
             vram_bgl: vram_mesh.bgl,
             scene_vram_mesh_pipeline: scene_vram.pipeline,
-            scene_vram_mesh_blend_pipelines,
+            scene_vram_mesh_blend_pipelines: scene_vram.blend_pipelines,
             scene_lines_pipeline,
             scene_color_mesh_pipeline: color_mesh.pipeline,
             scene_color_mesh_blend_pipelines: color_mesh.blend_pipelines,

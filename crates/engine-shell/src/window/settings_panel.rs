@@ -1226,6 +1226,9 @@ impl PlayWindowApp {
             legaia_tmd::mesh::set_coplanar_nudge(!on);
         }
         self.fit_frame_target();
+        // The other look's pipelines are built last (`PipelineTier::OtherLook`):
+        // a switch before they are waits behind the loading screen.
+        self.pipelines_ready = false;
         // The scene's meshes are built for one of the two: the next field
         // frame builds them again (`rebind_live_npc_models`).
         self.remember_switch(|s| s.psx_render = on);

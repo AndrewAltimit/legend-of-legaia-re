@@ -140,9 +140,9 @@ pub struct Renderer {
     /// [`Self::vram_mesh_pipeline`] but binds [`Self::scene_uniforms_bgl`]
     /// at group 0 (with `has_dynamic_offset = true`) so a single render
     /// pass can draw N actors with one bind group + N dynamic offsets.
-    pub(super) scene_vram_mesh_pipeline: Pipe,
+    pub(super) scene_vram_mesh_pipeline: PerLook<Pipe>,
     /// Scene-layout twins of [`Self::vram_mesh_blend_pipelines`].
-    pub(super) scene_vram_mesh_blend_pipelines: [Pipe; 4],
+    pub(super) scene_vram_mesh_blend_pipelines: PerLook<[Pipe; 4]>,
     /// Lines pipeline shadowing the scene path (uses the scene-uniforms
     /// dynamic-offset layout). Used by [`Self::render`] when a `Scene`
     /// carries `overlay_lines`.
@@ -150,14 +150,14 @@ pub struct Renderer {
     /// Untextured vertex-colour mesh pipeline shadowing the scene path (same
     /// scene-uniforms dynamic-offset layout, no VRAM group). Draws a `Scene`'s
     /// `color_draws` (`F*`/`G*` props).
-    pub(super) scene_color_mesh_pipeline: Pipe,
+    pub(super) scene_color_mesh_pipeline: PerLook<Pipe>,
     /// PSX semi-transparency blend pipelines for
     /// [`Self::scene_color_mesh_pipeline`], one per ABR mode 0..=3 (see
     /// [`psx_blend`]). Unlike the textured blend pass there is no per-texel
     /// STP gate: an untextured ABE prim blends *all* its pixels, so the
     /// fragment entries just emit the interpolated vertex colour (mode 3
     /// pre-scaled by 0.25) and the fixed-function blend state does the rest.
-    pub(super) scene_color_mesh_blend_pipelines: [Pipe; 4],
+    pub(super) scene_color_mesh_blend_pipelines: PerLook<[Pipe; 4]>,
     pub(super) scene_uniforms_bgl: wgpu::BindGroupLayout,
     pub(super) scene_uniforms_bg: std::cell::RefCell<wgpu::BindGroup>,
     pub(super) scene_uniforms_buf: std::cell::RefCell<wgpu::Buffer>,
@@ -518,6 +518,7 @@ impl Renderer {
     /// `false` (smooth, full-precision modern rendering).
     pub fn set_psx_mode(&self, enable: bool) {
         self.psx_mode.set(enable);
+        self.prefer_look();
     }
 
     /// The game's own dither word (`_DAT_8007BA66`, field op `4C ED`), which
@@ -559,6 +560,7 @@ impl Renderer {
     /// against a PCSX-Redux capture. No effect off the native target.
     pub fn set_psx_texel_rule(&self, rule: PsxTexelRule) {
         self.psx_texel_rule.set(rule);
+        self.prefer_look();
     }
 
     /// The texel rule in force ([`Self::set_psx_texel_rule`]).

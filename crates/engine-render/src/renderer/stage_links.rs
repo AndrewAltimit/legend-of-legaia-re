@@ -359,9 +359,18 @@ pub(super) fn build(
         writes: true,
         compare: wgpu::CompareFunction::Greater,
     };
-    let key_vram_module = pipes.module("stage key shader (vram mesh)", key_vram_source());
-    let key_color_module = pipes.module("stage key shader (colour mesh)", key_color_source());
-    let fx_module = pipes.module("stage effect shader", fx_source());
+    // PSX mode encodes none of these passes ([`StageGate`]).
+    let clean = |src| {
+        if cfg!(target_os = "android") {
+            src
+        } else {
+            look_source(src, Look::Clean)
+        }
+    };
+    let key_vram_module = pipes.module("stage key shader (vram mesh)", clean(key_vram_source()));
+    let key_color_module =
+        pipes.module("stage key shader (colour mesh)", clean(key_color_source()));
+    let fx_module = pipes.module("stage effect shader", clean(fx_source()));
     let key_vram = declare(
         pipes,
         &key_vram_module,

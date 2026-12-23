@@ -583,6 +583,7 @@ impl PlayWindowApp {
         };
         if all >= all_total || self.font_atlas.is_none() {
             self.pipelines_ready = true;
+            log_loading_picture();
             legaia_engine_render::profile::startup("game: all pipelines ready");
             return false;
         }
@@ -590,6 +591,7 @@ impl PlayWindowApp {
             static UI_READY: std::sync::Once = std::sync::Once::new();
             UI_READY
                 .call_once(|| legaia_engine_render::profile::startup("game: 2D pipelines ready"));
+            log_loading_picture();
             return false;
         }
         // The time spent here is not play time.
@@ -1300,6 +1302,42 @@ const LOADING_NOTE: &str = "Preparing graphics. Only the first start takes this 
 /// graphics are already built is past it sooner.
 const LOADING_NOTE_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// The loading picture's frames so far: how many, when the last one was shown
+/// and the longest the picture stood still between two.
+#[derive(Default)]
+struct LoadingPicture {
+    frames: u32,
+    last: Option<std::time::Instant>,
+    longest: std::time::Duration,
+}
+
+static LOADING_PICTURE: std::sync::Mutex<Option<LoadingPicture>> = std::sync::Mutex::new(None);
+
+fn note_loading_picture() {
+    let now = std::time::Instant::now();
+    if let Ok(mut l) = LOADING_PICTURE.lock() {
+        let p = l.get_or_insert_default();
+        if let Some(last) = p.last {
+            p.longest = p.longest.max(now - last);
+        }
+        p.last = Some(now);
+        p.frames += 1;
+    }
+}
+
+/// What a wait at the loading screen looked like, in the log a bug report
+/// carries: nothing when none was shown since the last call.
+fn log_loading_picture() {
+    let Some(p) = LOADING_PICTURE.lock().ok().and_then(|mut l| l.take()) else {
+        return;
+    };
+    log::info!(
+        "play-window: loading screen done after {} frames, the longest still {:.0} ms",
+        p.frames,
+        p.longest.as_secs_f64() * 1e3
+    );
+}
+
 /// One loading-screen frame, in the launcher's palette (`dark` or light) so
 /// the press of *Play* hands from one window to the next without a change of
 /// look: the palette's ground, "Loading" with stepping dots in its gold, and under it a
@@ -1390,4 +1428,5 @@ pub(in crate::window) fn draw_loading_frame(
     if let Err(e) = r.render(legaia_engine_render::RenderTarget::TextOnly(&overlay)) {
         log::warn!("loading screen: {e:#}");
     }
+    note_loading_picture();
 }
