@@ -1212,7 +1212,8 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
             vec2<f32>(in.quad_x.y, in.quad_y.y),
             vec2<f32>(in.quad_x.z, in.quad_y.z),
         ) == 0.0;
-        return (back && !edge_on) || !pcsx_tri_covers(
+        return (back && !edge_on) || (gte_sat_params().x < 1.5
+            && tri_past_left_edge(in.quad_x, psx_stage_origin().x)) || !pcsx_tri_covers(
             PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz)),
             vec2<i32>(floor(in.clip_pos.xy)),
         );

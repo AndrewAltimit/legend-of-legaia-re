@@ -107,7 +107,9 @@ Two consequences are visible on screen:
 
 `FUN_80044798` is not in the table. It is a helper between the lit and the cued leaves that reads the four projected corners (`SXY0..2` and the first corner, saved in `s3`) and returns `1` when all four are past the same edge of the screen: every `y < 0`, every `y >= 0xF0`, every `x <= 0` or every `x >= 0x140`. A quad that crosses an edge is kept.
 
-The quad leaves call it only when the colour word's top byte has bit `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`; kind 19 bank 1 at `0x800456EC..0x80045704`).
+Who calls it depends on the leaf. In the depth-cued banks kinds 14 to 18 call it on every colour word (kind 16 at `0x80044D80`), kind 19 only when the word's top byte has bit `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`; bank 1 at `0x800456EC..0x80045704`), and kinds 12 and 13 never do. A triangle passes its last corner twice (`mfc2 s3, SXY2` at `0x80044D78`).
+
+The left edge is the one a player could see: a packet with a corner on column `0` and none to its right is dropped, where the bottom, right and top tests only drop packets that cover no pixel.
 
 ### Port
 

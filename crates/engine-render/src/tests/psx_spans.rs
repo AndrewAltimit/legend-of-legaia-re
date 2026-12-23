@@ -126,6 +126,31 @@ fn the_triangle_spans_are_the_emulators() {
     assert!(met > 0 && tied > 0, "{met} met rows, {tied} span pixels");
 }
 
+/// `FUN_80044798`'s left edge counts a corner on column `0` as off the frame, so
+/// an edge-on packet with a corner there is not sent; its pixel is one the walk
+/// would paint. One corner on column `1` keeps the packet.
+#[test]
+fn a_triangle_on_the_left_edge_is_not_sent() {
+    let module = parse_wgsl(&crate::shaders::screen_overlay_shader_src());
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let sliver: Tri = [(0, 161), (0, 167), (-2, 167)];
+    assert!(covers(&mut m, "pcsx_tri_covers", sliver, (0, 161)));
+    let mut past = |x: [f32; 3], left: f32| {
+        let f = m.function("tri_past_left_edge");
+        let args = vec![Val::f(&[x[0], x[1], x[2], x[2]]), Val::f(&[left])];
+        match m.call(f, args).expect("no discard") {
+            Some(Val::B(b)) => b[0],
+            other => panic!("answers {other:?}"),
+        }
+    };
+    assert!(past([0.0, 0.0, -2.0], 0.0));
+    assert!(!past([0.0, 1.0, -2.0], 0.0));
+    assert!(
+        past([40.0, 40.0, 38.0], 40.0),
+        "a stage inset in its target"
+    );
+}
+
 /// `getTextureTransColShade`'s result on one 15-bit background word.
 fn odd_pixel(mode: u32, back: i32, texel: i32, c: i32) -> i32 {
     const LANES: [i32; 3] = [0x1F, 0x3E0, 0x7C00];
