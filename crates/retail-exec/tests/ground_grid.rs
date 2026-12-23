@@ -332,6 +332,24 @@ fn the_render_pass_stands_the_grid_where_the_focus_shift_does() {
             let want = ((i64::from(got[5 + k] as i32) << 12) + turned) >> 12;
             assert_eq!(m, want, "n {n} axis {k} of {point:?}");
         }
+        // Its screen corner, against `RTPS` under the same registers and the
+        // battle's projection words.
+        let mut g = Gte::default();
+        for (k, w) in got.iter().enumerate() {
+            g.write_ctrl(k, *w);
+        }
+        g.write_ctrl(24, 160 << 16);
+        g.write_ctrl(25, 114 << 16);
+        g.write_ctrl(26, 256);
+        g.write_data(0, (point[0] as u32 & 0xFFFF) | (point[1] as u32) << 16);
+        g.write_data(1, point[2] as u32);
+        g.execute(0x0018_0001);
+        let sxy = g.read_data(14);
+        assert_eq!(
+            own.sxy(point),
+            (sxy as i16, (sxy >> 16) as i16),
+            "n {n} corner {point:?}"
+        );
         moved += u32::from(sx != 0 && sz != 0);
         edges += u32::from(v[0] == 0 || v[2] == 0);
     }

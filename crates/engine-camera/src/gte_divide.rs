@@ -13,11 +13,11 @@
 //! derive). It is *computed*, not copied Sony data - the same provenance class
 //! as the SPU Gaussian / reverb tables. See `docs/subsystems/renderer.md`.
 //!
-//! It lives in `engine-vm` - the leaf both the simulation and the draw layer
-//! link - so a screen point the simulation itself needs (the fishing line's
-//! rod-tip endpoint, `legaia_engine_fishing::fishing_actors`) and a point the
-//! renderer draws divide identically. `crate::gte` re-exports
-//! [`gte_divide`].
+//! It lives in `engine-camera` - the leaf both the simulation and the draw
+//! layer link - so a screen point the simulation itself needs (the battle
+//! ground's cell culls, [`crate::psx_camera::GteOwnMatrix`]) and a point the
+//! renderer draws divide identically. `legaia_render_kernels::gte::divide`
+//! re-exports it.
 
 /// Build the 257-entry UNR reciprocal seed table from the documented formula.
 /// Entry `n` seeds the reciprocal of a normalized divisor whose top bits are

@@ -24,7 +24,7 @@ The projection is not an exact
 `OFX + (H * IR1) / SZ3`. The GTE approximates `1 / SZ3` with an Unsigned
 Newton-Raphson step seeded from a 257-entry table, then applies
 `OFX + (IR1 * (H / SZ3)) >> 16` with an arithmetic (floor) shift.
-`gte_divide` (`legaia_render_kernels::gte::divide`, re-exported as
+`gte_divide` (`legaia_engine_camera::gte_divide`, re-exported as
 `gte::gte_divide` so the simulation's own screen points - the fishing rod
 tip - divide the same way) reproduces two hardware quirks, and is used by
 `Gte::rtps` and its `Camera::transform` RTPT shim:

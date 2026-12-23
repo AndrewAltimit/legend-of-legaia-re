@@ -696,6 +696,9 @@ impl GridCamera {
     /// divide's quotient capped at `H / SZ = 2` (`SZ` saturated at `0`, so a
     /// corner behind the eye lands at `OF + 2 * IR`), `SX` / `SY` saturated.
     fn sxy(&self, (x, z): (i32, i32)) -> (i16, i16) {
+        if let Some(own) = &self.own {
+            return own.sxy([x, i32::from(implied_y(x)), z]);
+        }
         use legaia_engine_camera::projection::{GTE_H, GTE_OFY_NDC_BIAS as B};
         let [mx, my, w] = self.view(x, z);
         let ir_x = mx.clamp(-32768.0, 32767.0);

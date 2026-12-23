@@ -408,6 +408,21 @@ impl GteOwnMatrix {
             ((self.tr[i] << 12) + turned) >> 12
         })
     }
+
+    /// `RTPT`'s `SXY` of a whole vertex under the battle's projection words
+    /// (`H = 256`, `OFX = 160`, `OFY = 114`): `IR1` / `IR2` and `SZ` saturated,
+    /// the quotient the UNR divide's ([`crate::gte_divide`]), and the screen
+    /// pair saturated to eleven bits.
+    pub fn sxy(&self, v: [i32; 3]) -> (i16, i16) {
+        use crate::projection::{GTE_H, GTE_OFX, GTE_OFY};
+        let [x, y, z] = self.view(v);
+        let (quotient, _) = crate::gte_divide::gte_divide(GTE_H as u16, z.clamp(0, 0xFFFF) as u16);
+        let screen = |of: f32, m: i64| {
+            let at = ((of as i64) << 16) + m.clamp(-0x8000, 0x7FFF) * quotient;
+            (at >> 16).clamp(-0x400, 0x3FF) as i16
+        };
+        (screen(GTE_OFX, x), screen(GTE_OFY, y))
+    }
 }
 
 /// The own matrix of a draw standing `shift` (raw units) off the world origin,
