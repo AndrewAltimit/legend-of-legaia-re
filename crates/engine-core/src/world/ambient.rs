@@ -1562,7 +1562,7 @@ impl World {
             field_mode: (GameMode::for_scene_mode(self.mode) == Some(GameMode::MainMode)
                 || (self.mode == legaia_engine_mode::mode::SceneMode::WorldMap
                     && self.world_map.map_display.is_none()))
-                && self.battle.intro.is_none(),
+                && !self.in_battle_intro(),
             stream_settled: self.audio.sound_stream.is_settled(),
             release_all: false,
             frame_step: i32::from(self.clock.frame_step.max(1)),
@@ -2297,6 +2297,23 @@ mod tests {
         w.mode = SceneMode::Battle;
         w.world_map.map_display = None;
         assert!(!w.sfx_emitter_listener().field_mode);
+    }
+
+    /// The encounter's load window is mode `8`: no emitter keys in it, and
+    /// its cues drain under the wider voice limit, though the scene mode is
+    /// still the field's and the spin has not started.
+    #[test]
+    fn the_encounters_load_window_is_not_the_field_mode_to_the_sound_gates() {
+        use legaia_engine_mode::mode::SceneMode;
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        assert!(w.sfx_emitter_listener().field_mode && w.cue_ring_in_field_family());
+        w.encounters.intro_load_hold = Some(3);
+        assert!(w.battle.intro.is_none());
+        assert!(!w.sfx_emitter_listener().field_mode);
+        assert!(!w.cue_ring_in_field_family());
+        w.encounters.intro_load_hold = None;
+        assert!(w.cue_ring_in_field_family());
     }
 }
 
