@@ -726,7 +726,10 @@ frame stores to), `frame_cost` (the newest frame time) and `step` (`0x1F800393`)
 `LEGAIA_RC_WALK_COST=1` writes the engine's beside it: each tick's `World::field_frame_features`,
 step and price in `engine.cost.csv`, whose last columns count the models drawn and the objects and
 primitives that a raised `+0x42` sends through the clip arm, and the state's own ring in
-`engine.ring.txt`. The model is fitted on those two files.
+`engine.ring.txt`. The columns from `emitter_cycles` on name one term each: the player's walk, the
+party panel, the dialogue box, and the scroller, cycler, light and other parts by what they did. A
+row is what the next price would read, so on the vsync a frame opens it describes that frame ahead
+of its tick. The model is fitted on those two files.
 
 <a id="the-clone-log"></a>
 

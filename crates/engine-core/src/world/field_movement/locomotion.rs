@@ -194,6 +194,9 @@ impl World {
         // leaves `(0, 0)` behind and the ledge-hop trigger stays quiet.
         self.locomotion.step_delta = (0, 0);
         self.locomotion.action_drove = false;
+        if self.pad_controller_runs() {
+            self.locomotion.cost_walk = Default::default();
+        }
         // The player tick drains the post-warp hold before any of its gates
         // (`FUN_801D1344` at `0x801D1618..0x801D1630`).
         let ratio = self.move_vm.ramp_ratio.max(1);
@@ -399,6 +402,11 @@ impl World {
         if frame_walk && !self.clock.game_tick_fired {
             return;
         }
+        self.locomotion.cost_walk = crate::world::field_locomotion::CostWalk {
+            dirs: dir_bits,
+            units: speed / ratio.max(1) * i32::from(self.clock.frame_step.max(1)),
+            moved: false,
+        };
 
         let before = {
             let ms = &self.actors[slot].move_state;
@@ -440,6 +448,7 @@ impl World {
         {
             let ms = &self.actors[slot].move_state;
             if (ms.world_x, ms.world_z) != before {
+                self.locomotion.cost_walk.moved = true;
                 self.locomotion.walk_regen_steps = self
                     .locomotion
                     .walk_regen_steps
@@ -1500,6 +1509,12 @@ impl World {
             }
             remaining -= FIELD_STEP_UNIT;
         }
+    }
+
+    /// Whether this vsync walks the player: every one under the smooth walk,
+    /// the one that opens a game frame under retail's.
+    pub(in crate::world) fn pad_controller_runs(&self) -> bool {
+        self.toggles.smooth_walk || !self.clock.game_tick_live || self.clock.game_tick_fired
     }
 
     /// Advance actor `slot` by `speed` world units along the arbitrary

@@ -619,6 +619,10 @@ struct PlacedOutcomeView<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FieldFrameFeatures {
     pub decoration_draws: u32,
+    /// The drawn cells' own paths and dispatcher draws, each by its record's
+    /// turns, camera-facing bits and light set-up
+    /// (`field_frame_units::decoration_draw_cycles`).
+    pub decoration_draw_cycles: u32,
     pub decoration_prims: u32,
     pub decoration_verts: u32,
     pub ground_cells: u32,
@@ -659,6 +663,8 @@ pub struct FieldFrameFeatures {
     /// The CLUT-cell cyclers uploading on the frame's tick, and the
     /// non-zero and zero texels of their captures (`FUN_80019D50`).
     pub cycler_calls: u32,
+    /// Of [`Self::cycler_calls`]: the uploads long enough to go by DMA.
+    pub cycler_dma_uploads: u32,
     pub cycler_texels: u32,
     pub cycler_zero_texels: u32,
     /// Of [`Self::cycler_texels`]: the achromatic ones, which leave the
@@ -788,6 +794,13 @@ pub struct FieldFrameFeatures {
     pub scroll_fire_split: bool,
     /// Whether the player moved on the last tick.
     pub player_moving: bool,
+    /// What the pad's walk adds to the player's standing tick, by its
+    /// sub-steps and probes. `None` with no direction driving him.
+    pub player_walk_cycles: Option<u32>,
+    /// Of [`Self::cycler_parts`]: those whose tick enters the move VM on the
+    /// frame's tick, and the passes they run.
+    pub cycler_vm_parts: u32,
+    pub cycler_vm_ops: u32,
     /// The player holds the engaged bit `+0x10 & 0x80000`: a script, a box
     /// or a menu has the pad, and the player's tick and the system script's
     /// both leave early.
@@ -1433,9 +1446,13 @@ impl World {
             self.field_cost_open_cyclers = self.field_cost_cycler_uploads();
             self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
         }
-        let mut f = self.field_frame_features()?;
+        self.field_cost_repricing = reprice;
+        let features = self.field_frame_features();
+        self.field_cost_repricing = false;
+        let mut f = features?;
         (
             f.cycler_calls,
+            f.cycler_dma_uploads,
             f.cycler_texels,
             f.cycler_zero_texels,
             f.cycler_grey_texels,
@@ -1460,6 +1477,7 @@ impl World {
             self.field_cost_xa_left_open.is_some() || self.field_xa_reading();
         let priced = self.field_xa_polled_cost(cost).clamp(0, 0x7FFF);
         self.field_cost_xa_left_open = None;
+        self.field_cost_vblanks = super::field_frame_units::vblanks_spanned(priced);
         Some(priced)
     }
 
@@ -1635,15 +1653,8 @@ impl World {
     ///
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
-        let n = self.score_vsync_note_ons;
-        // The flush writes a voice a keyed tone, a layered note's second
-        // among them.
-        let flushed = self
-            .score_prev_vsync_note_ons
-            .saturating_add(self.score_prev_vsync_layers);
-        let events = self.score_vsync_event_cycles;
-        let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
-        if (n == 0 && flushed == 0 && events == 0 && !fade)
+        let extra = self.score_vblank_extra_x100();
+        if extra == 0
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1655,18 +1666,91 @@ impl World {
         let (Some(cost), k) = (self.clock.frame_cost, self.clock.actor_vsync_accum) else {
             return;
         };
-        if k == 0 || i64::from(cost) < 263 * i64::from(k) {
+        let spans = if self.score_vblanks_settle() {
+            self.field_cost_vblanks
+                .max(super::field_frame_units::vblanks_spanned(cost))
+                >= u16::from(k)
+        } else {
+            i64::from(cost) >= 263 * i64::from(k)
+        };
+        if k == 0 || !spans {
             return;
         }
-        let add = (super::field_frame_units::score_vblank_x100(u32::from(n), u32::from(flushed))
-            + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100
-            + if fade {
-                super::field_frame_units::SCORE_FADE_X100
-            } else {
-                0
-            })
-            / 100;
-        let cost = (i64::from(cost) + add).clamp(0, 0x7FFF) as i32;
+        let cost = (i64::from(cost) + extra / 100).clamp(0, 0x7FFF) as i32;
+        self.revise_frame_in_flight(cost);
+        self.settle_frame_vblanks();
+    }
+
+    /// What the vblank opening the vsync in progress adds to the score calc
+    /// `FUN_80062F98` over a quiet one, in hblanks x 100: the notes it keys,
+    /// the voices it flushes for the vblank before (a voice a keyed tone, a
+    /// layered note's second among them), its other events and a running
+    /// volume fade.
+    fn score_vblank_extra_x100(&self) -> i64 {
+        use super::field_frame_units as units;
+        let flushed = self
+            .score_prev_vsync_note_ons
+            .saturating_add(self.score_prev_vsync_layers);
+        let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
+        units::score_vblank_x100(u32::from(self.score_vsync_note_ons), u32::from(flushed))
+            + i64::from(self.score_vsync_event_cycles) * 10_000 / units::CYCLES_PER_HBLANK_X100
+            + if fade { units::SCORE_FADE_X100 } else { 0 }
+    }
+
+    /// Whether a frame's vblanks are counted again once the score has moved
+    /// its start or its end ([`Self::settle_frame_vblanks`]): only where its
+    /// length counts from the `VSync` return and its opening vblank's calc
+    /// holds it.
+    fn score_vblanks_settle(&self) -> bool {
+        self.toggles.field_cost_wall_from_return
+            && self.toggles.field_cost_vsync_return
+            && self.toggles.field_cost_irq_count
+            && self.toggles.field_cost_score_notes
+            && self.toggles.field_cost_score_opening
+            && self.toggles.derived_frame_cost
+            && self.toggles.field_frame_cost
+    }
+
+    /// Give the frame in flight the vblanks the score pushes it over.
+    ///
+    /// The model counts a frame's vblanks from its work alone, with the
+    /// frame starting one quiet handler into its vsync. The handler of the
+    /// vblank it opens on also runs that vblank's score calc, so a burst or a
+    /// running fade starts the frame later in its vsync, and the calc of
+    /// each vblank inside the frame lengthens it: either can carry the
+    /// frame's end over one more vblank, whose interrupt its time then takes.
+    /// `korb3` `P2[2]` releases its score over vsyncs `667..770` and costs
+    /// `494..500` hblanks before the fade and `527..535` with it, where one
+    /// vblank's fade is `7.9`: the opening handler's `18.9` hblanks and the
+    /// frame's `486` of work, `13.8` of interrupts and `7.9` of fade reach
+    /// past the vblank at `526`, which adds `8.9` and a second `7.9`.
+    ///
+    /// REF: FUN_80062F98, FUN_8005FB84, FUN_800173BC
+    pub(in crate::world) fn settle_frame_vblanks(&mut self) {
+        if !self.score_vblanks_settle()
+            || !self.field_cost_priced
+            || self.field_cost_xa_loaded
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let Some(cost) = self.clock.frame_cost else {
+            return;
+        };
+        let (settled, n) = super::field_frame_units::settle_vblanks(
+            cost,
+            self.field_cost_vblanks,
+            self.field_cost_open_delay,
+        );
+        self.field_cost_vblanks = n;
+        if settled != cost {
+            self.revise_frame_in_flight(settled);
+        }
+    }
+
+    /// Set the frame in flight's time to `cost`: its length and its ring
+    /// sample both take it.
+    fn revise_frame_in_flight(&mut self, cost: i32) {
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
         let wait = u8::from(self.field_cost_vsync_wait);
@@ -1739,14 +1823,14 @@ impl World {
         let from_return =
             self.toggles.field_cost_wall_from_return && self.toggles.field_cost_vsync_return;
         // Counted from the return, the hold is the handler's whole calc:
-        // the vblank's other events come before the return as its key-ons
-        // do.
-        let events = if from_return {
-            self.score_vsync_event_cycles
+        // the vblank's flush, its other events and a running fade come
+        // before the return as its key-ons do.
+        let extra = if from_return {
+            self.score_vblank_extra_x100()
         } else {
-            0
+            i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100
         };
-        if (n == 0 && events == 0)
+        if extra == 0
             || !self.field_cost_priced
             || !self.toggles.field_frame_cost
             || !self.toggles.derived_frame_cost
@@ -1761,13 +1845,7 @@ impl World {
         };
         // The fitted figure stood in for the return's offset too; with the
         // length counted from the return the hold is the calc's own price.
-        self.field_cost_open_delay = if from_return {
-            ((super::field_frame_units::score_vblank_x100(u32::from(n), 0)
-                + i64::from(events) * 10_000 / super::field_frame_units::CYCLES_PER_HBLANK_X100)
-                / 100) as i32
-        } else {
-            (i64::from(n) * super::field_frame_units::SCORE_OPENING_NOTE_X100 / 100) as i32
-        };
+        self.field_cost_open_delay = (extra / 100) as i32;
         let step = self.clock.frame_step;
         let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(
             step,
@@ -2301,6 +2379,12 @@ impl World {
                     }
                 }
                 f.decoration_draws += 1;
+                f.decoration_draw_cycles += super::field_frame_units::decoration_draw_cycles(
+                    d.angles,
+                    d.view_skip,
+                    d.lit > 0,
+                    d.cued,
+                );
                 f.decoration_prims += u32::from(d.prims);
                 f.decoration_verts += u32::from(d.verts);
                 f.decoration_quads += u32::from(d.quads);
@@ -2867,13 +2951,9 @@ impl World {
             .iter()
             .filter(|c| c.is_live() && c.ctx.move_substate == 1)
             .count() as u32;
-        // A part's wait against the frame's drain: the parts past it enter
-        // the move VM on this frame's tick (`bgez` at `0x80022B9C`).
-        let vm_drain = i32::from(self.clock.frame_step.max(1))
-            * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
         for p in self.ambient.fx.iter().filter(|p| !p.finished) {
             let s = &p.state;
-            let enters = i32::from(s.wait_timer) - vm_drain < 0;
+            let enters = self.part_enters_vm(p);
             if enters && self.toggles.field_cost_tick_paths {
                 f.part_image_moves += u32::from(p.last_image_moves);
                 if s.move_substate == 5 {
@@ -2885,7 +2965,13 @@ impl World {
             }
             match (s.move_substate, s.move_submode) {
                 (5, _) => f.static_parts += 1,
-                (_, 3) => f.cycler_parts += 1,
+                (_, 3) => {
+                    f.cycler_parts += 1;
+                    if enters {
+                        f.cycler_vm_parts += 1;
+                        f.cycler_vm_ops += u32::from(p.last_vm_ops.max(1));
+                    }
+                }
                 (_, 4) => {
                     f.scroll_parts += 1;
                     f.scroll_fired_parts += u32::from(p.scroll_fired);
@@ -2895,9 +2981,7 @@ impl World {
                 // enters the move VM for the passes its last run took.
                 _ if self.toggles.field_cost_plain_part_vm => {
                     f.plain_vm_split = true;
-                    let drain = i32::from(self.clock.frame_step.max(1))
-                        * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
-                    if i32::from(s.wait_timer) - drain < 0 {
+                    if enters {
                         f.plain_vm_parts += 1;
                         f.plain_vm_ops += u32::from(p.last_vm_ops.max(1));
                     }
@@ -2911,6 +2995,7 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player_locked = self.field_player_movement_locked();
+        f.player_walk_cycles = self.field_player_walk_cycles();
         f.player = table.player;
         // The player's objects by their draw's path: the clip playing (the
         // party bank's records carry the blend gate) at the pose it emitted.
@@ -3048,11 +3133,6 @@ impl World {
             .iter()
             .filter(|p| !p.finished && p.state.move_substate == 4)
             .count() as u32;
-        // A part's tick enters the move VM when its wait runs out on the
-        // frame's drain (`bgez` at `0x80022B9C` after the decrement at the
-        // tick's head), and runs the passes its last run did.
-        let drain = i32::from(self.clock.frame_step.max(1))
-            * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
         f.sprite_vm_ops = self
             .ambient
             .fx
@@ -3061,7 +3141,7 @@ impl World {
                 !p.finished
                     && p.state.move_substate == 4
                     && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
-                    && i32::from(p.state.wait_timer) - drain < 0
+                    && self.part_enters_vm(p)
             })
             .map(|p| u32::from(p.last_vm_ops.max(1)))
             .sum();
@@ -3102,7 +3182,7 @@ impl World {
                     !p.finished
                         && p.state.move_substate == 4
                         && legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
-                        && i32::from(p.state.wait_timer) - drain < 0
+                        && self.part_enters_vm(p)
                 })
                 .map(|p| u32::from(p.last_vm_ops.max(1)))
                 .sum();
@@ -3261,6 +3341,7 @@ impl World {
         }
         (
             f.cycler_calls,
+            f.cycler_dma_uploads,
             f.cycler_texels,
             f.cycler_zero_texels,
             f.cycler_grey_texels,
@@ -3277,18 +3358,106 @@ impl World {
         Some(f)
     }
 
+    /// Whether the frame's tick runs part `p`'s move VM: its wait runs out on
+    /// the frame's drain (`bgez` at `0x80022B9C`, after the decrement at the
+    /// tick's head). A re-price stands behind that tick and reads what it did.
+    fn part_enters_vm(&self, p: &super::ambient::AmbientPart) -> bool {
+        if self.field_cost_repricing {
+            return p.vm_entered;
+        }
+        let drain = i32::from(self.clock.frame_step.max(1))
+            * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
+        i32::from(p.state.wait_timer) - drain < 0
+    }
+
+    /// What the player's tick adds for a walk under the pad: the sub-step
+    /// loop of `FUN_801D01B0`, two units a sub-step, with one probe
+    /// `FUN_801CFE4C` per held axis in each. `None` when no direction drove
+    /// him on the frame's tick.
+    ///
+    /// The probes are priced where the player stands, for the whole walk: a
+    /// run's frame step is `36` units.
+    ///
+    /// REF: FUN_801D01B0, FUN_801CFE4C, FUN_801CFC40
+    fn field_player_walk_cycles(&self) -> Option<u32> {
+        use super::field_frame_units as units;
+        let walk = self.locomotion.cost_walk;
+        if walk.dirs & 0xF000 == 0 || walk.units <= 0 {
+            return None;
+        }
+        let m = &self
+            .actors
+            .get(usize::from(self.player_actor_slot?))?
+            .move_state;
+        let (x, z) = (m.world_x, m.world_z);
+        let window = legaia_engine_field::contact_candidates::CULL_WINDOW;
+        let mut candidates: Vec<((i32, i32), bool)> = self
+            .field_moving_actor_centres()
+            .map(|c| (c, true))
+            .collect();
+        candidates.extend(self.props.colliders.iter().filter(|c| c.solid).map(|c| {
+            if c.moving_box {
+                (c.live, true)
+            } else {
+                (c.center, false)
+            }
+        }));
+        candidates.retain(|&((cx, cz), _)| {
+            (cx - i32::from(x)).abs() < window && (cz - i32::from(z)).abs() < window
+        });
+        candidates.truncate(legaia_engine_field::contact_candidates::VISIBLE_ACTOR_CAP);
+        let mut sub_step = units::WALK_SUB_STEP_CYCLES;
+        // One direction an axis, up before down and right before left
+        // (`0x801D062C..0x801D0774`).
+        for axis in [[(0x1000, 2usize), (0x4000, 0)], [(0x2000, 3), (0x8000, 1)]] {
+            let Some((_, dir)) = axis.into_iter().find(|&(bit, _)| walk.dirs & bit != 0) else {
+                continue;
+            };
+            sub_step += self.wall_probe_cycles(x, z, dir);
+            for &(dx, dz) in &super::config::FIELD_ACTOR_PROBES[dir] {
+                let p = (i32::from(x) + i32::from(dx), i32::from(z) - i32::from(dz));
+                sub_step += units::contact_probe_cycles(p, &candidates);
+            }
+        }
+        let sub_steps = (walk.units as u32).div_ceil(2);
+        let moved = if walk.moved {
+            units::WALK_MOVED_CYCLES
+        } else {
+            0
+        };
+        Some(sub_steps * sub_step + moved)
+    }
+
+    /// The wall half of a probe `FUN_801CFE4C`, which leaves at the first of
+    /// its three points on a wall (`0x801CFFBC`, `0x801D0098`, `0x801D0174`).
+    fn wall_probe_cycles(&self, x: i16, z: i16, dir: usize) -> u32 {
+        use super::field_frame_units as units;
+        super::config::FIELD_WALL_PROBES[dir]
+            .iter()
+            .position(|&(dx, dz)| {
+                self.field_tile_is_wall(x.saturating_add(dx), z.saturating_sub(dz))
+            })
+            .map_or(units::WALL_PROBE_CLEAR_CYCLES, |i| {
+                units::WALL_PROBE_HIT_CYCLES[i]
+            })
+    }
+
     /// The CLUT-cell cyclers that upload on the tick of the frame opening
     /// now, and the texels they recolour, clear and keep grey
     /// ([`FieldFrameFeatures::cycler_calls`] and the three behind it): the arm
     /// runs `FUN_80019D50` on a part whose gate `+0x9C` already reads past `1`
     /// (the tick has not run yet, so the gate is the last tick's).
-    fn field_cost_cycler_uploads(&self) -> (u32, u32, u32, u32) {
-        let (mut calls, mut lit, mut zero, mut grey) = (0, 0, 0, 0);
+    fn field_cost_cycler_uploads(&self) -> (u32, u32, u32, u32, u32) {
+        let (mut calls, mut dma, mut lit, mut zero, mut grey) = (0, 0, 0, 0, 0);
         for p in &self.ambient.fx {
             if p.finished || p.state.move_submode != 3 || p.state.field_9c < 2 {
                 continue;
             }
             calls += 1;
+            let d = p.state.keyframe_desc;
+            // `LoadImage`'s leaf sends whole blocks of sixteen words by DMA
+            // and writes what is left by hand (`0x80059C78..0x80059D9C`).
+            dma += u32::from((u32::from(d[2]) * u32::from(d[3]) + 1) >> 5 != 0);
             match p.cycler.texels.as_ref() {
                 Some(t) => {
                     lit += p.cycler.lit;
@@ -3296,12 +3465,11 @@ impl World {
                     zero += t.len() as u32 - p.cycler.lit;
                 }
                 None => {
-                    let d = p.state.keyframe_desc;
                     zero += u32::from(d[2]) * u32::from(d[3]);
                 }
             }
         }
-        (calls, lit, zero, grey)
+        (calls, dma, lit, zero, grey)
     }
 }
 
@@ -3878,6 +4046,39 @@ mod tests {
         w.clock.actor_vsync_accum = 1;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
+    }
+
+    /// A running fade that carries a frame past a vblank charges that
+    /// vblank's interrupt and its own calc: `korb3` `P2[2]`'s frames of
+    /// `494..500` hblanks read `527..535` inside the fade.
+    #[test]
+    fn a_fade_carries_a_frame_over_the_vblank_it_reaches() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let mut run = |fade: u16| {
+            w.clock.frame_step = 2;
+            w.clock.frame_cost = Some(502);
+            w.field_cost_vblanks = 1;
+            w.audio.bgm_fade_vsyncs = fade;
+            w.score_vsync_note_ons = 0;
+            w.score_prev_vsync_note_ons = 0;
+            w.score_vsync_event_cycles = 0;
+            w.delay_frame_for_opening_score();
+            w.settle_frame_vblanks();
+            for k in 1..=2 {
+                w.clock.actor_vsync_accum = k;
+                w.charge_score_vblank();
+            }
+            (w.clock.frame_cost.unwrap(), w.field_cost_vblanks)
+        };
+        assert_eq!(run(0), (502, 1));
+        let (cost, n) = run(100);
+        assert_eq!(n, 2);
+        assert!((520..=535).contains(&cost), "{cost}");
     }
 
     /// A burst on the vblank a frame opens on holds the frame's end and

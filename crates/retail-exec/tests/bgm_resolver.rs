@@ -306,8 +306,7 @@ fn the_poller_holds_the_requests_the_port_holds() {
 /// `drive_pass`; the change call is the port's `start` and every later call
 /// opens on one `tick(s, ..)`, the frame since the last; the read clock is
 /// `s * (2 + R)` from the stage-2 call - stage 3's call plus the `R` calls
-/// the drive stays busy after the payload read, to stage 4's - and the
-/// install walk `2 * s` (stages 5 and 6). Compared each call: the install (the loaded index
+/// the drive stays busy after the payload read, to stage 4's. Compared each call: the install (the loaded index
 /// latching onto the requested one at stage 6), the load-settled bit 3
 /// rising while a commit is owed (sound-flag bit 0 without the
 /// release-ack bit 4), and whether a swap is still in flight. The commit
@@ -386,12 +385,11 @@ fn the_stage_walk_installs_when_the_port_installs() {
                 port.start((s * (2 + r)) as u16);
                 BgmSwapTick::Busy
             } else {
-                port.tick(s as u16, owed_now, (2 * s) as u16)
+                port.tick(s as u16, owed_now)
             };
-            port.drive_pass(false);
+            let attached = port.drive_pass(false);
             assert_eq!(
-                latched,
-                tick == BgmSwapTick::Install,
+                latched, attached,
                 "round {round} call {call}: s {s} read {r} owed {owed} commit {commit_at}"
             );
             assert_eq!(

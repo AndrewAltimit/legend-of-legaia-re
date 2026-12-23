@@ -941,7 +941,7 @@ fn a_sound_cue_or_bgm_barrier_waits_as_retail_waits() {
                 g.bgm_swap.start(0);
             }
             if walk == 2 {
-                let _ = g.bgm_swap.tick(0x100, true, 0);
+                let _ = g.bgm_swap.tick(0x100, true);
             }
         }
         // The seek-ahead starter `FUN_80019794` is stubbed to `0` here,

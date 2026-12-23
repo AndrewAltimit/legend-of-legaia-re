@@ -991,9 +991,8 @@ pub struct WorldToggles {
     /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
     /// prices a sprite-arm part's: the waiting tick plus a price a pass of
     /// the move-VM dispatch loop, since both run the one part tick
-    /// `FUN_80021DF4`. Off by default (it moves the `uru` films further from
-    /// retail's steps; `docs/subsystems/engine/decided-defaults.md`); a
-    /// timing model, so [`Self::pin_retail`] leaves it alone; the native
+    /// `FUN_80021DF4`. On by default
+    /// (`docs/subsystems/engine/decided-defaults.md`); a timing model, so [`Self::pin_retail`] leaves it alone; the native
     /// session takes `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the
     /// default.
     pub field_cost_default_arm_vm: bool,
@@ -1624,7 +1623,7 @@ impl WorldToggles {
             field_cost_default_arm_paths: true,
             part_teardown_walk: true,
             field_cost_sprite_vm: true,
-            field_cost_default_arm_vm: false,
+            field_cost_default_arm_vm: true,
             field_cost_static_arm_paths: true,
             field_cost_placed_live: true,
             field_cost_placed_static_arm: false,

@@ -74,13 +74,7 @@ impl World {
             self.audio.bgm_swap.installing(),
             self.audio.bgm_swap.stalled_on_commit(),
         );
-        // The walk's read runs to the stage-4 pass that raises bit 3
-        // (`0x800246D0`), so stages 5 and 6 are two passes on. A commit lands
-        // in the field VM after that frame's poller call, and the pass that
-        // reads its release-ack bit 4 is the next frame's: three passes.
-        let frames = if was_stalled { 3 } else { 2 };
-        let install = frames * u16::from(self.clock.frame_step.max(1));
-        let tick = self.audio.bgm_swap.tick(vsyncs, commit_owed, install);
+        self.audio.bgm_swap.tick(vsyncs, commit_owed);
         // The walk leaves stage 4: stage 5's install (`FUN_8001E54C` at
         // `0x80024788`) runs on the next game frame's tick, one stage a
         // frame. Behind a commit the poller's stage-4 pass that sees the
@@ -99,20 +93,11 @@ impl World {
         if !was_installing && self.audio.bgm_swap.installing() && self.toggles.field_frame_cost {
             self.audio.bgm_install_price_frames = if was_stalled { 2 } else { 1 };
         }
-        if tick == legaia_engine_system::sound_state::BgmSwapTick::Install {
-            self.audio.bgm_install_due = true;
-            // Stage 6 re-arms the battle pre-stage (`0x800247E4..0x800247EC`).
-            self.rearm_battle_prestage();
-            // Stage 6's re-attach `FUN_80026478` (skipped under pause bit 1)
-            // disarms a timed release.
-            if !self.audio.bgm_script_paused {
-                self.disarm_sound_release();
-            }
-        }
     }
 
-    /// The BGM slot's drive test on this tick's game frame: stages `0` and
-    /// `1` of a swap in flight wait on `FUN_8003DE7C(1)`, which the battle
+    /// The BGM slot's poller pass on this tick's game frame: stage `6`'s
+    /// re-attach once the walk has counted out, and stages `0` and `1` of a
+    /// swap in flight wait on `FUN_8003DE7C(1)`, which the battle
     /// pre-stage's read in flight holds busy
     /// ([`legaia_engine_system::sound_state::BgmSwapPoller::drive_pass`]).
     /// The poller runs it ahead of the frame's scripts, from the same call
@@ -129,7 +114,16 @@ impl World {
             return;
         }
         let busy = self.battle_prestage_reading();
-        self.audio.bgm_swap.drive_pass(busy);
+        if self.audio.bgm_swap.drive_pass(busy) {
+            self.audio.bgm_install_due = true;
+            // Stage 6 re-arms the battle pre-stage (`0x800247E4..0x800247EC`).
+            self.rearm_battle_prestage();
+            // Stage 6's re-attach `FUN_80026478` (skipped under pause bit 1)
+            // disarms a timed release.
+            if !self.audio.bgm_script_paused {
+                self.disarm_sound_release();
+            }
+        }
     }
 
     /// A vsync of the swap poller alone, for tests that run no world tick.

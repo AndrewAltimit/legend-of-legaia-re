@@ -356,6 +356,9 @@ pub struct AmbientPart {
     /// entered the VM ran (`0` before it first ran): what the frame-cost
     /// model prices a tick that enters it by.
     pub last_vm_ops: u16,
+    /// Whether the part's last tick entered the move VM. A frame priced after
+    /// its own tick reads it: the wait has moved on to the next one's.
+    pub vm_entered: bool,
     /// How many of those passes were op `0x40`, libgpu's `MoveImage`
     /// (`FUN_80058490`), which costs far more than a pass.
     pub last_image_moves: u16,
@@ -1142,6 +1145,7 @@ impl World {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
         });
@@ -1246,6 +1250,7 @@ impl World {
             let part = &mut self.ambient.fx[idx];
             part.state = state;
             part.finished = finished;
+            part.vm_entered = vm_ops > 0;
             if vm_ops > 0 {
                 part.last_vm_ops = vm_ops;
                 part.last_image_moves = image_moves;
@@ -2312,6 +2317,7 @@ mod part_vm_seat_tests {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
         }

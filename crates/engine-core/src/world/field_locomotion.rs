@@ -17,6 +17,19 @@ pub(crate) struct PreciseSlide {
     pub at: (i16, i16),
 }
 
+/// One frame's run of the pad controller `FUN_801D01B0`, as the field
+/// frame-cost model prices it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct CostWalk {
+    /// The resolved direction bits; `0` when no direction drove the player.
+    pub dirs: u16,
+    /// The units the game frame walks on each held axis, two a sub-step,
+    /// whether or not a wall refuses them.
+    pub units: i32,
+    /// Whether the player's position changed.
+    pub moved: bool,
+}
+
 /// Player field-locomotion state: run / slow / precise-movement gates, step deltas, ledge hop, vertical settle, wall probes and the per-tick movement cues.
 #[derive(Debug)]
 pub struct FieldLocomotion {
@@ -281,6 +294,9 @@ pub struct FieldLocomotion {
     /// step, so contact must be tested ahead of the player, not at the
     /// player's feet.
     pub(crate) last_move_dir_bits: u16,
+    /// The walk the pad controller ran on the frame's tick, as the frame-cost
+    /// model prices it.
+    pub(crate) cost_walk: CostWalk,
     /// Where this tick's last collision probe stood, per probe direction
     /// (`FIELD_ACTOR_PROBES` index): the position a 2-unit sub-step tested
     /// from before it moved. Retail posts a walk touch from those probes
@@ -487,6 +503,7 @@ impl FieldLocomotion {
             motion_prev: std::collections::HashMap::new(),
             actor_moving: std::collections::HashSet::new(),
             last_move_dir_bits: 0,
+            cost_walk: CostWalk::default(),
             walk_probe_from: [None; 4],
             step_delta: (0, 0),
             vertical_settle: false,

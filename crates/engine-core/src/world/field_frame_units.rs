@@ -180,6 +180,49 @@ const GROUP_CYCLES: i64 = 71 + 43;
 /// A drawn decoration cell's own path (`503`) and its dispatcher draw
 /// (`200`).
 const DECORATION_DRAW_CYCLES: i64 = 503 + 200;
+
+/// One drawn decoration cell by the path `FUN_801F7088` takes on it: its
+/// loop iteration and the prim dispatcher's set-up (`0x801F74DC..0x801F78E8`,
+/// `retail-exec field-units`' `decoration.cell[drawn..]` and `dispatch.draw`
+/// rows over the library's field states).
+///
+/// The straight path is `452` cycles and the dispatcher's `176` with no top
+/// byte in its colour word, `243` with one. On top of those:
+///
+/// - each record angle `+0x08` / `+0x0A` / `+0x0C` that is not zero calls its
+///   turn (`FUN_800461A4` `126`, `FUN_8004629C` `122`, `FUN_8004638C` `134`)
+///   from a four-cycle arm (`0x801F779C..0x801F77E0`);
+/// - a camera-facing record (`+0x12 & 0x380`) loads the base matrix and
+///   undoes the camera's turns its bits leave clear (`0x801F7718..0x801F7798`);
+/// - a mesh whose first object carries normals composes the light matrix:
+///   three turns, four matrix copies and a load (`0x801F7814..0x801F7878`),
+///   `638` cycles. `cave01`'s twenty-seven cells are all such meshes and cost
+///   `1090` each.
+pub(super) fn decoration_draw_cycles(
+    angles: [u16; 3],
+    view_skip: u16,
+    lit: bool,
+    cued: bool,
+) -> u32 {
+    const TURNS: [u32; 3] = [126, 122, 134];
+    let turned: u32 = angles
+        .iter()
+        .zip(TURNS)
+        .filter(|(a, _)| **a != 0)
+        .map(|(_, c)| c + 4)
+        .sum();
+    let facing: u32 = if view_skip & 0x380 == 0 {
+        0
+    } else {
+        70 + TURNS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| view_skip & (0x80 << i) == 0)
+            .map(|(_, c)| c + 9)
+            .sum::<u32>()
+    };
+    452 + turned + facing + if lit { 638 } else { 0 } + if cued { 243 } else { 176 }
+}
 /// A ground walk cell: the plain path (`282`), the depth-sorted one
 /// (`314`), and one the near test drops after its corners' transform
 /// (`221`).
@@ -501,12 +544,13 @@ const TICK_SCROLL_PART_CYCLES: i64 = 4_120;
 /// runs `StoreImage`, `MoveImage` and `LoadImage` (`0x80022D68..0x80022EDC`):
 /// `5305` cycles of CPU there, and each transfer waits on the GPU (libgpu's
 /// sync polls `VSync(-1)` and three GPU interrupts land inside the tick on
-/// the interpreter's profile), which the CPU count leaves out. The fire is
-/// priced at what the recompiler film's frames add for it: `tunnelc`'s two
-/// scrollers (periods `3` and `7` at step `2`) put `9` hblanks on a frame one
-/// fires on and `14` on one both fire on, about `14700` cycles a fire.
+/// the interpreter's profile), which the CPU count leaves out: a fire pays
+/// [`GPU_TRANSFER_WAIT_CYCLES`] for each of the three. The recompiler film
+/// agrees within its spread: `tunnelc`'s two scrollers (periods `3` and `7`
+/// at step `2`) put `9` hblanks on a frame one fires on and `14` on one both
+/// fire on.
 const TICK_SCROLL_PART_WAIT_CYCLES: i64 = 720;
-const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 14_700;
+const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 5_305 + 3 * GPU_TRANSFER_WAIT_CYCLES;
 const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
 /// A library-mesh part's tick (draw kind `5`) with its wait holding the move
@@ -522,6 +566,15 @@ const TICK_STATIC_PART_WAIT_CYCLES: i64 = 733;
 /// frame (`retail-exec frame-cost --interrupts --pad-exchange --gpu-dma
 /// --calls --funcs 80058490`); `1380` are the CPU's own.
 const MOVE_IMAGE_CYCLES: i64 = 3_833;
+/// What one libgpu transfer waits on the GPU past its own cycles, on that
+/// timing: `3833 - 1380`. A scroller's `StoreImage`, `MoveImage` and
+/// `LoadImage` each take it. A cycler's upload takes it only when it is long
+/// enough to go by DMA: `LoadImage`'s leaf sends `(w * h + 1) >> 5` blocks
+/// of sixteen words and writes the rest to the port itself
+/// (`0x80059C78..0x80059D9C`), so a sixteen-entry CLUT cell never waits.
+/// `koin3`'s three wide cells do (`28855` cycles of recolour against `31308`
+/// with the GPU's DMA timed) and its other eighteen do not.
+const GPU_TRANSFER_WAIT_CYCLES: i64 = 2_453;
 /// An attached light's tick `FUN_801E4470`, which draws from the tick: the
 /// parent's position, the projection `FUN_800195A8` and the light pool
 /// `FUN_801E3984`, whose sixteen fan and sixteen ring pieces cost `7930`
@@ -554,6 +607,50 @@ const TICK_PLAYER_LOCKED_CYCLES: i64 = 2_670;
 const TICK_PLAYER_LOCKED_ACTOR_CYCLES: i64 = 15;
 const TICK_PLAYER_STILL_CYCLES: i64 = 5_071;
 const TICK_PLAYER_MOVING_CYCLES: i64 = 31_115;
+/// The player's tick with a direction on the pad, over the standing one: the
+/// pad controller `FUN_801D01B0` walks its frame step two units at a time and
+/// probes ahead of each sub-step. Counted on the interpreter (`retail-exec
+/// frame-cost --calls --funcs 801D1344,801D01B0,801CFE4C,801CFC40`) over six
+/// states of a PCSX-Redux film of `doman` under a held pad: the player's tick
+/// is `17933..42829` cycles, `10452..32220` of them in `FUN_801CFE4C`.
+///
+/// A sub-step's own path is `198` cycles refused, about `225` with its store.
+pub(super) const WALK_SUB_STEP_CYCLES: u32 = 198;
+/// What a frame that moves the player adds behind the controller: the stores
+/// of its nine sub-steps, the follow in `FUN_801D1BA0` and the settle
+/// `FUN_801DB510` with its two contact probes (`7492..7660` cycles past the
+/// sub-steps against `5055..5121` on a refused walk).
+pub(super) const WALK_MOVED_CYCLES: u32 = 2_700;
+/// The wall half of `FUN_801CFE4C` past its three contact probes: all three
+/// points clear, and the point it leaves on.
+pub(super) const WALL_PROBE_CLEAR_CYCLES: u32 = 404;
+pub(super) const WALL_PROBE_HIT_CYCLES: [u32; 3] = [220, 312, 404];
+
+/// One contact probe `FUN_801CFC40` at `p` against the frame's candidate
+/// table (`FUN_801CF754`), each candidate its centre and whether its box is
+/// the moving class's: `107` cycles with the table empty, and for each
+/// candidate its position (the live words, or the tile record's of a placed
+/// object) and the box's four edge tests up to the first it fails
+/// (`0x801CFCD8..0x801CFE1C`).
+pub(super) fn contact_probe_cycles(p: (i32, i32), candidates: &[((i32, i32), bool)]) -> u32 {
+    let table: u32 = candidates
+        .iter()
+        .map(|&((cx, cz), moving)| {
+            let half = if moving { 40 } else { 80 };
+            let edges = if p.0 >= cx + half {
+                0
+            } else if p.0 <= cx - half {
+                10
+            } else if p.1 >= cz + half {
+                32
+            } else {
+                42
+            };
+            (if moving { 53 } else { 96 }) + edges
+        })
+        .sum();
+    107 + if candidates.is_empty() { 0 } else { 4 + table }
+}
 const TICK_SYSTEM_CYCLES: i64 =
     TICK_SYSTEM_SCRIPT_CYCLES + TICK_EMITTER_MEAN_CYCLES + TICK_PAGER_MEAN_CYCLES + 109 + 109 + 39;
 /// The ambient emitter's tick `FUN_801D6058`: its mean over the cost states,
@@ -682,6 +779,14 @@ const MOVE_VM_PASS_CYCLES: i64 = 120;
 /// (`retail-exec actor-ticks`).
 const TICK_DEFAULT_ARM_PART_CYCLES: i64 = 870;
 const TICK_PART_CYCLES: i64 = 2_243;
+/// A cycler part's tick beside its recolour `FUN_80019D50`: `517..520`
+/// cycles with its wait holding the move VM shut and `12` more and its call
+/// on a tick that enters it (`retail-exec actor-ticks` less `frame-cost
+/// --calls --funcs 80019D50,80023070`, on sixty parts of `korb3`, `kor5`,
+/// `taiku`, `koin1b` and `doman` film states). [`TICK_PART_CYCLES`] is the
+/// class mean the uploads' own terms were first set beside.
+const TICK_CYCLER_PART_WAIT_CYCLES: i64 = 520;
+const TICK_CYCLER_PART_VM_CYCLES: i64 = 12;
 /// A plain part's tick (no draw kind, sub-mode `0`) split as a sprite
 /// part's is, under
 /// [`WorldToggles::field_cost_plain_part_vm`](super::WorldToggles::field_cost_plain_part_vm):
@@ -1074,6 +1179,32 @@ pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
     irq(n)
 }
 
+/// The vblanks a priced frame's time `cost` (hblanks) spans, counted from
+/// its `VSync` return.
+pub fn vblanks_spanned(cost: i32) -> u16 {
+    let from_edge = i64::from(cost) * 100 + VSYNC_RETURN_OFFSET_X100;
+    (from_edge / (263 * 100)).clamp(0, 8) as u16
+}
+
+/// A frame of `cost` hblanks that already takes `n` vblanks, with its start
+/// held `delay` hblanks past the quiet return: each further vblank it now
+/// reaches adds that vblank's interrupt ([`frame_interrupt_x100`]'s step),
+/// which can reach the next. The settled cost and count.
+pub fn settle_vblanks(cost: i32, n: u16, delay: i32) -> (i32, u16) {
+    let mut n = n.max(vblanks_spanned(cost));
+    let mut x100 = i64::from(cost) * 100;
+    let irq = |n: u16| match n {
+        0..=2 => FRAME_INTERRUPT_X100[usize::from(n)],
+        _ => FRAME_INTERRUPT_X100[2] + (i64::from(n) - 2) * VBLANK_HANDLER_X100,
+    };
+    let start = VSYNC_RETURN_OFFSET_X100 + i64::from(delay) * 100;
+    while n < 8 && x100 + start >= 263 * 100 * (i64::from(n) + 1) {
+        x100 += irq(n + 1) - irq(n);
+        n += 1;
+    }
+    ((x100 / 100) as i32, n)
+}
+
 /// A data-ready interrupt of a streaming CD read, on PCSX-Redux's clock:
 /// the response dispatcher `FUN_8005DAB0` into the driver's poller
 /// `FUN_8003EF14`, through the exception vector. A cycle-stamped
@@ -1232,7 +1363,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         // among it: the box's other cells take the `99` one.
         + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
         + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
-        + n(f.decoration_draws) * DECORATION_DRAW_CYCLES
+        + if f.decoration_draw_cycles > 0 && f.tick_path_cycles.is_some() {
+            n(f.decoration_draw_cycles)
+        } else {
+            n(f.decoration_draws) * DECORATION_DRAW_CYCLES
+        }
         + n(f.decoration_groups) * GROUP_CYCLES
         // The primitives priced by their leaf outcome
         // (`super::field_deco_outcomes`) at what their path costs, the rest
@@ -1416,6 +1551,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (2 * n(f.fog) - n(f.fog_quads)).max(0) * FOG_CULLED_CYCLES;
     let tick = if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
         TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
+    } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
+        TICK_PLAYER_STILL_CYCLES + i64::from(walk.unwrap_or(0))
     } else if f.player_moving {
         TICK_PLAYER_MOVING_CYCLES
     } else {
@@ -1462,7 +1599,14 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         } else {
             n(f.static_parts) * TICK_STATIC_PART_CYCLES
         }
-        + n(f.cycler_parts) * TICK_PART_CYCLES
+        + if f.tick_path_cycles.is_some() {
+            n(f.cycler_parts) * TICK_CYCLER_PART_WAIT_CYCLES
+                + n(f.cycler_vm_parts) * TICK_CYCLER_PART_VM_CYCLES
+                + n(f.cycler_vm_ops) * MOVE_VM_PASS_CYCLES
+                + n(f.cycler_dma_uploads) * GPU_TRANSFER_WAIT_CYCLES
+        } else {
+            n(f.cycler_parts) * TICK_PART_CYCLES
+        }
         + if f.scroll_fire_split {
             n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES
                 + n(f.scroll_fired_parts) * TICK_SCROLL_PART_FIRE_CYCLES
@@ -1590,6 +1734,62 @@ mod tests {
         assert_eq!(score_fade_vsyncs(90, 107), 91);
         assert_eq!(score_fade_vsyncs(60, 107), 61);
         assert_eq!(score_fade_vsyncs(32, 107), 33);
+    }
+
+    /// A held start carries a frame over a vblank its work alone does not
+    /// reach, and that vblank's interrupt joins its time.
+    #[test]
+    fn a_held_start_takes_the_vblank_it_reaches() {
+        // The frame's edge from the return is at `515`.
+        assert_eq!(vblanks_spanned(507), 1);
+        assert_eq!(vblanks_spanned(516), 2);
+        assert_eq!(settle_vblanks(507, 1, 0), (507, 1), "a quiet start");
+        let (cost, n) = settle_vblanks(508, 1, 8);
+        assert_eq!(n, 2);
+        assert_eq!(
+            i64::from(cost),
+            508 + (FRAME_INTERRUPT_X100[2] - FRAME_INTERRUPT_X100[1]) / 100
+        );
+        // A frame whose price already took the vblank pays it once.
+        assert_eq!(settle_vblanks(cost, 2, 8), (cost, 2));
+    }
+
+    /// A probe costs its call with no candidate, and each candidate by the
+    /// edge test that drops it.
+    #[test]
+    fn a_contact_probe_costs_the_edges_it_tests() {
+        assert_eq!(contact_probe_cycles((0, 0), &[]), 107);
+        let at = |c: (i32, i32), moving| contact_probe_cycles((0, 0), &[(c, moving)]) - 111;
+        assert_eq!(at((-200, 0), false), 96, "past the first edge");
+        assert_eq!(at((200, 0), false), 96 + 10);
+        assert_eq!(at((0, -200), false), 96 + 32);
+        assert_eq!(at((0, 200), true), 53 + 42);
+        assert_eq!(at((-60, 0), true), 53, "the moving class's box is half");
+    }
+
+    /// The drawn cell's branches: `cave01`'s lit cells cost `1090` before the
+    /// dispatcher, a turned one its axis, and a camera-facing one the turns
+    /// its bits leave clear.
+    #[test]
+    fn a_drawn_cell_costs_the_path_it_takes() {
+        let base = decoration_draw_cycles([0; 3], 0, false, false);
+        assert_eq!(base, 452 + 176);
+        assert_eq!(
+            decoration_draw_cycles([0; 3], 0, true, false) - 176,
+            452 + 638
+        );
+        assert_eq!(
+            decoration_draw_cycles([0, 0x400, 0], 0, false, false),
+            base + 126
+        );
+        assert_eq!(
+            decoration_draw_cycles([0; 3], 0x380, false, true),
+            452 + 70 + 243
+        );
+        assert_eq!(
+            decoration_draw_cycles([0; 3], 0x300, false, false),
+            base + 70 + 126 + 9
+        );
     }
 
     #[test]

@@ -143,7 +143,7 @@ mod tests {
             })
             .unwrap();
         // The pass that sees the commit, the install and the re-attach.
-        assert_eq!(due, 7);
+        assert_eq!(due, 6);
     }
 
     /// The park word ends the walk: requested and loaded agree on the next

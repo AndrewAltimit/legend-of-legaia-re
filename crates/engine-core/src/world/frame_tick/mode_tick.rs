@@ -519,6 +519,7 @@ impl World {
         }
         self.release_field_frame_cost();
         self.reprice_field_frame_in_flight();
+        self.settle_frame_vblanks();
         self.charge_score_vblank();
         self.stretch_frame_for_xa_start();
         let cadence = match self.seated_frame {

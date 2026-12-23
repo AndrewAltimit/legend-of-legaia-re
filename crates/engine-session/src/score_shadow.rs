@@ -138,7 +138,8 @@ impl ScoreShadow {
             self.clocks.clear();
         }
         let resumed = kept && self.paused;
-        let started = wanted != self.track || (replay && !kept);
+        let changed = wanted != self.track;
+        let started = changed || (replay && !kept);
         if started {
             self.track = wanted;
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
@@ -150,14 +151,15 @@ impl ScoreShadow {
         self.keyed = [0, self.keyed[0]];
         self.last = 0;
         self.paused = paused;
-        // A score started on this tick runs no calc on it: its first calc
-        // is the next vblank's. Walk films of four mid-film starts
-        // (`ropeway` `P2[31]`, `teien` `P2[1]`, `koin1b` `P2[5]`, `uru`
-        // `P2[30]`, retail's voice masks against the engine's counts) key
-        // every note of the new score one vsync behind a shadow that
-        // stepped on the start's own tick, where the notes of a score the
-        // state already plays land on retail's vsyncs.
-        if paused || self.stopped || started || resumed {
+        // The world installs a swapped score on a game frame, and this step
+        // reads it on the vsync behind: the vblank that opens it is the
+        // first whose calc `FUN_80062F98` finds the slot playing, so it
+        // counts. Retail's voice masks key the new score's first note on the
+        // same calc for `dolk` `P2[9]`'s, `bylon` `P2[17]`'s and `deroa`
+        // `P2[9]`'s starts on frames of two vsyncs and `ropeway` `P2[31]`'s
+        // and `uru` `P2[30]`'s on frames of three. A replay of the
+        // slot's own score takes its first calc on the vblank after.
+        if paused || self.stopped || (started && !changed) || resumed {
             return 0;
         }
         let Some(seq) = self.sequencer.as_mut() else {
@@ -195,8 +197,8 @@ impl ScoreShadow {
     /// [`Self::step`] counted and the three behind it
     /// (`field_frame_units::score_vblank_cycles`, `World::note_score_blank_cycles`):
     /// each one's own note-ons and events, and the flush of the tones the
-    /// vblank before it keyed. A score that is paused, stopped or starting
-    /// reads quiet.
+    /// vblank before it keyed. A score that is paused, stopped or replayed
+    /// from a stop reads quiet.
     pub fn blank_cycles(&self) -> [u32; 4] {
         use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
         let mut out = [0; 4];

@@ -880,7 +880,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops"
                 )?;
                 Some(w)
             }
@@ -1206,7 +1206,7 @@ impl WalkFilm {
                     f.default_arm_near_parts,
                     f.tick_actors,
                 )?;
-                writeln!(
+                write!(
                     w,
                     ",{},{},{},{},{},{},{}",
                     f.sprite_vm_ops,
@@ -1216,6 +1216,38 @@ impl WalkFilm {
                     f.emitter_parts,
                     f.tick_path_cycles.unwrap_or_default().0,
                     f.tick_path_cycles.unwrap_or_default().1,
+                )?;
+                // What else the tick pass's price is made of, so its classes
+                // can be set against `retail-exec actor-ticks`' one by one.
+                writeln!(
+                    w,
+                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    world
+                        .cutscene
+                        .element_frame
+                        .emitter_cycles
+                        .unwrap_or_default(),
+                    u8::from(f.player_moving),
+                    u8::from(f.player_locked),
+                    f.hud_members,
+                    f.hud_digits,
+                    f.box_drawn,
+                    f.box_rows,
+                    f.box_glyphs,
+                    u8::from(f.box_typing),
+                    f.box_hidden_glyphs,
+                    u8::from(f.box_mark),
+                    u8::from(f.box_unframed),
+                    f.part_image_moves,
+                    f.static_vm_ops,
+                    f.scroll_parts,
+                    f.scroll_fired_parts,
+                    f.cycler_parts,
+                    f.lights_drawn,
+                    u8::from(f.crawl_live),
+                    f.morph_weight_actors,
+                    f.player_walk_cycles.unwrap_or_default(),
+                    f.cycler_vm_ops,
                 )?;
             }
             if session.host.world.active_scene_label != n0_scene {

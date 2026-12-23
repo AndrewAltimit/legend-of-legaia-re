@@ -173,8 +173,7 @@ pub fn bgm_request_hold(keep_audio: bool, track: u16) -> Option<BgmRequestHold> 
 /// (`read_vsyncs`), from the stage-2 pass. The frames are what the game takes
 /// them at: `opurud`'s start runs its five opening passes (two of them on a
 /// busy drive) on frames of up to `9` vsyncs. Bit 3 rises once both
-/// have run out, and the slot attaches `install_vsyncs` later (stages `4..=6`,
-/// two game frames) - unless a commit is owed, in which case the walk waits on
+/// have run out, and stages `4..=6` take a pass each from there - unless a commit is owed, in which case the walk waits on
 /// the commit at bit 3. The field init drives the same poller to completion
 /// in a loop with no vsync wait (`0x801D72D4..0x801D7320` in PROT 0897), so a
 /// scene's entry start installs with the load, and does not run this clock.
@@ -195,8 +194,9 @@ enum BgmSwapState {
     Loading { settle: u16, read: u16, kick: u8 },
     /// Bit 3 up, the walk stalled on a commit (stage 4).
     Settled,
-    /// Stages `4..=6` after bit 3: vsyncs to the re-attach.
-    Installing { left: u16 },
+    /// Stages `4..=6` from bit 3 on: poller passes to the re-attach, stage
+    /// `4`'s own among them.
+    Installing { passes: u8 },
 }
 
 /// What one [`BgmSwapPoller::tick`] resolved to.
@@ -209,8 +209,6 @@ pub enum BgmSwapTick {
     /// The load-settled bit 3 rose this vsync and the walk now waits on the
     /// commit.
     Settled,
-    /// Stage 6 ran: the slot attaches the new track now.
-    Install,
 }
 
 impl BgmSwapPoller {
@@ -234,12 +232,28 @@ impl BgmSwapPoller {
     /// read on its first pass (stage `0` on row `33`, `1` on `35`; the read
     /// ends on `33`).
     ///
-    /// PORT: FUN_800243F0 (0x800245F0..0x80024618, 0x80024818..0x80024834)
-    pub fn drive_pass(&mut self, drive_busy: bool) {
-        if let BgmSwapState::Loading { kick, .. } = &mut self.state
-            && (*kick == 1 || *kick > 1 && !drive_busy)
-        {
-            *kick -= 1;
+    /// The pass is also stage `4`'s, `5`'s and `6`'s, one each: the slot
+    /// re-attaches on a game frame, three passes in, however long the frames
+    /// run (`ropeway` `P2[31]`: a commit on vsync `95`, frames that open on
+    /// `97`, `100` and `103`, and retail's loaded index changes on `103`).
+    /// `true` when this pass installed.
+    ///
+    /// PORT: FUN_800243F0 (0x800245F0..0x80024618, 0x80024818..0x80024834, 0x80024790..0x800247C4)
+    pub fn drive_pass(&mut self, drive_busy: bool) -> bool {
+        match &mut self.state {
+            BgmSwapState::Loading { kick, .. } if *kick == 1 || *kick > 1 && !drive_busy => {
+                *kick -= 1;
+                false
+            }
+            BgmSwapState::Installing { passes } => {
+                *passes = passes.saturating_sub(1);
+                let attached = *passes == 0;
+                if attached {
+                    self.state = BgmSwapState::Idle;
+                }
+                attached
+            }
+            _ => false,
         }
     }
 
@@ -289,9 +303,9 @@ impl BgmSwapPoller {
     }
 
     /// Advance `vsyncs`. `commit_owed` is sound-flag bit 0 without the
-    /// release-ack bit 4 (a sub-op 9 select its `0xA` has not committed);
-    /// `install_vsyncs` is the stage-4-to-6 walk.
-    pub fn tick(&mut self, vsyncs: u16, commit_owed: bool, install_vsyncs: u16) -> BgmSwapTick {
+    /// release-ack bit 4 (a sub-op 9 select its `0xA` has not committed).
+    /// Stages `4..=6` run on [`Self::drive_pass`].
+    pub fn tick(&mut self, vsyncs: u16, commit_owed: bool) -> BgmSwapTick {
         match self.state {
             BgmSwapState::Idle => BgmSwapTick::Idle,
             BgmSwapState::Loading { settle, read, kick } => {
@@ -314,26 +328,17 @@ impl BgmSwapPoller {
                     self.state = BgmSwapState::Settled;
                     BgmSwapTick::Settled
                 } else {
-                    self.install_after(install_vsyncs)
+                    self.install()
                 }
             }
-            BgmSwapState::Settled if commit_owed => BgmSwapTick::Busy,
-            BgmSwapState::Settled => self.install_after(install_vsyncs),
-            BgmSwapState::Installing { left } => {
-                let left = left.saturating_sub(vsyncs);
-                self.install_after(left)
-            }
+            BgmSwapState::Settled if !commit_owed => self.install(),
+            BgmSwapState::Settled | BgmSwapState::Installing { .. } => BgmSwapTick::Busy,
         }
     }
 
-    fn install_after(&mut self, left: u16) -> BgmSwapTick {
-        if left == 0 {
-            self.state = BgmSwapState::Idle;
-            BgmSwapTick::Install
-        } else {
-            self.state = BgmSwapState::Installing { left };
-            BgmSwapTick::Busy
-        }
+    fn install(&mut self) -> BgmSwapTick {
+        self.state = BgmSwapState::Installing { passes: 3 };
+        BgmSwapTick::Busy
     }
 }
 
@@ -736,12 +741,10 @@ mod tests {
             p.start(40);
             let mut passes = busy_passes.iter();
             for v in 1..=200u16 {
-                if v % 2 == 0 {
-                    p.drive_pass(passes.next().copied().unwrap_or(false));
-                }
-                if p.tick(1, false, 4) == BgmSwapTick::Install {
+                if v % 2 == 0 && p.drive_pass(passes.next().copied().unwrap_or(false)) {
                     return v;
                 }
+                p.tick(1, false);
             }
             0
         };
@@ -770,16 +773,17 @@ mod tests {
         }
         let mut at = None;
         for v in 1..=100u16 {
-            if p.tick(1, false, 4) == BgmSwapTick::Install {
+            p.tick(1, false);
+            if p.drive_pass(false) {
                 at = Some(v);
                 break;
             }
         }
-        assert_eq!(at, Some(BGM_SWAP_SETTLE_VSYNCS + 4));
+        assert_eq!(at, Some(BGM_SWAP_SETTLE_VSYNCS + 2));
         assert!(!p.in_flight());
         p.start(50);
         assert_eq!(
-            p.tick(200, false, 4),
+            p.tick(200, false),
             BgmSwapTick::Busy,
             "nothing counts ahead of the first pass"
         );
@@ -787,9 +791,30 @@ mod tests {
             p.drive_pass(false);
         }
         let n = (1..=100u16)
-            .find(|_| p.tick(1, false, 4) == BgmSwapTick::Install)
+            .find(|_| {
+                p.tick(1, false);
+                p.drive_pass(false)
+            })
             .unwrap();
-        assert_eq!(n, 54);
+        assert_eq!(n, 52);
+    }
+
+    /// Stages `4..=6` take a poller pass each, whatever the frame's length.
+    #[test]
+    fn bgm_swap_installs_on_a_game_frame() {
+        let mut p = BgmSwapPoller::default();
+        p.start(0);
+        let mut at = 0;
+        for v in 1..=100u16 {
+            p.tick(1, false);
+            if v % 3 == 0 && p.drive_pass(false) {
+                at = v;
+                break;
+            }
+            assert!(p.in_flight());
+        }
+        assert_eq!(at, BGM_SWAP_SETTLE_VSYNCS + 2 * 3);
+        assert!(!p.in_flight());
     }
 
     /// A select owed a commit stops at bit 3 until the commit arrives.
@@ -801,18 +826,21 @@ mod tests {
             p.drive_pass(false);
         }
         let settled = (1..=100u16)
-            .find(|_| p.tick(1, true, 4) == BgmSwapTick::Settled)
+            .find(|_| p.tick(1, true) == BgmSwapTick::Settled)
             .unwrap();
         assert_eq!(settled, BGM_SWAP_SETTLE_VSYNCS);
         assert!(p.load_settled() && p.in_flight());
         for _ in 0..200 {
-            assert_eq!(p.tick(1, true, 4), BgmSwapTick::Busy);
+            assert_eq!(p.tick(1, true), BgmSwapTick::Busy);
         }
         let n = (1..=10u16)
-            .find(|_| p.tick(1, false, 4) == BgmSwapTick::Install)
+            .find(|_| {
+                p.tick(1, false);
+                p.drive_pass(false)
+            })
             .unwrap();
         // The pass that sees the commit is stage 4's; stages 5 and 6 follow.
-        assert_eq!(n, 5);
+        assert_eq!(n, 3);
     }
 
     /// The second slot's walk is counted in game frames around its read: at

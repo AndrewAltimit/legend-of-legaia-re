@@ -655,6 +655,9 @@ impl World {
             self.move_vm.ramp_ratio.max(1),
         );
         self.drain_touch_hold(self.move_vm.ramp_ratio.max(1));
+        if self.pad_controller_runs() {
+            self.locomotion.cost_walk = Default::default();
+        }
         if self.dialogue_owns_input() {
             return;
         }
@@ -838,6 +841,13 @@ impl World {
         // for, so the displacement over time is retail's - `10` units every
         // `3` vsyncs, `130` per `39` - rather than `4` every vsync.
         let frame_units = (speed + FIELD_STEP_UNIT - 1) / FIELD_STEP_UNIT * FIELD_STEP_UNIT;
+        if self.pad_controller_runs() {
+            self.locomotion.cost_walk = super::field_locomotion::CostWalk {
+                dirs: dir_bits,
+                units: frame_units,
+                moved: false,
+            };
+        }
         let speed = if self.toggles.smooth_walk {
             let per_sub_step = FIELD_STEP_UNIT * dt;
             let carry = self.world_map.walk_carry + frame_units;
@@ -869,6 +879,7 @@ impl World {
         {
             let ms = &self.actors[slot].move_state;
             if (ms.world_x, ms.world_z) != before {
+                self.locomotion.cost_walk.moved = true;
                 self.locomotion.walk_regen_steps = self
                     .locomotion
                     .walk_regen_steps

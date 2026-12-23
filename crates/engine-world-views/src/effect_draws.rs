@@ -1553,6 +1553,7 @@ mod tests {
             cycler: Default::default(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
         }

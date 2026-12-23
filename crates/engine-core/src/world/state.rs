@@ -138,7 +138,10 @@ pub struct World {
     /// The CLUT-cell cycler uploads the frame in flight was priced with as
     /// it opened (calls, texels, zero texels, achromatic texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
-    pub field_cost_open_cyclers: (u32, u32, u32, u32),
+    pub field_cost_open_cyclers: (u32, u32, u32, u32, u32),
+    /// The price being taken is the re-price of a frame whose own tick has
+    /// run ([`World::field_frame_price_now`]).
+    pub field_cost_repricing: bool,
     /// The CD-XA read's vsyncs left as the field frame in flight opened
     /// (`AudioState::field_xa_busy_frames` at its opening price), and that
     /// count while the frame is re-priced a vsync on
@@ -199,6 +202,8 @@ pub struct World {
     /// (`World::delay_frame_for_opening_score`). Its wall length counts
     /// them; its ring sample does not.
     pub field_cost_open_delay: i32,
+    /// The vblanks the frame in flight's time takes the interrupt of.
+    pub field_cost_vblanks: u16,
     /// A harness seat, `None` in play. A film running on a recording's own
     /// frames sets it ahead of every tick, in place of the frame-cost
     /// model's wait ([`World::opens_game_frame`]).
@@ -664,7 +669,8 @@ impl World {
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
-            field_cost_open_cyclers: (0, 0, 0, 0),
+            field_cost_open_cyclers: (0, 0, 0, 0, 0),
+            field_cost_repricing: false,
             field_cost_open_xa_left: 0,
             field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
@@ -682,6 +688,7 @@ impl World {
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,
             field_cost_open_delay: 0,
+            field_cost_vblanks: 0,
             seated_frame: None,
             default_arm_scratch: Default::default(),
             field_cost_work: 0,

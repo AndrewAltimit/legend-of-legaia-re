@@ -849,7 +849,7 @@ fn a_timeline_commit_waits_for_the_swap_poller_instead_of_stepping_past() {
     assert!(!w.audio.start_pending_commit, "the commit ran");
     // The poller installs and goes idle, so a later select is not held.
     for _ in 0..10 {
-        w.tick_bgm_swap(1);
+        w.step_bgm_swap_vsync();
     }
     assert!(!w.audio.bgm_swap_in_flight());
 }

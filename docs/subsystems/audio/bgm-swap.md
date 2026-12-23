@@ -189,8 +189,11 @@ closes at stage 2, about six vsyncs in.
 
 - **Clock.** `legaia_engine_system::sound_state::BgmSwapPoller` runs the walk on the vsync clock,
   stored at `AudioState::bgm_swap`. It uses the measured stage-4 time as
-  `World::BGM_SWAP_READ_VSYNCS` (62) and three game frames to the attach (the settled pass, the
-  install, the re-attach).
+  `World::BGM_SWAP_READ_VSYNCS` (56, from the stage-2 pass) and three poller passes to the attach
+  (the settled pass, the install, the re-attach). The passes are counted, not timed, so on frames
+  of three vsyncs or more the track still attaches on the frame retail attaches it.
+- **First calc.** The score's clock runs from the vblank that opens the frame after the attach
+  (`legaia_engine_session::score_shadow`), as `FUN_80062F98` finds the slot playing there.
 - **Start.** An op-`0x35` sub-op 1 or 9 that changes the word outside the field init's install
   slice starts it; the park id and the same word do not. `World::tick_bgm_swap` runs it once a
   tick, and `FieldAudioHost::bgm_ready` holds sub-ops 9 and `0xA` as retail does.
