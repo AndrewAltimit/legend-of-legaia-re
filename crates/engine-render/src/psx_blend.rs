@@ -362,13 +362,10 @@ impl SemiPrim {
     /// frame drawn by entry ([`LinkDraw`]).
     pub fn link_entry(&self, mvp: &glam::Mat4, draw: &LinkDraw) -> i32 {
         let n = self.corner_count.clamp(1, 4) as usize;
-        let w = self.corners.map(|c| prim_depth_key(mvp, c));
-        legaia_render_kernels::prim_near_reject::ot_entry(
-            &w[..n],
-            draw.far_corner,
-            draw.sz_per_w,
-            draw.ot_shift,
-        )
+        use legaia_render_kernels::prim_near_reject::{corner_sz, ot_entry_sz};
+        let row = mvp.row(3).to_array();
+        let sz = self.corners.map(|c| corner_sz(row, c, draw.sz_per_w));
+        ot_entry_sz(&sz[..n], draw.far_corner, draw.ot_shift)
     }
 }
 

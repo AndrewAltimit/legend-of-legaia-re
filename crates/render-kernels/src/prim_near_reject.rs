@@ -62,6 +62,38 @@ pub fn screen_z(view_depth: f32) -> i32 {
     ((view_depth + SZ_FLOAT_SLACK).floor() as i64).clamp(0, 0xFFFF) as i32
 }
 
+/// The `SZ` of the model vertex `c` under the depth row `row` (a clip
+/// matrix's `w` row) at `sz_per_w` units each: `RTPS` floors the rotated
+/// vertex, over `q3.12` entries, apart from the matrix's whole translation.
+/// The twin of the vertex stages' `prim_sz` / `primSz`, so a primitive the
+/// host sorts links where one the stages place does. Whole entries over a
+/// whole vertex run in integers: four corners each read a unit up through
+/// [`SZ_FLOAT_SLACK`] move a sum past the next entry.
+pub fn corner_sz(row: [f32; 4], c: [f32; 3], sz_per_w: f32) -> i32 {
+    let row = row.map(|v| v * sz_per_w);
+    let t = f64::from((row[3] + SZ_FLOAT_SLACK).floor());
+    let q = [row[0] * 4096.0, row[1] * 4096.0, row[2] * 4096.0];
+    let whole = q.iter().all(|v| (v - v.round()).abs() < 0.03)
+        && c.iter().all(|v| (v - v.round()).abs() < 0.002);
+    let r = if whole {
+        let sum: i64 = q
+            .iter()
+            .zip(c)
+            .map(|(q, c)| q.round() as i64 * c.round() as i64)
+            .sum();
+        (sum >> 12) as f64
+    } else {
+        let sum: f32 = q
+            .iter()
+            .zip(c)
+            .map(|(q, c)| (q + 0.0625).floor() / 4096.0 * c)
+            .sum();
+        f64::from((sum + SZ_FLOAT_SLACK).floor())
+    };
+    // A corner with no number saturates low, as `screen_z`'s does.
+    (r + t).clamp(0.0, 65535.0) as i32
+}
+
 /// `AVSZ3` / `AVSZ4` over the corners' `SZ`, with the dispatcher's
 /// `ZSF3 = 0x555 >> shift` / `ZSF4 = 0x400 >> shift`.
 pub fn otz(sz: &[i32], ot_shift: u32) -> i32 {
@@ -783,7 +815,11 @@ pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: 
     for (s, &w) in sz.iter_mut().zip(view_depths) {
         *s = screen_z(w * sz_per_w);
     }
-    let sz = &sz[..n];
+    ot_entry_sz(&sz[..n], far_corner, ot_shift)
+}
+
+/// [`ot_entry`] from the corners' `SZ` ([`corner_sz`]).
+pub fn ot_entry_sz(sz: &[i32], far_corner: bool, ot_shift: u32) -> i32 {
     if far_corner {
         return (sz.iter().copied().max().unwrap_or(0) >> ot_shift) >> 2;
     }
@@ -793,6 +829,35 @@ pub fn ot_entry(view_depths: &[f32], far_corner: bool, sz_per_w: f32, ot_shift: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Korb battle's backdrop wall in `kor_party_vahn`'s closing shot:
+    /// four corners whose sum is `40191`, on entry `627` with the mist behind
+    /// it. The third corner's product is `7065.989`; read a unit up, the wall
+    /// went to `628` and the mist drew over it.
+    #[test]
+    fn a_product_just_under_a_unit_keeps_its_entry() {
+        let row = [
+            14268.0 / 4096.0,
+            3196.0 / 4096.0,
+            7372.0 / 4096.0,
+            3544.9016,
+        ];
+        let wall = [
+            [542.0, 0.0, 2253.0],
+            [542.0, -967.0, 2253.0],
+            [1081.0, 0.0, 2253.0],
+            [1081.0, -967.0, 2253.0],
+        ];
+        let sz = wall.map(|c| corner_sz(row, c, 1.0));
+        assert_eq!(sz, [9486, 8732, 11364, 10609]);
+        assert_eq!(ot_entry_sz(&sz, false, 2), 627);
+        assert_eq!(corner_sz([f32::NAN; 4], wall[0], 1.0), 0);
+        assert_eq!(corner_sz([0.0, 0.0, -1.0, 0.0], wall[0], 1.0), 0);
+        // Off the grid: entries floor to q3.12, the sum and the translation
+        // each to a whole unit.
+        let off = corner_sz([1.00013, 0.0, 0.0, 10.75], [100.5, 0.0, 0.0], 1.0);
+        assert_eq!(off, 110);
+    }
 
     /// A 4:3 view (or none) keeps the PSX screen's 320 (staged as `0`); a
     /// widened native target is its own width at 240 lines.

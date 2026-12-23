@@ -219,8 +219,15 @@ fn prim_sz(m: mat4x4<f32>, c: vec3<f32>, sz_per_w: f32) -> i32 {
         let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
         return clamp(z + i32(round(row.w)), 0, 0xFFFF);
     }
-    let r = floor(vec3<f32>(m[0].w, m[1].w, m[2].w) * sz_per_w * 4096.0 + 0.0625) / 4096.0;
-    let sz = floor(dot(r, c) + 0.015625) + floor(m[3].w * sz_per_w + 0.015625);
+    let t = floor(row.w + 0.015625);
+    if (gte_whole_row(row, c)) {
+        // The backdrop's rows: the margin reads a product standing under the
+        // next unit as that unit, and four corners' sum then as the next entry.
+        let z = gte_mvmva(vec3<i32>(round(row.xyz * 4096.0)), vec3<i32>(round(c)));
+        return clamp(z + i32(t), 0, 0xFFFF);
+    }
+    let r = floor(row.xyz * 4096.0 + 0.0625) / 4096.0;
+    let sz = floor(dot(r, c) + 0.015625) + t;
     return clamp(i32(sz), 0, 0xFFFF);
 }
 

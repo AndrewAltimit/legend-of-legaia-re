@@ -228,7 +228,7 @@ function semiPrimKey(indices, i, positions, plan, mx, my, mz, mw) {
 
 /* `psx_blend::SemiPrim::link_entry`: the entry the primitive of the triangle
  * at `indices[i]` links at, its corners found as `semiPrimKey` finds them. */
-const linkW = new Float32Array(4);
+const linkSz = new Int32Array(4);
 function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
   const a = indices[i], b = indices[i + 1], c = indices[i + 2];
   let n = 3, v0 = a, v1 = b, v2 = c, v3 = c;
@@ -239,12 +239,12 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link) {
       n = 4; v0 = plan[r]; v1 = plan[r + 1]; v2 = plan[r + 2]; v3 = plan[r + 3];
     }
   }
-  const w = (v) => {
+  const sz = (v) => {
     const o = v * 3;
-    return mx * positions[o] + my * positions[o + 1] + mz * positions[o + 2] + mw;
+    return cornerSz(mx, my, mz, mw, positions[o], positions[o + 1], positions[o + 2], link.szPerW);
   };
-  linkW[0] = w(v0); linkW[1] = w(v1); linkW[2] = w(v2); linkW[3] = w(v3);
-  return otEntry(linkW, n, link.farCorner, link.szPerW, link.shift) + link.deeper;
+  linkSz[0] = sz(v0); linkSz[1] = sz(v1); linkSz[2] = sz(v2); linkSz[3] = sz(v3);
+  return otEntry(linkSz, n, link.farCorner, link.shift) + link.deeper;
 }
 
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)

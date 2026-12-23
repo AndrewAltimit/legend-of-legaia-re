@@ -590,13 +590,33 @@ function maskedQuads(plan, indices, positions) {
  * maskedQuads one. */
 const PRIM_ORDINAL_SCALE = 2097152;
 
-/* `prim_near_reject::ot_entry` for one primitive's corner view depths (`n`
- * of them in `w`): the ordering-table entry its leaf links it at. */
-function otEntry(w, n, farCorner, szPerW, shift) {
+/* `prim_near_reject::corner_sz`: a model vertex's SZ under the depth row
+ * (mx, my, mz, mw), the rotated vertex and the translation floored apart as
+ * the vertex shader's primSz floors them. */
+function cornerSz(mx, my, mz, mw, x, y, z, szPerW) {
+  const qx = Math.fround(mx * szPerW) * 4096, qy = Math.fround(my * szPerW) * 4096;
+  const qz = Math.fround(mz * szPerW) * 4096;
+  const t = Math.floor(mw * szPerW + 1 / 64);
+  const near = (v, slack) => Math.abs(v - Math.round(v)) < slack;
+  let r;
+  if (near(qx, 0.03) && near(qy, 0.03) && near(qz, 0.03)
+      && near(x, 0.002) && near(y, 0.002) && near(z, 0.002)) {
+    r = Math.floor((Math.round(qx) * Math.round(x) + Math.round(qy) * Math.round(y)
+      + Math.round(qz) * Math.round(z)) / 4096);
+  } else {
+    r = Math.floor((Math.floor(qx + 0.0625) * x + Math.floor(qy + 0.0625) * y
+      + Math.floor(qz + 0.0625) * z) / 4096 + 1 / 64);
+  }
+  return Math.min(Math.max(r + t, 0), 0xFFFF) || 0;
+}
+
+/* `prim_near_reject::ot_entry_sz` for one primitive's corner SZs (`n` of them
+ * in `szs`, from `cornerSz`): the ordering-table entry its leaf links it at. */
+function otEntry(szs, n, farCorner, shift) {
   let sum = 0;
   let far = 0;
   for (let k = 0; k < n; k++) {
-    const sz = Math.min(Math.max(Math.floor(w[k] * szPerW + 1 / 64), 0), 0xFFFF);
+    const sz = szs[k];
     sum += sz;
     if (sz > far) far = sz;
   }

@@ -454,10 +454,19 @@ in vec3 a_prim_c1;
 in vec3 a_prim_c2;
 in vec3 a_prim_c3;
 
+int gteMvmva(ivec3 r, ivec3 v);
+bool gteWholeRow(vec4 row, vec3 v);
+
 int primSz(mat4 m, vec3 c, float szPerW) {
   /* The depth row of gteEyePoint (engine-render's prim_sz). */
-  vec3 r = floor(vec3(m[0].w, m[1].w, m[2].w) * szPerW * 4096.0 + 0.0625) / 4096.0;
-  return clamp(int(floor(dot(r, c) + 0.015625) + floor(m[3].w * szPerW + 0.015625)), 0, 0xFFFF);
+  vec4 row = vec4(m[0].w, m[1].w, m[2].w, m[3].w) * szPerW;
+  float t = floor(row.w + 0.015625);
+  if (gteWholeRow(row, c)) {
+    /* The translation of a register frame is whole: its floor is itself. */
+    return clamp(gteMvmva(ivec3(round(row.xyz * 4096.0)), ivec3(round(c))) + int(t), 0, 0xFFFF);
+  }
+  vec3 r = floor(row.xyz * 4096.0 + 0.0625) / 4096.0;
+  return clamp(int(floor(dot(r, c) + 0.015625) + t), 0, 0xFFFF);
 }
 
 /* The SXY the GPU receives (prim_near_reject::gte_screen_offset): IR1 / IR2

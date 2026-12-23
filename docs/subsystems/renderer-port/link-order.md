@@ -231,6 +231,13 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - Each primitive keys at its integer entry, the leaf's own arithmetic over integer `SZ`
   (`prim_near_reject::ot_entry`: `OTZ & 0xFFFC` as a word index, or the farthest corner's
   `SZ >> shift`), not at its continuous mean.
+- A corner's `SZ` floors the rotated vertex apart from the matrix's whole translation, as
+  `RTPS` does, in the shaders (`prim_sz`, `primSz`) and on the host's blend list
+  (`prim_near_reject::corner_sz`) alike. Where the matrix entries are whole `q3.12` words
+  and the vertex is whole, the product runs in integers. In the close of the Korb battle
+  (`kor_party_vahn`) four corners of the backdrop wall sum to `40191`, one under the next
+  entry; a float margin on each corner linked the wall one entry deeper, and the mist it
+  ties with drew over it.
 - Inside the entry it steps back by its place in the frame's link order, so the first
   linked stands nearest. The place is the number of primitives linked ahead of its draw,
   carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
