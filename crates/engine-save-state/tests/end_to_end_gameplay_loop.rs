@@ -446,6 +446,12 @@ fn run_full_loop(starting_save: SaveFile) -> (Vec<u8>, SaveFile) {
     }
 
     world.end_encounter_battle();
+    // The field a fight returns to starts on a fresh scratchpad word
+    // (`0x1F800394`, stored whole by `FUN_8001DCF8`): the locks and holds a
+    // script raised before the fight do not ride through it.
+    assert_eq!(world.flags.story_flags, 0, "the scratchpad word is reset");
+    // The engine's own save file still carries the word.
+    world.flags.story_flags = pre_story_flags;
 
     // 6. Save round-trip.
     let saved = world.save_full();
@@ -464,7 +470,7 @@ fn run_full_loop(starting_save: SaveFile) -> (Vec<u8>, SaveFile) {
 
     assert_eq!(
         reloaded.flags.story_flags, pre_story_flags,
-        "story flags must round-trip"
+        "the scratchpad word must round-trip"
     );
     // The battle-end results frame sets story flag `0x35` in the system-flag
     // bank (retail `FUN_8003CE08(0x35)` writes `DAT_80085758`), and the save
