@@ -511,6 +511,14 @@ impl World {
         );
         self.diag_rand_span(self.rng_state, state, "effect_pool:442");
         self.rng_state = state;
+        // The emitters hand `AddPrim` their projector's depth for the anchor
+        // (`FUN_800195A8`), which the single afterimage lowers by `0x120`.
+        let mut anchor = point;
+        if quads.len() == 1 {
+            anchor[1] = anchor[1].wrapping_add(legaia_render_kernels::afterimage::SCREEN_Y_OFFSET);
+        }
+        self.battle.move_fx_streak_link =
+            legaia_render_kernels::gte::mvmva(&view.rot, view.tr, anchor)[2] as f32;
         self.battle.move_fx_streak_quads = Some(quads);
     }
 
@@ -544,8 +552,9 @@ impl World {
         let view = self.battle.clip_ribbon_view.unwrap_or_else(|| {
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose())
         });
-        let (_, mut quads, _) = self.deal_ribbon_rands_through(&ring, &view);
+        let (_, mut quads, links) = self.deal_ribbon_rands_through(&ring, &view);
         self.battle.clip_ribbon_quads = quads.pop();
+        self.battle.clip_ribbon_link = links[0];
     }
 
     /// Each ribbon's start word and the packets the call built, the stream

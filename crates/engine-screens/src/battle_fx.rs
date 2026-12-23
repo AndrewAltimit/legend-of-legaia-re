@@ -81,12 +81,7 @@ pub fn battle_fx_prims_by_link(world: &World, by_link: bool) -> Vec<ScreenPrim> 
     };
     let mvp = glam::Mat4::from_cols_array(&vp)
         * glam::Mat4::from_scale(glam::Vec3::splat(BATTLE_WORLD_SCALE));
-    out.extend(move_fx_streak_prims(
-        world,
-        &mvp,
-        MOVE_FX_STREAK_OT,
-        by_link,
-    ));
+    out.extend(move_fx_streak_prims(world, MOVE_FX_STREAK_OT, by_link));
     out.extend(cast_ribbon_prims_drawn(world, &mvp, MOVE_FX_STREAK_OT));
     out.extend(death_game_prims(world));
     out

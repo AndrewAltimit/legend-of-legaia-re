@@ -1893,6 +1893,9 @@ pub struct BattleState {
     /// (`World::deal_clip_ribbon`, on the game's stream through the battle
     /// view), drawn as built. `None` on a pass without the call.
     pub clip_ribbon_quads: Option<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+    /// [`Self::cast_ribbon_links`] for [`Self::clip_ribbon_quads`]: the
+    /// seat's view depth through [`Self::clip_ribbon_view`].
+    pub clip_ribbon_link: f32,
     /// This tick's streak ribbons from a cast module arm
     /// (`legaia_engine_cast::cast_module_camera::CaptureCamArm::ribbons`,
     /// PROT 0962 `0xA3`'s arm-4 ring): retail calls `FUN_801E1D98` once per
@@ -1941,6 +1944,9 @@ pub struct BattleState {
     /// the game's stream), dealt by `World::deal_move_fx_streak` and drawn as
     /// built. `None` on a pass the emitter did not run.
     pub move_fx_streak_quads: Option<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
+    /// [`Self::cast_ribbon_links`] for [`Self::move_fx_streak_quads`]: the
+    /// launch point's view depth, the afterimage's `+0x120` drop included.
+    pub move_fx_streak_link: f32,
     /// The part-emit accumulator `ctx[+0x328]`: the frame driver keeps its
     /// low nibble and adds `DAT_1F800393 << 3` every battle frame
     /// (`FUN_80046A20`, `0x8004713C..0x80047160`), and every body the anim
@@ -2681,6 +2687,7 @@ impl BattleState {
             clip_ribbon: None,
             clip_ribbon_view: None,
             clip_ribbon_quads: None,
+            clip_ribbon_link: 0.0,
             cast_ribbons: None,
             cast_ribbon_seeds: None,
             cast_ribbon_quads: None,
@@ -2690,6 +2697,7 @@ impl BattleState {
             flight_ribbon_quads: None,
             flight_ribbon_links: [0.0; 16],
             move_fx_streak_quads: None,
+            move_fx_streak_link: 0.0,
             burn_emit_accum: 0,
             ambient_latch_hold: None,
             dim_sweep_hold: 0,
