@@ -876,6 +876,21 @@ impl StreamResampler {
         self.fade_step = self.master_fade.max(1e-3) / samples as f32;
     }
 
+    /// The field init's close on a score its ramp has already brought down:
+    /// the source is closed and every voice is reset with it (`FUN_80064BD0`
+    /// at `0x801D717C`: volume zero, release rate zero, key-off, and the
+    /// record's owner set to `0xFF`, so the next score adopts no tail). The
+    /// CD-XA stream has lost the drive to the map read. The reset does not
+    /// touch the reverb work area, so the wet tail rings out.
+    ///
+    /// PORT: FUN_80064BD0
+    fn close_ramped_down(&mut self) {
+        self.detach_sequencer();
+        self.tails = sequencer::TailRecords::none();
+        self.spu.cut_voices((1 << spu::NUM_VOICES) - 1);
+        self.xa = None;
+    }
+
     /// Drop the active sequencer, closed ([`Sequencer::close`]).
     fn detach_sequencer(&mut self) {
         self.finish_silence();

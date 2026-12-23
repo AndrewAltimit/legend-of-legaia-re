@@ -352,7 +352,11 @@ replaces a bank under a sounding note. With bit 2 clear (and no warp entry) the 
 | `0x801D6AC0` | `FUN_80062004(source, level, 0x78)` | a decrescendo: `FUN_80061EDC` clamps the amount to the sequence's current level and raises its flag `0x20`, so the field score ramps to silence over `0x78` ticks while the map reads (`FUN_8001F7C0` at `0x801D6AE8`) |
 | `0x801D6BB0..0x801D6BDC` | `FUN_800657D0(v, 0, 0)` then `FUN_800653C8(v)`, `v = 0x10..0x17` | each cue voice's shadow volume is written `0` (flags `\| 3`) before its key-off, so its release is unheard ([cue voices](loading.md#a-field-init-silences-the-cue-voices)) |
 | `0x801D7164..0x801D716C` | `FUN_800266E0` + `FUN_80026520` on `0x8007052C` | the source is detached and closed, its notes killed at the level the ramp left |
+| `0x801D717C` | `FUN_80064BD0`, a `VSync(0)` either side | every voice is reset: volume zero, release rate zero, key-off, and its record's owner set to `0xFF`, so the next score adopts no tail |
 | later | the poller, op-`0x36` sub `1` | the next track's bank and the side-band bank arrive a CD read on |
+
+None of these calls touches the reverb work area. The wet tail of the faded score rings on for
+about a second under the rest of the load (recorded on mednafen at two doors; grade `capture`).
 
 See `ghidra/scripts/funcs/overlay_dialog_mc4_801d6704.txt` (the complete dump), `80062004.txt`,
 `80061edc.txt`, `800657d0.txt`. The block runs only with the field-entry word `_DAT_8007B8B8` at
@@ -376,6 +380,9 @@ For a door:
    CD input (`AudioSink::fade_to_silence`) with the score's clock frozen. It then cuts everything
    that was sounding when the fade began: score, voices, reverb tail, and the CD-XA stream, from
    which the map read would have taken the drive. The master returns to full.
+   Under a held load the sequence's own ramp has already reached volume `1` by the close. There is
+   nothing left to fade, so the source closes at once, every voice is reset, and the reverb is left
+   to ring (`AudioSink::close_ramped_down`). The next step's hold does not apply.
 3. Until the cut the director holds the BGM commands the new scene issues, leaves its emitters and
    directly keyed voices queued on the world, stops the cue scheduler and defers the side-band and
    shared-region refills. The frame after the cut replays them in order, so the new track starts

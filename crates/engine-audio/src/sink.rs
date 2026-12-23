@@ -292,6 +292,13 @@ pub trait AudioSink {
         self.with_core(|s| s.attach_sequencer(seq));
     }
 
+    /// Close a score its field-init ramp has already brought to silence,
+    /// every voice reset with it and the reverb left to ring out. See
+    /// `StreamResampler::close_ramped_down`.
+    fn close_ramped_down(&self) {
+        self.with_core(|s| s.close_ramped_down());
+    }
+
     /// Detach the active sequencer (if any), closed (`Sequencer::close`: its
     /// notes keyed off, its voices silenced), and cancel any in-progress
     /// crossfade.

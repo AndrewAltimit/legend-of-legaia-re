@@ -612,14 +612,10 @@ impl SceneHost {
                 },
             );
         }
-        // The close ahead of the start takes the director's two frames of
-        // fade (`BgmDirector::close_field_source`) on a score already down to
-        // `1`, so it leaves that much sooner and the track attaches on time.
-        const CLOSE_FRAMES: u16 = 2;
-        if init::field_init_track_settled(
-            hold.saturating_sub(CLOSE_FRAMES),
-            self.world.field_init_side_band,
-        ) && let Some(ret) = self.bgm_battle_return.take()
+        // The score is down to `1` here, so the close ahead of the start takes
+        // no fade of its own (`BgmDirector::close_field_source`).
+        if init::field_init_track_settled(hold, self.world.field_init_side_band)
+            && let Some(ret) = self.bgm_battle_return.take()
         {
             self.world.pending_field_events.extend(ret.events);
         }

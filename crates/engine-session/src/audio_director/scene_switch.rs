@@ -29,6 +29,9 @@ use super::*;
 /// late.
 pub const SCENE_SWITCH_FADE_SAMPLES: u32 = 1_323;
 
+/// The sequence volume the field init's decrescendo ends on.
+const RAMPED_DOWN_VOLUME: u8 = 1;
+
 /// The most audio frames a held command waits for the fade. A host whose
 /// output is not pulling samples (no device) ends the fade here instead of
 /// holding the next scene's music for ever.
@@ -101,12 +104,26 @@ impl<S: AudioSink> AudioDirector<S> {
     /// bank loads, the same hold a direct entry takes. The cue queue is the
     /// session's to drop (its after-swap step does, on a door).
     ///
+    /// Under a held load the ramp has already run on the sequence's own
+    /// volume and stands at `1` by the close. Nothing is left to fade there:
+    /// the source is closed and every voice reset, as retail does it, and the
+    /// reverb of the faded score rings out under the rest of the load.
+    ///
     /// PORT: FUN_801D6704 (0x801D6AC0 the decrescendo, 0x801D7164..0x801D716C the close)
     pub(super) fn fade_out_for_field_close(&mut self) {
         self.release_pack_music();
         self.last_started = None;
         self.audio.set_sequencer_paused(false);
         self.switch.queued.clear();
+        let ramped_down = self
+            .audio
+            .sequencer_progress()
+            .is_some_and(|p| p.master_vol <= RAMPED_DOWN_VOLUME);
+        if ramped_down {
+            self.audio.close_ramped_down();
+            self.switch.active = false;
+            return;
+        }
         self.audio.fade_to_silence(SCENE_SWITCH_FADE_SAMPLES);
         self.switch.active = self.audio.silence_pending();
         self.switch.frames_left = SCENE_SWITCH_HOLD_MAX_FRAMES;

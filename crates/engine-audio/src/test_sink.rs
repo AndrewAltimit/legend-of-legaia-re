@@ -749,6 +749,26 @@ mod tests {
         });
     }
 
+    /// The close behind the field init's ramp resets every voice at once and
+    /// leaves the reverb tail to ring out by itself.
+    #[test]
+    fn a_ramped_down_close_resets_the_voices_and_keeps_the_reverb() {
+        let sink = TestAudioSink::new(crate::SPU_INTERNAL_RATE);
+        sink.with_spu(|spu| spu.set_retail_reverb());
+        let bank = sink.with_spu(held_tone_bank);
+        sink.attach_sequencer(Sequencer::new(held_note_seq(), bank));
+        let _ = sink.render_frames(22_050);
+        sink.close_ramped_down();
+        assert!(sink.sequencer_progress().is_none(), "the score is closed");
+        assert!(!sink.silence_pending(), "nothing is held for a fade");
+        sink.with_spu(|spu| assert!(spu.voices.iter().all(|v| v.is_off())));
+        let tail = sink.render_frames(2_205);
+        assert!(tail.peak > 16, "the reverb rings on: {tail:?}");
+        let _ = sink.render_frames(crate::SPU_INTERNAL_RATE as usize * 6);
+        let late = sink.render_frames(2_205);
+        assert!(late.peak <= 2, "and dies away: {late:?}");
+    }
+
     /// Nothing sounding, the switch fade is immediate: no hold to wait on.
     #[test]
     fn the_switch_fade_over_silence_is_immediate() {
