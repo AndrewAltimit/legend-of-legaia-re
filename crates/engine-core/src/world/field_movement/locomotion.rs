@@ -59,7 +59,7 @@ impl World {
     /// The engine heading of a post-remap direction mask: retail's eight-way
     /// store `0x801D04B8..0x801D0548` plus the engine's half turn. `Z+` = 0,
     /// `X+` = quarter turn.
-    fn heading_of_direction_mask(dir: u16) -> i16 {
+    pub(super) fn heading_of_direction_mask(dir: u16) -> i16 {
         let wx = if dir & 0x2000 != 0 {
             1
         } else if dir & 0x8000 != 0 {
@@ -295,10 +295,11 @@ impl World {
         // the perpendicular bit a wall adds: a player skidding along a wall
         // turns into the skid and takes the diagonal's quarter off. The precise
         // free-angle path resolves its vector through the same probes
-        // ([`Self::resolve_field_slide_vector`]) and turns into its skid too.
+        // ([`Self::resolve_field_slide_press`]) and turns into its skid too.
         let (precise, dir_bits, heading) = if let Some((v, _, _)) = precise {
             let ms = &self.actors[slot].move_state;
-            let (rv, rbits, rh) = self.resolve_field_slide_vector(v, ms.world_x, ms.world_z);
+            let (x, z) = (ms.world_x, ms.world_z);
+            let (rv, rbits, rh) = self.resolve_field_slide_press(v, x, z);
             (Some((rv, rbits, rh)), rbits, rh)
         } else if !self.locomotion.precise_movement && dir_bits != 0 {
             let ms = &self.actors[slot].move_state;
@@ -329,6 +330,7 @@ impl World {
             // Input released: drop any precise sub-step remainder so a later
             // hold starts clean.
             self.locomotion.precise_move_carry = (0.0, 0.0);
+            self.locomotion.precise_slide = None;
             return;
         }
         // Under the retail walk ([`crate::world::WorldToggles::smooth_walk`]

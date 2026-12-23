@@ -4,13 +4,16 @@
 //! retail's wall-slide resolver (`FUN_80046494`) by the eight-way decode's
 //! own cardinal / diagonal boundary: a vector within 22.5 degrees of an axis
 //! is resolved as that cardinal, and a blocked one turns onto the slide
-//! diagonal the resolver's sweep picks. Two checks:
+//! diagonal the resolver's sweep picks. The checks:
 //!
 //! - the `town01` corner below the village's south-east lane (sub-cell
 //!   `(59, 59)`) where a press due west used to stop the free-angle walk
 //!   dead while the retail decode slid past it;
 //! - the same press under the action-movement model, which steers through
 //!   the same resolve;
+//! - presses that lean a little off the map's axes, as a D-pad press does
+//!   under most scenes' cameras, held into walls: the step never shakes back
+//!   and forth between the slide and the lean;
 //! - a sweep that drives many headings into walls from wall-adjacent seats
 //!   across several scenes, under both decodes and the action model, asserting the player never
 //!   stands on a wall sub-cell.
@@ -232,4 +235,72 @@ fn free_angle_walks_into_walls_never_leave_the_mesh() {
         }
     }
     eprintln!("[ok] {sampled} wall presses");
+}
+
+/// How often a held press walks back on its own last step: the frames of the
+/// last two thirds of `path` that reverse the ground step of the frame before
+/// on either axis.
+fn reversals(path: &[(i16, i16)]) -> usize {
+    let step = |i: usize| {
+        (
+            i32::from(path[i].0) - i32::from(path[i - 1].0),
+            i32::from(path[i].1) - i32::from(path[i - 1].1),
+        )
+    };
+    (path.len() / 3..path.len())
+        .filter(|&i| {
+            let (a, b) = (step(i - 1), step(i));
+            a.0 * b.0 < 0 || a.1 * b.1 < 0
+        })
+        .count()
+}
+
+/// A press held into a wall rests or slides; it never steps back and forth.
+/// One reversal is a wall that turns the slide round.
+#[test]
+fn a_free_angle_press_into_a_wall_does_not_shake() {
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ missing");
+        return;
+    };
+    let (mut presses, mut shaking) = (0usize, Vec::new());
+    for scene in ["town01", "town0c", "retock", "kor3"] {
+        let Some(mut s) = field_session(&extracted, scene) else {
+            eprintln!("[skip] {scene} did not open into its field");
+            continue;
+        };
+        let label = s.host.world.active_scene_label.clone();
+        let seats = wall_seats(&s, 7);
+        for &at in &seats[..seats.len().min(40)] {
+            // A camera a little off the map's axes: what a D-pad press walks
+            // in most scenes.
+            for k in 0..24 {
+                let lean = [-20.0, -11.0, -4.0, 4.0, 11.0, 20.0][k % 6];
+                let deg = (k / 6) as f32 * 90.0 + lean;
+                s.host.world.locomotion.precise_movement = true;
+                seat(&mut s, at);
+                let mut path = vec![at];
+                for _ in 0..45 {
+                    hold(&mut s, deg);
+                    path.push(player(&s));
+                }
+                if s.host.world.mode != SceneMode::Field || s.host.world.active_scene_label != label
+                {
+                    break;
+                }
+                release(&mut s);
+                presses += 1;
+                let n = reversals(&path);
+                if n > 1 {
+                    shaking.push((scene, at, deg, n));
+                }
+            }
+        }
+    }
+    eprintln!("[ok] {presses} presses, {} shaking", shaking.len());
+    assert!(
+        shaking.is_empty(),
+        "{} of {presses}: {shaking:?}",
+        shaking.len()
+    );
 }

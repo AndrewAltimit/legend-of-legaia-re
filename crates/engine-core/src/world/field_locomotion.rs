@@ -5,6 +5,18 @@
 
 use super::*;
 
+/// A wall a held free-angle press slid along: which press, to which side, and
+/// where the wall last answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PreciseSlide {
+    /// The cardinal the press resolved as (retail direction bit).
+    pub cardinal: u16,
+    /// The side the resolver's sweep picked (retail direction bit).
+    pub side: u16,
+    /// The player's `(x, z)` on the last frame the cardinal was blocked.
+    pub at: (i16, i16),
+}
+
 /// Player field-locomotion state: run / slow / precise-movement gates, step deltas, ledge hop, vertical settle, wall probes and the per-tick movement cues.
 #[derive(Debug)]
 pub struct FieldLocomotion {
@@ -212,6 +224,11 @@ pub struct FieldLocomotion {
     /// zero. Only touched while [`crate::world::FieldLocomotion::precise_movement`] is active with a
     /// direction held; reset when input releases.
     pub(crate) precise_move_carry: (f32, f32),
+    /// The wall slide a held free-angle press is rounding
+    /// ([`crate::world::World::resolve_field_slide_press`]). Only touched
+    /// while [`crate::world::FieldLocomotion::precise_movement`] is active with
+    /// a direction held; dropped when input releases.
+    pub(crate) precise_slide: Option<PreciseSlide>,
     /// The player's `+0x72` ramps: op `4C` nibble-4 sub-0 aimed at the player
     /// (`CC F8 40 lo hi tlo thi` with a non-zero tick count) installs a slot of
     /// retail's generic ramp pool (`FUN_8003C5F0`, kind 2, from the live
@@ -463,6 +480,7 @@ impl FieldLocomotion {
             camera_mover_live: false,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
+            precise_slide: None,
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),
             player_8e: 0,
             player_slot_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),

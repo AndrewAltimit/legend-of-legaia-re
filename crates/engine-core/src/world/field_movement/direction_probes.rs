@@ -3,6 +3,11 @@
 
 use super::*;
 
+/// How far along its axis a free-angle press travels past the wall it slid
+/// round before its lean counts again: two wall sub-cells, so a wall that
+/// steps every sub-cell keeps the press on the same side.
+const PRECISE_SLIDE_CLEAR: i32 = 128;
+
 /// Result of one direction's prop-collision probe
 /// ([`World::field_prop_dir_probe`]): whether a solid prop box blocks the
 /// step, and - for a static-class (auto-touch) hit - which prop-bank entry
@@ -250,6 +255,83 @@ impl World {
         x: i16,
         z: i16,
     ) -> ((f32, f32), u16, i16) {
+        let (v, bits, heading, _) = self.resolve_slide_vector_parts((wx, wz), x, z);
+        (v, bits, heading)
+    }
+
+    /// [`Self::resolve_field_slide_vector`] for the frames of one held press.
+    ///
+    /// The vector turned onto a slide drops its lean, and the frame the
+    /// corner is behind the player walks it again. When the lean points back
+    /// at the wall the slide just left, that frame walks into the wall, the
+    /// next slides off it, and the player and the camera shake for as long as
+    /// the press is held (`town01`'s village under the wide camera, any
+    /// D-pad press beside a tree). The eight-way decode has no lean to walk
+    /// back on. So a press that slid keeps to its bare axis - retail's step -
+    /// while its lean opposes the side it slid to, until it has travelled
+    /// [`PRECISE_SLIDE_CLEAR`] units past the wall's last answer or turns to
+    /// another axis.
+    ///
+    /// REF: FUN_80046494
+    pub(super) fn resolve_field_slide_press(
+        &mut self,
+        v: (f32, f32),
+        x: i16,
+        z: i16,
+    ) -> ((f32, f32), u16, i16) {
+        let (rv, bits, heading, slid) = self.resolve_slide_vector_parts(v, x, z);
+        let Some((cardinal, side)) = slid else {
+            self.locomotion.precise_slide = None;
+            return (rv, bits, heading);
+        };
+        if side != 0 {
+            self.locomotion.precise_slide = Some(crate::world::field_locomotion::PreciseSlide {
+                cardinal,
+                side,
+                at: (x, z),
+            });
+            return (rv, bits, heading);
+        }
+        let Some(held) = self.locomotion.precise_slide else {
+            return (rv, bits, heading);
+        };
+        let along = if cardinal & 0x5000 != 0 {
+            i32::from(z) - i32::from(held.at.1)
+        } else {
+            i32::from(x) - i32::from(held.at.0)
+        };
+        if held.cardinal != cardinal || along.abs() >= PRECISE_SLIDE_CLEAR {
+            self.locomotion.precise_slide = None;
+            return (rv, bits, heading);
+        }
+        let opposes = match held.side {
+            0x1000 => v.1 < 0.0,
+            0x4000 => v.1 > 0.0,
+            0x2000 => v.0 < 0.0,
+            _ => v.0 > 0.0,
+        };
+        if !opposes {
+            return (rv, bits, heading);
+        }
+        let bare = match cardinal {
+            0x1000 => (0.0, 1.0),
+            0x4000 => (0.0, -1.0),
+            0x2000 => (1.0, 0.0),
+            _ => (-1.0, 0.0),
+        };
+        (bare, cardinal, Self::heading_of_direction_mask(cardinal))
+    }
+
+    /// [`Self::resolve_field_slide_vector`] with the cardinal the vector
+    /// resolved as and the side it slid to (`0` for none); `None` for a
+    /// diagonal press, which the resolver passes through.
+    #[allow(clippy::type_complexity)]
+    fn resolve_slide_vector_parts(
+        &self,
+        (wx, wz): (f32, f32),
+        x: i16,
+        z: i16,
+    ) -> ((f32, f32), u16, i16, Option<(u16, u16)>) {
         let bits_of = |wx: f32, wz: f32| -> u16 {
             let mut b = 0u16;
             if wz > f32::EPSILON {
@@ -267,7 +349,7 @@ impl World {
         let heading_of = |wx: f32, wz: f32| -> i16 {
             ((wx.atan2(wz) / std::f32::consts::TAU * 4096.0).round() as i32 & 0x0FFF) as i16
         };
-        let unchanged = ((wx, wz), bits_of(wx, wz), heading_of(wx, wz));
+        let unchanged = |slid| ((wx, wz), bits_of(wx, wz), heading_of(wx, wz), slid);
         // tan(22.5 degrees): the eight-way decode's cardinal / diagonal edge.
         const CARDINAL_SLOPE: f32 = 0.414_213_57;
         let (ax, az) = (wx.abs(), wz.abs());
@@ -276,12 +358,12 @@ impl World {
         } else if ax > 0.0 && az <= ax * CARDINAL_SLOPE {
             if wx > 0.0 { 0x2000 } else { 0x8000 }
         } else {
-            return unchanged;
+            return unchanged(None);
         };
         let resolved = self.resolve_field_slide(cardinal, x, z);
         let side = resolved & !cardinal & 0xF000;
         if side == 0 {
-            return unchanged;
+            return unchanged(Some((cardinal, 0)));
         }
         let unit = |b: u16, pos: u16, neg: u16| -> f32 {
             if b & pos != 0 {
@@ -294,7 +376,12 @@ impl World {
         };
         let rx = unit(resolved, 0x2000, 0x8000);
         let rz = unit(resolved, 0x1000, 0x4000);
-        ((rx, rz), resolved & 0xF000, heading_of(rx, rz))
+        (
+            (rx, rz),
+            resolved & 0xF000,
+            heading_of(rx, rz),
+            Some((cardinal, side)),
+        )
     }
 
     /// Retail's actor-collision direction test: from the CURRENT position
