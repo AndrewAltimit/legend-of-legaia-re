@@ -385,6 +385,7 @@ impl Renderer {
             dither_cut: std::cell::Cell::new(None),
             ground_diag: std::cell::Cell::new(0),
             ui_psx_tint: std::cell::Cell::new(true),
+            texel_ties: std::cell::Cell::new(true),
             vram_upload_counter: std::cell::Cell::new(0),
             tex_window: std::cell::Cell::new([0; 4]),
             draw_clips: std::cell::RefCell::new((Vec::new(), Vec::new())),

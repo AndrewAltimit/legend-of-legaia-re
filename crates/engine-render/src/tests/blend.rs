@@ -695,11 +695,19 @@ fn psx_blend_snapped_keys_share_a_bucket() {
 fn hybrid_tsb_reduces_to_the_colour_mesh_blend_word() {
     // An opaque prim stays opaque; an ABE prim with TSB 0 (`pack_tsb_semi(0, true)`) is the word
     // `tmd_to_color_mesh` emits; the Baka afterimage's rewritten TSB (ABE +
-    // ABR 1 over a texpage) keeps ABE and ABR and drops the page bits.
+    // ABR 1 over a texpage) keeps ABE and ABR and drops the page bits. A
+    // Gouraud packet keeps its kind, which dithers a fill of one colour, and a
+    // face of a two-sided pair its tag.
     let words = psx_blend::blend_words_of_tsb(&[
         [0x1234, 0x0017],
         [0, psx_blend::TSB_SEMI_TRANSPARENT_BIT],
         [0, 0x8000 | (1 << 5) | 0x0017],
+        [0, psx_blend::BLEND_GOURAUD_BIT],
+        [
+            0,
+            psx_blend::BLEND_GOURAUD_BIT | psx_blend::TSB_SEMI_TRANSPARENT_BIT,
+        ],
+        [psx_blend::CBA_DOUBLE_SIDED_BIT | 0x1234, 0],
     ]);
     assert_eq!(
         words,
@@ -707,6 +715,10 @@ fn hybrid_tsb_reduces_to_the_colour_mesh_blend_word() {
             0,
             psx_blend::pack_blend_word(true, 0),
             psx_blend::pack_blend_word(true, 1),
+            psx_blend::BLEND_GOURAUD_BIT,
+            psx_blend::BLEND_GOURAUD_BIT | psx_blend::pack_blend_word(true, 0),
+            // `legaia_tmd::mesh::BLEND_DOUBLE_SIDED_BIT`.
+            0x4000,
         ]
     );
 }

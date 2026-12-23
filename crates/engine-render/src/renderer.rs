@@ -38,6 +38,8 @@ pub use pipes::{
 pub mod post_fx;
 mod render;
 #[cfg(test)]
+pub(crate) use render::texel_tie_nudge;
+#[cfg(test)]
 pub(crate) use render::{OVERLAY_VERTEX_STRIDE, TEXT_VERTEX_STRIDE, overlay_vertices};
 pub mod ssao;
 mod stage_links;

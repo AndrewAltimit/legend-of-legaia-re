@@ -95,12 +95,13 @@ impl PlayWindowApp {
         // laid out against the target's size.
         let display_w = self.screen_display_w();
         self.fit_frame_target();
-        let (w, h) = self
+        let r = self
             .win
             .renderer
             .as_ref()
-            .expect("render gate: renderer present")
-            .surface_size();
+            .expect("render gate: renderer present");
+        r.set_texel_ties(!self.retail_session());
+        let (w, h) = r.surface_size();
         // The 3D pass draws into the 2D stage rect at the stage's 4:3,
         // so it lines up with every stage-anchored draw at any window
         // size (`scene_viewport_for`); the browser canvas is a stage.

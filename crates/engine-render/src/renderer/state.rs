@@ -242,6 +242,9 @@ pub struct Renderer {
     /// Retail's 5-bit texture modulation on the 2D overlay
     /// ([`Self::set_ui_psx_tint`]). Default `true`.
     pub(super) ui_psx_tint: std::cell::Cell<bool>,
+    /// One texel a boundary pixel on the 2D overlay
+    /// ([`Self::set_texel_ties`]). Default `true`.
+    pub(super) texel_ties: std::cell::Cell<bool>,
     /// Count of [`Self::upload_vram`] calls; stamps each [`UploadedVram`]
     /// with a strictly-increasing generation (see
     /// [`UploadedVram::generation`]).
@@ -633,6 +636,13 @@ impl Renderer {
     /// colours apply either way.
     pub fn set_ui_psx_tint(&self, enable: bool) {
         self.ui_psx_tint.set(enable);
+    }
+
+    /// Read a scaled overlay quad's boundary pixels from one side in both its
+    /// triangles (`texel_tie_nudge`). Default `true`; a `--retail` session
+    /// turns it off. PSX mode never takes it.
+    pub fn set_texel_ties(&self, enable: bool) {
+        self.texel_ties.set(enable);
     }
 
     /// Read the overlay tint mode ([`Self::set_ui_psx_tint`]).

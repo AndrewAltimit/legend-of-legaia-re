@@ -82,6 +82,14 @@ pub const TSB_FLAT_QUAD_BIT: u16 = 0x0400;
 /// PCSX-Redux instrument where its colour derivative alone reads flat.
 pub const TSB_GOURAUD_BIT: u16 = 0x4000;
 
+/// `legaia_tmd::mesh::BLEND_GOURAUD_BIT`, kept in lockstep: an untextured
+/// Gouraud packet, whatever its corners hold.
+pub const BLEND_GOURAUD_BIT: u16 = 0x1000;
+
+/// `legaia_tmd::mesh::CBA_DOUBLE_SIDED_BIT`, kept in lockstep: one face of a
+/// sheet modelled twice, once a side.
+pub const CBA_DOUBLE_SIDED_BIT: u16 = 0x8000;
+
 /// Whether a TSB word's primitive goes out as a Gouraud packet. The flat tag
 /// outranks the Gouraud one: the two together are a Gouraud group's primitive
 /// on the bank that writes flat packets.
@@ -264,18 +272,26 @@ pub fn abr_mode(tsb: u16) -> u8 {
 
 /// The colour-mesh blend words of a hybrid scene buffer's untextured
 /// prims: each vertex's TSB attribute (`cba_tsb[i][1]`) reduced to its ABE
-/// bit and ABR mode, the packing [`pack_blend_word`] produces.
+/// bit and ABR mode, the packing [`pack_blend_word`] produces, and its packet
+/// kind ([`BLEND_GOURAUD_BIT`]).
 ///
 /// A hybrid mesh (`legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid`) stores
-/// an untextured prim's TSB as `pack_tsb_semi(0, abe)`, which is exactly the
-/// word `tmd_to_color_mesh` emits, so the minigame surfaces' untextured
-/// draws honour the TMD's ABE bit as every other colour-mesh caller does. A
-/// draw that rewrites the TSB (the Baka afterimage's colour word: ABE + ABR
-/// `1`) carries its blend through too. An opaque prim maps to `0`.
+/// an untextured prim's TSB as the word `tmd_to_color_mesh` emits, so the
+/// minigame surfaces' untextured draws honour the TMD's ABE bit as every
+/// other colour-mesh caller does. A draw that rewrites the TSB (the Baka
+/// afterimage's colour word: ABE + ABR `1`) carries its blend through too.
+/// The packet kind is what dithers a Gouraud fill of one colour, as the GPU
+/// does; on a textured vertex the same bit is the lit-window tag, which no
+/// colour draw indexes. The CBA word's double-sided tag moves onto the blend
+/// word's (`legaia_tmd::mesh::BLEND_DOUBLE_SIDED_BIT`).
 pub fn blend_words_of_tsb(cba_tsb: &[[u16; 2]]) -> Vec<u16> {
     cba_tsb
         .iter()
-        .map(|ct| pack_blend_word(prim_semi_transparent(ct[1]), abr_mode(ct[1])))
+        .map(|ct| {
+            pack_blend_word(prim_semi_transparent(ct[1]), abr_mode(ct[1]))
+                | (ct[1] & BLEND_GOURAUD_BIT)
+                | ((ct[0] & CBA_DOUBLE_SIDED_BIT) >> 1)
+        })
         .collect()
 }
 
