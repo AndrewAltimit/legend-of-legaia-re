@@ -615,8 +615,12 @@
    * colours. */
   function danceFlat(rt, view, which) {
     const psx = !!(view.renderer && view.renderer.psxMode);
-    const cued = `play_mg_dance_${which}_flat_rgba_cued`;
-    return psx && typeof rt[cued] === 'function' ? rt[cued]() : rt[`play_mg_dance_${which}_flat_rgba`]();
+    if (which === 'env') {
+      return psx && rt.play_mg_dance_env_flat_rgba_cued
+        ? rt.play_mg_dance_env_flat_rgba_cued() : rt.play_mg_dance_env_flat_rgba();
+    }
+    return psx && rt.play_mg_dance_marker_flat_rgba_cued
+      ? rt.play_mg_dance_marker_flat_rgba_cued() : rt.play_mg_dance_marker_flat_rgba();
   }
 
   /* The hall's own normals (`which`: env or marker); none on a cached WASM
