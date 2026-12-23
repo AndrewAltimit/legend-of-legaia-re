@@ -71,6 +71,18 @@ fn morph_weights_rewind_their_own_ramp_by_the_display_lag() {
     let mut w = [0x0E68u16];
     rewind_morph_weights(&mut w, &[204], &[204], 0x8000_0001, 0x1015, 2, 2);
     assert_eq!(w, [0x0FF0 - 408]);
+    // A one-shot envelope drains off the script's prime, not off a climb.
+    let mut w = [0x1000, 0x1000, 0x1000, 0x0F9A];
+    rewind_morph_weights(
+        &mut w,
+        &[409; 4],
+        &[11, 17, 34, 34],
+        0x8000_000F,
+        0x15,
+        3,
+        2,
+    );
+    assert_eq!(w, [0x1000; 4]);
     // HOLD keeps a peaked lane; FROZEN keeps everything.
     let mut w = [0x1000u16];
     rewind_morph_weights(&mut w, &[81], &[58], 0x8000_0001, 0x0400, 3, 2);

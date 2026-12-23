@@ -2444,8 +2444,13 @@ pub fn retail_morph_weights(
 /// marks it (`0x80020928..0x80020944`) and the down arm of the same tick,
 /// reading the mask again at `0x800209b0`, drains it a step, so no frame draws
 /// it at `0x1000`. `jouina_field_door_hop`'s cave walls hold `0xCD0`, two
-/// drains of `408` down, and the screen has the climb's `0xFF0`. The turn at
-/// the bottom is not undone. Gated `jouine` (`cort_evolved_pre_battle`)
+/// drains of `408` down, and the screen has the climb's `0xFF0`. Only an
+/// envelope that loops (`0x1000`) reaches its drain by climbing: a one-shot
+/// drain is a script's `2B 0D`, whose tick primes every lane at `0x1000`
+/// (`0x80020764..0x800207D0`) over lanes that stood there held.
+/// `vozz_tree_burst`'s trunk (`AC 0B 0C`, `AC 0B 0A`, `AB 0B 0D`) is one drain
+/// of `102` down and the screen has it whole. The turn at the bottom is not
+/// undone. Gated `jouine` (`cort_evolved_pre_battle`)
 /// is parked six vsyncs ahead of its displayed frame with its flesh-wall
 /// lanes rising `51` / `81` a vsync: seeded on the RAM's weights the wall
 /// was drawn further swollen than the frame on the TV.
@@ -2458,8 +2463,7 @@ pub fn rewind_morph_weights(
     step: u8,
     frames: u16,
 ) {
-    const HOLD: u16 = 0x0400;
-    const FROZEN: u16 = 0x8000;
+    use legaia_engine_vm::move_buffer::env_flag::{FROZEN, HOLD, LANE0_SNAP_DOWN};
     const PEAK: i32 = 0x1000;
     if env & FROZEN != 0 || frames == 0 {
         return;
@@ -2490,6 +2494,7 @@ pub fn rewind_morph_weights(
             // before it, whole steps off `0`, `k` passes back.
             let drains = (PEAK - w) / drain.max(1);
             if lane + 1 == n
+                && env & LANE0_SNAP_DOWN != 0
                 && drain > 0
                 && climb > 0
                 && drains <= passes
