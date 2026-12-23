@@ -402,6 +402,12 @@ vertical blank after the selector sends its command, four frame-stepped Mednafen
 The port's selector runs a vsync behind the pass that reads the stage down, and its drive counts
 two vsyncs of logical seek, so it takes two off (`SELECTOR_SEEK_LEAD_VSYNCS`). Grade `capture`.
 
+Terra's turn has no such wait. The seed pass `0x0C` rolls the companion's action (`FUN_801EED1C`,
+called at `0x801E2C7C`), and `0x0A` polls the drive before it (`0x801E2B78`). Her category reads `0`
+until then, the selector seeks nothing, and `0x0A` leaves on its first pass. The state
+`terra_party_battle_terra_string_pre` holds the latch at `-1` and category `0` in `0x0A`. Grade
+`disassembly`.
+
 A replay that starts past the command band parks the head on the acting seat's file
 (`World::park_voice_seek_head`), where the recordings have it. On
 `party_battle_vahn_hyper_elbow_pre` that raises `cast_core_steps` to `0.9835` from `0.9806` and lowers

@@ -146,7 +146,7 @@ fn the_battle_voice_seek_matches_retail() {
 /// `ctx[+0x274]` (the parked pick, else the acting actor), a party seat's
 /// category `+0x1DE` / id `+0x1DF` as its commit stamps them (a pending
 /// round-flow command, a delegated Rage seat's Attack, or the dispatched
-/// actor's own bytes), its 1-based party slot `0x8007BD10`, a monster seat's
+/// actor's own bytes; `0` for the AI companion ahead of her seed pass), its 1-based party slot `0x8007BD10`, a monster seat's
 /// formation cell `0x8007BD09` over the disc's `0x800787AF` table, the drive
 /// word `0x8007BC20` (a clip still reading), the battle-end byte, the
 /// side-band stage and the action state. Compared: the clip sought and the
@@ -231,6 +231,12 @@ fn the_world_selector_seeks_what_retail_does() {
         let (class, id) = if seat < party {
             if w.battle_ctx.delegated_seats & (1 << seat) != 0 {
                 (3, 0)
+            } else if w.party.active_party[usize::from(seat)] == 3
+                && w.battle_ctx.action_state < 0xC
+            {
+                // The AI companion's action is rolled by the seed pass `0x0C`
+                // (`jal 0x801EED1C` at `0x801E2C7C`).
+                (0, 0)
             } else {
                 match &w.battle.round_flow.pending[usize::from(seat)] {
                     Some(P::Attack { .. } | P::Art { .. }) => (3, 0),

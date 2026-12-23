@@ -292,10 +292,22 @@ impl World {
     /// them: retail stamps both at the commit, the port holds the commit in
     /// the round flow until the dispatch, and a delegated (Rage) seat carries
     /// the state-`0x00` fill's Attack.
+    ///
+    /// The AI companion's action is rolled by the seed pass `0x0C`
+    /// (`FUN_801EED1C`, called at `0x801E2C7C`), behind `0x0A`'s seek poll
+    /// (`0x801E2B78`). Until then her category is `0`, the selector seeks
+    /// nothing and the poll answers on its first pass; the port rolls her
+    /// pick at the turn's start.
     fn voice_seek_party_action(&self, seat: u8) -> (u8, u8) {
         use legaia_engine_battle_loop::round_flow::PendingPartyAction as P;
+        use legaia_engine_battle_vm::battle_action::{AI_COMPANION_CHAR_ID, ActionState};
         if self.battle_ctx.delegated_seats & (1 << seat) != 0 {
             return (3, 0);
+        }
+        if self.party_roster_slot(usize::from(seat)) == usize::from(AI_COMPANION_CHAR_ID) - 1
+            && self.battle_ctx.action_state < ActionState::ActionSeed.as_byte()
+        {
+            return (0, 0);
         }
         if let Some(p) = self
             .battle
@@ -419,5 +431,20 @@ mod tests {
         assert_eq!(w.tick_voice_seek_selector(), Some(0));
         w.seat_capture_seek_left(6);
         assert_eq!(held_vsyncs(&mut w), 6);
+    }
+    /// Terra's turn seeks nothing ahead of its seed pass: her action is rolled
+    /// in `0x0C`, so `0x0A` leaves at once and the seek goes out behind it.
+    #[test]
+    fn the_ai_companions_turn_seeks_behind_its_seed_pass() {
+        use legaia_engine_battle_vm::battle_action::AI_COMPANION_CHAR_ID;
+        let mut w = pre_action(CdTiming::Console);
+        w.battle.round_flow.pending[0] = None;
+        w.party.active_party = vec![AI_COMPANION_CHAR_ID - 1];
+        w.actors[0].battle.action_category = 3;
+        assert_eq!(w.tick_voice_seek_selector(), None);
+        assert_eq!(held_vsyncs(&mut w), 0);
+
+        w.battle_ctx.action_state = S::ActionSeed.as_byte();
+        assert_eq!(w.tick_voice_seek_selector(), Some(6));
     }
 }
