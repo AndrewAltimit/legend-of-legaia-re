@@ -648,8 +648,10 @@ fn apart_second(in: VsOut) -> bool {
 // half drawn apart offers the whole packet's pixels and its texel is read from
 // the packet's corners (`quad_split_known`), so either host triangle can draw
 // either half. Not where the lone corners stand on one point: a vertex finds its
-// corner by its place (`pcsx_half_corner`), so the host then draws the first half
-// alone, and that one keeps its own.
+// corner by its place (`pcsx_half_corner`), so no fragment carries the last
+// corner's weight there and both host triangles stand for one half
+// (`apart_second`), the first. A blended quad of that shape is therefore not
+// exact: its second half's colour never lands.
 fn apart_swapped(in: VsOut) -> bool {
     return (in.wound.x & QUAD_HALVES_APART) != 0u && (in.cba_tsb.y & 0x8000u) != 0u
         && !(in.quad_x.x == in.quad_x.w && in.quad_y.x == in.quad_y.w)
