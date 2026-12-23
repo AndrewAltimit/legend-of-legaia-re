@@ -199,6 +199,8 @@ pub struct EquipSession {
     pub(super) weapon_category: Vec<crate::menu_item_category::CategoryEntry>,
     /// The character picker owns the pad ([`Self::set_slot_cursor_hidden`]).
     slot_cursor_hidden: bool,
+    /// The browse row a cancel left ([`Self::reopen_slot_browse`]).
+    pub(super) browse_row: u8,
     /// How many Goods slots the character has ([`Self::with_goods_slots`]).
     pub(super) goods_slots: u8,
     /// Swaps committed on this session's own record and bag and not yet
@@ -233,6 +235,7 @@ impl EquipSession {
             active_party_slot: 0,
             weapon_category: Vec::new(),
             slot_cursor_hidden: false,
+            browse_row: 0,
             goods_slots: RETAIL_GOODS_SLOTS,
             swaps: Vec::new(),
         }
@@ -269,11 +272,36 @@ impl EquipSession {
         self.state = EquipState::Done;
     }
 
-    /// Re-open the slot browse on its Best Equipment row - the state the
+    /// Re-open the slot browse on the row it was left on - the state the
     /// character picker hands the pad to on a confirm, and the one a
     /// cancelled browse is rewound to when it goes back to the picker.
+    /// Retail masks the row word `DAT_801E46C0` at the browse's phase 0 and
+    /// never resets it there, so the row survives the picker and a change of
+    /// member; the root list's phase 0 zeroes it (`0x801D6B6C`), and every
+    /// Equip screen opens on row 0.
+    ///
+    /// REF: FUN_801D99F0, FUN_801D98F0
     pub fn reopen_slot_browse(&mut self) {
-        self.state = EquipState::SlotPicker { cursor: 0 };
+        let last = slot_map::slot_browse_rows(self.goods_slots).saturating_sub(1);
+        self.state = EquipState::SlotPicker {
+            cursor: self.browse_row.min(last),
+        };
+    }
+
+    /// The row the slot browse stands on, or reopens on.
+    pub fn browse_row(&self) -> u8 {
+        match self.state {
+            EquipState::SlotPicker { cursor } => cursor,
+            _ => self.browse_row,
+        }
+    }
+
+    /// Stand the slot browse on `row` ([`Self::browse_row`] of the session
+    /// this one replaces).
+    pub fn with_browse_row(mut self, row: u8) -> Self {
+        self.browse_row = row;
+        self.reopen_slot_browse();
+        self
     }
 
     /// Install the weapon-category favour table the Best Equipment weapon

@@ -139,6 +139,7 @@ impl EquipSession {
                         }
                     }
                 } else if nav == CursorNav::Cancel {
+                    self.browse_row = cursor;
                     self.state = EquipState::Done;
                     self.events.push(EquipEvent::Cancelled);
                 }

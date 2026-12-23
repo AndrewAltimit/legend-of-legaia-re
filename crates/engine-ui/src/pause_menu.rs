@@ -549,6 +549,34 @@ pub struct PauseMenuDraws {
     pub hands: Vec<HandMark>,
     /// The window drawn over the screen, when one is up.
     pub modal: Option<ModalTail>,
+    /// Where the draws start, texts and sprites, that only the settled screen
+    /// makes: they end both lists. The frame a press requests another screen
+    /// on goes without them, and so do the screen's windows as they close.
+    pub second_pass: Option<(usize, usize)>,
+    /// Where the info panels' strings start, which end the text list: they
+    /// print the staged item, and the phase 0 of the screen that closes the
+    /// panels zeroes it. The windows slide out empty.
+    pub panel_texts: Option<usize>,
+    /// What the screen's windows show while they slide out, texts and
+    /// sprites, where that is not what stood on them: a painter reads its
+    /// cursor word every frame, and the root list's phase 0 has just rewritten
+    /// it.
+    pub leaving: Option<Box<(Vec<TextDraw>, Vec<SpriteDraw>)>>,
+}
+
+/// What a [`PauseScreenCarry`] has to know of one of a screen's draw lists:
+/// [`PauseMenuDraws::text_marks`], [`PauseMenuDraws::sprite_marks`].
+#[derive(Debug, Clone, Default)]
+pub struct CarryMarks {
+    /// The modal window and where its draws start ([`ModalTail`]).
+    pub modal: Option<(usize, usize)>,
+    /// Where the settled screen's own draws start
+    /// ([`PauseMenuDraws::second_pass`]).
+    pub second_pass: Option<usize>,
+    /// Where the panels' strings start ([`PauseMenuDraws::panel_texts`]).
+    pub panels: Option<usize>,
+    /// The list the closing windows draw instead ([`PauseMenuDraws::leaving`]).
+    pub leaving: Option<Vec<TextDraw>>,
 }
 
 /// A window drawn over a pause screen ([`is_modal_window`]) and where its
@@ -635,6 +663,29 @@ impl PauseMenuDraws {
             && let Some(&i) = map.get(m.sprites)
         {
             m.sprites = i;
+        }
+        if let Some((_, from)) = &mut self.second_pass {
+            *from = map.get(*from).copied().unwrap_or(self.sprites.len());
+        }
+    }
+
+    /// The text list's marks for its carry.
+    pub fn text_marks(&self) -> CarryMarks {
+        CarryMarks {
+            modal: self.modal.map(|m| (m.window, m.texts)),
+            second_pass: self.second_pass.map(|s| s.0),
+            panels: self.panel_texts,
+            leaving: self.leaving.as_ref().map(|l| l.0.clone()),
+        }
+    }
+
+    /// The sprite list's marks for its carry.
+    pub fn sprite_marks(&self) -> CarryMarks {
+        CarryMarks {
+            modal: self.modal.map(|m| (m.window, m.sprites)),
+            second_pass: self.second_pass.map(|s| s.1),
+            panels: None,
+            leaving: self.leaving.as_ref().map(|l| l.1.clone()),
         }
     }
 
@@ -949,6 +1000,9 @@ pub struct OptionsScreenView<'a> {
     /// them - so a host passes the row list and this, and the composition
     /// picks.
     pub rebind: Option<KeyRebindView<'a>>,
+    /// The window as it slides out once the root list is back: its hand
+    /// stands still and the rows off the cursor's are dimmed.
+    pub leaving: bool,
 }
 
 /// The key-rebind sub-screen's model: one `(button label, bound key's
@@ -997,6 +1051,9 @@ pub struct EquipComposeView<'a> {
     pub candidate_icons: &'a [u8],
     /// The list kernel's blink gate this frame.
     pub arrows_blink: bool,
+    /// The kernel drives the candidate list this frame; until it does the
+    /// list is parked, with no hand ([`crate::PauseItemsView::list_live`]).
+    pub list_live: bool,
     /// Armament rows the Best Equipment change list draws a pictogram on.
     pub best_rows: &'a [u8],
     /// Window 24's item-info panel content for the hovered candidate, or
@@ -1061,6 +1118,8 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
     let mut sprites: Vec<SpriteDraw> = Vec::new();
     let mut hands: Vec<HandMark> = Vec::new();
     let mut modal_tail: Option<ModalTail> = None;
+    let mut second_pass: Option<(usize, usize)> = None;
+    let mut panel_texts: Option<usize> = None;
     match screen {
         PauseScreen::TopLevel(v) => {
             // The rewrite pins the box's rows; a slide moves it as a whole.
@@ -1212,6 +1271,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         v.rows,
                         v.cursor,
                         v.popup.as_ref(),
+                        v.leaving,
                         pen,
                     ));
                 }
@@ -1264,7 +1324,13 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 }
                 // The popup's hand (`FUN_801D2B44`) has the pad while it is
                 // up, and the settings list's (`FUN_801D2910`) stands still.
-                let modes: &[u8] = if v.popup.is_some() { &[1, 0] } else { &[1] };
+                let modes: &[u8] = if v.popup.is_some() {
+                    &[1, 0]
+                } else if v.leaving {
+                    &[0]
+                } else {
+                    &[1]
+                };
                 mark_hands(ctx, &mut hands, &sprites, from, modes);
             }
         }
@@ -1346,6 +1412,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             // The list's page arrows blink while the list has the pad; a confirm
             // over the list holds them down.
             let list_arrows_up = v.view.arrows_blink
+                && v.view.list_live
                 && v.view.phase == crate::PauseItemsPhase::List
                 && v.special_confirm.is_none();
             let windows: Vec<usize> = legaia_game_tables::menu_windows::ITEMS_SCREEN_WINDOWS
@@ -1376,7 +1443,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 let live = u8::from(!modal);
                 let mut modes = match v.view.phase {
                     crate::PauseItemsPhase::Command => vec![live],
-                    crate::PauseItemsPhase::List => vec![0, live],
+                    crate::PauseItemsPhase::List => {
+                        vec![0, live & u8::from(v.view.list_live)]
+                    }
                 };
                 if command_pen.is_none() {
                     modes.remove(0);
@@ -1529,13 +1598,23 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             texts.extend(crate::list_page_arrow_draws(
                 ctx.font,
                 (v.view.page, v.view.pages),
-                v.view.arrows_blink && v.view.phase == crate::PauseMagicPhase::List,
+                v.view.arrows_blink
+                    && v.view.list_live
+                    && v.view.phase == crate::PauseMagicPhase::List,
                 ctx.rects.pen(window_ids::MAGIC_LIST),
                 v.view.columns,
             ));
             if let Some(rects) = ctx.chrome {
-                // The caster window and the spell list, as the Items pair.
-                let modes: &[u8] = match v.view.phase {
+                // The caster window and the spell list, as the Items pair. A
+                // parked list has no hand, and the caster's already stands.
+                let parked = v.view.phase == crate::PauseMagicPhase::List && !v.view.list_live;
+                let phase = if parked {
+                    crate::PauseMagicPhase::Caster
+                } else {
+                    v.view.phase
+                };
+                let modes: &[u8] = match phase {
+                    crate::PauseMagicPhase::Caster if parked => &[0],
                     crate::PauseMagicPhase::Caster => &[1],
                     crate::PauseMagicPhase::List => &[0, 1],
                 };
@@ -1543,12 +1622,12 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 sprites.extend(crate::magic_screen_sprites_for(
                     rects,
                     v.casters,
-                    v.view.phase,
+                    phase,
                     v.view.caster_cursor,
                     v.view.list_cursor,
                     (v.view.page, v.view.pages),
                     v.view.arrows_blink
-                        && v.view.phase == crate::PauseMagicPhase::List
+                        && phase == crate::PauseMagicPhase::List
                         && !ctx.font.has_page_arrow_cells(),
                     ctx.rects.pen(window_ids::MAGIC_CASTER),
                     ctx.rects.pen(window_ids::MAGIC_LIST),
@@ -1560,10 +1639,30 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             }
         }
         PauseScreen::Equip(v) => {
+            // The main window (22) stands over the list window's (23) lower
+            // rows on the slot browse: the list goes first, cut to what the
+            // frame leaves. A layout that moves the windows apart shows the
+            // whole of it.
+            let browse = v.view.phase == crate::EquipDrawPhase::SlotPicker;
+            if browse {
+                let mut list = crate::equip_list_draws(
+                    ctx.font,
+                    v.view,
+                    ctx.rects.pen(window_ids::EQUIP_LIST),
+                );
+                clip_text_under_window(&mut list, ctx.rects.rect(window_ids::EQUIP_MAIN));
+                texts.extend(list);
+            }
+            let rows_only = crate::EquipScreenView {
+                candidates: &[],
+                stat_compare: &[],
+                best_changes: &[],
+                ..*v.view
+            };
             texts.extend(crate::equip_screen_draws_for_with(
                 ctx.font,
                 ctx.rects.table().map(|t| &t.labels),
-                v.view,
+                if browse { &rows_only } else { v.view },
                 ctx.rects.pen(window_ids::EQUIP_PARTY),
                 ctx.rects.pen(window_ids::EQUIP_LIST),
                 ctx.rects.pen(window_ids::EQUIP_MAIN),
@@ -1574,7 +1673,6 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             // its open script `0x801E4DC8` begins with close-all and reopens
             // only the tab, the list and windows 24 / 25 (see
             // `equip_screen_draws_for`).
-            let browse = v.view.phase == crate::EquipDrawPhase::SlotPicker;
             if browse {
                 sprites.extend(
                     ctx.window_chrome(&legaia_game_tables::menu_windows::EQUIP_SCREEN_WINDOWS),
@@ -1582,19 +1680,24 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             } else {
                 sprites.extend(ctx.window_chrome(&[window_ids::TAB_EQUIP, window_ids::EQUIP_LIST]));
             }
-            // The slot browse's item panel, inside window 22: the worn item
-            // of the hovered slot row over two shade boxes.
-            if browse && let Some(info) = v.browse_info.as_ref() {
-                let (draws, boxes) = crate::equip_browse_info_draws(
+            if !browse {
+                let hovered = usize::from(v.view.cursor) / crate::PAUSE_LIST_VISIBLE_ROWS;
+                texts.extend(crate::list_page_arrow_draws(
                     ctx.font,
-                    ctx.rects.pen(window_ids::EQUIP_MAIN),
-                    info,
-                    v.view.layout,
-                );
-                texts.extend(draws);
-                for b in boxes {
-                    sprites.extend(ctx.frame_around(b));
-                }
+                    (
+                        hovered as u16 + 1,
+                        v.candidate_icons
+                            .len()
+                            .div_ceil(crate::PAUSE_LIST_VISIBLE_ROWS)
+                            as u16,
+                    ),
+                    v.arrows_blink && v.list_live,
+                    ctx.rects.pen(window_ids::EQUIP_LIST),
+                    1,
+                ));
+            }
+            if !browse {
+                panel_texts = Some(texts.len());
             }
             // Window 24 - the candidate step's item-info panel. It is not a
             // fifth window of the *screen*: retail's sub-screen `0x14` opens
@@ -1636,14 +1739,20 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
             // guards that pick it are part of the renderer's control flow:
             // the staged item's category counts only on slot rows `>= 4`,
             // and the "nothing staged" fallback is not row-gated at all.
+            let compare_window = ctx
+                .rects
+                .table()
+                .and_then(|t| {
+                    painter_at(t, WIN_EQUIP_COMPARE, MenuWindowPainter::ActiveStatCompare)
+                })
+                .is_some();
+            // Open for the whole candidate step like window 24; its painter
+            // returns at once while nothing is staged (`0x801D12BC`).
+            if !browse && compare_window {
+                sprites.extend(ctx.frame_around(ctx.rects.rect(WIN_EQUIP_COMPARE)));
+            }
             if let Some(cmp) = v.compare.as_ref()
-                && ctx
-                    .rects
-                    .table()
-                    .and_then(|t| {
-                        painter_at(t, WIN_EQUIP_COMPARE, MenuWindowPainter::ActiveStatCompare)
-                    })
-                    .is_some()
+                && compare_window
             {
                 let r = ctx.rects.painter_rect(WIN_EQUIP_COMPARE);
                 let category = crate::active_compare_category(crate::CompareCategoryInputs {
@@ -1676,7 +1785,6 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         ],
                     },
                 };
-                sprites.extend(ctx.frame_around(ctx.rects.rect(WIN_EQUIP_COMPARE)));
                 let fields = crate::equip_compare_panel_fields(&panel, (r.x, r.y));
                 texts.extend(crate::compare_panel_draws_for(ctx.font, &fields));
                 // An HP / MP row's "MAX" tag and label are atlas sprites.
@@ -1686,30 +1794,14 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ));
                 }
             }
-            if !browse {
-                let hovered = usize::from(v.view.cursor) / crate::PAUSE_LIST_VISIBLE_ROWS;
-                texts.extend(crate::list_page_arrow_draws(
-                    ctx.font,
-                    (
-                        hovered as u16 + 1,
-                        v.candidate_icons
-                            .len()
-                            .div_ceil(crate::PAUSE_LIST_VISIBLE_ROWS)
-                            as u16,
-                    ),
-                    v.arrows_blink,
-                    ctx.rects.pen(window_ids::EQUIP_LIST),
-                    1,
-                ));
-            }
             if !browse && let Some(rects) = ctx.chrome {
                 // The candidate list has the pad.
                 let from = sprites.len();
                 sprites.extend(crate::equip_candidate_sprites_for(
                     rects,
                     v.candidate_icons,
-                    v.view.cursor,
-                    v.arrows_blink && !ctx.font.has_page_arrow_cells(),
+                    (v.view.cursor, v.list_live),
+                    v.arrows_blink && v.list_live && !ctx.font.has_page_arrow_cells(),
                     ctx.rects.pen(window_ids::EQUIP_LIST),
                     ctx.origin,
                     ctx.scale,
@@ -1717,6 +1809,20 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 mark_hands(ctx, &mut hands, &sprites, from, &[1]);
             }
             if browse && let Some(rects) = ctx.chrome {
+                let mut icons = crate::equip_candidate_sprites_for(
+                    rects,
+                    v.candidate_icons,
+                    (0, false),
+                    false,
+                    ctx.rects.pen(window_ids::EQUIP_LIST),
+                    ctx.origin,
+                    ctx.scale,
+                );
+                let (x, y, w, h) = ctx.rects.frame_rect(window_ids::EQUIP_MAIN);
+                let s = ctx.scale.max(1) as i32;
+                let main = (ctx.origin.0 + x * s, ctx.origin.1 + y * s, w * s, h * s);
+                clip_text_under_frame(&mut icons, main);
+                sprites.extend(icons);
                 let party_flags = crate::menu::window_painters::ChoiceFlags(
                     v.char_slot as u32 | (u32::from(v.slot_cursor.is_some()) << 12),
                 );
@@ -1749,14 +1855,41 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.scale,
                 ));
                 mark_hands(ctx, &mut hands, &sprites, from, &modes);
-                sprites.extend(crate::equip_best_change_sprites_for(
-                    rects,
-                    v.best_rows,
-                    v.view.layout,
+            }
+            if browse {
+                // Window 22's second pass closes both lists: the frame that
+                // requests another screen draws without it.
+                second_pass = Some((texts.len(), sprites.len()));
+                texts.extend(crate::equip_second_pass_draws(
+                    ctx.font,
+                    v.view,
+                    ctx.rects.pen(window_ids::EQUIP_LIST),
                     ctx.rects.pen(window_ids::EQUIP_MAIN),
-                    ctx.origin,
-                    ctx.scale,
                 ));
+                if let Some(rects) = ctx.chrome {
+                    sprites.extend(crate::equip_best_change_sprites_for(
+                        rects,
+                        v.best_rows,
+                        v.view.layout,
+                        ctx.rects.pen(window_ids::EQUIP_MAIN),
+                        ctx.origin,
+                        ctx.scale,
+                    ));
+                }
+            }
+            // The slot browse's item panel, inside window 22: the worn item
+            // of the hovered slot row over two shade boxes.
+            if browse && let Some(info) = v.browse_info.as_ref() {
+                let (draws, boxes) = crate::equip_browse_info_draws(
+                    ctx.font,
+                    ctx.rects.pen(window_ids::EQUIP_MAIN),
+                    info,
+                    v.view.layout,
+                );
+                texts.extend(draws);
+                for b in boxes {
+                    sprites.extend(ctx.frame_around(b));
+                }
             }
         }
         PauseScreen::Generic(content) => {
@@ -1825,6 +1958,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         sprites,
         hands,
         modal: modal_tail,
+        second_pass,
+        panel_texts,
+        leaving: None,
     }
 }
 
@@ -1962,6 +2098,8 @@ pub struct EquipComposeInput<'a> {
     pub candidate_icons: &'a [u8],
     /// The list kernel's blink gate this frame.
     pub arrows_blink: bool,
+    /// The kernel drives the candidate list this frame.
+    pub list_live: bool,
     /// `(label, current, preview)` rows of the main window's compare block.
     pub stat_compare: &'a [(&'static str, u16, u16)],
     /// The Best Equipment row's change list, `(armament row, pick name)`.
@@ -2053,6 +2191,7 @@ pub fn equip_screen_compose(ctx: &PauseMenuCtx, input: &EquipComposeInput<'_>) -
             pictogram_rows: input.pictogram_rows,
             candidate_icons: input.candidate_icons,
             arrows_blink: input.arrows_blink,
+            list_live: input.list_live,
             best_rows: &best_rows,
             info: input.info.map(info_of),
             browse_info: input.browse_info.map(info_of),
@@ -2761,8 +2900,18 @@ pub struct PauseScreenCarry {
     last: Option<Snapshot>,
     carried: usize,
     /// The next [`Self::frame`]'s modal window and where its draws start
-    /// ([`Self::set_modal`]).
+    /// ([`Self::set_marks`]).
     modal: Option<(usize, usize)>,
+    /// Where the next [`Self::frame`]'s settled-screen draws start
+    /// ([`CarryMarks::second_pass`]).
+    second_pass: Option<usize>,
+    /// Where the next [`Self::frame`]'s info-panel strings start
+    /// ([`CarryMarks::panels`]).
+    panels: Option<usize>,
+    /// The next [`Self::frame`]'s leaving list ([`CarryMarks::leaving`]), and
+    /// the last settled frame's.
+    leaving: Option<Vec<TextDraw>>,
+    last_leaving: Option<Vec<TextDraw>>,
     /// The last [`Self::frame`]'s modal windows' draws ([`Self::modals`]).
     modals: Vec<std::ops::Range<usize>>,
     /// The windows the last [`Self::frame`]'s list stands on, for a notice
@@ -2785,8 +2934,14 @@ pub struct PauseScreenCarry {
 }
 
 /// What a [`PauseScreenCarry`] keeps of a settled frame: its draws, where
-/// its windows stood, and its modal window with where that one's draws start.
-type Snapshot = (Vec<TextDraw>, LiveWindowOrigins, Option<(usize, usize)>);
+/// its windows stood, its modal window with where that one's draws start, and
+/// where the draws its closing windows leave behind start.
+type Snapshot = (
+    Vec<TextDraw>,
+    LiveWindowOrigins,
+    Option<(usize, usize)>,
+    usize,
+);
 
 /// Whether the rect `f` holds the whole of `d`.
 fn holds_whole((fx, fy, fw, fh): StageRect, d: &TextDraw) -> bool {
@@ -2849,10 +3004,12 @@ fn tag_windows(
 }
 
 impl PauseScreenCarry {
-    /// Name the modal window of the list the next [`Self::frame`] is handed
-    /// ([`PauseMenuDraws::modal`]) and where its draws start in it.
-    pub fn set_modal(&mut self, modal: Option<(usize, usize)>) {
-        self.modal = modal;
+    /// Name the marks of the list the next [`Self::frame`] is handed.
+    pub fn set_marks(&mut self, marks: CarryMarks) {
+        self.modal = marks.modal;
+        self.second_pass = marks.second_pass;
+        self.panels = marks.panels;
+        self.leaving = marks.leaving;
     }
 
     /// The last [`Self::frame`]'s draws that are a modal window's, one range
@@ -2935,6 +3092,10 @@ impl PauseScreenCarry {
             .modal
             .take()
             .map(|(id, from)| (id, from.min(now.len())));
+        let kept_from = self.second_pass.take().unwrap_or(usize::MAX);
+        let panels = self.panels.take().unwrap_or(usize::MAX);
+        let leaving = self.leaving.take();
+        let settled = |now: &[TextDraw]| now[..kept_from.min(now.len())].to_vec();
         let Some(origins) = origins else {
             self.last = None;
             return now;
@@ -2970,13 +3131,14 @@ impl PauseScreenCarry {
             ),
             _ => Default::default(),
         };
-        let Some((snap, snap_origins, snap_modal)) = self.last.as_ref() else {
+        let Some((snap, snap_origins, snap_modal, snap_panels)) = self.last.as_ref() else {
             let listed = list_frames(&origins);
             (self.windows, self.modals) = whole(&now, &listed, modal);
             self.name_owners(&now, &listed, modal);
             self.listed = listed;
             if !pending && closing.is_empty() {
-                self.last = Some((now.clone(), origins, modal));
+                self.last = Some((settled(&now), origins, modal, panels));
+                self.last_leaving = leaving;
             }
             return now;
         };
@@ -3001,7 +3163,8 @@ impl PauseScreenCarry {
             (self.windows, self.modals) = whole(&now, &open, modal);
             self.name_owners(&now, &open, modal);
             self.listed = open;
-            self.last = Some((now.clone(), origins, modal));
+            self.last = Some((settled(&now), origins, modal, panels));
+            self.last_leaving = leaving;
             return now;
         }
         self.staying.extend(
@@ -3056,9 +3219,13 @@ impl PauseScreenCarry {
         // the text under it was left whole in the snapshot.
         let snap_modal = snap_modal.filter(|_| defer);
         let mut modal_carried = 0;
-        let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = snap
+        let mut tagged: Vec<(bool, Option<usize>, TextDraw)> = self
+            .last_leaving
+            .as_ref()
+            .unwrap_or(snap)
             .iter()
             .enumerate()
+            .take(*snap_panels)
             .filter_map(|(i, d)| {
                 if let Some((mid, _)) = snap_modal.filter(|&(_, from)| i >= from) {
                     let (id, _, (dx, dy)) = moving.iter().find(|m| m.0 == mid)?;
@@ -3132,13 +3299,22 @@ impl PauseScreenCarry {
             out.extend(tagged.into_iter().map(|t| t.2));
             return out;
         }
+        // The settings window covers its own frame only: its extent above
+        // reaches out to the value popup, which no sliding frame has up.
+        let covers: Vec<(usize, StageRect)> = frames
+            .iter()
+            .map(|&(id, (x, y, w, h))| match id {
+                window_ids::OPTIONS_MAIN => (id, (x, y, (rects.home_rect(id).2 + 16) * s, h)),
+                _ => (id, (x, y, w, h)),
+            })
+            .collect();
         for (carried, id, d) in tagged {
             let Some(id) = id else {
                 out.push(d);
                 continue;
             };
             let mut parts = vec![d];
-            for &(_, f) in frames.iter().filter(|(v, _)| *v < id) {
+            for &(_, f) in covers.iter().filter(|(v, _)| *v < id) {
                 let mut kept = Vec::with_capacity(parts.len());
                 for p in parts {
                     clip_quad_outside(p, f, &mut kept);

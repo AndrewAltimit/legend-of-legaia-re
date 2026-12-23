@@ -151,6 +151,9 @@ pub const SUBSCREEN_CANCEL_PROGRAMS: &[(u8, u32)] = &[
 /// them, and the program the press that leaves them back to the base step
 /// runs: `(sub-screen, step, enter, leave)`.
 pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
+    // FUN_801D7C00's Arrange: the list slides out on the confirm
+    // (0x801D7DC0) and back in over the sorted bag (0x801D7E10).
+    (0x05, STEP_ARRANGE, 0x801E_4C04, 0x801E_4C0C),
     // FUN_801D8734's Yes / No: window 9 slides in over the list
     // (0x801D8878, `[04 13][01 9]`) and back out (0x801D8978 / 0x801D8A24,
     // `[0A 16][01 13][04 9]`).
@@ -167,6 +170,10 @@ pub const SUBSCREEN_STEP_PROGRAMS: &[(u8, u8, u32, u32)] = &[
     // commit (0x801DC4A0..0x801DC4B0 / 0x801DC66C, `[0A 44][04 46]`).
     (0x20, 1, 0x801E_4F2C, 0x801E_4F34),
 ];
+
+/// The step the Items command window stands on while Arrange has its list
+/// slid out.
+pub const STEP_ARRANGE: u8 = 1;
 
 /// The step an apply screen (`0x0A`, `0x10`, `0x11`) stands on while the
 /// notice its use raised is up.
@@ -331,12 +338,26 @@ impl MenuSlideLock {
 
     /// `subscreen`'s phase 0.
     fn enter(&mut self, widgets: &mut MenuWidgetState, scripts: &MenuWidgetScripts, subscreen: u8) {
+        // The Throw Out list is the Use list's window under its own id: phase
+        // 0 of FUN_801D8734 renames 15 to 16 (0x801D8794..0x801D87AC) ahead of
+        // its program, whose `[0A 16]` then finds it in place, and the cancel
+        // renames it back (0x801D8844..0x801D885C). Neither list slides.
+        match subscreen {
+            0x07 => widgets.rename(USE_LIST_WINDOW, THROW_OUT_LIST_WINDOW),
+            0x05 => widgets.rename(THROW_OUT_LIST_WINDOW, USE_LIST_WINDOW),
+            _ => {}
+        }
         for &va in entry_programs(subscreen) {
             run(widgets, scripts, va);
         }
         self.next = by_screen(SUBSCREEN_FOLLOW_PROGRAMS, subscreen).map(Queued::Follow);
     }
 }
+
+/// The bag list's window on the Use list and the command window, and on the
+/// Throw Out list.
+const USE_LIST_WINDOW: u8 = 15;
+const THROW_OUT_LIST_WINDOW: u8 = 16;
 
 /// The sub-screen every [`SUBSCREEN_CANCEL_PROGRAMS`] cancel requests: the
 /// Use list.

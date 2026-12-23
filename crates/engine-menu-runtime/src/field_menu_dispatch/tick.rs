@@ -56,6 +56,9 @@ pub fn tick_open_subsession(
     key_pressed: Option<&str>,
     world: &mut World,
 ) -> Option<Mapping> {
+    if step_arrange(active, world) {
+        return None;
+    }
     // The call that pushes a use's `0x25` has keyed it by now
     // (`PauseItemsSession::use_cue_pending`).
     if let FieldMenuSubsession::Items(s) = active {
@@ -74,6 +77,12 @@ pub fn tick_open_subsession(
             keep_party_cursor(active, world);
             return None;
         }
+    }
+    let mut edge = super::slide_gate::list_edge(active, edge, world);
+    // L1 / R1 walk the Status party on the port only: retail's picker
+    // `FUN_801D688C` reads Up and Down.
+    if matches!(active, FieldMenuSubsession::Status(_)) && !world.toggles.immediate_pad {
+        edge &= !(PadButton::L1.mask() | PadButton::R1.mask());
     }
     if step_equip_character_picker(active, edge, world) {
         return None;
@@ -105,6 +114,33 @@ pub fn tick_open_subsession(
         let _ = apply_list_order_outcome(&list, world);
     }
     active.take_rebound_mapping()
+}
+
+/// The Items screen's Arrange, once its list has slid out: retail closes the
+/// list on the confirm (`0x801E4C04`), waits the slide latch out in its phase
+/// 2, and there sorts the bag and reopens the list (`0x801D7DE4..0x801D7E30`).
+/// Returns `true` while the screen is on that wait and takes no pad. Without
+/// the overlay's programs the confirm sorts at once.
+///
+/// REF: FUN_801D7C00
+fn step_arrange(active: &mut FieldMenuSubsession, world: &mut World) -> bool {
+    let FieldMenuSubsession::Items(s) = active else {
+        return false;
+    };
+    s.arrange_slides = world.menu.widget_scripts.is_some();
+    if !s.arranging() {
+        return false;
+    }
+    if s.arrange_due() {
+        s.finish_arrange();
+        resume_after_use(active, world);
+        return true;
+    }
+    // The next frame reads the latch this frame's pass left.
+    if world.menu.widgets.slide_latch() == 0 {
+        s.set_arrange_due();
+    }
+    true
 }
 
 /// The pause menu's party pickers walk one shared cursor, retail's
@@ -313,7 +349,8 @@ fn step_equip_character_picker(active: &mut FieldMenuSubsession, edge: u16, worl
     if let Some(&slot) = list.get(next)
         && slot != *char_slot
     {
-        let mut rebuilt = build_equip_session(world, slot, &world.tables.equipment_table);
+        let mut rebuilt = build_equip_session(world, slot, &world.tables.equipment_table)
+            .with_browse_row(session.browse_row());
         rebuilt.set_slot_cursor_hidden(true);
         *session = rebuilt;
         *char_slot = slot;

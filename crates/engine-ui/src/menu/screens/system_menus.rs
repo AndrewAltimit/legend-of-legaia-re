@@ -86,6 +86,7 @@ pub fn options_draws_for(
     rows: &[OptionsRowView<'_>],
     cursor: u8,
     popup: Option<&OptionsPopupDraw<'_>>,
+    leaving: bool,
     pen: (i32, i32),
 ) -> Vec<TextDraw> {
     let dim = |_: [f32; 4]| crate::menu_ink_color(0);
@@ -96,7 +97,9 @@ pub fn options_draws_for(
         let selected = i as u8 == cursor;
         // Edit mode dims every non-cursor row; the retail exception keeps
         // header rows above the cursor at full ink.
-        let dimmed = popup.is_some() && !selected && !(row.value.is_none() && (i as u8) < cursor);
+        let dimmed = (popup.is_some() || leaving)
+            && !selected
+            && !(row.value.is_none() && (i as u8) < cursor);
         let label_ink = if row.teal {
             OPTIONS_INK_TEAL
         } else {
@@ -600,7 +603,7 @@ mod options_window_fit_tests {
         let r = rows(11);
         let extra = options_window_extra_height(&r);
         assert_eq!(extra, 14);
-        let draws = options_draws_for(&font, &r, 10, None, (WIN.0, WIN.1));
+        let draws = options_draws_for(&font, &r, 10, None, false, (WIN.0, WIN.1));
         assert!(!draws.is_empty());
         let bad: Vec<_> = draws
             .iter()

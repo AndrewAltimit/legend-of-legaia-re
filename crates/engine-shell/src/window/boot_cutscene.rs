@@ -1083,9 +1083,9 @@ impl PlayWindowApp {
                 // then opens their own one, so the command rows are not on
                 // screen while either is up.
                 let context_screen = self.context_locked_screen_draws(surface_w, surface_h);
-                let mut modal = None;
+                let mut marks = legaia_engine_ui::pause_menu::CarryMarks::default();
                 let mut texts_of = |d: legaia_engine_ui::pause_menu::PauseMenuDraws| {
-                    modal = d.modal.map(|m| (m.window, m.texts));
+                    marks = d.text_marks();
                     d.texts
                 };
                 let draws = if !context_screen.is_empty() {
@@ -1106,7 +1106,7 @@ impl PlayWindowApp {
                 };
                 // The screen a press leaves stays up on the press frame and
                 // slides its windows out under the new one.
-                let mut draws = self.carry_pause_draws(draws, modal, true, surface_w, surface_h);
+                let mut draws = self.carry_pause_draws(draws, marks, true, surface_w, surface_h);
                 self.add_menu_notice_texts(surface_w, surface_h, &mut draws);
                 // Unclipped: the overlay clips it to the stage
                 // (`clip_pause_menu_to_stage`) once the UI layout has

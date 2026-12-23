@@ -149,14 +149,13 @@ impl LegaiaRuntime {
         };
         let by_window = group == legaia_engine_ui::ui_layout::UiGroup::Menu
             && self.ui_layout_places_windows(group, surface_w, surface_h);
-        let modal = screen.modal;
-        for (c, from) in [
-            (&menu.sprite_carry, modal.map(|m| (m.window, m.sprites))),
-            (&menu.text_carry, modal.map(|m| (m.window, m.texts))),
+        for (c, marks) in [
+            (&menu.sprite_carry, screen.sprite_marks()),
+            (&menu.text_carry, screen.text_marks()),
         ] {
             let mut c = c.borrow_mut();
             c.set_defer_occlusion(by_window);
-            c.set_modal(from);
+            c.set_marks(marks);
         }
         let carry = |c: &std::cell::RefCell<legaia_engine_ui::pause_menu::PauseScreenCarry>,
                      now: Vec<TextDraw>| {

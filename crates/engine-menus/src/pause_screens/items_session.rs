@@ -114,6 +114,11 @@ pub struct PauseItemsSession {
     /// An Arrange this screen ran that the bag has not taken yet
     /// ([`Self::take_arrange`]).
     arrange_pending: bool,
+    /// The host runs the window programs, so a confirmed Arrange waits for
+    /// the list to slide out before it sorts.
+    pub arrange_slides: bool,
+    /// Where a confirmed Arrange stands ([`Self::arranging`]).
+    arrange_wait: ArrangeWait,
     /// Bag slots in whatever order the rows were in when the command window
     /// dispatched Throw Out - restored on the way back. Captured live rather
     /// than taken from the build, because Arrange reorders the rows in place
@@ -173,6 +178,16 @@ pub struct HeldUse {
     pub leave_in: Option<u8>,
 }
 
+/// The wait between an Arrange's confirm and its sort.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArrangeWait {
+    Idle,
+    /// The list is sliding out.
+    Sliding,
+    /// The slide is over: the next frame sorts.
+    Due,
+}
+
 /// Frames the apply screen stays up once the stack has run out, or the item
 /// would do nothing more (`slti v0,v0,0x14` over `DAT_801E46D0` at
 /// `0x801D8654`).
@@ -200,6 +215,8 @@ impl PauseItemsSession {
             incense_blocked: false,
             incense_window: 0,
             arrange_pending: false,
+            arrange_slides: false,
+            arrange_wait: ArrangeWait::Idle,
             party_cursor: 0,
             use_cue_pending: false,
             held_use: None,
@@ -372,6 +389,9 @@ impl PauseItemsSession {
         if self.use_cue_pending {
             return Some(MenuBlip::Use);
         }
+        if self.arrange_due() {
+            return Some(MenuBlip::Pick);
+        }
         if !self.target_select() {
             return self.browse_confirm_blip(pressed);
         }
@@ -447,6 +467,37 @@ impl PauseItemsSession {
                 None => r.use_bits & ROW_DISABLED != 0 || !self.inner.filtered_items.contains(&row),
             },
         }
+    }
+
+    /// Whether a confirmed Arrange has yet to sort: the list is sliding out
+    /// and the screen reads no pad.
+    pub fn arranging(&self) -> bool {
+        self.arrange_wait != ArrangeWait::Idle
+    }
+
+    /// Whether the waiting Arrange sorts on this frame.
+    pub fn arrange_due(&self) -> bool {
+        self.arrange_wait == ArrangeWait::Due
+    }
+
+    /// The list has slid out: the next frame sorts.
+    pub fn set_arrange_due(&mut self) {
+        if self.arranging() {
+            self.arrange_wait = ArrangeWait::Due;
+        }
+    }
+
+    /// Sort, as the list comes back in.
+    pub fn finish_arrange(&mut self) {
+        self.arrange_wait = ArrangeWait::Idle;
+        self.arrange();
+    }
+
+    /// Whether this frame sounds a cue no press made: a use's `0x25`
+    /// ([`Self::use_cue_pending`]), or the `0x36` of an Arrange's sort
+    /// (`0x801D7E20`).
+    pub fn cue_owed(&self) -> bool {
+        self.use_cue_pending || self.arrange_due()
     }
 
     /// The sort ranks this screen's Arrange runs on, once per Arrange it ran:
@@ -685,6 +736,7 @@ impl PauseItemsSession {
                             self.reorder_rows_by_slot(&self.throw_out_slots.clone());
                             self.focus = PauseItemsFocus::ThrowOutList;
                         }
+                        _ if self.arrange_slides => self.arrange_wait = ArrangeWait::Sliding,
                         _ => self.arrange(),
                     }
                 }
@@ -943,7 +995,9 @@ impl PauseItemsSession {
         self.rows = reordered;
         self.inner.items = self.rows.iter().map(|r| r.id).collect();
         self.inner.refresh_filter();
-        self.cursor = 0;
+        // Both lists walk the one selection word (`_DAT_8007BB98`) and scroll
+        // (`_DAT_8007BB90`), which neither screen's phase 0 touches.
+        self.cursor = self.cursor.min(self.rows.len().saturating_sub(1));
     }
 
     /// The throw-out delete: discard the selected row's whole stack

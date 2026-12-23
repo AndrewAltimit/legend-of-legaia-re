@@ -422,6 +422,15 @@ impl MenuWidgetState {
         Some(out)
     }
 
+    /// Give the window `from` the id `to` where it stands: the node's id
+    /// halfword (`+0x8`) rewritten through the lookup `FUN_80035334`, which a
+    /// program then finds under the new name.
+    pub fn rename(&mut self, from: u8, to: u8) {
+        if let Some(w) = self.windows.remove(&from) {
+            self.windows.insert(to, w);
+        }
+    }
+
     /// The live window for `id`, for the walker that moves it.
     pub fn window_mut(&mut self, id: u8) -> Option<&mut WidgetWindow> {
         self.windows.get_mut(&id)

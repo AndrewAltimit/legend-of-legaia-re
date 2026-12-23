@@ -463,11 +463,10 @@ impl<S: AudioSink> BootSession<S> {
     ///
     /// `sub` is the open sub-screen (`None` on the root list): in the
     /// retail-faithful mode the root's and most screens' cursor reads the
-    /// window kernel's word a frame late, the Save / Load grid the frame's
-    /// own (`World::screen_edge_with`).
+    /// window kernel's word a frame late, the Save / Load grid and the list
+    /// kernel's windows the frame's own (`World::screen_edge_with`).
     pub fn pause_menu_edge(&mut self, edge: u16, sub: Option<&FieldMenuSubsession>) -> u16 {
-        let cursor_lags = !matches!(sub, Some(FieldMenuSubsession::Save(_)));
-        self.host.world.screen_edge_with(edge, cursor_lags)
+        self.host.world.screen_edge_with(edge, cursor_lags(sub))
     }
 
     /// Drive one frame of the open pause menu, both levels. Returns `true`
@@ -493,8 +492,8 @@ impl<S: AudioSink> BootSession<S> {
         // window kernel's cursor auto-repeat folded in (`gp+0x86C`).
         let pad = &self.host.world.input;
         let edge = pad.pad() & !pad.pad_prev();
-        let sub_is_save = matches!(self.field_menu_sub, Some(FieldMenuSubsession::Save(_)));
-        let mut pressed = self.host.world.screen_edge_with(edge, !sub_is_save);
+        let lags = cursor_lags(self.field_menu_sub.as_ref());
+        let mut pressed = self.host.world.screen_edge_with(edge, lags);
         // Retail's sub-screens read nothing while a window slides
         // (`_DAT_8007BB80`); the lock is stepped every menu frame.
         if !pause_slide_gate(
@@ -647,4 +646,15 @@ impl<S: AudioSink> BootSession<S> {
 fn reset_pause_slide_lock(world: &mut legaia_engine_core::world::World) {
     world.menu.pause_slide_lock.reset();
     world.menu.widgets.reset();
+}
+
+/// Whether the open pause-menu screen's cursor reads the window kernel's word
+/// a frame late: the pickers do (`FUN_801D688C` runs ahead of the kernel's
+/// pass). The Save / Load grid reads the frame's own edge, and so does a list
+/// window, whose kernel `FUN_80032A44` steps inside that pass.
+fn cursor_lags(sub: Option<&FieldMenuSubsession>) -> bool {
+    !sub.is_some_and(|s| {
+        matches!(s, FieldMenuSubsession::Save(_))
+            || legaia_engine_menu_runtime::field_menu_dispatch::kernel_list_row(s).is_some()
+    })
 }

@@ -55,6 +55,8 @@ struct Rig {
     settled_seen: HashSet<u64>,
     last: u64,
     still: u32,
+    /// Frames since the pad last held anything.
+    unpressed: u32,
     turn: usize,
     screens: usize,
     faults: BTreeMap<(String, String), (usize, String)>,
@@ -107,6 +109,7 @@ impl Rig {
             settled_seen: HashSet::new(),
             last: 0,
             still: 0,
+            unpressed: 0,
             turn: 0,
             screens: 0,
             faults: BTreeMap::new(),
@@ -182,10 +185,19 @@ impl Rig {
         let sig = signature(&placements);
         self.still = if sig == self.last { self.still + 1 } else { 0 };
         self.last = sig;
+        self.unpressed = if pad == 0 { self.unpressed + 1 } else { 0 };
         if placements.is_empty() {
             return;
         }
-        if self.still == 3 && self.settled_seen.insert(screen_signature(&placements)) {
+        // A menu still draws the screen a press left for a few frames before it
+        // slides, and the settled look runs frames of its own: a slide that
+        // started under it would be read on a shape it was not built in.
+        let settled = if placements.iter().any(|p| p.group == UiGroup::Menu) {
+            self.still.min(self.unpressed) >= 4
+        } else {
+            self.still == 3
+        };
+        if settled && self.settled_seen.insert(screen_signature(&placements)) {
             self.screens += 1;
             for preset in PRESETS {
                 for surface in SURFACES {

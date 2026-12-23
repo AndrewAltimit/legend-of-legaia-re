@@ -330,6 +330,10 @@ pub struct PauseItemsView<'a> {
     /// The list kernel's blink gate this frame
     /// ([`crate::shop_screen::page_arrows_blink_on`]).
     pub arrows_blink: bool,
+    /// The list kernel drives the list this frame. Before that (its screen's
+    /// phase 0, and while the windows slide) the hand on a row stands still
+    /// and no page arrow shows.
+    pub list_live: bool,
     /// Current page's visible rows (at most
     /// [`PAUSE_LIST_VISIBLE_ROWS`]).
     pub rows: &'a [PauseItemsRow<'a>],
@@ -922,6 +926,9 @@ pub struct PauseMagicView<'a> {
     /// The list kernel's blink gate this frame
     /// ([`crate::shop_screen::page_arrows_blink_on`]).
     pub arrows_blink: bool,
+    /// The list kernel drives the list this frame. Until it does the spell
+    /// list is still parked under the caster window: no hand, no arrows.
+    pub list_live: bool,
     pub casters: &'a [PauseMagicCaster<'a>],
     /// Current page's visible spell rows.
     pub rows: &'a [PauseMagicRow<'a>],
@@ -1428,6 +1435,7 @@ mod pause_list_tests {
     fn items_view<'a>(rows: &'a [PauseItemsRow<'a>], phase: PauseItemsPhase) -> PauseItemsView<'a> {
         PauseItemsView {
             arrows_blink: true,
+            list_live: true,
             rows,
             page: 1,
             pages: 6,
@@ -1637,6 +1645,7 @@ mod pause_list_tests {
     ) -> PauseMagicView<'a> {
         PauseMagicView {
             arrows_blink: true,
+            list_live: true,
             casters,
             rows,
             page: 1,

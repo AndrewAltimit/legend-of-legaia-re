@@ -290,7 +290,7 @@ impl PlayWindowApp {
         {
             return Vec::new();
         }
-        let mut modal = None;
+        let mut marks = legaia_engine_ui::pause_menu::CarryMarks::default();
         let sprites = match sub {
             // The Save screen's own chrome is the save-select stage's; this
             // list still carries the screen a press into it leaves (the
@@ -298,12 +298,12 @@ impl PlayWindowApp {
             Some(FieldMenuSubsession::Save(_)) => Vec::new(),
             Some(active) => {
                 let d = self.field_menu_sub_draws(active, surface_w, surface_h);
-                modal = d.modal.map(|m| (m.window, m.sprites));
+                marks = d.sprite_marks();
                 d.sprites
             }
             None => self.field_menu_root_draws(surface_w, surface_h).sprites,
         };
-        let mut sprites = self.carry_pause_draws(sprites, modal, false, surface_w, surface_h);
+        let mut sprites = self.carry_pause_draws(sprites, marks, false, surface_w, surface_h);
         // Windows 7 / 8 - the spell level-up and art-learned notices - are
         // framed over the screen below while the runtime holds their beat.
         let ctx = self.menu_ctx(surface_w, surface_h);

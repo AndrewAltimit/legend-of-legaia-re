@@ -306,6 +306,7 @@ fn the_item_screens_command_and_info_windows_match() {
         let log = rig.run(COMMANDS, r);
         let view = legaia_engine_ui::PauseItemsView {
             arrows_blink: false,
+            list_live: true,
             rows: &[],
             page: 0,
             pages: 0,

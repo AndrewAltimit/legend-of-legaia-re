@@ -201,7 +201,6 @@ pub fn equip_screen_draws_for_with(
     // screen (`menu_equipment_field`), not white.
     let white: [f32; 4] = MENU_TEXT_WHITE;
     let gold: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
-    let dim: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
 
     let mut out = Vec::new();
     let str_at = |out: &mut Vec<TextDraw>, s: &str, x: i32, y: i32, c: [f32; 4]| {
@@ -277,82 +276,127 @@ pub fn equip_screen_draws_for_with(
                 str_at(&mut out, slot.current_name, mx + 0x20, y, color);
             }
         }
+    }
+    out.extend(equip_second_pass_draws(font, view, list_pen, main_pen));
+    out.extend(equip_list_draws(font, view, list_pen));
+    out
+}
 
-        // Best-Equipment change list (PORT: FUN_801d21c0, `0x801D2404..0x801D2578`):
-        // on armament row `i`'s slot line, the change arrow `FUN_8003C310(2)` at
-        // X+0x8E in CLUT 0, then (a sprite - [`equip_best_change_sprites_for`])
-        // the armament pictogram at X+0xA8, then the pick's name at X+0xB8 in
-        // CLUT 7. ASCII stand-in for the arrow glyph, like the rise/fall arrows.
-        let grey: [f32; 4] = [0.6, 0.6, 0.6, 1.0];
-        for &(row, name) in view.best_changes.iter().take(4) {
-            let y = my + (i32::from(row) + 1) * view.layout.row_pitch;
-            // The right arrow under ink 0's CLUT (`li a0,0x2` / `sw zero`
-            // ahead of `jal 0x8003C310`, `0x801D248C..0x801D249C`); the
-            // ASCII pair stands in for a font without the arrow cells.
-            match crate::arts_input::list_cell_draw(
-                font,
-                legaia_font::sprite_cell_ids::ink_arrow(0, 2),
-                (mx + 0x8e, y),
-                (0, 0),
-                1,
-            ) {
-                Some(cell) => out.push(cell),
-                None => str_at(&mut out, "->", mx + 0x8e, y, grey),
-            }
-            str_at(&mut out, name, mx + 0xb8, y, white);
+/// Window 22's second pass on the Best Equipment row: the change list and the
+/// ATK / UDF / LDF block. Retail draws it only while the slot browse is the
+/// settled screen (`DAT_801E46A4 == DAT_801E46A8 == 0x13`), so the frame that
+/// requests another screen already goes without it.
+///
+/// PORT: FUN_801d21c0 (`0x801D23BC..0x801D27F8`)
+pub fn equip_second_pass_draws(
+    font: &legaia_font::Font,
+    view: &EquipScreenView<'_>,
+    list_pen: (i32, i32),
+    main_pen: (i32, i32),
+) -> Vec<TextDraw> {
+    let white: [f32; 4] = MENU_TEXT_WHITE;
+    let mut out = Vec::new();
+    if view.phase != EquipDrawPhase::SlotPicker {
+        return out;
+    }
+    let str_at = |out: &mut Vec<TextDraw>, s: &str, x: i32, y: i32, c: [f32; 4]| {
+        out.extend(text_draws_for(&font.layout_ascii(s), (x, y), c));
+    };
+    let (mx, my) = main_pen;
+    // Best-Equipment change list (PORT: FUN_801d21c0, `0x801D2404..0x801D2578`):
+    // on armament row `i`'s slot line, the change arrow `FUN_8003C310(2)` at
+    // X+0x8E in CLUT 0, then (a sprite - [`equip_best_change_sprites_for`])
+    // the armament pictogram at X+0xA8, then the pick's name at X+0xB8 in
+    // CLUT 7. ASCII stand-in for the arrow glyph, like the rise/fall arrows.
+    let grey: [f32; 4] = [0.6, 0.6, 0.6, 1.0];
+    for &(row, name) in view.best_changes.iter().take(4) {
+        let y = my + (i32::from(row) + 1) * view.layout.row_pitch;
+        // The right arrow under ink 0's CLUT (`li a0,0x2` / `sw zero`
+        // ahead of `jal 0x8003C310`, `0x801D248C..0x801D249C`); the
+        // ASCII pair stands in for a font without the arrow cells.
+        match crate::arts_input::list_cell_draw(
+            font,
+            legaia_font::sprite_cell_ids::ink_arrow(0, 2),
+            (mx + 0x8e, y),
+            (0, 0),
+            1,
+        ) {
+            Some(cell) => out.push(cell),
+            None => str_at(&mut out, "->", mx + 0x8e, y, grey),
         }
-
-        // Stat-compare block (PORT: FUN_801d21c0, Best-Equipment pass):
-        // rows Y+0x48/+0x55/+0x62.
-        let (sx, sy) = view.layout.stat_pen(main_pen, list_pen);
-        for (i, sr) in view.stat_compare.iter().take(3).enumerate() {
-            let y = sy + i as i32 * LIST_PITCH;
-            str_at(&mut out, sr.label, sx, y, white);
-            out.extend(num_field_draws(
-                font,
-                sr.current.min(999) as u64,
-                sx + 0x28,
-                y,
-                3,
-                white,
-            ));
-            if sr.preview != sr.current {
-                // Retail: up/down arrow glyph FUN_8003C1F8(4|5), CLUT 6
-                // (raised) / 1 (lowered), off the menu-glyph page.
-                let (glyph, ink) = if sr.preview > sr.current {
-                    (crate::ARROW_RISE, crate::INK_RISE)
-                } else {
-                    (crate::ARROW_FALL, crate::INK_FALL)
-                };
-                out.extend(crate::menu::equip_stat_compare::compare_arrow_draws(
-                    font,
-                    glyph,
-                    (sx + 0x44, y),
-                    ink,
-                ));
-                out.extend(num_field_draws(
-                    font,
-                    sr.preview.min(999) as u64,
-                    sx + 0x50,
-                    y,
-                    3,
-                    // Retail re-stages ink 7 before the value (`0x801D262C`).
-                    white,
-                ));
-            }
-        }
+        str_at(&mut out, name, mx + 0xb8, y, white);
     }
 
+    // Stat-compare block (PORT: FUN_801d21c0, Best-Equipment pass):
+    // rows Y+0x48/+0x55/+0x62.
+    let (sx, sy) = view.layout.stat_pen(main_pen, list_pen);
+    for (i, sr) in view.stat_compare.iter().take(3).enumerate() {
+        let y = sy + i as i32 * LIST_PITCH;
+        str_at(&mut out, sr.label, sx, y, white);
+        out.extend(num_field_draws(
+            font,
+            sr.current.min(999) as u64,
+            sx + 0x28,
+            y,
+            3,
+            white,
+        ));
+        if sr.preview != sr.current {
+            // Retail: up/down arrow glyph FUN_8003C1F8(4|5), CLUT 6
+            // (raised) / 1 (lowered), off the menu-glyph page.
+            let (glyph, ink) = if sr.preview > sr.current {
+                (crate::ARROW_RISE, crate::INK_RISE)
+            } else {
+                (crate::ARROW_FALL, crate::INK_FALL)
+            };
+            out.extend(crate::menu::equip_stat_compare::compare_arrow_draws(
+                font,
+                glyph,
+                (sx + 0x44, y),
+                ink,
+            ));
+            out.extend(num_field_draws(
+                font,
+                sr.preview.min(999) as u64,
+                sx + 0x50,
+                y,
+                3,
+                // Retail re-stages ink 7 before the value (`0x801D262C`).
+                white,
+            ));
+        }
+    }
+    out
+}
+
+/// Window 23's content: the kind-4 kernel's page of the candidate list, or
+/// the parked one the slot browse shows.
+///
+/// REF: FUN_80032A44
+pub fn equip_list_draws(
+    font: &legaia_font::Font,
+    view: &EquipScreenView<'_>,
+    list_pen: (i32, i32),
+) -> Vec<TextDraw> {
+    let white: [f32; 4] = MENU_TEXT_WHITE;
+    let gold: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
+    let dim: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
+    let mut out = Vec::new();
+    let str_at = |out: &mut Vec<TextDraw>, s: &str, x: i32, y: i32, c: [f32; 4]| {
+        out.extend(text_draws_for(&font.layout_ascii(s), (x, y), c));
+    };
     // Item-list window (id 23): the kind-4 kernel's rows. Row `Y` from the
     // window top at the shared `0xE` pitch, one 12-row page at a time. A
     // pictogram row (class `0x6000` / `0x7000` / `0x9000`) has its name at
     // `WX + 0x1C`, past the verb column a row without one uses.
-    if view.phase != EquipDrawPhase::SlotPicker {
+    // The slot browse keeps the hovered slot's list up, parked on page 1.
+    let browse = view.phase == EquipDrawPhase::SlotPicker;
+    if !browse || !view.candidates.is_empty() {
         let (lx, ly) = list_pen;
         if view.candidates.is_empty() {
             str_at(&mut out, "(no items)", lx + 10, ly, dim);
         }
-        let hovered = usize::from(view.cursor);
+        let hovered = if browse { 0 } else { usize::from(view.cursor) };
         let top = hovered - hovered % PAUSE_LIST_VISIBLE_ROWS;
         out.extend(list_page_header_draws(
             font,
@@ -426,13 +470,13 @@ pub fn equip_browse_info_draws(
 /// The candidate list's sprites: each row's pictogram at the verb column
 /// (`(WX + 0xC, row_y)`, drawn by the kernel's class arm through `FUN_8002C488`),
 /// the hand on the selected row and the blink-gated page arrows, all off the
-/// shared kind-4 list placements.
+/// shared kind-4 list placements. `hand` is false while the list is parked.
 ///
 /// PORT: FUN_80032A44 (class `0x6000` / `0x7000` / `0x9000` row pictograms)
 pub fn equip_candidate_sprites_for(
     rects: &SaveMenuAtlasRects,
     icons: &[u8],
-    cursor: u16,
+    (cursor, hand): (u16, bool),
     arrow_fallback: bool,
     list_pen: (i32, i32),
     stage_origin: (i32, i32),
@@ -467,13 +511,15 @@ pub fn equip_candidate_sprites_for(
             stage_scale,
         );
     }
-    push_stage_sprite(
-        &mut out,
-        rects.cursor,
-        list_hand_pos(list_pen, (hovered - top) as u8),
-        stage_origin,
-        stage_scale,
-    );
+    if hand {
+        push_stage_sprite(
+            &mut out,
+            rects.cursor,
+            list_hand_pos(list_pen, (hovered - top) as u8),
+            stage_origin,
+            stage_scale,
+        );
+    }
     out.extend(page_arrow_sprites(
         rects,
         (

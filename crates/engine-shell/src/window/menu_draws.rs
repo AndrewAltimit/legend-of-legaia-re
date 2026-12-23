@@ -73,12 +73,12 @@ impl PlayWindowApp {
     /// (`pause_menu::PauseScreenCarry`): the screen a press is leaving stays
     /// on the press frame, and its closing windows slide out under the new
     /// screen. `text` picks the text pass's carry, else the sprite pass's.
-    /// `modal` is the screen's window over the rest with where its draws
-    /// start in `now` (`PauseMenuDraws::modal`).
+    /// `marks` is what the screen's composition says of `now`
+    /// (`PauseMenuDraws::text_marks`, `sprite_marks`).
     pub(super) fn carry_pause_draws(
         &self,
         now: Vec<TextDraw>,
-        modal: Option<(usize, usize)>,
+        marks: legaia_engine_ui::pause_menu::CarryMarks,
         text: bool,
         surface_w: u32,
         surface_h: u32,
@@ -106,7 +106,7 @@ impl PlayWindowApp {
         // layout).
         let mut carry = carry.borrow_mut();
         carry.set_defer_occlusion(self.pause_menu_placed_by_window(surface_w, surface_h));
-        carry.set_modal(modal);
+        carry.set_marks(marks);
         carry.frame(
             now, origins, pending, &closing, &ctx.rects, ctx.origin, ctx.scale,
         )

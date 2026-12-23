@@ -1,6 +1,7 @@
 //! The Equip screen view model: slot rows, item info and the stat-compare panel.
 
 use super::*;
+use crate::list_frame::StagedRow;
 
 /// Phase tag of the Equip screen, mirroring
 /// [`crate::equip_session::EquipState`] as a flat word the hosts map onto
@@ -29,7 +30,8 @@ pub struct EquipScreenModel {
     pub slot_labels: Vec<String>,
     /// Per-slot equipped-item display names; empty string for an empty slot.
     pub slot_items: Vec<String>,
-    /// Candidate item names for the active slot. Empty in `SlotPicker`.
+    /// Candidate item names for the active slot; in `SlotPicker` the hovered
+    /// slot row's own list, empty on the Best Equipment row.
     pub candidate_names: Vec<String>,
     /// Bag count per candidate, parallel to [`Self::candidate_names`].
     pub candidate_counts: Vec<u8>,
@@ -319,6 +321,28 @@ pub fn equip_screen_model(
     text: Option<&dyn Fn(u8) -> ItemDisplayText>,
     compare: Option<EquipCompareCtx<'_>>,
 ) -> EquipScreenModel {
+    equip_screen_model_staged(
+        session,
+        char_slot,
+        party_names,
+        present,
+        text,
+        compare,
+        StagedRow::Hovered,
+    )
+}
+
+/// [`equip_screen_model`] with windows 24 and 25 on the candidate the handler
+/// staged ([`crate::list_frame`]).
+pub fn equip_screen_model_staged(
+    session: &crate::equip_session::EquipSession,
+    char_slot: u8,
+    party_names: &[String],
+    present: &[u8],
+    text: Option<&dyn Fn(u8) -> ItemDisplayText>,
+    compare: Option<EquipCompareCtx<'_>>,
+    staged: StagedRow,
+) -> EquipScreenModel {
     use crate::equip_session::EquipState;
     use crate::equipment::EquipSlot;
 
@@ -352,16 +376,28 @@ pub fn equip_screen_model(
         EquipState::Done => (EquipScreenPhase::SlotPicker, 0, 0),
     };
 
-    // Candidates + stat compare only matter past the slot picker.
+    // The candidate list. The slot browse shows the hovered slot's own,
+    // parked: `FUN_801D99F0` writes window 23's content id from `0x801E4DC0`
+    // (`0x00` on the Best Equipment row, else the slot's list) and reopens
+    // the window on every cursor move and at its phase 0. The character
+    // picker leaves it empty.
+    let previewed = match session.state() {
+        _ if session.slot_cursor_hidden() => None,
+        EquipState::SlotPicker { cursor } => cursor
+            .checked_sub(1)
+            .and_then(|row| order.get(usize::from(row)).copied()),
+        _ => None,
+    };
     let (candidate_names, candidate_counts, candidate_icons, considered_id): (
         Vec<String>,
         Vec<u8>,
         Vec<u8>,
         Option<u8>,
-    ) = if phase == EquipScreenPhase::SlotPicker {
+    ) = if phase == EquipScreenPhase::SlotPicker && previewed.is_none() {
         (Vec::new(), Vec::new(), Vec::new(), None)
     } else {
-        let items = session.items_for_slot(active_slot);
+        let list_slot = previewed.unwrap_or(active_slot);
+        let items = session.items_for_slot(list_slot);
         let names: Vec<String> = items.iter().map(|it| name_of(it.id)).collect();
         let counts: Vec<u8> = items
             .iter()
@@ -375,7 +411,7 @@ pub fn equip_screen_model(
                 } else if it.equipped {
                     0x21
                 } else {
-                    match EquipSlot::from_index(active_slot) {
+                    match EquipSlot::from_index(list_slot) {
                         Some(EquipSlot::Weapon) => 0x24,
                         Some(EquipSlot::Helmet) => 0x22,
                         Some(EquipSlot::BodyArmor) => 0x23,
@@ -385,8 +421,13 @@ pub fn equip_screen_model(
                 }
             })
             .collect();
-        // The item the compare block previews: the hovered row.
-        let considered = items.get(cursor as usize).map(|it| it.id);
+        // The item the compare block previews: the staged row. The browse
+        // stages the worn piece instead ([`EquipScreenModel::browse_info`]).
+        let considered = staged
+            .resolve(cursor as usize)
+            .filter(|_| previewed.is_none())
+            .and_then(|i| items.get(i))
+            .map(|it| it.id);
         (names, counts, icons, considered)
     };
     let candidate_pages = candidate_names.len().div_ceil(LIST_PAGE_ROWS) as u16;

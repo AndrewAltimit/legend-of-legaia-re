@@ -122,11 +122,12 @@ impl LegaiaRuntime {
                 (m.sub.is_none(), save)
             })
             .unwrap_or((true, false));
-        // An item use's `0x25` keys on the call after its confirm, with or
-        // without an edge (`PauseItemsSession::use_cue_pending`).
+        // An item use's `0x25` keys on the call after its confirm, and an
+        // Arrange's `0x36` on its sort, with or without an edge
+        // (`PauseItemsSession::cue_owed`).
         let use_cue_owed = matches!(
             self.play_menu_sub_session(),
-            Some(FieldMenuSubsession::Items(s)) if s.use_cue_pending
+            Some(FieldMenuSubsession::Items(s)) if s.cue_owed()
         );
         if (edge != 0 || use_cue_owed || self.menu.notice_held()) && !save_sub {
             let _ = self.play_menu_edge_blip(edge, start_closes_menu);

@@ -89,6 +89,10 @@ pub struct MenuState {
     /// ([`legaia_engine_menus::menu_slide_lock`]); stepped once per menu frame
     /// by `legaia_engine_menu_runtime::field_menu_dispatch::pause_slide_gate`.
     pub pause_slide_lock: legaia_engine_menus::menu_slide_lock::MenuSlideLock,
+    /// The frame state of the list window the pause menu's screen drives
+    /// ([`legaia_engine_menus::list_frame`]), stepped with
+    /// [`Self::pause_slide_lock`].
+    pub pause_list_frame: legaia_engine_menus::list_frame::ListFrame,
     /// The same lock over the field-overlay screens `MenuRuntime` drives
     /// (the casino prize counter), stepped by
     /// `legaia_engine_menu_runtime::menu_runtime::MenuRuntime::step_field_session`.
@@ -172,6 +176,7 @@ impl MenuState {
             pause_session: None,
             widgets: Default::default(),
             pause_slide_lock: Default::default(),
+            pause_list_frame: Default::default(),
             session_slide_lock: Default::default(),
             notify_template: None,
             pending_art_notice: None,

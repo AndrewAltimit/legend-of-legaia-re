@@ -102,6 +102,18 @@ fn tap(s: &mut NativeSession, b: PadButton) {
     }
 }
 
+/// Idle until the open screen's windows have landed and its list has the pad:
+/// a list stays parked, all white, while they slide.
+fn settle(s: &mut NativeSession) {
+    for _ in 0..96 {
+        let _ = s.tick();
+        if s.field_menu_settled() {
+            break;
+        }
+    }
+    let _ = s.tick();
+}
+
 fn root_cursor(s: &NativeSession) -> Option<u8> {
     match s.field_menu.as_ref()?.phase() {
         FieldMenuPhase::Browsing { cursor } => Some(cursor),
@@ -681,6 +693,7 @@ fn list_rows_take_their_build_time_ink_once_the_hand_is_in_the_list() {
     );
     // Into the list: the heal stays white, the attack greys.
     tap(&mut s, PadButton::Cross);
+    settle(&mut s);
     assert_eq!(
         row_inks(&s, 2),
         [white, grey],
@@ -701,6 +714,7 @@ fn list_rows_take_their_build_time_ink_once_the_hand_is_in_the_list() {
         "a parked bag list is all white"
     );
     tap(&mut s, PadButton::Cross);
+    settle(&mut s);
     let want: Vec<[f32; 4]> = names
         .iter()
         .map(|&id| if id == LEAF { white } else { grey })

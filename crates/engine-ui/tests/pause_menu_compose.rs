@@ -342,6 +342,7 @@ fn compose_options(ctx: &PauseMenuCtx<'_>, popup: bool) -> PauseMenuDraws {
             }),
             row_y_off: 14,
             rebind: None,
+            leaving: false,
         }),
     )
 }
@@ -361,6 +362,7 @@ fn compose_items(ctx: &PauseMenuCtx<'_>, modal: ItemsModal) -> PauseMenuDraws {
     ];
     let view = PauseItemsView {
         arrows_blink: true,
+        list_live: true,
         rows: &rows,
         page: 1,
         pages: 6,
@@ -449,6 +451,7 @@ fn compose_items_target(ctx: &PauseMenuCtx<'_>) -> PauseMenuDraws {
             panel: &view,
             items: &PauseItemsView {
                 arrows_blink: false,
+                list_live: true,
                 rows: &[],
                 page: 0,
                 pages: 0,
@@ -479,6 +482,7 @@ fn compose_magic(ctx: &PauseMenuCtx<'_>) -> PauseMenuDraws {
     }];
     let view = PauseMagicView {
         arrows_blink: true,
+        list_live: true,
         casters: &casters,
         rows: &rows,
         page: 1,
@@ -535,6 +539,7 @@ fn compose_equip_with(
             candidate_names: &candidate_names,
             candidate_icons: &[0x24, 0x24],
             arrows_blink: true,
+            list_live: true,
             stat_compare: &stat_compare,
             best_changes: &[],
             phase,
@@ -1052,6 +1057,7 @@ fn the_equip_party_hand_bobs_only_in_the_character_picker() {
                 candidate_names: &[],
                 candidate_icons: &[],
                 arrows_blink: true,
+                list_live: true,
                 stat_compare: &[],
                 best_changes: &[],
                 phase: EquipDrawPhase::SlotPicker,

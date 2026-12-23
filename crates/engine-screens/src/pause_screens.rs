@@ -190,7 +190,8 @@ pub fn field_menu_root_draws(
         }
         out.extend(save_refusal_draws(ctx, message));
     }
-    bob_pause_hands(out, Some(world))
+    let requested = field_menu_dispatch::pause_screen_requested(world, None);
+    bob_pause_hands(out, (!requested).then_some(world))
 }
 
 /// The **save-refusal notice**: the messagebox that says a commit did not
@@ -238,7 +239,23 @@ pub fn field_menu_sub_draws(
         },
         FieldMenuSubsession::Journal { session, view } => journal_draws(ctx, session, view),
     };
-    bob_pause_hands(draws, world)
+    let bob = world.filter(|w| !field_menu_dispatch::pause_screen_requested(w, Some(sub)));
+    let mut draws = bob_pause_hands(draws, bob);
+    // The Status page and the Options row live in the word `DAT_801E46C0`,
+    // which the root list's phase 0 stores `0x1000` over (`0x801D6B6C`): their
+    // windows slide out on page 0, and on row 0 with the hand held.
+    let leaving = match sub {
+        FieldMenuSubsession::Status(s) => Some(status_page_draws(ctx, s, 0)),
+        FieldMenuSubsession::Config(s) if s.key_rebind().is_none() => {
+            Some(options_view_draws(ctx, s, true))
+        }
+        _ => None,
+    };
+    draws.leaving = leaving.map(|l| {
+        let l = bob_pause_hands(l, None);
+        Box::new((l.texts, l.sprites))
+    });
+    draws
 }
 
 /// The expansion pack's Journal (an engine extension), inside the generic
@@ -496,6 +513,14 @@ pub fn status_draws(
     ctx: &PauseMenuCtx<'_>,
     s: &legaia_engine_menus::status_screen::StatusScreenSession,
 ) -> PauseMenuDraws {
+    status_page_draws(ctx, s, s.page())
+}
+
+fn status_page_draws(
+    ctx: &PauseMenuCtx<'_>,
+    s: &legaia_engine_menus::status_screen::StatusScreenSession,
+    page: u8,
+) -> PauseMenuDraws {
     let Some(snap) = s.current() else {
         return PauseMenuDraws::default();
     };
@@ -571,7 +596,7 @@ pub fn status_draws(
         .collect();
     let panel = ui::StatusPanelView {
         seru,
-        page: s.page(),
+        page,
         skills: &skills,
         spells: &spells,
         moves: &moves,
@@ -601,7 +626,7 @@ pub fn status_draws(
         cursor: s.cursor() as usize,
         name: &snap.name,
         level: snap.level,
-        page: s.page(),
+        page,
         seru,
     };
     let window_row = |row: usize, scroll: usize| {
@@ -609,7 +634,7 @@ pub fn status_draws(
             .then(|| row - scroll)
     };
     let icon_page = ui::StatusIconPage {
-        page: s.page(),
+        page,
         seru: seru.is_some(),
         equip_rows: snap.equip.len(),
         skills: snap.skills.len(),
@@ -695,7 +720,18 @@ pub fn options_draws(
     ctx: &PauseMenuCtx<'_>,
     s: &legaia_engine_menus::options::OptionsSession,
 ) -> PauseMenuDraws {
-    let m = s.screen_model();
+    options_view_draws(ctx, s, false)
+}
+
+fn options_view_draws(
+    ctx: &PauseMenuCtx<'_>,
+    s: &legaia_engine_menus::options::OptionsSession,
+    leaving: bool,
+) -> PauseMenuDraws {
+    let mut m = s.screen_model();
+    if leaving {
+        (m.cursor, m.row_y_off, m.popup) = (0, 0, None);
+    }
     let row_views: Vec<ui::OptionsRowView<'_>> = m
         .rows
         .iter()
@@ -740,6 +776,7 @@ pub fn options_draws(
             popup,
             row_y_off: m.row_y_off,
             rebind,
+            leaving,
         }),
     )
 }
@@ -756,11 +793,19 @@ pub fn magic_draws(
     // A widened list window (a widescreen layout with room) shows the
     // kernel's pages side by side; one column is retail's page.
     let cols = ctx.rects.list_columns();
-    let model = ps::magic_screen_model_paged(
+    let list = field_menu_dispatch::spells_list_view(world, s);
+    let mut model = ps::magic_screen_model_staged(
         s,
         world.and_then(|w| w.menu.text.as_ref()),
         ps::LIST_PAGE_ROWS * usize::from(cols),
+        list.staged,
     );
+    // A parked list draws its rows white (mode `4`).
+    if !list.live {
+        model
+            .page_row_inks
+            .fill(legaia_engine_menus::menu_list_rows::LIST_INK_NORMAL);
+    }
     let panel = model
         .target_select
         .then(|| {
@@ -802,6 +847,7 @@ pub fn magic_draws(
         });
         let view = ui::PauseMagicView {
             arrows_blink: list_arrows_blink(world),
+            list_live: list.live,
             casters: &casters,
             // Window 14 takes the list's place under a target flow.
             rows: if panel.is_some() { &[] } else { &rows },
@@ -952,7 +998,9 @@ pub fn items_draws(
     world: Option<&World>,
 ) -> PauseMenuDraws {
     let cols = ctx.rects.list_columns();
-    let model = ps::items_screen_model_paged(s, ps::LIST_PAGE_ROWS * usize::from(cols));
+    let list = field_menu_dispatch::items_list_view(world, s);
+    let model =
+        ps::items_screen_model_staged(s, ps::LIST_PAGE_ROWS * usize::from(cols), list.staged);
     if model.target_select {
         if let Some(panel) = world
             .and_then(|w| legaia_engine_world_views::pause_screens::target_panel_view_model(s, w))
@@ -985,6 +1033,7 @@ pub fn items_draws(
             });
             let items = ui::PauseItemsView {
                 arrows_blink: false,
+                list_live: true,
                 rows: &[],
                 page: 0,
                 pages: 0,
@@ -1038,6 +1087,7 @@ pub fn items_draws(
     });
     let view = ui::PauseItemsView {
         arrows_blink: list_arrows_blink(world),
+        list_live: list.live,
         rows: &rows,
         page: model.page,
         pages: model.pages,
@@ -1152,14 +1202,23 @@ pub fn equip_draws(
         item_effects: world.and_then(|w| w.tables.item_effects.as_ref()),
         passives: world.map(|w| &w.tables.accessory_passives),
     });
-    let mut model = ps::equip_screen_model(
+    let list = field_menu_dispatch::equip_list_view(world, session);
+    let mut model = ps::equip_screen_model_staged(
         session,
         char_slot,
         &names,
         &world.map(|w| w.present_party_list()).unwrap_or_default(),
         Some(&text),
         compare,
+        list.staged,
     );
+    // The slot browse draws the worn item and the Best Equipment preview once
+    // its windows have come to rest.
+    if !list.live && model.phase == ps::EquipScreenPhase::SlotPicker {
+        model.browse_info = None;
+        model.stat_compare.clear();
+        model.best_changes.clear();
+    }
     // A slot an expansion pack's gear fills reads empty on the record (its
     // byte stays `0`); the row names the pack item instead.
     if let Some(w) = world {
@@ -1180,6 +1239,7 @@ pub fn equip_draws(
         item_detail_stats(model.browse_info.as_ref().and_then(|i| i.detail.as_ref()));
     let mut input = equip_compose_input(&model, !ctx.chrome_present());
     input.arrows_blink = list_arrows_blink(world);
+    input.list_live = list.live;
     if let (Some(info), Some(d)) = (
         input.browse_info.as_mut(),
         model.browse_info.as_ref().and_then(|i| i.detail.as_ref()),
@@ -1383,6 +1443,7 @@ pub fn equip_compose_input(m: &ps::EquipScreenModel, text_cursor: bool) -> Equip
         pictogram_rows: m.pictogram_rows,
         text_cursor,
         arrows_blink: true,
+        list_live: true,
         info: m.info.as_ref().map(|i| ui::pause_menu::EquipInfoInput {
             name: i.name.as_str(),
             count: i.count,
