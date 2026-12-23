@@ -272,6 +272,13 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   floor ring `0x801F869C`, called for by the flash `0x801F8584`, stands ahead of the two ground
   sheets its arm places after the flash, and brightens them where they share an entry. Grade
   `disassembly` + `capture`.
+- A battle body's textured and untextured packets link in one walk, channel by channel
+  (`FUN_80048A08`), and so do each of its after-images'. The window holds the halves as two
+  meshes at the places of that walk (`hybrid_link_walk_in`, `LinkWalk`), each after-image on
+  a rank of its own (`battle_ghost_link_rank`); the page draws one mesh in walk order. In
+  `jou_noa_hurricane_kick_open` an opaque `G4` of Noa's covers the semi-transparent `GT3`
+  linked after it on entry `133`; counted as two blocks, the `GT3` blended over it. A body
+  the table renderer draws still links its halves as blocks. Grade `capture`.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
   `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
   its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead

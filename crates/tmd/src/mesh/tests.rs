@@ -620,6 +620,18 @@ fn the_hybrid_walk_places_each_half_in_one_count() {
     assert_eq!(tmd_to_color_mesh(&tri, &g3).indices.len(), 3 * c.len());
 }
 
+/// A battle body links its objects channel by channel, so an object stored
+/// second and drawn first takes the first places.
+#[test]
+fn the_hybrid_walk_follows_the_channels() {
+    let g3 = synth_untextured_g3_tmd();
+    let mut two = parse(&g3).unwrap();
+    two.objects.push(two.objects[0].clone());
+    assert_eq!(hybrid_link_walk(&two, &g3).1, [0, 1]);
+    let (_, c, total) = hybrid_link_walk_in(&two, &g3, Some(&[1, 0]));
+    assert_eq!((c, total), (vec![1, 0], 2));
+}
+
 /// A sheet drawn from both sides has no smoothed normal, posed or not: its two
 /// faces cancel, and the shader falls back to the facet.
 #[test]

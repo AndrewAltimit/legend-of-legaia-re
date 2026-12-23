@@ -128,8 +128,8 @@ pub(super) struct DrawLists<'m> {
     /// (`WorldToggles::battle_gpu_census_bodies`).
     pub body_marks: Vec<usize>,
     pub color_body_marks: Vec<usize>,
-    /// The after-images' untextured halves, by colour draw index, with the
-    /// slot each trails.
+    /// The after-images' untextured halves, by colour draw index, with each
+    /// one's place in `PosedFrame::battle_ghost_uploads`.
     pub color_ghost_marks: Vec<(usize, usize)>,
     /// The actor slots of [`Self::body_marks`] and
     /// [`Self::color_body_marks`], which run in slot order.

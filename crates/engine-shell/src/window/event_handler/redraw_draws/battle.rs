@@ -155,7 +155,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // behind its body; the eye push is the stand-in a depth buffer needs.
         let by_link = self.r.prim_link_order_active();
         let eye = ai::camera_eye_from_vp(&actor_cam.to_cols_array()).filter(|_| !by_link);
-        for g in battle_ghost_uploads {
+        for (k, g) in battle_ghost_uploads.iter().enumerate() {
             if by_link {
                 order_marks.push((draws.len(), legaia_engine_render::DRAW_ORDER_FAR_BUCKETS));
             }
@@ -203,7 +203,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_order_marks.push((at, legaia_engine_render::DRAW_ORDER_FAR_BUCKETS));
                 }
                 color_nclip_marks.push((at, g.nclip));
-                color_ghost_marks.push((at, g.seat));
+                color_ghost_marks.push((at, k));
                 color_draws.push(ColorSceneDraw { mesh, mvp, cue });
             }
         }

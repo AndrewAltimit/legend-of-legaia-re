@@ -313,10 +313,28 @@ pub fn has_untextured_prims(tmd: &Tmd, buf: &[u8]) -> bool {
 /// mesh (`tmd_to_vram_mesh_field_hybrid`) keeps that order whole. A primitive
 /// neither half emits takes no place.
 pub fn hybrid_link_walk(tmd: &Tmd, buf: &[u8]) -> (Vec<u32>, Vec<u32>, u32) {
+    hybrid_link_walk_in(tmd, buf, None)
+}
+
+/// [`hybrid_link_walk`] of a body whose objects link in the order of
+/// `channels` (each object's channel, the battle body draw's walk) where that
+/// is not the order the TMD stores them in. The textured half is the mesh put
+/// in that order, the untextured one as its builder emits it.
+pub fn hybrid_link_walk_in(
+    tmd: &Tmd,
+    buf: &[u8],
+    channels: Option<&[u32]>,
+) -> (Vec<u32>, Vec<u32>, u32) {
     use crate::descriptor::Descriptor;
-    let (mut textured, mut untextured) = (Vec::new(), Vec::new());
+    let mut order: Vec<usize> = (0..tmd.objects.len()).collect();
+    if let Some(ch) = channels {
+        order.sort_by_key(|&o| ch.get(o).copied().unwrap_or(u32::MAX));
+    }
+    let mut textured = Vec::new();
+    let mut untextured: Vec<(usize, u32)> = Vec::new();
     let mut place = 0u32;
-    for o in &tmd.objects {
+    for o_idx in order {
+        let o = &tmd.objects[o_idx];
         let object_vert_count = o.header.n_vert;
         for g in
             legaia_prims::groups_lenient_iter(buf, o.primitives_byte_offset, o.primitives_byte_size)
@@ -338,12 +356,14 @@ pub fn hybrid_link_walk(tmd: &Tmd, buf: &[u8]) -> (Vec<u32>, Vec<u32>, u32) {
                     textured.push(place);
                 }
                 if c {
-                    untextured.push(place);
+                    untextured.push((o_idx, place));
                 }
                 place += u32::from(t || c);
             }
         }
     }
+    untextured.sort_by_key(|&(o, _)| o);
+    let untextured = untextured.into_iter().map(|(_, p)| p).collect();
     (textured, untextured, place)
 }
 

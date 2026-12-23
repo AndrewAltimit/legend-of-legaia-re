@@ -1594,6 +1594,19 @@ pub(crate) fn body_link_walks(
     Option<legaia_engine_render::LinkWalk>,
     Option<legaia_engine_render::LinkWalk>,
 ) {
+    body_link_walks_in(tmd, raw, None)
+}
+
+/// [`body_link_walks`] of a battle body whose objects link in the order of
+/// `channels` (`battle_draws::battle_object_draw_order`).
+pub(crate) fn body_link_walks_in(
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+    channels: Option<&[u32]>,
+) -> (
+    Option<legaia_engine_render::LinkWalk>,
+    Option<legaia_engine_render::LinkWalk>,
+) {
     use std::hash::{Hash, Hasher};
     type Walks = (
         Option<legaia_engine_render::LinkWalk>,
@@ -1615,12 +1628,13 @@ pub(crate) fn body_link_walks(
             .and_then(|b| b.get(..o.primitives_byte_size))
             .hash(&mut h);
     }
+    channels.hash(&mut h);
     let key = h.finish();
     WALKS.with_borrow_mut(|walks| {
         if let Some(w) = walks.get(&key) {
             return w.clone();
         }
-        let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk(tmd, raw);
+        let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk_in(tmd, raw, channels);
         let w = match legaia_engine_render::LinkWalk::halves(&t, &c, total) {
             Some((t, c)) => (Some(t), Some(c)),
             None => (None, None),

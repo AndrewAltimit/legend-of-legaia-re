@@ -442,7 +442,7 @@ impl PlayWindowApp {
                 .link_placement_places
                 .clear();
             use legaia_engine_field::camera_frame::{
-                BattleLinkClass as Link, BodyLink, battle_body_link_rank,
+                BattleLinkClass as Link, BodyLink, battle_body_link_rank, battle_ghost_link_rank,
             };
             let stage = r.occlusion_env_draws();
             let rank = |i: usize, stage: usize, fx: usize| {
@@ -460,8 +460,14 @@ impl PlayWindowApp {
                 .collect();
             // A seat at a time: its after-images, its body (the untextured
             // half behind the textured one), then its ground shadow.
-            for (k, g) in posed.battle_ghost_uploads.iter().enumerate() {
-                textured[ghost_start + k] = battle_body_link_rank(g.seat, BodyLink::Ghosts);
+            let ghosts = &posed.battle_ghost_uploads;
+            let ghost_rank = |k: usize| {
+                let seat = ghosts[k].seat;
+                let nth = ghosts[..k].iter().filter(|g| g.seat == seat).count();
+                battle_ghost_link_rank(seat, nth)
+            };
+            for k in 0..ghosts.len() {
+                textured[ghost_start + k] = ghost_rank(k);
             }
             for (&i, seat) in body_marks.iter().zip(body_seats.iter()) {
                 textured[i] = battle_body_link_rank(seat, BodyLink::Body);
@@ -480,8 +486,8 @@ impl PlayWindowApp {
             for (&i, seat) in color_body_marks.iter().zip(color_body_seats.iter()) {
                 color[i] = battle_body_link_rank(seat, BodyLink::Body);
             }
-            for &(i, seat) in &color_ghost_marks {
-                color[i] = battle_body_link_rank(seat, BodyLink::Ghosts);
+            for &(i, k) in &color_ghost_marks {
+                color[i] = ghost_rank(k);
             }
             r.set_draw_link_rank(textured, color);
         }

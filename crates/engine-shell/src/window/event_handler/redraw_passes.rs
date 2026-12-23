@@ -519,6 +519,31 @@ impl PlayWindowApp {
         true
     }
 
+    /// Battle body `ai`'s `(textured, untextured)` halves at their places in
+    /// the one walk retail's body draw `FUN_80048A08` links them in, channel by
+    /// channel. `None` on both where the frame draws one half only, and for a
+    /// body the table renderer draws, whose clipped and fanned halves count
+    /// their own primitives.
+    fn battle_body_link_walks(
+        &self,
+        ai: usize,
+        tmd: &legaia_tmd::Tmd,
+        raw: &[u8],
+        channels: Option<&[u32]>,
+    ) -> (
+        Option<legaia_engine_render::LinkWalk>,
+        Option<legaia_engine_render::LinkWalk>,
+    ) {
+        let world = &self.session.host.world;
+        if !legaia_tmd::mesh::has_untextured_prims(tmd, raw)
+            || std::env::var_os("LEGAIA_DIAG_NO_BODY_UNTEXTURED").is_some()
+            || legaia_engine_world_views::battle_draws::battle_actor_table_rendered(world, ai)
+        {
+            return (None, None);
+        }
+        super::redraw_stage::body_link_walks_in(tmd, raw, channels)
+    }
+
     pub(super) fn build_battle_body_color_meshes(
         &self,
         r: &legaia_engine_render::Renderer,
@@ -684,11 +709,23 @@ impl PlayWindowApp {
                     }
                 }
             }
+            // The posed textured half draws at its places in the same walk; a
+            // rest mesh counts its own (`build_posed_actor_overrides`).
+            let walk = actor.pose_frame.is_some().then(|| {
+                let channels = legaia_engine_world_views::battle_draws::battle_object_draw_order(
+                    world,
+                    ai,
+                    tmd.objects.len(),
+                );
+                self.battle_body_link_walks(ai, tmd, raw, channels.as_deref())
+                    .1
+            });
             match r.upload_color_mesh_cue_skipped(
                 &mesh.positions,
                 &mesh.colors,
                 &mesh.indices,
                 &mesh.blend,
+                walk.flatten(),
                 &cue_skip,
             ) {
                 Ok(m) => out[ai] = Some(m),
@@ -1005,27 +1042,31 @@ impl PlayWindowApp {
             }
             // A swapped-in variant links in its channel, not where its object
             // is stored (`battle_draws::battle_object_draw_order`).
-            if let Some(channels) =
-                legaia_engine_world_views::battle_draws::battle_object_draw_order(
-                    &self.session.host.world,
-                    ai,
-                    tmd.objects.len(),
-                )
-            {
+            let channels = legaia_engine_world_views::battle_draws::battle_object_draw_order(
+                &self.session.host.world,
+                ai,
+                tmd.objects.len(),
+            );
+            if let Some(channels) = &channels {
                 let ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
                 legaia_engine_world_views::battle_draws::order_by_channel(
                     &mut vmesh.indices,
                     &ids,
-                    &channels,
+                    channels,
                 );
             }
-            // The field lead's halves at their places in one walk of its
-            // model, as an NPC's (`body_link_walks`). A fight draws the body
-            // as its textured mesh alone, which has to count its own links:
-            // on the pair's terms it counts none, and the drop shadow behind
-            // it in the order ties with its first primitives.
+            // A body's halves at their places in one walk of its model, as an
+            // NPC's (`body_link_walks`): the field lead's, and a fight's
+            // bodies, whose untextured half `build_battle_body_color_meshes`
+            // uploads on the pair's other walk.
             let in_battle = self.session.host.world.mode == SceneMode::Battle;
-            let (vwalk, cwalk) = if is_field_player && !in_battle {
+            let (vwalk, cwalk) = if in_battle {
+                (
+                    self.battle_body_link_walks(ai, tmd, raw, channels.as_deref())
+                        .0,
+                    None,
+                )
+            } else if is_field_player {
                 super::redraw_stage::body_link_walks(tmd, raw)
             } else {
                 (None, None)
@@ -2037,7 +2078,8 @@ impl PlayWindowApp {
                 })
                 .flatten()
                 .and_then(|m| {
-                    r.upload_color_mesh_linked(&m.positions, &m.colors, &m.indices, &m.blend, None)
+                    let walk = super::redraw_stage::body_link_walks(tmd, raw).1;
+                    r.upload_color_mesh_linked(&m.positions, &m.colors, &m.indices, &m.blend, walk)
                         .inspect_err(|e| log::warn!("ghost colour mesh upload: {e:#}"))
                         .ok()
                 });
@@ -2083,7 +2125,9 @@ impl PlayWindowApp {
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
-                None,
+                color_mesh
+                    .as_ref()
+                    .and_then(|_| super::redraw_stage::body_link_walks(tmd, raw).0),
                 &lit,
             ) {
                 Ok(mesh) => {
