@@ -293,6 +293,7 @@ impl SummonScene {
         if !unrun {
             return false;
         }
+        part.state.seat_place = i;
         let (out, ops) = run_part(host, part);
         self.work.cycles += u64::from(crate::part_cost::SEAT_CYCLES + ops);
         match out {
@@ -379,6 +380,22 @@ impl SummonScene {
             self.tick_part(i, host, frame_delta);
         }
         self.seat_hooked.clear();
+    }
+
+    /// Move the parts from `first` on to place `at`: what a part's own seat
+    /// run seated. The seater runs the part's program before it returns
+    /// (`FUN_80021B04`, `jal 0x80023070` at `0x80021DC0`) and the allocator
+    /// links at the list's tail (`FUN_80020454`), so those nodes stand ahead
+    /// of whatever the arm places after the part.
+    pub fn link_seats_at(&mut self, first: usize, at: usize) {
+        let n = self.parts.len().saturating_sub(first);
+        if n == 0 || at >= first {
+            return;
+        }
+        self.parts[at..].rotate_right(n);
+        for i in self.seat_hooked.iter_mut().filter(|i| **i >= at) {
+            *i += n;
+        }
     }
 
     /// The seater's own VM run for every part placed and not yet run, made

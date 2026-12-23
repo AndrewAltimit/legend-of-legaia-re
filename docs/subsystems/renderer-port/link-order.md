@@ -265,6 +265,13 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   page cuts them into mesh streams without changing that order. Jedo's arm 6 ties a
   subtracting spark with an older ring, which stays whole because it is drawn over
   the spark. Grouped by emitter the two swap.
+- A part's own seat run links ahead of its arm's next record. `FUN_80021B04` runs the new
+  part's program before it returns (`jal 0x80023070` at `0x80021DC0`), and the allocator links
+  at the list's tail (`FUN_80020454`), so what an op-`0x20` call in that run seats stands
+  between the part and whatever the arm places next (`SummonScene::link_seats_at`). Zenoir's
+  floor ring `0x801F869C`, called for by the flash `0x801F8584`, stands ahead of the two ground
+  sheets its arm places after the flash, and brightens them where they share an entry. Grade
+  `disassembly` + `capture`.
 - The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
   `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
   its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
@@ -631,4 +638,8 @@ are the case ([cast module](../cast-module/notes-summon-creatures.md)): a retail
 table of arm `0x12` rasterised with and without their `32` packets is the same picture.
 
 Not modelled: a mesh part's quads in that bucket (no shipped part is known to reach
-it), and the scanline modes' links, which no capture has read.
+it). The scanline modes link in that bucket too: a table of the evolved Songi's Genocidal
+Cannon holds its `576` strips at entry `4095`, linked ahead of two backdrop quads there. The
+strips' clear texels show those quads and their opaque ones cover them; the hosts draw the
+strips under the whole scene, so the quads (colours `0`, `1` and `2` of `31`) show through
+the covered texels as well.

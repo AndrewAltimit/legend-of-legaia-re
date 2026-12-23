@@ -279,6 +279,7 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
             disp: [state.anim_3c, state.anim_3e, state.anim_40],
             walk_successor: state.walk_successor,
             seat_run: state.seat_run,
+            place: state.seat_place,
         };
         // PROT 0925's stager writes into its caller, so its arm runs here,
         // inside the caller's step as retail's does; what it seats waits

@@ -180,6 +180,9 @@ pub struct ActorState {
     /// the frame's list walks, for a part a module arm seated. What such a
     /// run spawns the walks still reach on that frame.
     pub seat_run: bool,
+    /// Engine-side, not an actor word: the part's place in its scene's list
+    /// at its seat run. The host that seats the parts stores it.
+    pub seat_place: usize,
     /// Engine-side, not an actor word: an op-`0x20` stager call ran in this
     /// part's step. The host that runs the parts clears it ahead of the
     /// seater's own run and reads it after: what that run seated is linked

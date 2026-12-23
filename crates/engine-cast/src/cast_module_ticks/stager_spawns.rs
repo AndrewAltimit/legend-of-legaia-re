@@ -37,6 +37,9 @@ pub struct StagerCaller {
     /// Whether the call came out of the caller's seat run
     /// (`legaia_engine_vm::move_vm::ActorState::seat_run`).
     pub seat_run: bool,
+    /// The caller's place in its scene's part list at its seat run
+    /// (`legaia_engine_vm::move_vm::ActorState::seat_place`).
+    pub place: usize,
 }
 
 /// One `FUN_80021B04(pos, rot, record, 0x1000)` call out of a stager arm.
@@ -591,6 +594,7 @@ mod tests {
             disp: [0; 3],
             walk_successor: false,
             seat_run: false,
+            place: 0,
         };
         let mut r = counter();
         let s = nighto_stager_spawns(0, caller, &mut r);
@@ -645,6 +649,7 @@ mod tests {
             disp: [0; 3],
             walk_successor: false,
             seat_run: false,
+            place: 0,
         };
         let body = [10, -20, 30];
         let s = zenoir_stager_spawns(1, caller, body, &mut counter());
@@ -678,6 +683,7 @@ mod tests {
             disp: [0; 3],
             walk_successor: false,
             seat_run: false,
+            place: 0,
         };
         let mut draws = [129 + 0x40, 65 + 0x20].into_iter();
         let b = gizam_stager_spawns(3, caller, [7; 3], &mut || draws.next().unwrap());
@@ -720,6 +726,7 @@ mod tests {
             disp: [0; 3],
             walk_successor: false,
             seat_run: false,
+            place: 0,
         };
         let mut n = 0u32;
         let shards = freed_stager_spawns(3, caller, &mut || {

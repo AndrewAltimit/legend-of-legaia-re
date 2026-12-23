@@ -521,6 +521,7 @@ fn caller_view(m: &mut Memory, arg: i16) -> StagerCaller {
         scale: m.rd16(CALLER + 0x72),
         disp: trio(m, CALLER + 0x3C),
         walk_successor: false,
+        place: 0,
         seat_run: false,
     }
 }
