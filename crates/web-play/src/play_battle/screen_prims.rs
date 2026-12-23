@@ -148,7 +148,7 @@ impl LegaiaRuntime {
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
             DitherCut, DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, append_geometry_each_cut,
-            build_geometry_widened_cut, split_backdrop, split_scene_sorted,
+            build_geometry_widened_cut, join_plain_sorted, split_backdrop, split_scene_sorted,
         };
         let widen = self.page_toggles.view_widen;
         // A draw-mode packet part of the way down a battle frame's table
@@ -237,6 +237,7 @@ impl LegaiaRuntime {
         append_geometry_each_cut(&mut geom, &sorted, w, h, widen, cut, |k, runs| {
             spans.push((k, runs))
         });
+        join_plain_sorted(&mut geom, &sorted, &mut spans);
         for (k, runs) in spans {
             let rect = ndc_box(
                 geom.runs[runs.clone()]

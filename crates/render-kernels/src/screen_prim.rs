@@ -1444,6 +1444,49 @@ pub fn append_geometry_each_cut(
     }
 }
 
+/// Join each stretch of [`append_geometry_each`]'s primitives that one draw
+/// paints alike: neighbours in the list, at one [`ScreenPrim::scene_key`],
+/// untextured, of one adding or subtracting blend. Such a blend gives the same
+/// pixel in any order, so the stretch is one run at one place in the sort. A
+/// rain streak's line walk is some hundred one-pixel quads, and a host that
+/// orders every sorted primitive against the others takes the streak as one.
+///
+/// `spans` holds each primitive's index and runs, the last of `geo.runs` in
+/// order; a joined stretch keeps its first primitive's index.
+pub fn join_plain_sorted(
+    geo: &mut OverlayGeometry,
+    prims: &[ScreenPrim],
+    spans: &mut Vec<(usize, std::ops::Range<usize>)>,
+) {
+    let Some(first) = spans.first().map(|(_, r)| r.start) else {
+        return;
+    };
+    let plain = |k: usize| match (&prims[k], prims[k].blend_class()) {
+        (ScreenPrim::Flat(_), c @ BlendClass::Semi(1..=3)) => {
+            Some((c, prims[k].scene_key()?.to_bits()))
+        }
+        _ => None,
+    };
+    let tail = geo.runs.split_off(first);
+    let mut open = None;
+    for (k, runs) in std::mem::take(spans) {
+        let own = &tail[runs.start - first..runs.end - first];
+        let state = plain(k).filter(|_| own.len() == 1);
+        if state.is_some()
+            && state == open
+            && let Some(last) = geo.runs.last_mut()
+            && last.index_start + last.index_count == own[0].index_start
+        {
+            last.index_count += own[0].index_count;
+            continue;
+        }
+        open = state;
+        let from = geo.runs.len();
+        geo.runs.extend_from_slice(own);
+        spans.push((k, from..geo.runs.len()));
+    }
+}
+
 /// Which of an untextured primitive's corners are drawn to the display's
 /// edge, so a widened view carries them to its own edge
 /// ([`build_geometry_widened`]): the edge corners of an upright-sided quad
@@ -2443,6 +2486,44 @@ mod tests {
             assert_eq!(got, want, "widen {widen}");
             assert_eq!(spans, spans_want, "widen {widen}");
         }
+    }
+
+    /// One key's untextured additive quads join; another key, a textured quad
+    /// and an averaging blend each keep their own run.
+    #[test]
+    fn join_plain_sorted_takes_a_streak_as_one() {
+        let flat = |key: f32, abr_mode: u8| {
+            ScreenPrim::Flat(FlatQuad {
+                xy: [(0, 0), (1, 0), (0, 1), (1, 1)],
+                color: [0x40; 4],
+                gouraud: None,
+                semi_transparent: true,
+                abr_mode,
+                ot_index: 1,
+                depth: Some(CornerDepth::new([0.5; 4]).with_scene_key(key)),
+            })
+        };
+        let prims = [
+            tex(10),
+            flat(7.0, 1),
+            flat(7.0, 1),
+            flat(7.0, 1),
+            flat(9.0, 1),
+            flat(9.0, 0),
+            flat(9.0, 0),
+        ];
+        let mut geo = OverlayGeometry::default();
+        let mut spans = Vec::new();
+        append_geometry_each(&mut geo, &prims, 320, 240, 1.0, |k, r| spans.push((k, r)));
+        let quads = geo.indices.len();
+        join_plain_sorted(&mut geo, &prims, &mut spans);
+        assert_eq!(
+            spans,
+            vec![(0, 0..1), (1, 1..2), (4, 2..3), (5, 3..4), (6, 4..5)]
+        );
+        let counts: Vec<_> = geo.runs.iter().map(|r| r.index_count / 6).collect();
+        assert_eq!(counts, vec![1, 3, 1, 1, 1]);
+        assert_eq!(geo.indices.len(), quads);
     }
 
     /// Staged one run each, quads that share only an edge or a corner merge
