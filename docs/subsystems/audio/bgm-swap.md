@@ -116,6 +116,13 @@ The battle file starts a frame earlier than usual there. The poller counts two c
 with nothing to read enters with it at `1`. The credits read nothing at all: the poller returns at
 its entry while their one-shot latch `_DAT_8007B9B8` is up (`0x800243F4..0x8002440C`).
 
+The poller's second slot, the side-band bank, reads its banks in one of two ways. A bank for sound
+slot `3` (requests `2000..=2999`) comes in one read of `0x34800` bytes, `56` vsyncs. A bank for slot
+`6` (`1000..=1999`, or `3000` up) comes in two: `0x25800` bytes (`0x800249F8`), then the rest from
+stage `4` (`0x80024A50..0x80024A68`), `43` and `36` vsyncs. `bubu2`'s request of `3103` is
+acknowledged `104` vsyncs after its frame, and a load that asks for one (`vozz` to `map01`, `3001`)
+runs `23` vsyncs longer than one that asks for a slot-`3` bank.
+
 Three rules concern the words a script can issue during the walk:
 
 - Two script arms wait on it by running their own instruction again (`0x801DEE4C`): sub-op 9 while

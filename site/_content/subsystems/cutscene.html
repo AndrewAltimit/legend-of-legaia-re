@@ -233,6 +233,7 @@
   </div>
   <p>The port loads scenes immediately by default, so while the credits theme plays it holds the screen black for the same 130 vsyncs at each scene change. Elsewhere the default load is instant. The retail-faithful mode (<code>--retail</code>) also holds every door for its measured retail time; see <a href="cutscene-case-notes.html#door-times">door timing</a>.</p>
   <p>The first credits scene also loads its music inside that black screen. The field init reads the ending theme itself, in three reads that it waits for one after another, so the change from the overworld to the first vignette lasts 307 vsyncs.</p>
+  <p>A scene that follows a movie takes about 110 vsyncs longer to load than one behind a door. The movie player stood where the field overlay goes, and leaving it drops the player pack and the field-menu overlay as well. The scene&rsquo;s main file is also still to be read, where a door reads it during the fade. In the retail-faithful mode the port waits for all four.</p>
   <h3>Requirements on the port</h3>
   <ul class="bullets">
     <li><strong>Controller input.</strong> Retail raises the player&rsquo;s engaged bit while a vignette runs, so no walk input reaches the field. The port&rsquo;s helper pad lock does the same, and the mouse camera controls and the distance preset are ignored while the vignette controls the camera.</li>
