@@ -866,6 +866,12 @@ impl SceneHost {
             self.refresh_battle_link_census();
             self.world.close_pass_after_census();
             self.world.reprice_opening_pass_on_census();
+        } else if was_battle && self.world.battle.reprice_opening_pass {
+            // A film whose gate frame has a vsync left opens its next frame
+            // on this tick: the gate's pass is priced again ahead of it, or
+            // that frame runs on the step of the lead-in's table price.
+            self.refresh_battle_link_census();
+            self.world.reprice_opening_pass_on_census();
         }
         // A pass the census prices closes behind the census of its frame
         // (`World::close_pass_after_census`).

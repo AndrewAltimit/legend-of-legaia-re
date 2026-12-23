@@ -1895,6 +1895,24 @@ impl World {
         }
     }
 
+    /// Stand a film's gate frame where the recording's stands: on the
+    /// recording's `step`, `left` vsyncs short of its next pass
+    /// ([`Self::seat_battle_frame_phase`]). A replay that reached the gate on
+    /// another step left that frame, and the next, whose step it had already
+    /// named, a vsync long or short each (`map01_green_slime_strike` opened two
+    /// vsyncs behind); the next takes the step of the seated cost ring. A film
+    /// on retail's steps takes both off its track
+    /// ([`Self::seat_retail_gate_step`]). A harness seat.
+    pub fn seat_gate_frame(&mut self, left: u8, step: u8) {
+        if self.battle.frame_clock.step != step && !self.seat_retail_gate_step(step) {
+            self.seat_gate_frame_step(step);
+            if self.battle.pending_frame_step.is_some() {
+                self.battle.pending_frame_step = Some(self.battle.frame_cost_ring.step());
+            }
+        }
+        self.seat_battle_frame_phase(left);
+    }
+
     /// Seed a replay's battle frame step: `step` vsyncs a frame on every tick
     /// the action SM sits in `state`, the default everywhere else
     /// ([`legaia_engine_vm::frame_clock::FrameClock::battle_frame_step_seed`]).
@@ -5794,6 +5812,24 @@ mod tests {
             w.push_frame_cost(None);
             assert!(w.battle.queue_build.is_none(), "{timing:?}");
         }
+    }
+
+    /// A film whose replay reached the gate on another step than the
+    /// recording's runs the gate frame on the recording's and the next on the
+    /// seated ring's; on the recording's own step only the phase is seated.
+    #[test]
+    fn a_gate_frame_takes_the_recordings_step_and_the_next_the_rings() {
+        let gate = |reached: u8, step: u8| {
+            let mut w = World::new();
+            w.battle.frame_clock.step = reached;
+            w.battle.pending_frame_step = Some(4);
+            w.seat_gate_frame(1, step);
+            (w.battle.frame_clock.step, w.battle.pending_frame_step)
+        };
+        let ring = World::new().battle.frame_cost_ring.step();
+        assert_ne!(ring, 4);
+        assert_eq!(gate(3, 2), (2, Some(ring)));
+        assert_eq!(gate(2, 2), (2, Some(4)));
     }
 
     /// On a console's clock the pass that leaves the seed pays for its arm,
