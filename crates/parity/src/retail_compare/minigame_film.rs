@@ -333,6 +333,8 @@ impl MinigameFilm {
             s.seat_lcg(mg.slot_lcg, mg.slot_anim);
             s.skip_entry_fade();
         }
+        // The same for the entry fade of the scene under the minigame.
+        session.host.world.lead_screen_fades(0xFF);
         if let Some(seed) = rand_seed {
             let m = &mut session.host.world.minigames;
             match sub {

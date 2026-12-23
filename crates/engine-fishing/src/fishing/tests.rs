@@ -1491,6 +1491,28 @@ fn the_catch_hud_goes_the_frame_after_the_landing() {
     assert!(!p.catch_hud().visible, "gone through the close-up");
 }
 
+/// The shore's arm clears the word ahead of its press test (`0x801CF9A4`), so
+/// the frame the wind-up is pressed on draws no catch HUD and the wind-up's
+/// first frame does; the frame that hands back to the shore still draws it.
+#[test]
+fn the_catch_hud_follows_the_state_a_frame_opened_in() {
+    let mut p = pond();
+    let press = PondInput {
+        cast_edge: true,
+        ..Default::default()
+    };
+    p.tick(press, 1, CAST_POWER_STEP);
+    assert_eq!(p.phase(), PondPhase::WindUp);
+    assert!(!p.catch_hud().visible, "the press frame");
+    p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    assert!(p.catch_hud().visible, "the wind-up's own frame");
+    p.phase = PondPhase::Idle;
+    p.tick_entry = PondPhase::Snapped;
+    assert!(p.catch_hud().visible, "the frame that leaves for the shore");
+    p.tick(PondInput::default(), 1, CAST_POWER_STEP);
+    assert!(!p.catch_hud().visible, "the shore's own frame");
+}
+
 /// The pond runs a game frame on the step the frame driver's law gives its
 /// cost: the shore's frames run on `3`, as every retail film of the venue
 /// reads them. A press on a vsync between two game frames is held for the
@@ -1720,7 +1742,7 @@ fn the_catch_hud_shows_the_words_the_frame_found() {
             moved |= p.line_record() != found.0;
             assert_eq!(p.in_water_from(), None, "the landing frame poses nothing");
         } else if entry == PondPhase::Waiting && p.phase() == PondPhase::Waiting {
-            assert_eq!(p.in_water_from().map(|(r, _)| r), Some(found.0));
+            assert_eq!(p.in_water_from().map(|f| f.record), Some(found.0));
             posed = true;
         }
     }

@@ -305,6 +305,7 @@ pub fn sprite_arm_draw_row(
             && s.field_42 == 0,
         // A split quad's sixteen pieces link on their own means; an unsplit
         // one reaches a leaf that tests the word's `0x10000000`.
+        near_buckets: false,
         far_corner: legaia_render_kernels::sprite_arm::ColourWord::of(s).far_corner
             && !sprite_arm_tessellated(s)
             && crate::effect_ribbon::node_reaches_dispatcher(s),

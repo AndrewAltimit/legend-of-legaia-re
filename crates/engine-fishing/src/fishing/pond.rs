@@ -754,6 +754,7 @@ impl PondSession {
             self.phase
         };
         let work = frame_work(
+            super::venue_work(self.venue),
             priced,
             self.hub.is_some(),
             lifting,
@@ -803,7 +804,14 @@ impl PondSession {
         }
         let fs = frame_step.max(1);
         self.driver_hud = Some(self.live_catch_hud());
-        self.lure_found = self.lure_actor.as_ref().map(|l| (self.line_record, l.x()));
+        self.lure_found = self
+            .lure_actor
+            .as_ref()
+            .map(|l| crate::fishing_actors::InWaterFound {
+                record: self.line_record,
+                spawn: l.spawn,
+                lure: (l.x(), l.z),
+            });
         let reel_edge = self.reel_edge(input, fs);
         // The rod actor runs ahead of the lure tick in the actor pool, so it
         // poses off the rod globals the lure tick wrote last frame.
@@ -1397,10 +1405,10 @@ impl PondSession {
         }
     }
 
-    /// The line record and the lure's `x` the in-water camera poses off: the
+    /// The line record and the lure's point the in-water camera poses off: the
     /// ones the lure's tick found, on a frame that opened with the lure in
     /// the water.
-    pub fn in_water_from(&self) -> Option<(i32, i16)> {
+    pub fn in_water_from(&self) -> Option<crate::fishing_actors::InWaterFound> {
         matches!(self.tick_entry, PondPhase::Waiting | PondPhase::Hooked)
             .then_some(self.lure_found)
             .flatten()
@@ -1421,7 +1429,7 @@ impl PondSession {
         match (self.tick_entry, self.driver_hud) {
             (PondPhase::Flight | PondPhase::Waiting | PondPhase::Hooked, Some(hud)) => {
                 PondCatchHud {
-                    visible: Self::catch_hud_drawn(self.phase, self.tick_entry),
+                    visible: Self::catch_hud_drawn(self.tick_entry),
                     ..hud
                 }
             }
@@ -1432,12 +1440,7 @@ impl PondSession {
     /// The catch HUD off the words as they stand.
     fn live_catch_hud(&self) -> PondCatchHud {
         PondCatchHud {
-            // State `10` clears the HUD word `DAT_801D9058`, so neither the
-            // shore nor the no-lure screen draws it; so does the catch,
-            // state `0x1E` (`sw zero` at `0x801CFD44`), from the frame after
-            // the landing - the lure tick lands the fish after the driver's
-            // tail has drawn the landing frame's HUD.
-            visible: Self::catch_hud_drawn(self.phase, self.tick_entry),
+            visible: Self::catch_hud_drawn(self.tick_entry),
             record: self.line_record,
             cast_power: self.cast_power(),
             line_extent: self.lure_actor.map_or(0, |l| l.y_fixed),
@@ -1448,13 +1451,19 @@ impl PondSession {
     }
 
     /// Whether the session tail draws the catch HUD (`FUN_801d1580`, behind
-    /// the HUD word `DAT_801D9058` at `0x801D02F0..0x801D0304`) on a tick
-    /// that entered in `entry` and stands in `phase`: never at the shore or
-    /// on the no-lure screen, and not once the catch close-up (state `0x1E`)
-    /// has run its arm, which clears the word.
-    pub fn catch_hud_drawn(phase: PondPhase, entry: PondPhase) -> bool {
-        !matches!(phase, PondPhase::Idle | PondPhase::NoLure)
-            && !(phase == PondPhase::Landed && entry == PondPhase::Landed)
+    /// the HUD word `DAT_801D9058` at `0x801D02F0..0x801D0304`) on a frame
+    /// that opened in `entry`. The state's own arm writes the word, whatever
+    /// state it leaves for: the shore (`0xC`) clears it ahead of its press
+    /// test (the delay slot at `0x801CF9A4`), so the frame the wind-up is
+    /// pressed on draws none; the wind-up (`0xD`) sets it (`0x801CFA34`); the
+    /// catch close-up (`0x1E`) clears it (`0x801CFD44`). A frame that drops
+    /// the line back to the shore still draws it, and state `10` clears it on
+    /// the next (`0x801CF8BC`).
+    pub fn catch_hud_drawn(entry: PondPhase) -> bool {
+        !matches!(
+            entry,
+            PondPhase::Idle | PondPhase::NoLure | PondPhase::Landed
+        )
     }
 
     /// The landed catch's result plate this frame (`FUN_801D5298`, the

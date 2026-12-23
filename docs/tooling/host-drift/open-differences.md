@@ -102,8 +102,11 @@ threshold of `32`, from `78`.
 ### The fishing pond rings
 
 The pond's rings are default-arm parts on the water plane (`y = 0`), coplanar with the ground cell
-under them. Retail links a ground cell at `(max SZ >> 5) + 2`, behind the ring's own link, so the
-ring paints over it. A PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the lure's
+under them. Retail links a ground cell at `(max SZ >> 5) + 2` and the lure's ring ten buckets nearer
+than its own depth (the seat's `+0x10 | 0x800000`), so the ring paints over the water. The page
+takes each ring's link from `play_mg_fishing_ripple_link_runs`. A clean frame tests depth per pixel,
+where the heaving water would cover a ring lying on its plane, so both hosts draw every ring under
+the clean near shift (`DRAW_ORDER_NEAR_CLEAN`, the page's `cleanWord`). A PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the lure's
 rings bright (TSB `0xC83F`, ABR `1`, packet colour `103`). The page's single-mesh pond had no
 ground refs, so each cell was depth-tested per pixel and the ring failed the test; on the
 `fishing` pair's tick `211` the ring was missing on the page only.

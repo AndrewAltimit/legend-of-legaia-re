@@ -189,7 +189,7 @@ fn bar_json(items: &[HudDraw]) -> Vec<serde_json::Value> {
         .iter()
         .filter_map(|d| d.resolve_bar())
         .filter_map(|f| {
-            let (r, g, b) = f.fill_rgb?;
+            let (r, g, b) = f.fill_drawn_rgb()?;
             let (start, span) = match f.axis {
                 // Left-to-right from just past the start cap.
                 BarAxis::Horizontal => (f.positions[1], (f.fill_len.max(0), 8)),

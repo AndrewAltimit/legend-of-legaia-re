@@ -1007,6 +1007,10 @@ pub struct RibbonDraw {
     /// the colour word carries `0x10000000` and the packets reach a cued leaf
     /// that tests it ([`node_reaches_dispatcher`]).
     pub far_corner: bool,
+    /// The primitives link ten buckets nearer: the node's `+0x10` holds a bit
+    /// of `0x80800000` (`FUN_8001ADA4` at `0x8001B204..0x8001B21C`). Only the
+    /// fishing venue's rings report it; the emitters leave it clear.
+    pub near_buckets: bool,
     /// The node's `+0x42`. Non-zero sends the draw down the model loop's far
     /// arm (`bne s7,zero` at `0x8001B454`, `FUN_8002735C`): row `+0x42 - 1`
     /// of the object-effect table clips it, and the arm's own winding test

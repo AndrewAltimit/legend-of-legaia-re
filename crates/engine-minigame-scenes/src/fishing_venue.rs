@@ -310,6 +310,10 @@ pub const RIPPLE_RECORD_B_VA: u32 = 0x801D_8F44;
 /// VA of the ring the lure seats where it lands and behind a reeled float
 /// (`addiu a2,a2,-0x76D4` at `0x801D2934` and `0x801D39A0`).
 pub const LANDING_RING_RECORD_VA: u32 = 0x801D_892C;
+/// The bit both seats of the lure's ring OR into its `+0x10`
+/// (`0x801D29D0..0x801D29D8`, `0x801D39B4..0x801D39C0`): the model loop links
+/// the part ten buckets nearer. The lead's ripples are seated without it.
+const RING_NEAR_BIT: u32 = 0x0080_0000;
 
 /// The catch close-up's eight sprite-arm parts (the halo, the lens flare
 /// and its rings), seated on the close-up's first frame
@@ -627,6 +631,30 @@ impl FishingVenue {
         out
     }
 
+    /// The link runs of [`Self::ripple_world_mesh`]'s triangles, one a ring:
+    /// the lure's rings ten buckets nearer, the lead's at their mean. Every
+    /// ring's colour word is double-sided.
+    pub fn ripple_link_runs(&self) -> Vec<crate::venue_link::VenueRunSpan> {
+        use crate::venue_link::{VenueLink, VenueRunSpan};
+        let draws = self.ripple_draws();
+        let indices: Vec<u32> = draws
+            .iter()
+            .flat_map(|d| d.mesh.indices.iter().copied())
+            .collect();
+        let runs: Vec<(VenueLink, bool, usize)> = draws
+            .iter()
+            .map(|d| {
+                let link = if d.near_buckets {
+                    VenueLink::Near
+                } else {
+                    VenueLink::Mean
+                };
+                (link, true, d.mesh.indices.len() / 3)
+            })
+            .collect();
+        VenueRunSpan::cut(&indices, &runs, |_| true)
+    }
+
     /// Every live ripple ring of [`Self::ripple_draws`] as one mesh in raw
     /// retail world space (Y down): each ring vertex placed by its node's
     /// rotation banks (`FUN_80026988`, `Rx * Ry * Rz`) and position, rounded
@@ -834,6 +862,12 @@ impl FishingVenue {
             .map(|s| {
                 let mut d = s.sprite_arm_draws();
                 d.extend(s.default_arm_draws_in(&|_| Default::default(), scratch, false));
+                for r in &mut d {
+                    r.near_buckets = r
+                        .node
+                        .and_then(|n| s.parts.get(n as usize))
+                        .is_some_and(|p| p.state.flags & 0x8080_0000 != 0);
+                }
                 d
             })
             .unwrap_or_default()
@@ -1067,7 +1101,9 @@ pub fn tick_venue_actors(
             // The ring is seated on the water plane: `sh zero,0x16(a0)` at
             // `0x801D39B8` on the in-water arm, the trio zeroed on landing.
             PondEvent::LureRing(x, z) => {
-                v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0]);
+                if let Some(p) = v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0]) {
+                    p.state.flags |= RING_NEAR_BIT;
+                }
             }
             PondEvent::Splash | PondEvent::Recast => {}
         }
@@ -1084,24 +1120,15 @@ pub fn tick_venue_actors(
         .then_some(line.timer)
     });
     if let Some(w) = v.wander.as_ref() {
-        let lure_drift = match (session.lure_actor(), session.venue_map()) {
-            (Some(l), Some(_)) => i32::from(l.x()) - i32::from(l.spawn.0),
-            _ => 0,
-        };
         let last = legaia_engine_fishing::fishing_actors::CELEBRATION_STAGE_FRAMES.2;
         v.camera
             .frame(legaia_engine_fishing::fishing_actors::VenueCameraFrame {
                 phase,
                 lead: (w.x, w.y, w.z, w.facing),
                 record: session.line_record(),
-                in_water: session.in_water_from().map(|(record, x)| {
-                    let spawn = session.lure_actor().map_or(x, |l| l.spawn.0);
-                    let mapped = session.venue_map().is_some();
-                    let drift = i32::from(x) - i32::from(spawn);
-                    (record, if mapped { drift } else { 0 })
-                }),
+                in_water: session.in_water_from(),
                 lure_height: session.lure_actor().map(|l| l.y_fixed),
-                lure_drift,
+                lure_at: session.lure_actor().map(|l| (l.x(), l.z)),
                 venue: session.venue,
                 close_up,
                 close_up_done: close_up.is_some_and(|t| t > last),

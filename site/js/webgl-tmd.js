@@ -1234,6 +1234,10 @@ class TmdRenderer {
     if (this._singleGteOn) this._stageGteDraw(this._singleMvp, model, !!(d && d.cell));
     if (this._singleLinkOn && this.locPrimMeanDepth) {
       gl.uniform1f(this.locPrimMeanDepth, (d && d.word ? d.word : 1) + (this._singleLinkTotal ? 64 : 0));
+    } else if (this.locPrimMeanDepth) {
+      /* A clean frame keeps per-pixel depth but for a run marked with the
+       * near shift (DRAW_ORDER_NEAR_CLEAN, `cleanWord` 5). */
+      gl.uniform1f(this.locPrimMeanDepth, d && d.cleanWord ? d.cleanWord : 0);
     }
     /* A run at the table's deep end, behind everything else on the frame (the
      * native window's draw under `pin_to_far_bucket`). */
@@ -1505,7 +1509,9 @@ class TmdRenderer {
      * `lastLogDepth` tells the passes over this frame which scale it wrote:
      * left at the field's, the dancers' drop shadows tested log depths
      * against rasterised ones and lay over their shoes. */
-    this.lastLogDepth = !!(this._singleLinkOn && this.logDepth && this.locPrimMeanDepth);
+    const cleanNear = !this._singleLinkOn && !!this.singleDraws
+      && this.singleDraws.some((d) => d.cleanWord);
+    this.lastLogDepth = !!((this._singleLinkOn || cleanNear) && this.logDepth && this.locPrimMeanDepth);
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The GTE's register limits (the same scene-pass staging): only a draw
      * under an engine view-projection takes the frame's word - the play

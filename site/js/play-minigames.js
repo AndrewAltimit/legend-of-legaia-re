@@ -314,20 +314,20 @@
       /* The rings are no ground cell: zeros past the pond's refs. */
       b.ground && b.ground.length ? cat(b.ground, new Float32Array(n * 8), Float32Array) : null);
     sc.ripples = n;
-    sc.ringIndices = ridx.length;
+    sc.ringRuns = (linkRuns(rt, 'play_mg_fishing_ripple_link_runs') || [])
+      .map((run) => Object.assign(run, { start: run.start + b.idx.length }));
     return pos;
   }
 
-  /* The pond's link runs, with the live rings' triangles behind them: their
-   * colour word `0xCA000000` is double-sided and links at the mean. */
-  function fishingRuns(sc) {
-    if (!sc.ripples) return sc.runs;
-    if (!sc.ringRuns || sc.ringCount !== sc.ringIndices) {
-      sc.ringCount = sc.ringIndices;
-      sc.ringRuns = sc.runs.concat([{ start: sc.buf.idx.length, count: sc.ringIndices,
-        psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 }]);
-    }
-    return sc.ringRuns;
+  /* The pond's link runs, with the live rings' behind them. A clean frame
+   * draws the pond whole and the rings under the clean near shift: they lie
+   * on the water plane, and per-pixel depth lets the swell cover them. */
+  function fishingRuns(sc, psx) {
+    if (!sc.ripples) return psx ? sc.runs : null;
+    if (psx) return sc.runs ? sc.runs.concat(sc.ringRuns) : null;
+    const pond = { start: 0, count: sc.buf.idx.length, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL,
+      cell: false, word: 0 };
+    return [pond].concat(sc.ringRuns.map((run) => Object.assign({}, run, { cleanWord: 5 })));
   }
 
   function fishingFrame(rt, view, skipDraw) {
@@ -354,7 +354,7 @@
       r.updatePositions(pondPos);
       if (b.ground && r.updateGroundRefs) r.updateGroundRefs(b.ground);
     }
-    r.singleDraws = r.psxMode && S.scene.runs ? fishingRuns(S.scene) : null;
+    r.singleDraws = fishingRuns(S.scene, r.psxMode);
     const c = r.canvas;
     const vp = rt.play_mg_fishing_scene_vp(c.width / Math.max(c.height, 1));
     r.mvpOverride = vp.length === 16 ? Float32Array.from(vp) : null;

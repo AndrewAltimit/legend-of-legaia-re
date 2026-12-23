@@ -235,11 +235,11 @@ pub fn fishing_hud_sprite_prims(items: &[HudDraw], table: &[FishingSprite]) -> V
                     continue;
                 };
                 // The fill quad first: the bar helpers `AddPrim` it ahead of
-                // the frame glyphs, so it draws over them. Retail textures it
-                // from a resident system page the pond VRAM does not carry;
-                // the port fills it flat in the frame's own fill colour.
+                // the frame glyphs, so it draws over them. It is flat in the
+                // colour retail's textured fill comes out at
+                // (`BarFrame::fill_drawn_rgb`).
                 if let (Some((r, g, b)), Some((x0, y0, x1, y1))) =
-                    (frame.fill_rgb, frame.fill_rect())
+                    (frame.fill_drawn_rgb(), frame.fill_rect())
                 {
                     let p = |a: i32, b: i32| (a as i16, b as i16);
                     out.push(ScreenPrim::Flat(FlatQuad {

@@ -359,18 +359,18 @@ pub struct VenueCameraFrame {
     pub lead: (i16, i16, i16, i16),
     /// The live line record (`0x801D927C`).
     pub record: i32,
-    /// The line record and sideways drift the lure's tick found, on a frame
+    /// The line record and the lure's point the lure's tick found, on a frame
     /// that opened with the lure in the water: its pose reads both ahead of
     /// its own move (the yaw at `0x801D29E8..0x801D2A80`, the pitch off the
     /// record at `0x801D3084`), and stores the new record from its tail
     /// (`0x801D3A40`). `None` on the landing frame, whose arm jumps past the
     /// pose to that tail (`0x801D29E0`).
-    pub in_water: Option<(i32, i32)>,
+    pub in_water: Option<InWaterFound>,
     /// The lure's 24.8 height accumulator (`0x801D9178`), while a lure is
     /// out: where the catch close-up's lift starts ([`CatchLift::from_height`]).
     pub lure_height: Option<i32>,
-    /// The lure's sideways walk-grid drift off its cast spawn, world units.
-    pub lure_drift: i32,
+    /// The lure's world `(x, z)` (`0x801D9184`), while one is out.
+    pub lure_at: Option<(i16, i16)>,
     /// The venue (`DAT_801D90D0`), for the showcase's focus.
     pub venue: usize,
     /// The line actor's close-up timer `+0x22` as this frame starts, while
@@ -383,6 +383,19 @@ pub struct VenueCameraFrame {
     pub rod_recovered: bool,
     /// The frame step (`0x1F800393`).
     pub step: i32,
+}
+
+/// What the lure's tick finds ahead of its in-water pose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InWaterFound {
+    /// The line record `0x801D927C`: the lure's straight distance from its
+    /// spawn point, the sideways part included, so the lure's point cannot be
+    /// rebuilt from it and a drift.
+    pub record: i32,
+    /// The cast's spawn `(x, z)` (`0x801D918C`).
+    pub spawn: (i16, i16),
+    /// The lure's `(x, z)` (`0x801D9184`).
+    pub lure: (i16, i16),
 }
 
 /// Where the catch sequence stands.
@@ -466,9 +479,9 @@ impl VenueCameraDriver {
             }
             P::Flight | P::Snapped => {}
             P::Waiting | P::Hooked => {
-                if let Some((record, drift)) = f.in_water {
-                    let heading = lure_heading(lx, lz, facing, record, drift);
-                    self.camera.in_water(facing, heading, record, step);
+                if let Some(found) = f.in_water {
+                    let heading = lure_heading(found.spawn, found.lure);
+                    self.camera.in_water(facing, heading, found.record, step);
                 }
             }
             P::Landed => self.landed(f, step),
@@ -536,7 +549,9 @@ impl VenueCameraDriver {
         let (lx, _, lz, facing) = f.lead;
         match (self.catch, f.close_up) {
             (Catch::None, Some(_)) => {
-                let (x, z) = lure_world(lx, lz, facing, f.record, f.lure_drift);
+                let (x, z) = f
+                    .lure_at
+                    .unwrap_or_else(|| lure_world(lx, lz, facing, f.record));
                 self.camera.celebrate_begin(x, z);
                 // The first frame's height is the `sh zero,0x16` the save
                 // block stores before the `TR.y` write reads it.
@@ -603,11 +618,11 @@ fn cast_origin(lx: i16, lz: i16, facing: i16) -> (i32, i32) {
     (i32::from(lx) - dx, i32::from(lz) - dz)
 }
 
-/// The lure's world point: `record` units out from the cast origin along the
-/// facing (retail's live lure `0x801D9184` sits the line record from the
-/// origin `0x801D918C` - the `minigame_fishing_retail_lure_cast` state reads
-/// `349` for both), plus its sideways drift.
-fn lure_world(lx: i16, lz: i16, facing: i16, record: i32, drift: i32) -> (i16, i16) {
+/// The lure's world point with no lure actor to read it off: `record` units
+/// out from the cast origin along the facing (the
+/// `minigame_fishing_retail_lure_cast` state reads `349` for both the record
+/// and the distance).
+fn lure_world(lx: i16, lz: i16, facing: i16, record: i32) -> (i16, i16) {
     let (ox, oz) = cast_origin(lx, lz, facing);
     let (sin, cos) = legaia_engine_field::minigame_floor::polar_tables();
     let (dx, dz) = legaia_engine_field::minigame_floor::polar_offset(
@@ -618,15 +633,15 @@ fn lure_world(lx: i16, lz: i16, facing: i16, record: i32, drift: i32) -> (i16, i
         cos,
     )
     .unwrap_or((0, 0));
-    ((ox - dx + drift) as i16, (oz - dz) as i16)
+    ((ox - dx) as i16, (oz - dz) as i16)
 }
 
-/// The bearing from the cast origin to the lure, as the lure tick takes it
-/// (`FUN_80019B28(origin.z, origin.x, lure.z, lure.x)`, `0x801D29F0..0x801D2A08`).
-fn lure_heading(lx: i16, lz: i16, facing: i16, record: i32, drift: i32) -> u16 {
-    let (ox, oz) = cast_origin(lx, lz, facing);
-    let (x, z) = lure_world(lx, lz, facing, record, drift);
-    legaia_engine_field::camera_zone::bearing(oz, ox, i32::from(z), i32::from(x)) & 0xFFF
+/// The bearing from the cast's spawn point to the lure, as the lure tick
+/// takes it (`FUN_80019B28(spawn.z, spawn.x, lure.z, lure.x)`,
+/// `0x801D29F0..0x801D2A08`).
+fn lure_heading(spawn: (i16, i16), lure: (i16, i16)) -> u16 {
+    let [ox, oz, x, z] = [spawn.0, spawn.1, lure.0, lure.1].map(i32::from);
+    legaia_engine_field::camera_zone::bearing(oz, ox, z, x) & 0xFFF
 }
 
 #[cfg(test)]
@@ -646,15 +661,32 @@ mod tests {
             phase,
             lead: (5888, -64, 4480, 0x800),
             record: 349,
-            in_water: Some((349, 0)),
+            in_water: Some(InWaterFound {
+                record: 349,
+                spawn: (5888, 4680),
+                lure: (5888, 5029),
+            }),
             lure_height: None,
-            lure_drift: 0,
+            lure_at: None,
             venue: 1,
             close_up: None,
             close_up_done: false,
             rod_recovered: true,
             step: 1,
         }
+    }
+
+    /// The bearing reads the lure's own point: a drifted lure's record is the
+    /// slant distance, and taking it as the way straight out put the yaw's
+    /// steps a frame late.
+    #[test]
+    fn a_drifted_lure_turns_the_view_by_its_own_point() {
+        // `minigame_fishing_retail_shore` caught at record `1330`: the pass
+        // that finds the lure at `(5814, 6208)` poses yaw `9`.
+        let heading = lure_heading((5888, 4880), (5814, 6208));
+        let mut c = idle_venue1();
+        c.in_water(0x800, heading, 1330, 3);
+        assert_eq!(c.rot[1], 9);
     }
 
     #[test]

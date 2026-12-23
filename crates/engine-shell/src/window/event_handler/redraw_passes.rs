@@ -5,6 +5,7 @@
 
 use super::super::*;
 use super::redraw_draws::SeatSet;
+use legaia_engine_render::{DRAW_ORDER_FAR_CORNER, DRAW_ORDER_NEAR_BUCKETS, DRAW_ORDER_NEAR_CLEAN};
 use legaia_engine_world_views::battle_draws::TableClipPlace;
 use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
@@ -1449,7 +1450,7 @@ impl PlayWindowApp {
         fx_cam: Mat4,
     ) -> (
         Vec<(UploadedVramMesh, Mat4)>,
-        Vec<(UploadedVramMesh, Mat4, bool)>,
+        Vec<(UploadedVramMesh, Mat4, u8)>,
         Vec<(UploadedVramMesh, Mat4, bool, bool)>,
         Vec<(UploadedColorMesh, Mat4, bool, bool)>,
         SeatSet,
@@ -1554,7 +1555,11 @@ impl PlayWindowApp {
                             .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
                     )
             });
-            Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
+            Some((
+                upload(&vmesh, "summon/move-FX part")?,
+                mvp,
+                u8::from(p.far_corner) * DRAW_ORDER_FAR_CORNER,
+            ))
         };
         let mut part_draws = Vec::new();
         // `LEGAIA_DIAG_KIND4_TRIS=<path>`: this frame's draw-kind-4 and
@@ -1640,7 +1645,13 @@ impl PlayWindowApp {
             let lit = placed.then(|| lit_normals(mesh)).flatten();
             let normals = lit.as_deref().unwrap_or(&mesh.normals);
             if let Some(m) = upload_at(positions, normals, mesh, what) {
-                part_draws.push((m, mvp, n.far_corner));
+                // The pond's rings lie on the water plane, which a clean
+                // frame's per-pixel depth lets the swell cover.
+                let clean = world.mode == SceneMode::Fishing;
+                let order = (u8::from(n.far_corner) * DRAW_ORDER_FAR_CORNER)
+                    | (u8::from(n.near_buckets) * DRAW_ORDER_NEAR_BUCKETS)
+                    | (u8::from(clean) * DRAW_ORDER_NEAR_CLEAN);
+                part_draws.push((m, mvp, order));
                 if shadow && let Some(seat) = n.seat {
                     shadow_seats.insert(seat);
                 }

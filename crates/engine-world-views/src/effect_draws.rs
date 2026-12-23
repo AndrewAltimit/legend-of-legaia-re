@@ -561,6 +561,9 @@ pub struct FxMeshModel {
     /// The node's primitives link at their farthest corner
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::far_corner`]).
     pub far_corner: bool,
+    /// The node's primitives link ten buckets nearer
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::near_buckets`]).
+    pub near_buckets: bool,
     /// The GTE's own placement, in PSX mode ([`FxPlacement`]).
     pub gte: Option<FxPlacement>,
     /// The draw-kind-4 emitter that built the mesh; `None` for a ground
@@ -1240,6 +1243,7 @@ fn effect_model_draws_at(
                 },
                 single_sided: per_word_cull && rb.single_sided,
                 far_corner: rb.far_corner,
+                near_buckets: rb.near_buckets,
                 gte: shared_place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
                     let place = FxPlacement::new(g, rb.flags_52, rb.world_pos, rb.rot, scale);
@@ -1274,6 +1278,7 @@ fn effect_model_draws_at(
             ),
             single_sided: battle && rb.single_sided,
             far_corner: rb.far_corner,
+            near_buckets: rb.near_buckets,
             gte: shared_place.zip(node).map(|(g, node)| FxPlacement {
                 place: g.clone(),
                 node,
@@ -1413,6 +1418,7 @@ mod tests {
             model: [0.0; 16],
             single_sided: false,
             far_corner: false,
+            near_buckets: false,
             gte: None,
             builder: None,
             tessellated: false,

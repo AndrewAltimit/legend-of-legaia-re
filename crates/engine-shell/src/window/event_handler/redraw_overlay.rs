@@ -46,7 +46,7 @@ pub(super) struct FxFrame {
     /// Each with its clip matrix (`fx_cam` times its model, or under the
     /// eye-space probe the projection alone over eye-space corners) and its
     /// far-corner link (`FxPartModel::far_corner`).
-    pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
+    pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, u8)>,
     /// The casters of the battle ground shadows, which are
     /// [`Self::summon_part_draws`]' last entries, one a seat in slot order.
     pub shadow_seats: SeatSet,
@@ -108,10 +108,10 @@ impl FxFrame {
         // A part whose colour word links its primitives at their farthest
         // corner takes that order word (`FxPartModel::far_corner`); it reads
         // only in PSX mode, where the battle and field draws sort by link.
-        for (mesh, mvp, far_corner) in summon_part_draws {
+        for (mesh, mvp, order) in summon_part_draws {
             nclip_marks.push((draws.len(), 0));
-            if *far_corner {
-                order_marks.push((draws.len(), DRAW_ORDER_FAR_CORNER));
+            if *order != 0 {
+                order_marks.push((draws.len(), *order));
             }
             draws.push(SceneDraw {
                 mesh,

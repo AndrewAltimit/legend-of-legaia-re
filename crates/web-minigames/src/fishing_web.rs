@@ -250,7 +250,7 @@ fn hud_draw_json(
                 let (x, y) = f.positions[0];
                 let span =
                     f.positions[2].0.max(f.positions[2].1) - f.positions[0].0.min(f.positions[0].1);
-                let (r, g, b) = f.fill_rgb.unwrap_or((0, 0, 0));
+                let (r, g, b) = f.fill_drawn_rgb().unwrap_or((0, 0, 0));
                 out.push(format!(
                     concat!(
                         r#"{{"t":"bar","axis":"{}","x":{},"y":{},"end_x":{},"end_y":{},"#,

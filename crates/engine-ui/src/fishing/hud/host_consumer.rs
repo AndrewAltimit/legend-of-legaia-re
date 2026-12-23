@@ -107,8 +107,8 @@ pub fn hud_tint(brightness: i32) -> [f32; 4] {
 /// [`BarFrame::fill_len`] along the frame's axis. The vertical bar fills
 /// *upward* from its bottom cap, matching `FUN_801d1a90`.
 ///
-/// The fill takes its colour straight from [`BarFrame::fill_rgb`] - that
-/// triple is already the brightness ramp, so it is not tinted a second time.
+/// The fill takes its colour straight from [`BarFrame::fill_drawn_rgb`] -
+/// that triple is already the brightness ramp, so it is not tinted a second time.
 /// A frame whose `fill_rgb` is `None` (retail's third style arm, which writes
 /// no colour at all) emits its glyphs and no fill.
 pub(super) fn bar_frame_draws(
@@ -131,7 +131,7 @@ pub(super) fn bar_frame_draws(
     }
     // With the sprite pass up the fill is its prim (drawn over the frame, as
     // retail's ordering does); only a text-only host fills here.
-    if let (Some((r, g, b)), Some(solid)) = (frame.fill_rgb, atlas.solid_src)
+    if let (Some((r, g, b)), Some(solid)) = (frame.fill_drawn_rgb(), atlas.solid_src)
         && frame.fill_len > 0
         && !atlas.sprites_drawn
     {
