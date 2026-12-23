@@ -972,7 +972,10 @@ pub fn battle_hud_draws_for(
         }
         stage_text(&mut text, font, name, content_x + lead, content_y, ink);
         if let Some(hole) = banner_frame.filter(|_| !frame.banner_run_line) {
+            // The plate goes with its name: a wide layout stands the plaque at
+            // the view's edge, clear of the frame, where it showed bare.
             cut_draws_under(&mut text, plaque_from.0, hole, scale);
+            cut_draws_under(&mut sprites, plaque_from.1, hole, scale);
         }
         pieces.push(HudPiece::since(
             0x1A,

@@ -147,6 +147,40 @@ fn a_host_owned_box_suppresses_the_plaque() {
     );
 }
 
+/// The message banner's frame covers the plaque's seat at rest, and the plate
+/// goes with its name: a wide layout stands the plaque clear of the frame,
+/// where a bare plate showed.
+#[test]
+fn the_banner_takes_the_plaques_plate_with_its_name() {
+    let font = legaia_font::synthetic_for_tests();
+    let rects = chrome_rects();
+    let slot = slot_view("Vahn", true, true, 250, 300, 12, 30);
+    let plate = |banner: Option<&str>, banner_dy: i32| {
+        battle_hud_draws_for(
+            &font,
+            &BattleHudFrame {
+                slots: std::slice::from_ref(&slot),
+                solid_src: Some(SOLID),
+                surface: SURFACE,
+                chrome: Some(&rects),
+                plaque: Some("Vahn"),
+                banner,
+                banner_dy,
+                banner_box_w: legaia_engine_ui::battle_hud_chrome::BANNER_BOX_W,
+                ..Default::default()
+            },
+            PEN,
+        )
+        .sprites
+        .iter()
+        .filter(|s| s.src.1 == 232 && s.dst.1 / STAGE_SCALE == PLAQUE_Y)
+        .count()
+    };
+    assert!(plate(None, 0) > 0);
+    assert_eq!(plate(Some("Magic level up"), 0), 0);
+    assert_eq!(plate(Some("Magic level up"), -40), plate(None, 0));
+}
+
 /// `FUN_8002C2E4`'s matched-ailment arm blits a 48x16 word cell at the panel
 /// pen's `+ (0x33, -4)`, which is `(56, 0)` off the panel corner. With the
 /// cell present the HUD draws it; without one it keeps the labelled tag, so
