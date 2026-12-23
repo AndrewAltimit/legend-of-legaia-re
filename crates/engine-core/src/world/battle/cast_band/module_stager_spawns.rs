@@ -235,7 +235,9 @@ impl World {
             };
             self.casting.stager_arm_calls_run = self.casting.stager_arm_calls_run.wrapping_add(1);
             // PROT 0906's arms 0..=2 touch the module's state, not the pool:
-            // the module's tick runs them (`World::run_gizam_record_calls`).
+            // arm 0's flash pair opens on the module's next tick
+            // (`World::run_gizam_record_calls`), and arm 1 shows the creature
+            // in this pass's picture (`World::show_gizam_creature`).
             // Arm 2's release is the caller's frame: the pass ends on phase 6
             // (`0x801F7848`), and the next one runs arm 6 under its own key.
             // The call runs in the frame tail, after the pass took its step
@@ -252,6 +254,8 @@ impl World {
                 {
                     self.casting.module_phase += 1;
                     self.reprice_pass_on_rendezvous();
+                } else if arm == 1 && self.gizam_record_runs() {
+                    self.show_gizam_creature();
                 } else {
                     self.casting.module_gizam_calls.push(arm);
                 }

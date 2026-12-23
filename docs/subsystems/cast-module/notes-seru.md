@@ -206,7 +206,7 @@ No arm answers phase 5: the tick waits there until the stager's arm 2 (`ctx[+0x2
 | 1 | The creature shown (`+0x21C = 0`, `+0x04 = 0x3FF00000`, `+0x0C = 0x1000` at `0x801F780C..0x801F7838`) |
 | 2 | The phase step |
 
-The port seats the record on arm 4 and runs all of the stager's arms off the part's own calls ([spawn reports](port-spawns.md#a-module-that-reports-its-spawns)). The three calls reach the module's next tick (`World::run_gizam_record_calls`).
+The port seats the record on arm 4 and runs all of the stager's arms off the part's own calls ([spawn reports](port-spawns.md#a-module-that-reports-its-spawns)). Arms 1 and 2 land on the pass of the call; arm 0's flash pair opens on the module's next tick, stepped once (`World::run_gizam_record_calls`).
 
 **Length of the wait.** It is the record's own. Each wait is `v << 3`, drained `scalar * step` a pass until it runs out, so a wait that does not divide by the pass's step runs a pass over, and the phase lasts as many passes as the step history gives it. It lasts 309 vsyncs on the `0x84` recording, whose frames run past their step.
 
@@ -220,7 +220,7 @@ Arm 4 hides the creature with both its flag and its colour word (`+0x21C = 0xFF`
 
 Both stores come right after the installer `FUN_801F19EC` on the same pass (`jal` at `0x801F6D10`), which the host runs after the tick, so they wait for the seat as Theeder's impact selector does (`ModuleCamState::creature_tint`). Written to the unseated slot, they would be undone by the installer's reset.
 
-Arm 1's show stores no node word. Retail's record makes the call inside the pass's part walk, ahead of that pass's draw, whose tint pass writes the node's `+0x74` from the new word, so the creature's node ticks from the next pass. On the recording the cursor leaves `2` on the pass after the call. The port's call reaches the module's next tick, a pass on, so it latches the node word as it lands (`Actor::battle_node_colour_zero`). Latched from that pass's own draw, the clip would run a pass (eight sixteenths) behind through arms 5 to 7: the film reads `.9989` against `.9915`. Grade `disassembly` + `capture`.
+Arm 1's show lands on the pass of the call. Retail's record makes it inside the pass's part walk, ahead of that pass's body draw, so the creature already stands in that picture, in the pure blue the store left (`0x3FF00000`), under the white of arm 0's flash. The tint pass writes the node's `+0x74` from the new word, so the creature's node ticks from the next pass: on the recording the cursor leaves `2` there. The port stores all of it as the call drains (`World::show_gizam_creature`). Handed to the module's next tick, the creature came in a pass late, already one step of the ease down. Grade `disassembly` + `capture` (the draw list in RAM at that frame).
 
 ### Countdowns and the row
 
