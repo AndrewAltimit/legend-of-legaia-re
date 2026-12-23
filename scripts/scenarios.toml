@@ -9501,6 +9501,26 @@ expected_active_scene = "town0d"
 ram_poked = ["system flag 0x4C8 set, 0x3F2 and 0x6C2 cleared (concend_field_door_hop's portal arm), before this state"]
 topics = ["field", "story beat", "town0d", "Rim Elm", "cutscene", "interior", "scene coverage"]
 
+[[scenarios]]
+label = "town0d_crowd_songi"
+backup_fingerprint = "76b47f0ee8006843a3cdd819e1a660d0ad08ba782e168c7582ffa348dcc1a408"
+description = "Rim Elm revisit (town0d): the village gathered round Songi, seen from behind the party. RETAIL disc, seated from town0d_house_free by autorun_field_walk_film.lua: 0x3B7 and 0x3B9 set as if Noa had been spoken to and the house left, the player put beside Gala at (3776, 11968), one Cross to talk (P1[3] sets 0x3B8), then every box paged through P2[26] and P2[30] into P2[31]; saved 4560 vsyncs after the load."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "town0d"
+ram_poked = ["system flags 0x3B7 and 0x3B9 set and the player's position and heading written, before the talk that starts the scene"]
+topics = ["field", "story beat", "town0d", "Rim Elm", "cutscene", "crowd", "Songi"]
+
+[[scenarios]]
+label = "town0d_crowd_wide"
+backup_fingerprint = "f512b0386136bf3e8f78fd66f2666dda65f58a4d21ed5761f8354abd7c063d1e"
+description = "Rim Elm revisit (town0d): the village gathered round Songi, the high shot from the south. RETAIL disc, seated from town0d_house_free by autorun_field_walk_film.lua: 0x3B7 and 0x3B9 set as if Noa had been spoken to and the house left, the player put beside Gala at (3776, 11968), one Cross to talk (P1[3] sets 0x3B8), then every box paged through P2[26] and P2[30] into P2[31]; saved 6000 vsyncs after the load."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "town0d"
+ram_poked = ["system flags 0x3B7 and 0x3B9 set and the player's position and heading written, before the talk that starts the scene"]
+topics = ["field", "story beat", "town0d", "Rim Elm", "cutscene", "crowd", "Songi"]
+
 # ----------------------------------------------------------------------
 # The dream scenes (urudre1 / urudre2 / urudre3, and Noa's dream `dream`),
 # which no retail state stood in. Uru Mais's dream doors open on 0x3FC,
