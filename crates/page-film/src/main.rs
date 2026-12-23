@@ -182,6 +182,7 @@ impl PageFilm {
 }
 
 fn main() -> Result<()> {
+    legaia_engine_shell::launcher::keep_pipelines();
     if let Some(dir) = std::env::var_os("LEGAIA_DIAG_PAGE_FILM") {
         let dir = PathBuf::from(dir);
         std::fs::create_dir_all(&dir)?;

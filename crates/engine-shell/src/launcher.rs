@@ -106,6 +106,16 @@ pub fn pipeline_cache_dir() -> Option<PathBuf> {
     portable::pipeline_cache_dir(dirs::cache_dir())
 }
 
+/// Keep the driver's compiled pipelines across launches: its own caches, and
+/// the game's in [`pipeline_cache_dir`]. The warm-up builds them one at a time
+/// on some drivers (`engine-render`'s `pipes`). Ahead of the first device.
+pub fn keep_pipelines() {
+    portable::keep_driver_caches();
+    if let Some(dir) = pipeline_cache_dir() {
+        legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
+    }
+}
+
 fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var)
         .filter(|v| !v.is_empty())
