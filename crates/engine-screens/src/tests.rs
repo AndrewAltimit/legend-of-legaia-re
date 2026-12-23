@@ -243,6 +243,74 @@ fn shop_open_slides_in_once() {
     );
 }
 
+/// The party column (41) leaves the way the picker (42) comes in, so the
+/// picker, still on its park, lies over the column's left border. Placed by
+/// window, every draw shows while its own window is on the stage: told by
+/// place, the border's pieces went with the parked picker for a frame.
+#[test]
+fn crossing_shop_windows_keep_their_own_draws() {
+    use legaia_engine_system::input::PadButton;
+    let (mut world, mut menu) = merchant_shop();
+    let font = legaia_font::Font::placeholder();
+    // The disc's border is four pixels thick.
+    let (corner, across, down) = ((0, 0, 4, 4), (0, 0, 8, 4), (0, 0, 4, 8));
+    let chrome = SaveMenuAtlasRects {
+        panel_tl: corner,
+        panel_tr: corner,
+        panel_bl: corner,
+        panel_br: corner,
+        panel_top: across,
+        panel_bot: across,
+        panel_left: down,
+        panel_right: down,
+        ..chrome_rects()
+    };
+    let mut table = table_with(41, 0);
+    for (id, x, y, w, h) in [(41, 14, 46, 108, 158), (42, 42, 46, 80, 38)] {
+        table.windows[id] = MenuWindowDescriptor {
+            // Off the stage's left side.
+            park_edge: 2,
+            x,
+            y,
+            w,
+            h,
+            ..table.windows[id]
+        };
+    }
+    let (mut crossed, mut shown) = (0, 0);
+    for t in 0..160 {
+        let pad = match t {
+            60 => PadButton::Cross.mask(),
+            110 => PadButton::Circle.mask(),
+            _ => 0,
+        };
+        menu.step_field_session(&mut world, pad);
+        let mut i = inputs(&world, &menu, &font, Some(&table), Some(&chrome), &[]);
+        i.clip_by_window = true;
+        let f = shop_overlay_frame(&i, 1280, 720);
+        let [_, owners] = f.stacking.owner_homes();
+        let at = |id: usize| {
+            let (x, y, w, h) =
+                legaia_engine_ui::pause_menu::MenuRects::new(Some(&table)).frame_rect(id);
+            f.windows.iter().find(|e| e.home == [x, y, w, h])
+        };
+        let on = |e: &legaia_engine_ui::ui_layout::WindowElement| {
+            e.drawn[0] < 320 && e.drawn[0] + e.drawn[2] > 0
+        };
+        crossed += usize::from(
+            at(41).is_some_and(|e| on(e) && e.drawn[0] < 0) && at(42).is_some_and(|e| !on(e)),
+        );
+        for (d, home) in f.sprites.iter().zip(&owners) {
+            let Some(e) = home.and_then(|h| f.windows.iter().find(|e| e.home == h)) else {
+                continue;
+            };
+            assert_eq!(d.dst.2 > 0, on(e), "frame {t}: {d:?} of {e:?}");
+            shown += usize::from(d.dst.2 > 0);
+        }
+    }
+    assert!(shown > 0 && crossed > 0, "shown {shown} crossed {crossed}");
+}
+
 /// Leaving the shop slides its windows back out and prints nothing: retail's
 /// exit sub-screen (`FUN_801DD12C`) runs the close-all script and fades,
 /// with no closing line. The port used to drop the windows at once and

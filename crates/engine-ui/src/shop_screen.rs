@@ -214,6 +214,17 @@ pub struct ShopStacking {
 }
 
 impl ShopStacking {
+    /// The home frame of each draw's window, texts then sprites, index for
+    /// index: what names a draw's window where two of them cross
+    /// (`ui_layout::Measure::owners`, `pause_menu::clip_to_stage_by_window`).
+    pub fn owner_homes(&self) -> [Vec<Option<[i32; 4]>>; 2] {
+        [&self.texts, &self.sprites].map(|ids| {
+            ids.iter()
+                .map(|id| self.homes.iter().find(|h| Some(h.0) == *id).map(|h| h.1))
+                .collect()
+        })
+    }
+
     /// Place the shop's lists (surface pixels) by the UI layout's shop rules
     /// and stack the windows where that put them, the lower id on top.
     ///
@@ -231,12 +242,7 @@ impl ShopStacking {
     ) {
         use crate::pause_menu::{PlacedList, occlude_placed};
         use crate::ui_layout::{Measure, UiGroup, apply_windows_measured};
-        let homes = |ids: &[Option<usize>]| -> Vec<Option<[i32; 4]>> {
-            ids.iter()
-                .map(|id| self.homes.iter().find(|h| Some(h.0) == *id).map(|h| h.1))
-                .collect()
-        };
-        let (sprite_homes, text_homes) = (homes(&self.sprites), homes(&self.texts));
+        let [text_homes, sprite_homes] = self.owner_homes();
         let (sprites_before, texts_before) = if self.frames.is_empty() {
             Default::default()
         } else {

@@ -208,16 +208,19 @@ pub fn shop_overlay_frame(
     // UI layout moves the windows into the wide frame, a window is kept whole
     // while any of it is on the stage: trimmed at the stage, a window sliding
     // in from the side showed the trimmed part as a cutout once the layout
-    // had moved it out past the stage's edge.
+    // had moved it out past the stage's edge. The shop names each draw's
+    // window: told by place, the border of the column leaving was the parked
+    // picker's on the frame it lay under it, and went with the picker.
     if inputs.clip_by_window && !frame.windows.is_empty() {
         let rects = legaia_engine_ui::pause_menu::MenuRects::default();
+        let [text_owners, sprite_owners] = frame.stacking.owner_homes();
         legaia_engine_ui::pause_menu::clip_to_stage_by_window(
             &mut frame.stage_texts,
             (0, 0),
             1,
             &rects,
             &frame.windows,
-            &[],
+            &text_owners,
         );
         legaia_engine_ui::pause_menu::clip_to_stage_by_window(
             &mut frame.sprites,
@@ -225,7 +228,7 @@ pub fn shop_overlay_frame(
             scale,
             &rects,
             &frame.windows,
-            &[],
+            &sprite_owners,
         );
     } else {
         legaia_engine_ui::pause_menu::clip_to_stage(&mut frame.stage_texts, (0, 0), 1);
