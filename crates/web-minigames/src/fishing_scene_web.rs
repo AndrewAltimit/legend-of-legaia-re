@@ -950,7 +950,7 @@ impl LegaiaMinigames {
             spans,
             now.as_ref().map(|(f, _)| f),
             now.as_ref().map_or(&[][..], |(_, p)| p),
-            self.fishing_catch_frame,
+            self.fishing_catch_clock.frame,
             &view,
         );
         out.into_iter().flatten().collect()
@@ -969,7 +969,7 @@ impl LegaiaMinigames {
                 body,
                 poses.get(fish.species)?,
                 &fish,
-                self.fishing_catch_frame,
+                self.fishing_catch_clock.frame,
                 &view,
             )
         })();

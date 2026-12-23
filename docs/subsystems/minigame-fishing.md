@@ -787,6 +787,10 @@ A landed catch is drawn twice over, by two actors that carry the same body: scen
 2. it links one Gouraud line (`0x50` packet, `0x801D538C..0x801D53E8`) from `(x, 0)` in colour `0x30` down to `(x, y)` in colour `0x80`, `(x, y)` being the tie vertex's projection `DAT_801D9154` from the previous frame's draw;
 3. `FUN_801d67bc` draws the body. Bit `0x400` of `+0x52` sends the node through `FUN_8001CF50`'s camera-lock arm ([renderer](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)): the position `(0, y, 0x3E8)` is taken in eye space, times the base scale. The matrix is the base `6 * I` turned by the angles, multiplied by the base once more through `MVMVA` with the 16-bit `IR` saturating, so an axis-aligned pose (which every pose on the disc is) draws at eight times, not six or thirty-six, then the render scale.
 
+**The morph.** Species `8` alone moves by more than its clip. Both spawns give its body one morph lane (`0x801D21A4..0x801D21D0`, `0x801D36CC..0x801D3704`): VDF sub-entry `1` of the venue's buffer, starting at weight `0`, rising and falling at `0x88` a vsync. The actor's `+0x62` bit `0x1000` restarts the ramp each time it returns to rest, so the lane swings between `0` and `0x1000` every `61` vsyncs for as long as the body lives.
+
+The plate's clip step `FUN_800204F8` runs the ramp and `FUN_801d67bc` stages the vertices (`jal 0x8001C604` at `0x801D6ABC`) before it projects the tie. Port: `engine-minigame-scenes::fishing_catch::morph_weight`. The port starts the first body's clip and lane at the lift, where it first draws; retail spawns that actor at the hook, so the two can stand at different points of the swing.
+
 The retail film holds the tie at `(159, 92)` once the fish settles; the port's kernel lands it at `(160, 93)`.
 
 **White fade.** The close-up ends on a white screen. On the first frame whose starting `+0x22` passes `0x87` (`slti v0,v0,0x88` at `0x801D50D0`, behind the gate word `0x801D92A8` the first stage raised), the lift calls `FUN_801d7964` twice (`0x801D5110`, `0x801D5134`), each a fade template spawned through `FUN_80024E80(t, 1)`:

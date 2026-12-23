@@ -870,7 +870,8 @@ fn the_pre_hook_readout_matches_retail() {
 /// names, and the counter steps on.
 ///
 /// Species `8`'s body also takes a one-slot morph (`+0x6C`, `+0xB0`, `+0xB8`,
-/// `+0xC8`, `0x801D21A4..0x801D21D0`), which `CatchFish` does not carry.
+/// `+0xC8`, `0x801D21A4..0x801D21D0`), which the scene kernel holds
+/// (`engine-minigame-scenes::fishing_catch::morph_weight`).
 #[test]
 fn the_leads_tick_wanders_then_spawns_the_landed_fish() {
     use legaia_engine_fishing::fishing_actors::{

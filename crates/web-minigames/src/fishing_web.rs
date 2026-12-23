@@ -576,12 +576,18 @@ impl LegaiaMinigames {
             0,
             || scene.as_ref().and_then(|s| s.map.clone()),
         );
-        self.fishing_catch_frame = if p.phase() == legaia_engine_fishing::fishing::PondPhase::Landed
-        {
-            self.fishing_catch_frame.wrapping_add(1)
-        } else {
-            0
-        };
+        let poses = self
+            .fishing_overlay
+            .as_deref()
+            .filter(|_| p.phase() == legaia_engine_fishing::fishing::PondPhase::Landed)
+            .and_then(legaia_minigame_formats::fishing_species::parse_catch_poses)
+            .unwrap_or_default();
+        let fish = legaia_engine_fishing::fishing_actors::catch_fish(
+            p,
+            &self.fishing_venue_actors.camera,
+            &poses,
+        );
+        self.fishing_catch_clock.tick(fish.as_ref());
         // A broken line spends the equipped lure (the break arm's
         // `FUN_80042310(lure + 0x9D, 1)`), off this page's stand-in stock.
         for id in p.take_spent_lures() {
