@@ -572,7 +572,9 @@ function maskedQuads(plan, indices, positions) {
     const t = indices[i + 6] * 5;
     const a = plan[q], b = plan[q + 1], c = plan[q + 2], d = plan[q + 3];
     const step = plan[t] - a;
-    if (plan[t + 4] !== 4 || step === 0 || plan[t + 1] !== c + step || plan[t + 2] !== b + step
+    /* The twin's triangles run the other way round; both records are the packet's. */
+    if (plan[t + 4] !== 4 || step === 0 || indices[i + 7] !== indices[i + 2] + step
+        || indices[i + 8] !== indices[i + 1] + step
         || plan[t + 3] !== d + step || !same(a, a + step) || !same(b, b + step)
         || !same(c, c + step) || !same(d, d + step)) {
       i += 6;

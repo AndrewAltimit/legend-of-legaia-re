@@ -648,6 +648,20 @@ pub fn prim_corner_plan_into(
         groups.push(([a[0], a[1], a[2], 0], 3));
         i += 1;
     }
+    // A primitive and its reversed twin are two draws of one packet, so both
+    // records hold the corners in the packet's order, the order a mesh writes
+    // its vertices in (a mirrored copy turns its triangles round, not its
+    // vertices): the walks break ties by it.
+    for g in 1..groups.len() {
+        let (first, twin) = (groups[g - 1], groups[g]);
+        if first.1 == twin.1 && is_reversed_twin(&first.0, &twin.0, twin.1) {
+            for (corners, _) in &mut groups[g - 1..=g] {
+                if corners[1] > corners[2] {
+                    corners.swap(1, 2);
+                }
+            }
+        }
+    }
     // A vertex owned by more than one primitive disqualifies all of them.
     let owner = &mut scratch.owner;
     owner.clear();
@@ -679,6 +693,19 @@ pub fn prim_corner_plan_into(
             plan[v as usize] = rec;
         }
     }
+}
+
+/// Whether the `n` corners `twin` are `first`'s one constant further on in the
+/// vertex list with the middle two swapped: a mesh that writes a primitive
+/// drawn both sides once a winding (`engine-scene-host`'s
+/// `backdrop_shell_mesh`).
+fn is_reversed_twin(first: &[u32; 4], twin: &[u32; 4], n: u8) -> bool {
+    let step = twin[0].wrapping_sub(first[0]);
+    let at = |v: u32| v.wrapping_add(step);
+    step != 0
+        && twin[1] == at(first[2])
+        && twin[2] == at(first[1])
+        && (n < 4 || twin[3] == at(first[3]))
 }
 
 /// The ordinal of each vertex's primitive in its mesh, in draw order, and how
@@ -726,8 +753,9 @@ pub const MASKED_QUAD: u32 = 1 << 31;
 /// followed by its own reversed twin, and of the twin: how a mesh writes a
 /// primitive retail draws under the double-sided `NCLIP` mask
 /// (`engine-scene-host`'s `backdrop_shell_mesh`). The twin's corners are the
-/// quad's, one constant further on in the vertex list, the middle two swapped
-/// by its winding.
+/// quad's, one constant further on in the vertex list; its triangles take the
+/// middle two the other way round, and the two records do not
+/// ([`prim_corner_plan_into`]).
 ///
 /// A flat textured one drops whole when its first half has no area on screen
 /// ([`masked_flat_quad_dropped`]). A host marks after it places the ordinals.
@@ -751,7 +779,8 @@ pub fn mark_masked_quads(
         let step = twin[0].wrapping_sub(a);
         let paired = twin[4] == 4
             && step != 0
-            && [c, b, d].map(|v| v.wrapping_add(step)) == [twin[1], twin[2], twin[3]]
+            && tris[i + 2] == [0, 2, 1].map(|k| tris[i][k].wrapping_add(step))
+            && [b, c, d].map(|v| v.wrapping_add(step)) == [twin[1], twin[2], twin[3]]
             && [a, b, c, d].iter().all(|&v| {
                 let at = |v: u32| positions.get(v as usize);
                 at(v).is_some() && at(v) == at(v.wrapping_add(step))
@@ -927,6 +956,17 @@ mod tests {
         moved[14][2] += 1.0;
         assert!(marked(&moved, &idx).iter().all(|m| !m));
         assert!(marked(&pos, &idx[..15]).iter().all(|m| !m));
+        // Both records are the packet's, whichever of the two is turned, so
+        // both draws walk one outline.
+        let mut turned = rev(0).to_vec();
+        turned.extend(fwd(4));
+        assert!(marked(&pos[3..11], &turned).iter().all(|&m| m));
+        let plan = prim_corner_plan(8, &turned);
+        assert_eq!((plan[0], plan[4]), ([0, 1, 2, 3, 4], [4, 5, 6, 7, 4]));
+        let refs = prim_corner_refs(&pos, &idx);
+        assert_eq!(refs[7], refs[11]);
+        let plan = prim_corner_plan(6, &[0, 1, 2, 3, 5, 4]);
+        assert_eq!(plan[4], [3, 4, 5, 5, 3]);
         // Two triangles, each beside its twin.
         let tris = [0, 1, 2, 3, 5, 4];
         let tri_pos = [pos[0], pos[1], pos[2], pos[0], pos[1], pos[2]];
