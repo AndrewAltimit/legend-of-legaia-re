@@ -277,6 +277,17 @@ pub(in crate::window) fn battle_prims_diag_file(
     }
 }
 
+/// The battle table entry the renderer links a primitive at, for the census:
+/// its corners' floored `SZ` averaged (`prim_near_reject::corner_sz`).
+fn battle_entry(row: [f32; 4], corners: &[[f32; 3]]) -> u32 {
+    use legaia_render_kernels::prim_near_reject as near;
+    let sz: Vec<i32> = corners
+        .iter()
+        .map(|&c| near::corner_sz(row, c, 1.0))
+        .collect();
+    near::ot_entry_sz(&sz, false, near::BATTLE_SHIFT_DEFAULT) as u32
+}
+
 /// What one pass of the frame holds for the primitive census: its draws,
 /// their NCLIP and `DRAW_ORDER_*` marks, the index the effect draws start
 /// at, and the backdrop's mesh.
@@ -312,6 +323,7 @@ impl<D> CensusPass<'_, '_, D> {
                 pass,
                 draw: i,
                 class,
+                entry: Some(battle_entry),
                 order: self
                     .order
                     .iter()
