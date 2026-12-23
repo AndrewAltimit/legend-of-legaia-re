@@ -400,8 +400,8 @@ film, with the first field frame past the fight on vsync `1268`:
 | the field's last voice ends | `61` | `57` |
 | the battle score's first voice | `179` | `179` |
 | the round prompt's Run and its confirm, `0x20` each | `522`, `564` | the same |
-| the field's track plays from its head | `1213` | `1187` |
-| its first key-on | `1229` | `1203` |
+| the field's track plays from its head | `1213` | `1209` |
+| its first key-on | `1229` | `1225` |
 
 The return itself runs at retail's length: the track plays `55` vsyncs ahead of the first field frame
 on both sides. The flee waits twice on the drive:
@@ -410,12 +410,15 @@ on both sides. The flee waits twice on the drive:
   vsync `501`, but the drive is still on the [fight's opening
   reads](../subsystems/battle-stage-camera/intro.md#reads-behind-the-opening) (`DAT_8007BD71` reaches `0xFF` on
   `543`). The two slots land by `615`, so a player who runs from the first prompt within a second waits
-  for them. The port leaves the state `6` vsyncs early, two passes.
-- **In the teardown read.** `ctx[+0xB]` stays set for `207` vsyncs here, where the port holds the
-  `192` measured on `rugi` ([escape
-  exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)). Its last read
-  fills the largest free heap block, up to `197` sectors (`FUN_8002B790` at `0x801F6F08` of PROT
-  0978; `69` vsyncs here), so the length follows the heap the fight leaves.
+  for them. The port's walk of the two slots steps once a battle pass and holds the state the same `33` vsyncs.
+- **In the teardown read.** `ctx[+0xB]` stays set for `207` vsyncs here, at three a pass, and for
+  `190` on `rugi`, at two ([escape
+  exit](../subsystems/battle-round-loop/case-notes.md#escape-exit)): the loader steps a state a pass,
+  and so does the port's. Its last read fills the largest free heap block, up to `197` sectors
+  (`FUN_8002B790` at `0x801F6F08` of PROT 0978; `145` on `rugi`, `144` here).
+
+What is left of the offset comes from the fight's opening, where the port steps `3` on passes retail
+steps `2` (vsyncs `435` to `502`).
 
 ### The film set
 
@@ -634,6 +637,10 @@ Played from `korb3_field_walk` with the walk film's own script and pad (recordin
 `436..446` hblanks a frame and the recompiler `430..441`, `5..7` more frame for frame. The state's
 ring reads `438..447`, so anchored on it `korb3_p2_2` stands `7` over its recording's level and
 prices `korb3`'s BGM swap read past the `0x1FE` rung.
+
+The sound films run anchored, and `field-sound-films.py --play-cost` runs them on play's own price.
+It goes with `--propose` and not with `--check`, because the committed sound baselines hold anchored
+runs.
 
 The cutscene films run without an anchor, on the price play uses (`LEGAIA_RC_NO_COST_ANCHOR=1`);
 `cutscene-films.py --state-anchor` puts the state's back.

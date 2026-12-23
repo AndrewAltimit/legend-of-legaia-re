@@ -24,6 +24,10 @@
 --                          `fishing_snap`: the same to the hook, then Cross
 --                          held for good, so the tension runs the line out
 --                          (the break, state 0x28).
+--                          `flee`: run from a fight until it lets go. RIGHT
+--                          at the round prompt (battle flow 0x1E) and LEFT at
+--                          its confirm (0x32), a tap every 40 vsyncs; a
+--                          refused roll plays the round out and asks again.
 --
 --      LEGAIA_FILM_VOICES  `1`: log the voices an overlay keys or releases
 --                          directly (FUN_80065034 / FUN_800653C8 called from
@@ -86,6 +90,16 @@ local function fishing_cross()
         cross = pump < 25
     end
     return cross
+end
+
+-- The flee policy's button for this vsync.
+local function flee_button(el)
+    local ctx = probe.read_u32(0x8007BD24)
+    if el % 40 >= 4 or ctx == nil or not probe.in_ram(ctx) then return nil end
+    local flow = probe.read_u8(ctx + 6)
+    if flow == 0x1E then return probe.BTN.RIGHT end
+    if flow == 0x32 then return probe.BTN.LEFT end
+    return nil
 end
 
 local words = {}
@@ -228,6 +242,8 @@ probe.run({
         if (POLICY == "fishing_catch" or POLICY == "fishing_snap") and fishing_cross() then
             want[probe.BTN.CROSS] = true
         end
+        local run = POLICY == "flee" and flee_button(el)
+        if run then want[run] = true end
         for btn, _ in pairs(held) do
             if not want[btn] then probe.pad_release(btn); held[btn] = nil end
         end

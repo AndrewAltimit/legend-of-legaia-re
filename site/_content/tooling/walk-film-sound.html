@@ -79,16 +79,17 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
       <tr><td>the field's last voice ends</td><td><code>61</code></td><td><code>57</code></td></tr>
       <tr><td>the battle score's first voice</td><td><code>179</code></td><td><code>179</code></td></tr>
       <tr><td>the round prompt's Run and its confirm, <code>0x20</code> each</td><td><code>522</code>, <code>564</code></td><td>the same</td></tr>
-      <tr><td>the field's track plays from its head</td><td><code>1213</code></td><td><code>1187</code></td></tr>
-      <tr><td>its first key-on</td><td><code>1229</code></td><td><code>1203</code></td></tr>
+      <tr><td>the field's track plays from its head</td><td><code>1213</code></td><td><code>1209</code></td></tr>
+      <tr><td>its first key-on</td><td><code>1229</code></td><td><code>1225</code></td></tr>
     </tbody>
   </table>
   </div>
   <p>The return itself runs at retail's length: the track plays <code>55</code> vsyncs ahead of the first field frame on both sides. The flee waits twice on the drive:</p>
   <ul class="bullets">
-    <li><strong>In action state <code>0x0B</code>.</strong> The round start's pick raises the side-band stage <code>ctx[+0x276]</code> on vsync <code>501</code>, but the drive is still on the fight's opening reads (<code>DAT_8007BD71</code> reaches <code>0xFF</code> on <code>543</code>). The two slots land by <code>615</code>, so a player who runs from the first prompt within a second waits for them. The port leaves the state <code>6</code> vsyncs early, two passes.</li>
-    <li><strong>In the teardown read.</strong> <code>ctx[+0xB]</code> stays set for <code>207</code> vsyncs here, where the port holds the <code>192</code> measured on <code>rugi</code>. Its last read fills the largest free heap block, up to <code>197</code> sectors (<code>FUN_8002B790</code> at <code>0x801F6F08</code> of PROT 0978; <code>69</code> vsyncs here), so the length follows the heap the fight leaves.</li>
+    <li><strong>In action state <code>0x0B</code>.</strong> The round start's pick raises the side-band stage <code>ctx[+0x276]</code> on vsync <code>501</code>, but the drive is still on the fight's opening reads (<code>DAT_8007BD71</code> reaches <code>0xFF</code> on <code>543</code>). The two slots land by <code>615</code>, so a player who runs from the first prompt within a second waits for them. The port's walk of the two slots steps once a battle pass and holds the state the same <code>33</code> vsyncs.</li>
+    <li><strong>In the teardown read.</strong> <code>ctx[+0xB]</code> stays set for <code>207</code> vsyncs here, at three a pass, and for <code>190</code> on <code>rugi</code>, at two: the loader steps a state a pass, and so does the port's. Its last read fills the largest free heap block, up to <code>197</code> sectors (<code>FUN_8002B790</code> at <code>0x801F6F08</code> of PROT 0978; <code>145</code> on <code>rugi</code>, <code>144</code> here).</li>
   </ul>
+  <p>What is left of the offset comes from the fight's opening, where the port steps <code>3</code> on passes retail steps <code>2</code> (vsyncs <code>435</code> to <code>502</code>).</p>
   <h3 id="the-film-set">The film set</h3>
   <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/field-sound.txt" target="_blank" rel="noopener"><code>film-sets/field-sound.txt</code></a> names the set and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-sound-films.py" target="_blank" rel="noopener"><code>field-sound-films.py</code></a> runs it, the retail side cached under <code>captures/film-retail/_w69-field-sound/</code>. Its table is one row a film: the cue pushes (retail's count, paired, widest offset, retail-only, engine-only), then the heard edges (<code>close</code>, <code>stop</code>, <code>attach</code>, <code>key</code>), the script-side ones (<code>word</code>, <code>swap</code>, <code>side</code>, <code>ack</code>) and the emitter's (<code>amb_on</code>, <code>amb_off</code>) the same way.</p>
   <h3 id="results-of-the-set">Results of the set</h3>

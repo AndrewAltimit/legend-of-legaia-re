@@ -248,8 +248,11 @@ def run_film(a, name, state, frames, pad, extra, out_root):
         cmd += ["--iso", a.iso]
     if cached:
         cmd.append("--no-retail")
+    env = dict(os.environ)
+    if a.play_cost:
+        env["LEGAIA_RC_NO_COST_ANCHOR"] = "1"
     with open(out / "report.txt", "w") as log:
-        subprocess.run(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=False)
+        subprocess.run(cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT, check=False, env=env)
     if not cached and (out / "walk_film.csv").exists():
         cache.mkdir(parents=True, exist_ok=True)
         for f in RETAIL_FILES:
@@ -274,6 +277,10 @@ def main():
     ap.add_argument("--check", action="store_true", help="never record; fail below the baseline or on an owed film")
     ap.add_argument("--propose", metavar="PATH", help="write a candidate baseline (never the committed one)")
     ap.add_argument("--bless", action="store_true", help="write the committed baseline (the better of it and the measurement)")
+    ap.add_argument("--play-cost", action="store_true",
+                    help="run the frame-cost model on its own price, as play does, instead of anchored on the "
+                         "state's measured frames; the committed baselines hold the anchored runs, so only "
+                         "--propose takes it with them")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -283,6 +290,8 @@ def main():
     label = baseline.stem.removesuffix("-baseline") + "-films"
     if a.propose and Path(a.propose).resolve() == baseline.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
+    if a.play_cost and (a.check or a.bless):
+        ap.error("--play-cost reads against no committed baseline: they hold the anchored runs")
     ratchet = a.check or a.propose or a.bless
     if ratchet:
         a.no_retail = True
