@@ -84,7 +84,7 @@
     </tbody>
   </table>
   </div>
-  <p>The dispatcher chooses the bank from its blend argument and tint bits, and stores it as an offset (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code> or <code>0xF0</code>). It is not the blend equation, which is stored separately. Kind 19 in bank 3 is the <a href="renderer.html#effect-quad-split">leaf that splits a quad into sixteen triangles</a>.</p>
+  <p>The dispatcher chooses the bank from its blend argument and tint bits, and stores it as an offset (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code> or <code>0xF0</code>). It is not the blend equation, which is stored separately. Bank 2 has leaves of its own for kinds 18 and 19 only, and those write one flat colour a packet; its untextured kinds are bank 1&rsquo;s and keep a colour at each corner. Kind 19 in bank 3 is the <a href="renderer.html#effect-quad-split">leaf that splits a quad into sixteen triangles</a>.</p>
   <p>The overworld uses eight replacements for kinds 12..19 from its own overlay (PROT 0901), so a search limited to the main executable misses them.</p>
   <h3 id="winding-test">Winding test of a quad</h3>
   <p><code>NCLIP</code> gives twice the signed area of a projected triangle: positive when it faces the camera, negative when it faces away, and <code>0</code> when it is seen edge-on. A quad is two triangles, and most quad leaves drop it only when both face away.</p>

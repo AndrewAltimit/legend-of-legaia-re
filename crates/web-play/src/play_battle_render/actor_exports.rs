@@ -119,7 +119,7 @@ impl LegaiaRuntime {
     /// [`Self::play_battle_actor_flat_rgba`] as the mesh's after-image ghosts
     /// draw it: their word takes handler bank 2, so each primitive is flat in
     /// its first corner's colour
-    /// (`battle_body_blend::apply_flat_bank_colours`, the native window's
+    /// (`battle_body_blend::apply_flat_bank_rgba`, the native window's
     /// `build_battle_ghost_uploads`).
     ///
     /// A light-source row's shade holds the ghost's own colour word, which the
@@ -999,7 +999,7 @@ impl LegaiaRuntime {
             .and_then(|b| b.actors.get(i as usize))
             .map(|a| {
                 let mut out = a.mesh.flat.clone();
-                legaia_engine_battle::battle_body_blend::apply_flat_bank_colours(
+                legaia_engine_battle::battle_body_blend::apply_flat_bank_rgba(
                     out.as_chunks_mut::<4>().0,
                     &a.mesh.mesh.indices,
                 );

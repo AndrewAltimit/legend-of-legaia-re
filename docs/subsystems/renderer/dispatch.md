@@ -77,6 +77,7 @@ A bank is not a blend equation. The equation is `((a1 >> 24) & 3) << 21`, stored
 
 - **Kinds 8 to 11** are the only ones with a light source, and are the same in every bank. The field's [light-source rows](lighting.md#the-light-source-rows) use them.
 - **Kinds 12 to 19** draw almost everything else. Bank 0 writes the colours as they are stored; banks 1 to 3 add the depth cue (`DPCS` / `DPCT`). GTE sampling of a summon or a battle finds kinds 16 (bank 1, `0x80044C14`) and 18 and 19 (bank 2, `0x800457C4` / `0x80045988`).
+- **Bank 2** has leaves of its own for kinds 18 and 19 only, which write one flat colour a packet. Its untextured kinds are bank 1's, so a near-camera ghost's `G4` keeps its four corner colours (the table of `spirit_gala` holds one, code `0x3A`).
 - **Kind 19 in bank 3** is the one leaf that writes more than one packet a primitive. It splits a quad into sixteen triangles, which reduces the texture warp ([the tessellating quad leaf](tessellating-quad.md)).
 
 On the world map, the terrain path uses eight replacements for kinds 12 to 19 from the overlay (`0x801F7644..0x801F8690`, PROT 0901). The kingdom overworlds never enter the SCUS leaves, so a search limited to SCUS misses them.

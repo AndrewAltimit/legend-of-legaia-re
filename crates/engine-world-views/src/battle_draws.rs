@@ -943,14 +943,13 @@ pub fn battle_ghost_color_mesh(
 }
 
 /// The ghost word over an untextured half whose blend words carry the body's
-/// texpage ABR: ABE, `GHOST_ABR`, and bank 2's flat packets.
+/// texpage ABR: ABE and `GHOST_ABR`. A Gouraud fill stays Gouraud in bank 2.
 pub fn ghost_color_words(mesh: &mut legaia_tmd::mesh::ColorMesh) {
     use legaia_engine_battle::battle_body_blend as bb;
     bb::apply_body_blend_words(
         &mut mesh.blend,
         Some(legaia_engine_battle::battle_afterimage::GHOST_ABR),
     );
-    bb::apply_flat_bank_colours(&mut mesh.colors, &mesh.indices);
 }
 
 /// The actor half of the matrix the battle draw pass `FUN_80048A08` loads
@@ -1398,9 +1397,10 @@ mod tests {
     }
 
     /// A ghost's untextured packets carry ABE and ABR 1 over whatever rule the
-    /// body's texpage left, and one colour a primitive.
+    /// body's texpage left, and keep a colour a corner: bank 2 holds bank 1's
+    /// untextured leaves.
     #[test]
-    fn a_ghosts_untextured_half_is_additive_and_flat() {
+    fn a_ghosts_untextured_half_is_additive_and_keeps_its_corners() {
         let mut mesh = legaia_tmd::mesh::ColorMesh {
             positions: vec![[0.0; 3]; 3],
             colors: vec![[8, 9, 10], [20; 3], [30; 3]],
@@ -1410,6 +1410,6 @@ mod tests {
         ghost_color_words(&mut mesh);
         let additive = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT | 1 << 5;
         assert_eq!(mesh.blend, [additive; 3]);
-        assert_eq!(mesh.colors, [[8, 9, 10]; 3]);
+        assert_eq!(mesh.colors, [[8, 9, 10], [20; 3], [30; 3]]);
     }
 }
