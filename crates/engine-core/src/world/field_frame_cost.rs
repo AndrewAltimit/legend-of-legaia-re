@@ -1171,6 +1171,11 @@ impl World {
             self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;
             self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
+        } else if self.field_cost_table.is_some() {
+            // No camera stands yet, and this frame's own tick may seat it:
+            // `opurud`'s record does, on the frame its first palette upload
+            // runs. The re-price then finds the view.
+            self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
         }
     }
 
@@ -1422,22 +1427,19 @@ impl World {
     /// parts whose gate reads past `1` as the frame opens), and counted
     /// again after the tick it names the next frame's.
     fn field_frame_price_now(&mut self, reprice: bool) -> Option<i32> {
-        let mut f = self.field_frame_features()?;
-        if reprice {
-            (
-                f.cycler_calls,
-                f.cycler_texels,
-                f.cycler_zero_texels,
-                f.cycler_grey_texels,
-            ) = self.field_cost_open_cyclers;
-        } else {
-            self.field_cost_open_cyclers = (
-                f.cycler_calls,
-                f.cycler_texels,
-                f.cycler_zero_texels,
-                f.cycler_grey_texels,
-            );
+        // Neither count needs a camera, so a frame that opens with none still
+        // keeps them for its re-price.
+        if !reprice {
+            self.field_cost_open_cyclers = self.field_cost_cycler_uploads();
+            self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
         }
+        let mut f = self.field_frame_features()?;
+        (
+            f.cycler_calls,
+            f.cycler_texels,
+            f.cycler_zero_texels,
+            f.cycler_grey_texels,
+        ) = self.field_cost_open_cyclers;
         let cost = self.field_price(&f) + self.field_cost_offset;
         // Retail's entry is `max(cpu, gpu of the previous table)`.
         let cost = match self.field_drawn_table_cost {
@@ -1452,9 +1454,6 @@ impl World {
         // `804` and retail's frame costs `734` (`--cd-trace`, the `Pause`
         // `2.5` vsyncs in), so the frame behind it ran three vsyncs to
         // retail's four and the stay's replay keyed a vsync early.
-        if !reprice {
-            self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
-        }
         self.field_cost_xa_left_open =
             (reprice && self.field_cost_open_xa_left > 0).then_some(self.field_cost_open_xa_left);
         self.field_cost_xa_loaded =
@@ -3258,26 +3257,12 @@ impl World {
                 }
             }
         }
-        // The CLUT-cell cyclers that upload on this frame's tick: the arm runs
-        // `FUN_80019D50` on a part whose gate `+0x9C` already reads past `1`
-        // (the tick has not run yet, so the gate is the last tick's).
-        for p in &self.ambient.fx {
-            if p.finished || p.state.move_submode != 3 || p.state.field_9c < 2 {
-                continue;
-            }
-            f.cycler_calls += 1;
-            match p.cycler.texels.as_ref() {
-                Some(t) => {
-                    f.cycler_texels += p.cycler.lit;
-                    f.cycler_grey_texels += p.cycler.grey;
-                    f.cycler_zero_texels += t.len() as u32 - p.cycler.lit;
-                }
-                None => {
-                    let d = p.state.keyframe_desc;
-                    f.cycler_zero_texels += u32::from(d[2]) * u32::from(d[3]);
-                }
-            }
-        }
+        (
+            f.cycler_calls,
+            f.cycler_texels,
+            f.cycler_zero_texels,
+            f.cycler_grey_texels,
+        ) = self.field_cost_cycler_uploads();
         *self.field_cost_scratch.borrow_mut() = FieldCostScratch {
             projected: scratch,
             posed_verts,
@@ -3288,6 +3273,33 @@ impl World {
             live_words,
         };
         Some(f)
+    }
+
+    /// The CLUT-cell cyclers that upload on the tick of the frame opening
+    /// now, and the texels they recolour, clear and keep grey
+    /// ([`FieldFrameFeatures::cycler_calls`] and the three behind it): the arm
+    /// runs `FUN_80019D50` on a part whose gate `+0x9C` already reads past `1`
+    /// (the tick has not run yet, so the gate is the last tick's).
+    fn field_cost_cycler_uploads(&self) -> (u32, u32, u32, u32) {
+        let (mut calls, mut lit, mut zero, mut grey) = (0, 0, 0, 0);
+        for p in &self.ambient.fx {
+            if p.finished || p.state.move_submode != 3 || p.state.field_9c < 2 {
+                continue;
+            }
+            calls += 1;
+            match p.cycler.texels.as_ref() {
+                Some(t) => {
+                    lit += p.cycler.lit;
+                    grey += p.cycler.grey;
+                    zero += t.len() as u32 - p.cycler.lit;
+                }
+                None => {
+                    let d = p.state.keyframe_desc;
+                    zero += u32::from(d[2]) * u32::from(d[3]);
+                }
+            }
+        }
+        (calls, lit, zero, grey)
     }
 }
 
@@ -4016,6 +4028,29 @@ mod tests {
             Some(plain),
             "the next frame pays nothing"
         );
+    }
+
+    /// A frame that opens with no camera is priced off the one its own tick
+    /// seats: `opurud`'s second frame, whose record sets the shot while its
+    /// first palette upload runs.
+    #[test]
+    fn a_frame_that_opens_without_a_view_is_priced_on_the_vsync_after() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        w.reprice_field_frame_in_flight();
+        let plain = w.clock.frame_cost.unwrap();
+        w.npcs.cull_view = None;
+        w.price_field_frame();
+        assert_eq!(w.clock.frame_cost, Some(plain), "nothing to price it off");
+        w.field_cost_event_cycles = 2_000_000;
+        w.npcs.cull_view = Some(town01_view());
+        w.reprice_field_frame_in_flight();
+        let priced = w.clock.frame_cost.unwrap();
+        assert!(priced > plain + 900, "{plain} -> {priced}");
     }
 
     /// Each live `4C 61` cross-fade costs its job's frame
