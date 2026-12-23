@@ -275,6 +275,12 @@ out by how squarely it faces the eye, to nothing where the next one drops. A
 camera inside the ring changes nothing, and neither does a mirrored second copy,
 which draws both its sides.
 
+**The overworld's sea.** A kingdom's ground ends with its `128 x 128` cells,
+and a 21:9 map display reaches past them at the eastern coast. Where a line's
+outermost cell is open sea, `engine-scene::sea_apron` repeats the line's last
+four cells outward for 24 more, so the sea runs on. The mesh takes the extra
+cells when the scene loads, unless the session is held to the original game.
+
 Rooms that end past the old edge. Some interiors (`balden2`, `bylon`,
 `dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
 authored geometry that stops just past the 4:3 edge, so the margins show

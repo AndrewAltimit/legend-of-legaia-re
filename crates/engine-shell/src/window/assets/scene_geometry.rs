@@ -527,9 +527,15 @@ impl PlayWindowApp {
             ..
         } = geo;
         if let Some(scene) = self.session.host.scene.as_ref()
-            && let Ok(Some(hf)) = scene.walk_heightfield(&self.session.host.index)
+            && let Ok(Some(mut hf)) = scene.walk_heightfield(&self.session.host.index)
             && !hf.indices.is_empty()
         {
+            // The sea past the map's edge, which a wide map display reaches
+            // (the play page's call too).
+            if legaia_engine_scene::scene::is_world_map_scene(&scene.name) && !self.retail_session()
+            {
+                legaia_engine_scene::sea_apron::extend(&mut hf);
+            }
             let vmesh = heightfield_to_vram_mesh(&hf);
             // Each vertex also carries its cell's four corners, so the
             // overworld draws the cell at its ordering-table bucket's

@@ -31,6 +31,7 @@ pub mod scene_assembly;
 pub mod scene_assets;
 pub mod scene_bundle;
 pub mod scene_resources;
+pub mod sea_apron;
 pub mod stream_file;
 pub mod vfs;
 

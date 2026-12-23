@@ -286,6 +286,14 @@ impl LegaiaRuntime {
             &host.world.object_render_scales(),
             &|r, x, z| host.world.object_floor_follow_y(&follow, r, x, z),
         ));
+        // The sea past the map's edge, which a wide map display reaches (the
+        // native window's call at its ground upload).
+        if is_world_map
+            && !self.page_toggles.retail
+            && let Some(hf) = self.field.as_mut().and_then(|f| f.ground.as_mut())
+        {
+            legaia_engine_scene::sea_apron::extend(hf);
+        }
         // Volumetric fog: where the ground is, so the bank lies on it and
         // spills off its rims - the call the native window makes at its
         // scene load (`install_fog_ground`), over the same static draws:
