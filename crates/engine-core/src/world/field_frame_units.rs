@@ -229,6 +229,9 @@ pub(super) fn decoration_draw_cycles(
 const GROUND_WALK_CELL_CYCLES: i64 = 282;
 const GROUND_SORTED_CELL_CYCLES: i64 = 314;
 const GROUND_FAR_CELL_CYCLES: i64 = 221;
+/// A corner that raises a depth-sorted cell's running maximum
+/// (`move t9,t8` and its two siblings, `0x801F6FB8..0x801F6FD8`).
+const GROUND_SORT_MOVE_CYCLES: i64 = 2;
 /// A model object off the morph stage, the ten states' `287` such objects'
 /// mean (`919`), and its dispatcher draw (`200`).
 const NPC_OBJECT_CYCLES: i64 = 919 + DISPATCH_DRAW_CYCLES;
@@ -1363,6 +1366,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         // among it: the box's other cells take the `99` one.
         + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
         + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
+        + n(f.decoration_drop_cycles)
         + if f.decoration_draw_cycles > 0 && f.tick_path_cycles.is_some() {
             n(f.decoration_draw_cycles)
         } else {
@@ -1397,6 +1401,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (n(f.ground_window_cells) - n(f.ground_cells)).max(0) * 35
         + n(f.ground_far_cells) * GROUND_FAR_CELL_CYCLES
         + n(f.ground_sorted_cells) * GROUND_SORTED_CELL_CYCLES
+        + n(f.ground_sort_moves) * GROUND_SORT_MOVE_CYCLES
         + (n(f.ground_cells) - n(f.ground_far_cells) - n(f.ground_sorted_cells)).max(0)
             * GROUND_WALK_CELL_CYCLES;
     // A kingdom overworld's ground (`FUN_801F89B8`): a cell of the window

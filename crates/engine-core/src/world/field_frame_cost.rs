@@ -681,6 +681,9 @@ pub struct FieldFrameFeatures {
     /// What the loop's cells outside the box cost by the test each fails
     /// (`WorldToggles::field_cost_exact_paths`); `None` prices the mean.
     pub decoration_outside_cycles: Option<u32>,
+    /// What the in-box cells whose record the window drops cost past an empty
+    /// cell's path ([`ViewCells::decoration_drop_cycles`]).
+    pub decoration_drop_cycles: u32,
     /// The elevation-table scans of the frame's floor samples
     /// (`World::field_floor_scan_cycles`).
     pub floor_scan_cycles: u32,
@@ -705,6 +708,10 @@ pub struct FieldFrameFeatures {
     /// the quad, and those it draws through the depth-sorted path.
     pub ground_far_cells: u32,
     pub ground_sorted_cells: u32,
+    /// The depth-sorted cells' farthest-corner updates: the sort keeps a
+    /// running maximum over the four corners (`0x801F6FA0..0x801F6FDC`) and
+    /// each corner that raises it runs one move more.
+    pub ground_sort_moves: u32,
     pub placed_objects: u32,
     pub placed_groups: u32,
     /// The placed meshes' primitives through the opaque leaves.
@@ -2393,6 +2400,10 @@ impl World {
                 for (k, n) in f.decoration_kinds.iter_mut().zip(d.mesh.kinds) {
                     *k += u32::from(n);
                 }
+            } else if self.toggles.field_cost_cell_branches && !table.overworld {
+                f.decoration_drop_cycles += cells
+                    .decoration_drop_cycles(i32::from(d.col), i32::from(d.row), d.radius)
+                    .unwrap_or(0);
             }
         }
         {
@@ -2460,17 +2471,21 @@ impl World {
                     let Some(g) = gte.as_ref() else {
                         continue;
                     };
-                    let row_z = r0 + j;
-                    let y = table.ground_height(col, row + 1, lut);
-                    let corner = [
-                        (col * 128).clamp(-0x8000, 0x7FFF) as i16,
-                        y,
-                        ((row_z + 1) * 128).clamp(-0x8000, 0x7FFF) as i16,
-                    ];
-                    if g.rtps(corner).sz < 0x40 {
+                    let depth = |dc: i32, dr: i32| {
+                        let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
+                        let y = table.ground_height(col + dc, row + dr, lut);
+                        g.rtps([at(col + dc), y, at(r0 + j + dr)]).sz
+                    };
+                    let third = depth(0, 1);
+                    if third < 0x40 {
                         f.ground_far_cells += 1;
                     } else if table.ground_sorted_at(col, row) {
                         f.ground_sorted_cells += 1;
+                        if self.toggles.field_cost_cell_branches {
+                            let (second, fourth) = (depth(1, 0), depth(1, 1));
+                            f.ground_sort_moves +=
+                                u32::from(second > third) + u32::from(fourth > second.max(third));
+                        }
                     }
                 }
             }

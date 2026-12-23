@@ -711,6 +711,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
             &mut toggles.field_cost_placed_static_arm,
         ),
+        // Two more cell paths by their branches
+        // (`WorldToggles::field_cost_cell_branches`).
+        (
+            "LEGAIA_FIELD_COST_CELL_BRANCHES",
+            &mut toggles.field_cost_cell_branches,
+        ),
         // Plain parts' ticks by their passes, children charged at the spawn
         // (`WorldToggles::field_cost_plain_part_vm`).
         (

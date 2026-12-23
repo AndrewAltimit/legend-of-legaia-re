@@ -579,6 +579,37 @@ impl ViewCells {
         Some((x >> 7, z >> 7))
     }
 
+    /// The cycles a cell with a record spends past an empty in-box cell's
+    /// path when the window drops it, by the test that does
+    /// (`0x801F7578..0x801F75DC`, `2` an instruction and `1` a data access):
+    /// the record's address, flags and radius, then column low, column high,
+    /// row low, row high. `None` outside the box and for a cell that draws.
+    ///
+    /// REF: FUN_801F7088
+    pub fn decoration_drop_cycles(&self, col: i32, row: i32, radius: u8) -> Option<u32> {
+        let i = col - (self.first[0] - 1);
+        let j = row - (self.first[1] - 3);
+        let [r0, r1, r2, r3] = self.region.map(i32::from);
+        if !(0..self.span[0]).contains(&i)
+            || !(0..self.span[1]).contains(&j)
+            || !(r0..r2).contains(&col)
+            || !(r1 - 1..r3).contains(&row)
+        {
+            return None;
+        }
+        let r = i32::from(radius);
+        let cols = i32::from(self.window[2]) - i32::from(self.window[0]) + 1;
+        let rows = i32::from(self.window[3]) - i32::from(self.window[1]) + 1;
+        [
+            (1 - r < i, 28),
+            (i < cols + r, 41),
+            (-r < j, 47),
+            (j < rows + r + 1, 55),
+        ]
+        .into_iter()
+        .find_map(|(passes, cycles)| (!passes).then_some(cycles))
+    }
+
     /// [`Self::decoration_visible`] on the window alone.
     fn decoration_visible_in_window(&self, col: i32, row: i32, radius: u8) -> bool {
         let i = col - (self.first[0] - 1);
@@ -947,6 +978,29 @@ mod tests {
             [640, 1920, 2048, 3328],
             "unmeasured: the radius"
         );
+    }
+
+    /// A cell inside the walk box either draws or names the window test that
+    /// drops it, in the loop's order.
+    #[test]
+    fn a_dropped_record_costs_by_the_test_it_fails() {
+        let cells = view_cells(&town01());
+        let [r0, r1, r2, r3] = cells.region.map(i32::from);
+        let mut seen = std::collections::BTreeSet::new();
+        for row in r1 - 2..=r3 {
+            for col in r0 - 1..=r2 {
+                let drop = cells.decoration_drop_cycles(col, row, 0);
+                let in_box = (r0..r2).contains(&col) && (r1 - 1..r3).contains(&row);
+                if !in_box {
+                    assert_eq!(drop, None, "({col}, {row})");
+                }
+                if cells.decoration_visible(col, row, 0) {
+                    assert_eq!(drop, None, "({col}, {row})");
+                }
+                seen.extend(drop);
+            }
+        }
+        assert!(!seen.is_empty() && seen.iter().all(|c| [28, 41, 47, 55].contains(c)));
     }
 
     /// Past a window grown by whole tiles, the guard admits what stands level

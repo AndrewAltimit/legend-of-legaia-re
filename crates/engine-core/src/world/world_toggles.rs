@@ -1019,6 +1019,13 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_PLACED_STATIC_ARM=0`
     /// / `=1` over the default.
     pub field_cost_placed_static_arm: bool,
+    /// Under [`Self::field_cost_exact_paths`], price two more steps by their
+    /// branches: an in-box decoration cell whose record the window drops
+    /// ([`ViewCells::decoration_drop_cycles`](legaia_engine_scene::field_view_window::ViewCells::decoration_drop_cycles))
+    /// and a depth-sorted ground cell's corner maximum. A timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_CELL_BRANCHES=0` / `=1` over the default.
+    pub field_cost_cell_branches: bool,
     /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
     /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
     /// first run to the frame whose tick spawns it, rather than one mean
@@ -1627,6 +1634,7 @@ impl WorldToggles {
             field_cost_static_arm_paths: true,
             field_cost_placed_live: true,
             field_cost_placed_static_arm: false,
+            field_cost_cell_branches: false,
             field_cost_plain_part_vm: false,
             field_cost_score_flush_voices: true,
             field_cost_other_measured: false,

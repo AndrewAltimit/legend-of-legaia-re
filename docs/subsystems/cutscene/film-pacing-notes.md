@@ -120,6 +120,18 @@ The `P2[34]` frame at vsync `716`, which prices `513` against the film's `528`, 
 
 On the interpreter the frame from `715` costs `515` and takes two vsyncs (`525.9` hblanks with the waits), as the port's `513` does. The recompiler's `528` takes three. Grade `capture`.
 
+States saved just ahead of each of the three frames, run on the interpreter with the vblank interrupt and the pad exchange (`retail-exec frame-cost --interrupts --pad-exchange`), give the third measure. Frame costs in order, from the state's vsync:
+
+| Film, state | Interpreter | The film (recompiler) |
+|---|---|---|
+| `P2[30]`, `530` | `528`, `551`, `528`, `549`, `510`, `533`, `505`, `530` | `512`, `553`, `513`, `545`, `506`, `538`, `503`, `533` |
+| `P2[32]`, `745` | `474`, `471`, `494`, `491`, `514`, `511`, `596`, `582` | `471`, `467`, `492`, `492`, `511`, `513`, `592`, `578` |
+| `P2[34]`, `446` | `518`, `539`, `505`, `539`, `514`, `539`, `505`, `532` | `514`, `534`, `503`, `534`, `528`, `534`, `500`, `527` |
+
+The two cores agree within `5` hblanks on `21` of these `24` frames and part by `14` to `16` on the other three. That gap is about one vblank interrupt, so one core probably takes a vblank there that the other does not. Several frames stand within `5` hblanks of the `0x1FE` threshold (`510`), so what decides them is smaller than the difference between the two cores. Grade `capture`.
+
+The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration and ground walks. Both causes are branches in the disassembly, and pricing them ([`field_cost_cell_branches`](../engine/derived-frame-cost.md), off) lands the two passes on the interpreter's figures. Over the set, on retail's own frames, it takes the share priced within one hblank from `33.4%` to `36.0%` and within three from `66.1%` to `67.4%`. The camera count goes the other way, `1411` to `2026`, because `ropeway` `P2[31]` and `uru` `P2[30]` cross a threshold on it. With the plain parts' ticks, the placed objects' branches or the measured `5.5` of outside work on top, the count is `2298`, `2271` and `3771`.
+
 ## The cut frame in `tunnelc` `P2[14]`
 
 `tunnelc` `P2[14]` cuts the camera at `+0x4D2..+0x4FD`, and retail stores `512` hblanks for that frame (vsync `1755`), past the `0x1FE` threshold. Both of the scene's VRAM scrollers fire on that frame: `retail-exec actor-ticks` on a film state at vsync `1752` reads their ticks at `5306` and `5304` cycles where a waiting tick reads `720`, and the interpreter's profile shows each firing tick's GPU syncs. The port priced every scroller at the class mean and fired them a game frame late. It now prices a scroller by whether it fires, and the walk film seats each countdown off the state ([a scroller's tick](../engine/derived-frame-cost.md#a-scrollers-tick)). The cut prices `513`, the film steps `3` from there with retail, and its `rand()` stream agrees end to end. Grade `capture`.

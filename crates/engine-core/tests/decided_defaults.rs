@@ -74,6 +74,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
             "field_cost_placed_static_arm",
             t.field_cost_placed_static_arm,
         ),
+        ("field_cost_cell_branches", t.field_cost_cell_branches),
         ("field_cost_cd_sectors", t.field_cost_cd_sectors),
         ("field_cost_frame_view", t.field_cost_frame_view),
         ("field_vram_carry", t.field_vram_carry),
