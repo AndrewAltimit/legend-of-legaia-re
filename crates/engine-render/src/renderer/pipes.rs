@@ -359,8 +359,26 @@ struct Cache {
     cache: wgpu::PipelineCache,
     file: PathBuf,
     ready: ReadyMark,
+    /// The file as this process last read or wrote it.
+    seen: Mutex<Option<FileStamp>>,
     /// Off on a salted run ([`pipeline_salt`]): nothing is written.
     keep: bool,
+}
+
+/// A file's length and time: another process has written it when they change.
+type FileStamp = (u64, Option<std::time::SystemTime>);
+
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()))
+}
+
+/// Whether `len` bytes of cache data should stay unwritten: another process
+/// has written the file since `seen`, and holds more. The launcher's window
+/// has the few pipelines of its own text, and closes after the preparing
+/// process or the game has filled the file.
+fn others_hold_more(seen: Option<FileStamp>, now: Option<FileStamp>, len: usize) -> bool {
+    now.is_some_and(|n| seen != now && n.0 > len as u64)
 }
 
 /// The file a finished warm-up leaves beside the cache: `text` names the
@@ -444,6 +462,8 @@ impl Cache {
         let key = wgpu::util::pipeline_cache_key(info)?;
         let file = dir.join(format!("{key}.bin"));
         let keep = pipeline_salt().is_none();
+        // Taken before the read: a write in between counts as another's.
+        let seen = Mutex::new(file_stamp(&file));
         let data = keep.then(|| std::fs::read(&file).ok()).flatten();
         // SAFETY: the data is what `PipelineCache::get_data` wrote for this
         // adapter key; wgpu checks its header against the adapter and driver,
@@ -465,11 +485,19 @@ impl Cache {
             cache,
             file,
             ready,
+            seen,
             keep,
         })
     }
 
+    /// Write the cache back, unless another process has left a fuller one.
     fn save(&self) {
+        self.write(false);
+    }
+
+    /// [`Self::save`] once every pipeline is built (`complete`): written
+    /// whatever is there.
+    fn write(&self, complete: bool) {
         if !self.keep {
             return;
         }
@@ -480,12 +508,18 @@ impl Cache {
         let Some(data) = data else {
             return;
         };
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        if !complete && others_hold_more(*seen, file_stamp(&self.file), data.len()) {
+            log::debug!("pipeline cache: another process has written a fuller one");
+            return;
+        }
         if let Err(e) = write_atomically(&self.file, &data) {
             log::warn!(
                 "pipeline cache: could not write {}: {e}",
                 self.file.display()
             );
         } else {
+            *seen = file_stamp(&self.file);
             log::debug!("pipeline cache: {} bytes written", data.len());
         }
     }
@@ -852,7 +886,7 @@ impl Pipes {
                                 );
                                 if let Some(c) = cache {
                                     crate::profile::uncounted(|| {
-                                        c.save();
+                                        c.write(true);
                                         if c.keep {
                                             c.ready.set();
                                         }
@@ -992,6 +1026,22 @@ pub fn stop_pipeline_warmup() {
 
 #[cfg(test)]
 mod tests {
+    /// The launcher's window opens on no cache, the preparing process fills
+    /// the file, and the window's close keeps what is there.
+    #[test]
+    fn a_closing_window_keeps_a_fuller_cache_another_process_wrote() {
+        use super::others_hold_more;
+        let at = |s| Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(s));
+        let full = Some((6_670_030, at(20)));
+        assert!(others_hold_more(None, full, 31_947));
+        assert!(others_hold_more(Some((31_947, at(10))), full, 31_947));
+        // Nobody else wrote: a new driver's cache may be the smaller one.
+        assert!(!others_hold_more(full, full, 31_947));
+        // This process holds more, or the file has gone.
+        assert!(!others_hold_more(None, full, 7_000_000));
+        assert!(!others_hold_more(full, None, 31_947));
+    }
+
     /// The warm-up gives way: with the lock held and both waiting, a frame
     /// is served first, whichever asked first.
     #[test]
