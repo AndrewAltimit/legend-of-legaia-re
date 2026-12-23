@@ -198,7 +198,8 @@
           const spunId = k ? BATTLE_BACKDROP_SPUN_B_MESH : b.backdropSpun;
           /* A wide view thins the mist out ahead of the edge it ends on; the
            * copy takes its own colours back once. */
-          const fade = rt.play_battle_backdrop_spun_fade(k === 1);
+          const fade = (typeof rt.play_battle_backdrop_spun_fade === 'function')
+            ? rt.play_battle_backdrop_spun_fade(k === 1) : [];
           if (fade.length || b.spunFaded[k]) {
             this.renderer.updateSceneMeshFlat(spunId,
               fade.length ? fade : rt.play_battle_backdrop_spun_flat_rgba());
