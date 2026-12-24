@@ -191,14 +191,7 @@ impl PlayWindowApp {
 
     /// Whether the running game could be written down right now.
     fn can_snapshot(&self) -> bool {
-        use legaia_engine_session::quick_save::HostScreen;
-        let s = self.quick_save_situation();
-        matches!(s.screen, HostScreen::Playing | HostScreen::PauseMenu)
-            && matches!(s.mode, SceneMode::Field | SceneMode::WorldMap)
-            && s.save_allowed
-            && !s.mid_script
-            && !s.movie
-            && !s.multiplayer
+        self.quick_save_situation().can_keep_copy()
     }
 
     /// Keep a recent copy of the game in memory while it can be taken. At the

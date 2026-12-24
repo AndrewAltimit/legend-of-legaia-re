@@ -1763,6 +1763,25 @@ The minigames page's **save bar** draws on two more exports:
 
 Save summaries carry the lead's displayed level (record `+0x130`).
 
+### The kept game (`play-kept-game.js`)
+
+The page's twin of the native `interrupted.lgsf`. `play_interrupted_copy`
+(`play_quick_save`) serializes the running game when
+`QuickSaveSituation::can_keep_copy` allows it: on the field or the world map,
+with or without the pause menu, outside a script, a movie or a room. It
+answers empty otherwise. The rule is the one the native window applies.
+
+The page asks every twenty seconds, when the tab is hidden and on `pagehide`,
+and stores the bytes under `legaia.saves.v1.interrupted`. Only a game that was
+started or loaded is kept, not a scene opened from the picker. The title card
+offers a stored copy; *Back to title* and a party wipe forget it; another game
+started over an unanswered copy moves it to the saves list first.
+
+The recovery from an engine trap uses the same copy. The rebuilt engine loads
+it, so the game goes back a few seconds instead of losing its party. After a
+third trap in a row only the scene comes back. A trap anywhere in the page's
+frame function reaches this path (`PlayView::_onEngineTrap`).
+
 ## Memory-card rack (`cards`)
 
 The two card ports the in-canvas Load / Save screens read and write - the

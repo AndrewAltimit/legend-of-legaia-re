@@ -367,6 +367,18 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   white-space: pre-wrap; word-break: break-word;
 }
 .play-dialog.is-hidden { display: none; }
+/* The game a closed or dropped tab ended (js/play-kept-game.js), offered over
+   the top of the title card, which is black there. */
+.play-kept-game {
+  position: absolute; z-index: 5; left: 3%; right: 3%; top: 3%;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.6rem;
+  padding: 0.45rem 0.7rem; border: 1px solid var(--accent); background: rgba(8, 12, 30, 0.92); color: #e8ecf8;
+  font-size: 0.85rem;
+}
+.play-kept-game[hidden] { display: none; }
+.play-kept-game button { font: inherit; padding: 0.3rem 0.8rem; border: 1px solid #c8a040; border-radius: 4px;
+  background: rgba(8, 12, 30, 0.88); color: #f0d070; cursor: pointer; }
+@media (pointer: coarse) { .play-kept-game button { min-height: 44px; } }
 /* The hotkey notice line ("Ground fog: off"), bottom-left like the native
    window's: host chrome, not game surface. */
 .play-notice {
@@ -890,6 +902,7 @@ div.play-vis-head { cursor: default; }
             <canvas id="play-menu-canvas" class="play-menu-overlay" width="960" height="720"></canvas>
             <div class="play-focus-veil" id="play-veil">Click to take the controls</div>
             <div class="play-dialog is-hidden" id="play-dialog"></div>
+            <div class="play-kept-game" id="play-kept-game" role="status" hidden></div>
             <div class="play-notice is-hidden" id="play-notice" role="status" aria-live="polite"></div>
             <div class="play-key-hint is-hidden" id="play-key-hint"></div>
           </div>
@@ -1761,6 +1774,7 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-stage-keys.js"></script>
 <script src="js/webgl-psx-target.js"></script>
 <script src="js/play-quality-ladder.js"></script>
+<script src="js/play-kept-game.js"></script>
 <script src="js/pad-bindings.js"></script>
 <script src="js/touch-pad.js"></script>
 <script src="js/field-actors.js"></script>
@@ -1985,6 +1999,26 @@ div.play-vis-head { cursor: default; }
   });
   /* For the web benches (frame-bench-web, movie-timeline-web): a fresh title. */
   window.__playBootNewGame = bootNewGameTitle;
+  /* The running game, kept against a closed or dropped tab
+   * (js/play-kept-game.js). A page embedded in another keeps none. */
+  const ownPage = new URLSearchParams(location.search);
+  const keptGame = ownPage.get('embed') === '1' || ownPage.get('xwpreview') === '1' ? null
+    : window.LegaiaKeptGame.install({
+      el: document.getElementById('play-kept-game'),
+      runtime: () => runtime,
+      describe: (bytes) => {
+        const sum = JSON.parse(wasm.save_summary_json(bytes));
+        return { place: sum.location || '', scene: sum.scene || '', party: sum.party || [], money: sum.money };
+      },
+      resume: (bytes) => {
+        try { runtime.import_save(bytes); } catch (err) {
+          saveMsg(`The kept game did not load: ${err.message || err}`, true);
+          return;
+        }
+        resumeLoadedSave();
+      },
+    });
+
   /* Back to title, in the expansion panel and in the row under the picture.
    * Leaving a running game drops everything since the last save, so it asks
    * first; from the title or its screens it just restarts the title. */
@@ -1992,6 +2026,7 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     if (!cancelBootTitle && view
         && !window.confirm('Leave the running game for the title card? Progress since your last save is lost.')) return;
+    if (view && keptGame) keptGame.forget();
     bootNewGameTitle();
   }
   for (const id of ['play-back-to-title', 'play-title-bar']) {
@@ -2821,6 +2856,7 @@ div.play-vis-head { cursor: default; }
     /* A picked scene cancels a New Game in flight - its logos, title card,
      * opening chain, movie and title theme - before the scene starts. */
     supersedeStarts();
+    if (keptGame) keptGame.pause();
     active = label;
     const row = scenes.find((s) => s.label === label);
     return enterWith(label, (v) => v.enter(label), { place: (row && row.display) || '' });
@@ -2839,7 +2875,10 @@ div.play-vis-head { cursor: default; }
       const r = v.resumeSave();
       if (r.landing === 'nowhere') throw new Error('no scene could be entered for this save');
       return r.state;
-    }, { place, steps: (v) => v.resumeSteps(), reason: 'The scene of this save did not load.' }), expansionRefresh);
+    }, { place, steps: (v) => v.resumeSteps(), reason: 'The scene of this save did not load.' }), () => {
+      if (keptGame) keptGame.begin();
+      expansionRefresh();
+    });
   }
 
   /* A New Game: the engine seeds the slate and enters the opening. */
@@ -2847,6 +2886,7 @@ div.play-vis-head { cursor: default; }
     if (!runtime) return;
     whenEntered(enterWith('the opening', (v) => v.newGame().state,
       { steps: (v) => v.newGameSteps(), reason: 'The opening scene did not load.' }), () => {
+      if (keptGame) keptGame.begin();
       /* A run with rules (difficulty, New Game+, seed ...) says so. */
       let summary = '';
       try { summary = typeof runtime.play_run_summary === 'function' ? runtime.play_run_summary() : ''; } catch (e) { summary = ''; }
@@ -2923,6 +2963,7 @@ div.play-vis-head { cursor: default; }
          * this hook was an engine invention and is gone. */
         onQuit: () => {
           try { view.stop(); } catch (e) {}
+          if (keptGame) keptGame.forget();
           /* The same title outcome the boot title takes: Continue lands
            * the loaded save, New Game takes the engine's seeded slate - a
            * party wipe must not carry the wiped run into the new game. */
@@ -3359,6 +3400,7 @@ div.play-vis-head { cursor: default; }
       bootTitleRAF = 0;
       syncSeedBox(false);
       syncRulesButtons(false);
+      if (keptGame) keptGame.offer(false);
       wrapEl.classList.remove('pad-band');
       setKeyHint('');
       wrapEl.removeEventListener('pointerdown', onRulesTap);
@@ -3479,6 +3521,7 @@ div.play-vis-head { cursor: default; }
       }
     };
     const framePass = () => {
+      if (keptGame) keptGame.offer(!handoff);
       /* A gamepad's press edges reach the title card the way a key's do. */
       if (window.legaiaPollGamepad) window.legaiaPollGamepad(titleHeld, pulse);
       titleEdge |= padMaskOf(pulse);
@@ -3825,9 +3868,22 @@ div.play-vis-head { cursor: default; }
         return;
       }
 
-      const st = view.recover(fresh, label);
+      /* The fresh engine holds a new game. A game that was being kept goes on
+       * from its last copy; without one, or once the copy itself traps, only
+       * the scene comes back. */
+      const kept = keptGame && recoveryTimes.length <= 2 ? keptGame.latest() : null;
+      let st = view.recover(fresh, label);
+      if (kept) {
+        fresh.import_save(kept.bytes);
+        st = view.resumeSave().state;
+        if (st && st.scene) active = st.scene;
+      } else if (keptGame) {
+        keptGame.pause();
+      }
       window.__playState = st;
-      statusEl.textContent = `Recovered. Running ${label}. Click the canvas to continue.`;
+      const back = kept ? ` Your game went back ${kept.ago}, to the last copy the page kept.` : '';
+      statusEl.textContent = `Recovered from an engine error.${back} Running ${active || label}. Click the canvas to continue.`;
+      if (kept) window.__playShowNotice(`Engine error: went back ${kept.ago}`);
     } catch (e) {
       view.stop();
       statusEl.textContent = `Recovery failed: ${e.message || e}. Please reload the page.`;

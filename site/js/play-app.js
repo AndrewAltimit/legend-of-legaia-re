@@ -1701,7 +1701,13 @@ void main() {
         /* Ahead of the draw: resizing the canvas after one would throw its frame away. */
         const t0 = performance.now();
         if (this._quality) this._sampleQuality(t0);
-        this._frame();
+        /* An engine call the frame does not guard itself: a trap there left a
+         * dead engine under a loop that threw on every frame for good. Any
+         * other error is the page's own, and the next frame may be fine. */
+        try { this._frame(); } catch (e) {
+          if (!(e instanceof WebAssembly.RuntimeError) && !/recursive use of an object/.test(e && e.message)) throw e;
+          this._onEngineTrap('frame', e);
+        }
         this._frameCost = performance.now() - t0;
       };
       this.raf = requestAnimationFrame(tick);

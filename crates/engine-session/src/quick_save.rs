@@ -84,6 +84,22 @@ pub struct QuickSaveSituation {
     pub retail: bool,
 }
 
+impl QuickSaveSituation {
+    /// Whether the running game can be written down for the copy a host keeps
+    /// against an interruption (the native window's `interrupted.lgsf`, the
+    /// play page's kept game): wherever a save would load back where it was
+    /// taken, the pause menu included. Not a quick save, so an ironman run
+    /// and the original-game mode keep one too.
+    pub fn can_keep_copy(&self) -> bool {
+        matches!(self.screen, HostScreen::Playing | HostScreen::PauseMenu)
+            && matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
+            && self.save_allowed
+            && !self.mid_script
+            && !self.movie
+            && !self.multiplayer
+    }
+}
+
 /// Why a quick key cannot act now, if it cannot. `None` lets it act.
 pub fn quick_refusal(op: QuickOp, s: &QuickSaveSituation) -> Option<&'static str> {
     if s.retail {
@@ -205,6 +221,37 @@ mod tests {
             mid_script: false,
             ironman: false,
             retail: false,
+        }
+    }
+
+    #[test]
+    fn a_copy_is_kept_on_the_field_and_under_the_pause_menu_only() {
+        assert!(field().can_keep_copy());
+        let menu = QuickSaveSituation {
+            screen: HostScreen::PauseMenu,
+            ironman: true,
+            ..field()
+        };
+        assert!(menu.can_keep_copy());
+        for s in [
+            QuickSaveSituation {
+                mode: SceneMode::Battle,
+                ..field()
+            },
+            QuickSaveSituation {
+                mid_script: true,
+                ..field()
+            },
+            QuickSaveSituation {
+                multiplayer: true,
+                ..field()
+            },
+            QuickSaveSituation {
+                screen: HostScreen::Title,
+                ..field()
+            },
+        ] {
+            assert!(!s.can_keep_copy(), "{s:?}");
         }
     }
 

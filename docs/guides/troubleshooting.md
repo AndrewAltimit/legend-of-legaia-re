@@ -68,6 +68,14 @@ could save: in the field or on the world map, outside a fight, a cutscene, a
 movie or an online room. A fight or cutscene therefore starts again from
 before it began. The copy is removed when you quit normally.
 
+The browser page keeps the same copy in the browser's storage, and also takes
+one when you switch to another tab. After the tab was closed, or the phone's
+browser dropped it, the title screen says *Your last game was interrupted*.
+*Continue it* goes on from there; *Discard* deletes the copy. If you start
+another game instead, the copy moves to the page's saves as *Interrupted
+game*. It is not a memory-card save: clearing the browser's site data removes
+it.
+
 ### Report a crash
 
 1. In the launcher, press `Ctrl`+`C` or click the help box. This copies how

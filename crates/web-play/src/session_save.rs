@@ -140,8 +140,12 @@ fn card_patch_coins_core(bytes: Vec<u8>, block: u8, coins: u32) -> Result<Vec<u8
 
 fn save_summary_json_core(bytes: &[u8]) -> Result<String, String> {
     if bytes.starts_with(b"LGSF") {
-        let sf = SaveFile::parse(bytes).map_err(|e| format!("not a valid LGSF save: {e}"))?;
-        return Ok(lgsf_summary(&sf).to_string());
+        let (sf, resume) = SaveFile::parse_with_resume(bytes)
+            .map_err(|e| format!("not a valid LGSF save: {e}"))?;
+        let mut sum = lgsf_summary(&sf);
+        sum["scene"] = resume.scene.into();
+        sum["location"] = resume.location.into();
+        return Ok(sum.to_string());
     }
     card_saves_json_core(bytes)
 }
