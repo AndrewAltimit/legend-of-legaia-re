@@ -558,9 +558,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Only a failed boot attempt leaves logs, and it ends before the app is
+      # installed, so they hold no game content.
+      - name: Upload the failed boot logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-e2e-boot-logs
+          overwrite: true
+          path: ${{ runner.temp }}/legaia-cf-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Tear down the device
         if: always()
         run: |
+          rm -rf "$RUNNER_TEMP/legaia-cf-logs"
           scripts/android/cuttlefish/cuttlefish.sh down \
             "legaia-ci-cf-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$RUNNER_TEMP/legaia-cf"
           rm -rf "$RUNNER_TEMP/legaia-e2e-disc"

@@ -14,9 +14,11 @@
 #           <name> on a copy of the unpacked build under <workdir>, boot the
 #           device and wait for it. Writes <workdir>/env: the ADB serial
 #           (LEGAIA_CF_SERIAL), a private ADB server port and a PATH entry
-#           holding the container's own adb, for e2e.py to source.
-#   down    remove the container and <workdir>. Safe to run twice, and on a
-#           failed `up`.
+#           holding the container's own adb, for e2e.py to source. A boot
+#           that fails is tried once more from scratch; each failed attempt
+#           leaves its launcher and device logs in <workdir>-logs/attempt-<n>.
+#   down    remove the container and <workdir>, not the saved logs. Safe to
+#           run twice, and on a failed `up`.
 #
 # Needs Docker, /dev/kvm and /dev/net/tun on an aarch64 Linux host. The cache
 # is $LEGAIA_CF_CACHE (default ~/.cache/legaia-android/cuttlefish; CI points
@@ -36,6 +38,9 @@ IMG_ZIP=aosp_cf_arm64_only_phone-img-${BUILD_ID}.zip
 IMG_SHA256=5daf3b68254f22061922f7ff1a693179a7991cd958d71377b9cba5a8e2634898
 HOST_TGZ=cvd-host_package.tar.gz
 HOST_SHA256=da1e2242ad6a62ab534e4bd4670e630345aefbfa5cfbae69bb634f7446dd8d82
+
+# The launcher now and then gives up on a boot that the next one completes.
+BOOT_ATTEMPTS=2
 
 CACHE="${LEGAIA_CF_CACHE:-$HOME/.cache/legaia-android/cuttlefish}/$BUILD_ID"
 TREE="$CACHE/tree"
@@ -102,11 +107,43 @@ free_port() {
     python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'
 }
 
+# Copy what a failed boot left behind, before its container and workdir go.
+save_logs() {
+    local name="$1" work="$2" out="$3" f
+    mkdir -p "$out"
+    cp "$work/launch.log" "$out/" 2>/dev/null || true
+    docker logs "$name" >"$out/container.log" 2>&1 || true
+    # Read inside the container: the instance directory can sit in its /tmp.
+    docker exec "$name" find "$work/home" /tmp /var/tmp -xdev -type f \
+        \( -name '*.log' -o -name logcat \) 2>/dev/null | sort -u |
+        while IFS= read -r f; do
+            docker exec "$name" cat "$f" </dev/null >"$out/$(tr / _ <<<"${f#"$work/"}")" 2>/dev/null || true
+        done || true
+    { uptime; free -m; df -h "$work"; } >"$out/host.txt" 2>&1 || true
+    log "logs of the failed boot: $out"
+}
+
 cmd_up() {
-    local name="${1:?name}" work="${2:?workdir}"
+    local name="${1:?name}" work="${2:?workdir}" n
     cmd_fetch
     cmd_image
     work="$(realpath -m "$work")"
+    rm -rf "$work-logs"
+    for n in $(seq "$BOOT_ATTEMPTS"); do
+        # Its own process, so `set -e` still holds inside the condition.
+        if "$HERE/cuttlefish.sh" up-once "$name" "$work"; then
+            return 0
+        fi
+        log "boot attempt $n of $BOOT_ATTEMPTS failed"
+        save_logs "$name" "$work" "$work-logs/attempt-$n"
+        cmd_down "$name" "$work"
+    done
+    exit 1
+}
+
+# One boot attempt, over a fetched build and a built image.
+cmd_up_once() {
+    local name="${1:?name}" work="${2:?workdir}"
     rm -rf "$work"
     mkdir -p "$work/home" "$work/bin"
     # The launcher writes into both trees (locks beside the images, its own
@@ -149,7 +186,7 @@ cmd_up() {
         --enable_wifi=false --enable_host_bluetooth=false --start_webrtc=false \
         >"$work/launch.log" 2>&1 || {
         tail -n 40 "$work/launch.log" >&2
-        log "the device did not boot (full log: $work/launch.log)"
+        log "the device did not boot"
         exit 1
     }
     # The container's own adb (aarch64, built for this Ubuntu), on a private
@@ -194,6 +231,7 @@ cmd_down() {
 case "${1:-}" in
     fetch) cmd_fetch ;;
     up) shift; cmd_up "$@" ;;
+    up-once) shift; cmd_up_once "$@" ;;
     down) shift; cmd_down "$@" ;;
     *) echo "usage: $0 fetch | up <name> <workdir> | down <name> <workdir>" >&2; exit 2 ;;
 esac
