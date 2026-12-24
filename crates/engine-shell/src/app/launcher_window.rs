@@ -52,7 +52,11 @@
 //! - **Play** starts the game in a child process (winit allows one event
 //!   loop per process, and the launcher holds it) and closes the window.
 //!   A dropped session save (`.lgsf`) makes the next Play continue it
-//!   (`--resume-save`); Delete on Play forgets it.
+//!   (`--resume-save`); Delete on Play forgets it. While Play would continue
+//!   a game (that one, or an interrupted one) it reads *Resume game* and a
+//!   *Title screen* button stands beside it. An interrupted game that is not
+//!   the one started is set aside ([`launcher::set_aside_interrupted`]) and
+//!   listed on the Recent page.
 //!   A clean exit ends the launcher; a player who leaves the game for the
 //!   launcher (`BACK_TO_LAUNCHER_EXIT`) gets the window back, and so does a
 //!   failure, with the end of the game's log (`legaia-engine-game.log`).
@@ -719,6 +723,9 @@ const FIRST_RUN_LEGEND: &str = "Green option values: not in the original game.";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
     Play,
+    /// The *Title screen* button beside *Play*, while *Play* would continue
+    /// a game instead: the way to a new one. It does not exist otherwise.
+    Title,
     Online,
     ChooseDisc,
     /// The button that shows the options in the right column.
@@ -748,6 +755,13 @@ enum Item {
     /// does not exist otherwise.
     Update,
 }
+
+/// *Title screen*'s help while there is an interrupted game.
+const TITLE_HELP: &str = "Start at the title screen, for a new game or a save on your card. The \
+                          interrupted game is kept: it moves to the Continue page.";
+/// A set-aside game's help on the Recent page.
+const SET_ASIDE_HELP: &str = "A game that was interrupted before you started another. Enter \
+                              continues it where it was. Delete, twice, deletes it.";
 
 const BUTTONS: [Item; 9] = [
     Item::Play,
@@ -787,6 +801,9 @@ enum RecentKind {
     Save(launcher::SaveRow),
     /// The game's quick-save slot: Enter starts the game on it.
     QuickSave(PathBuf),
+    /// An interrupted game another one was started over
+    /// ([`launcher::set_aside_interrupted`]): Enter continues it.
+    SetAside(PathBuf),
     /// A line that does nothing (the empty note under a heading).
     Note,
     /// The Recent page's way into the disc finder.
@@ -911,6 +928,8 @@ struct LauncherApp {
     /// A dropped session save (`.lgsf`) the next *Play* continues
     /// (`--resume-save`), once; Delete on *Play* forgets it.
     pending_session: Option<PathBuf>,
+    /// The set-aside game a first Delete asked about; the second deletes it.
+    delete_armed: Option<PathBuf>,
     /// The enabled pack set's check ([`launcher::check_pack_set`]): its load
     /// order, and why it cannot play when it cannot. `None` with fewer than
     /// two packs on.
@@ -1066,6 +1085,7 @@ impl LauncherApp {
             finder_from: Panel::Options,
             pad_last: None,
             pending_session: None,
+            delete_armed: None,
             set_report: None,
             pending_remove: None,
             expansion: settings
@@ -1896,6 +1916,23 @@ impl LauncherApp {
             return;
         }
         self.unsaved_ok = false;
+        // An interrupted game that is not the one started stays: the new
+        // game's own copy would be written over it.
+        let resume = match launcher::set_aside_interrupted(resume) {
+            Ok(resume) => resume,
+            Err(e) => {
+                log::warn!("launcher: could not set the interrupted game aside: {e}");
+                self.status = Some(vec![(
+                    format!(
+                        "The interrupted game could not be kept ({e}), so nothing was started."
+                    ),
+                    WARN,
+                )]);
+                return;
+            }
+        };
+        let resume = resume.as_deref();
+        self.pending_session = None;
         // The disc played becomes the newest of the remembered ones.
         if self.settings.recent_discs.first() != Some(&info.path) {
             self.settings.remember_disc(&info.path);
@@ -2803,7 +2840,7 @@ impl LauncherApp {
         self.pending_session =
             Some(std::path::absolute(saved).unwrap_or_else(|_| saved.to_path_buf()));
         self.focus = Item::Play;
-        let line = "Play continues from just before it stopped.";
+        let line = "Resume game continues from just before it stopped.";
         match &mut self.status {
             // After the headline (*The game crashed.*), ahead of the log
             // and the reason, which a 960x720 window still shows.
@@ -2978,7 +3015,7 @@ impl LauncherApp {
         let Some((label, button)) = update_label(&self.updater.state()) else {
             return;
         };
-        let r = update_rect(c.stage.extra_w);
+        let r = right_half(ONLINE_INDEX, c.stage.extra_w);
         let label = fit_update_label(c, &label, r.w);
         if let State::Installing(f) = self.updater.state() {
             c.rect(r, BUTTON);
@@ -3060,6 +3097,9 @@ impl LauncherApp {
                 }
             }
         }
+        if self.focus == Item::Title && !self.resumes() {
+            self.focus = Item::Play;
+        }
         if self.focus == Item::Update && self.updater.available().is_none() {
             self.focus = Item::Play;
         }
@@ -3129,9 +3169,10 @@ impl LauncherApp {
         match item {
             Item::Update => self.start_update(),
             Item::Play => {
-                let session = self.pending_session.take();
+                let session = self.pending_session.clone();
                 self.play(evl, false, session.as_deref());
             }
+            Item::Title => self.play(evl, false, None),
             Item::Online => self.play(evl, true, None),
             Item::ChooseDisc if dir < 0 => self.step_recent_disc(),
             Item::ChooseDisc => match self.found_disc.clone() {
@@ -3697,6 +3738,7 @@ impl LauncherApp {
     fn refresh_saves(&mut self) {
         let own = launcher::own_card_path();
         self.has_saves = launcher::quick_save_path().is_file()
+            || !launcher::set_aside_games().is_empty()
             || std::iter::once(own.as_path())
                 .chain(self.settings.card.as_deref())
                 .any(|card| !launcher::list_saves(card).is_empty());
@@ -3755,13 +3797,29 @@ impl LauncherApp {
                 .into(),
             kind: RecentKind::QuickSave(std::path::absolute(&quick).unwrap_or(quick.clone())),
         });
+        // Then the interrupted games another was started over.
+        let set_aside: Vec<RecentEntry> = launcher::set_aside_games()
+            .into_iter()
+            .map(|(path, place, age)| RecentEntry {
+                label: "Interrupted".into(),
+                value: format!("{place} {age}").trim().to_string(),
+                value_ink: DIM,
+                help: SET_ASIDE_HELP.into(),
+                kind: RecentKind::SetAside(path),
+            })
+            .collect();
         for (heading, card_name, mut saves) in groups {
             lines.push(RecentLine::Heading(heading));
             let own_card = heading == "Continue your game";
             if own_card && let Some(q) = quick_row.clone() {
                 row(q, &mut lines);
             }
-            if saves.is_empty() && !(own_card && quick_row.is_some()) {
+            if own_card {
+                for entry in &set_aside {
+                    row(entry.clone(), &mut lines);
+                }
+            }
+            if saves.is_empty() && !(own_card && (quick_row.is_some() || !set_aside.is_empty())) {
                 row(
                     RecentEntry::note(if heading == "Continue your game" {
                         "No saves yet."
@@ -3960,7 +4018,9 @@ impl LauncherApp {
         };
         match entry.kind.clone() {
             RecentKind::Note => {}
-            RecentKind::QuickSave(path) => self.play(evl, false, Some(&path)),
+            RecentKind::QuickSave(path) | RecentKind::SetAside(path) => {
+                self.play(evl, false, Some(&path))
+            }
             RecentKind::FindDisc => self.open_finder(),
             RecentKind::ShareReport => self.hand_over_device_report(true),
             RecentKind::CopyReport => self.hand_over_device_report(false),
@@ -4108,6 +4168,22 @@ impl LauncherApp {
             RecentKind::PatchedDisc(copy) => {
                 self.remove_patched(&copy);
             }
+            RecentKind::SetAside(path) => {
+                if self.delete_armed.as_ref() != Some(&path) {
+                    self.status = Some(vec![(
+                        "This deletes the interrupted game for good. Do the same again to \
+                         delete it."
+                            .into(),
+                        WARN,
+                    )]);
+                    self.delete_armed = Some(path);
+                    return;
+                }
+                self.delete_armed = None;
+                let _ = std::fs::remove_file(&path);
+                self.status = Some(vec![("The interrupted game is deleted.".into(), DIM)]);
+                self.refresh_saves();
+            }
             RecentKind::Save(_)
             | RecentKind::QuickSave(_)
             | RecentKind::NewCard
@@ -4253,6 +4329,12 @@ impl LauncherApp {
         }
     }
 
+    /// Whether *Play* continues a game rather than opening the title, so
+    /// *Title screen* stands beside it.
+    fn resumes(&self) -> bool {
+        self.disc.is_some() && self.pending_session.is_some()
+    }
+
     /// Every focusable control in Up / Down order.
     fn order(&self) -> Vec<Item> {
         // The *Update* button after *Play online*, the row they share.
@@ -4260,6 +4342,9 @@ impl LauncherApp {
         let mut v = Vec::new();
         for b in BUTTONS {
             v.push(b);
+            if b == Item::Play && self.resumes() {
+                v.push(Item::Title);
+            }
             if update && b == Item::Online {
                 v.push(Item::Update);
             }
@@ -4432,7 +4517,10 @@ impl LauncherApp {
 
         // Left column: the buttons, with the *Update* button beside *Play
         // online* while there is an update.
-        let split = self.update_shown();
+        let split = Split {
+            play: self.resumes(),
+            online: self.update_shown(),
+        };
         self.update_button(c, hits);
         let more = self.settings.expansion_stack.len();
         let set_bad = self.set_report.as_ref().is_some_and(|r| !r.ok());
@@ -4448,8 +4536,15 @@ impl LauncherApp {
             Panel::Controls | Panel::Device => Item::Panel,
             Panel::Recent => Item::Recent,
         };
-        for (i, item) in BUTTONS.iter().enumerate() {
-            let r = button_rect(i, c.stage.extra_w, split);
+        let extra_w = c.stage.extra_w;
+        let title = split
+            .play
+            .then(|| (&Item::Title, right_half(PLAY_INDEX, extra_w)));
+        let buttons = BUTTONS
+            .iter()
+            .enumerate()
+            .map(|(i, item)| (item, button_rect(i, extra_w, split)));
+        for (item, r) in buttons.chain(title) {
             hits.push((*item, r));
             let focused = self.focus == *item;
             let enabled = !matches!(item, Item::Play | Item::Online) || self.can_play();
@@ -4472,7 +4567,9 @@ impl LauncherApp {
                 c.outline(r, FOCUS_RING);
             }
             let label = match item {
+                Item::Play if split.play => "Resume game",
                 Item::Play => "Play",
+                Item::Title => "Title screen",
                 Item::Online => "Play online",
                 Item::ChooseDisc => {
                     if self.disc.is_some() {
@@ -5357,6 +5454,17 @@ impl LauncherApp {
                 (None, Some(offer)) => choose_disc_help(offer),
                 (None, None) => FIRST_RUN_HELP.into(),
             },
+            Item::Title
+                if self
+                    .pending_session
+                    .as_deref()
+                    .is_some_and(Self::is_crash_copy) =>
+            {
+                TITLE_HELP.into()
+            }
+            Item::Title => "Start the game at the title screen, for a new game or a save on \
+                            your card."
+                .into(),
             Item::Online => "Start or continue a game, then host a room or join one by its \
                              address and code. In a game already running, Tab opens the same \
                              screen."
@@ -7037,6 +7145,8 @@ fn fit_button_label(c: &Canvas, label: &str, w: i32) -> String {
     let short = match label {
         "Saves folder" => Some("Saves"),
         "Play online" => Some("Online"),
+        "Resume game" => Some("Resume"),
+        "Title screen" => Some("Title"),
         _ => None,
     };
     match short {
@@ -7084,29 +7194,38 @@ fn fit_update_label(c: &Canvas, labels: &[String], w: i32) -> String {
 /// Stage pixels kept clear between a button's edge and its label.
 const BUTTON_LABEL_MARGIN: i32 = 3;
 
+/// Which of the full-width rows another button shares ([`right_half`]).
+#[derive(Debug, Clone, Copy, Default)]
+struct Split {
+    /// *Title screen* beside *Play* ([`LauncherApp::resumes`]).
+    play: bool,
+    /// *Update* beside *Play online* ([`LauncherApp::update_shown`]).
+    online: bool,
+}
+
 /// Button `i`'s rect: the first [`FULL_BUTTONS`] take a full-width row
 /// each, the rest pair up two to a row.
-/// `extra_w` is the stage's added width ([`Stage::extra_w`]); `split`: the
-/// *Update* button shares *Play online*'s row ([`LauncherApp::update_shown`]),
-/// which then takes its left half.
-fn button_rect(i: usize, extra_w: i32, split: bool) -> Rect {
+/// `extra_w` is the stage's added width ([`Stage::extra_w`]); a row in
+/// `split` keeps its left half.
+fn button_rect(i: usize, extra_w: i32, split: Split) -> Rect {
     let r = button_rect_at(i, extra_w);
-    if split && BUTTONS[i] == Item::Online {
-        let u = update_rect(extra_w);
+    if (split.play && i == PLAY_INDEX) || (split.online && i == ONLINE_INDEX) {
+        let u = right_half(i, extra_w);
         return Rect::new(r.x, r.y, u.x - BUTTON_GAP - r.x, r.h);
     }
     r
 }
 
-/// The *Update* button's rect: the right half of *Play online*'s row, the
-/// width of a paired button.
-fn update_rect(extra_w: i32) -> Rect {
-    let row = button_rect_at(ONLINE_INDEX, extra_w);
+/// The right half of full-width button `i`'s row, the width of a paired
+/// button: *Title screen*'s beside *Play*, *Update*'s beside *Play online*.
+fn right_half(i: usize, extra_w: i32) -> Rect {
+    let row = button_rect_at(i, extra_w);
     let half = (row.w - BUTTON_GAP) / 2;
     Rect::new(row.x + row.w - half, row.y, half, row.h)
 }
 
-/// *Play online*'s index in [`BUTTONS`].
+/// *Play*'s and *Play online*'s indices in [`BUTTONS`].
+const PLAY_INDEX: usize = 0;
 const ONLINE_INDEX: usize = 1;
 /// Stage pixels between two buttons that share a row.
 const BUTTON_GAP: i32 = 4;
@@ -7824,7 +7943,52 @@ mod tests {
         assert!(help.w > help0.w && panel.w > panel0.w);
         assert_eq!(panel.x - (help.x + help.w), panel0.x - (help0.x + help0.w));
         assert_eq!(panel.x + panel.w, wide.width() - PAD);
-        assert_eq!(button_rect(0, wide.extra_w, false).w, help.w);
+        assert_eq!(button_rect(0, wide.extra_w, Split::default()).w, help.w);
+    }
+
+    /// While *Play* would continue a game, *Title screen* stands beside it:
+    /// drawn and hit in its own half, next in the walk, in every font, its
+    /// help whole; without such a game it is not there.
+    #[test]
+    fn a_game_to_resume_brings_the_title_screen_button() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.problem = None;
+        app.disc = Some(DiscInfo {
+            path: "/d/Legaia.bin".into(),
+            bin: "/d/Legaia.bin".into(),
+            executable: launcher::USA_EXECUTABLE.into(),
+        });
+        app.status = None;
+        app.pending_session = None;
+        assert!(!app.order().contains(&Item::Title));
+        for session in [launcher::INTERRUPTED_SAVE, "dropped.lgsf"] {
+            app.pending_session = Some(session.into());
+            assert_eq!(app.order()[..3], [Item::Play, Item::Title, Item::Online]);
+            app.focus = Item::Play;
+            app.step_focus(1);
+            assert_eq!(app.focus, Item::Title);
+            for (font, condense, name) in fonts() {
+                let mut c = canvas_for(&font, condense);
+                let mut hits = Vec::new();
+                app.layout(&mut c, &mut hits);
+                let at = |item| hits.iter().find(|(i, _)| *i == item).unwrap().1;
+                let (play, title) = (at(Item::Play), at(Item::Title));
+                assert_eq!(play.y, title.y, "{name}: one row");
+                assert!(play.x + play.w < title.x, "{name}: side by side");
+                for (label, r) in [("Resume game", play), ("Title screen", title)] {
+                    let shown = fit_button_label(&c, label, r.w);
+                    assert!(!shown.contains('.'), "{name}: {label} as {shown}");
+                }
+                for item in [Item::Play, Item::Title] {
+                    app.focus = item;
+                    assert!(
+                        help_layout(&c, &app.help_lines(), false).fits,
+                        "{name}: {item:?}"
+                    );
+                }
+                app.focus = Item::Title;
+            }
+        }
     }
 
     #[test]
@@ -8494,8 +8658,12 @@ mod tests {
             let mut c = canvas_for(&font, condense);
             for st in stages {
                 c.stage = st;
-                let r = update_rect(st.extra_w);
-                let online = button_rect(ONLINE_INDEX, st.extra_w, true);
+                let split = Split {
+                    play: true,
+                    online: true,
+                };
+                let r = right_half(ONLINE_INDEX, st.extra_w);
+                let online = button_rect(ONLINE_INDEX, st.extra_w, split);
                 assert_eq!(r.y, online.y, "one row");
                 assert!(online.x + online.w < r.x, "side by side");
                 assert_eq!(
@@ -8504,10 +8672,10 @@ mod tests {
                     "the gap of a paired row"
                 );
                 for i in 0..BUTTONS.len() {
-                    if i != ONLINE_INDEX {
+                    if i != ONLINE_INDEX && i != PLAY_INDEX {
                         assert_eq!(
-                            button_rect(i, st.extra_w, true),
-                            button_rect(i, st.extra_w, false)
+                            button_rect(i, st.extra_w, split),
+                            button_rect(i, st.extra_w, Split::default())
                         );
                     }
                 }
@@ -8887,7 +9055,7 @@ mod tests {
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
             for (i, _) in BUTTONS.iter().enumerate() {
-                let r = button_rect(i, 0, false);
+                let r = button_rect(i, 0, Split::default());
                 for label in labels {
                     let shown = fit_button_label(&c, label, r.w);
                     assert!(

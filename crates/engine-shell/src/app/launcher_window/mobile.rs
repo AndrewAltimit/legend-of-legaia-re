@@ -322,7 +322,8 @@ impl LauncherApp {
         if self.disc.is_some() && saved.is_file() {
             self.pending_session = Some(saved.to_path_buf());
             self.focus = Item::Play;
-            let line = "Your game was interrupted. Play continues where you were.";
+            let line = "Your game was interrupted. Resume game continues where you were; \
+                        Title screen starts another and keeps this one.";
             match &mut self.status {
                 Some(s) => s.insert(0, (line.into(), GOOD)),
                 None => self.status = Some(vec![(line.into(), GOOD)]),
@@ -447,7 +448,17 @@ impl LauncherApp {
             match self.focus {
                 Item::Play if self.disc.is_some() && self.pending_session.is_some() => {
                     "Continue the game that was interrupted, where you were. Your memory card \
-                     saves are on the title screen as always."
+                     saves are on the title screen, which the button beside this one opens."
+                }
+                Item::Title => TITLE_HELP,
+                Item::RecentRow(i)
+                    if matches!(
+                        self.recent.get(i).map(|e| &e.kind),
+                        Some(RecentKind::SetAside(_))
+                    ) =>
+                {
+                    "A game that was interrupted before you started another. Tap to continue it \
+                     where it was. Hold, twice, to delete it."
                 }
                 Item::Play if self.disc.is_some() => {
                     "Start the game at the title screen. In the game, Back, the menu button or \

@@ -51,9 +51,10 @@ it asks for the disc.
 ### Continue where you were
 
 While you play, the game keeps a copy of itself, renewed every 20 seconds.
-After a crash the launcher says *The game crashed.* and *Play continues from
-just before it stopped.* Press *Play* to continue there, or `Delete` on *Play*
-to forget the copy.
+After a crash the launcher says *The game crashed.* and *Resume game continues
+from just before it stopped.* Press *Resume game* to continue there, or
+`Delete` on it to forget the copy. *Title screen*, beside it, starts the game
+at the title and keeps the copy on the *Continue* page.
 
 The copy is `interrupted.lgsf` in the saves folder. It is made only while you
 could save: in the field or on the world map, outside a fight, a cutscene, a

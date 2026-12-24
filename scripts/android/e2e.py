@@ -638,7 +638,7 @@ class Run:
             focus = self.log.state("launcher")["focus"]
             if focus == "ChooseDisc":
                 return
-            pad.hat(0, 1 if focus in ("Play", "Online", "Update") else -1)
+            pad.hat(0, 1 if focus in ("Play", "Title", "Online", "Update") else -1)
         raise RuntimeError(f"the pad never reached Choose disc; last on {focus}")
 
     def set_touch_controls(self, pad, want):

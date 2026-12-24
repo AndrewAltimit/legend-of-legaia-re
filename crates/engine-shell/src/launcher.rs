@@ -2060,6 +2060,88 @@ pub fn publish_crash_copy(copy: Option<Vec<u8>>) {
     *held = copy;
 }
 
+/// The interrupted games other games were started over, in the working
+/// directory: this, a number, `.lgsf`.
+const SET_ASIDE_PREFIX: &str = "interrupted-";
+
+/// Before a game starts on `resume` (`None`: at the title): the game in
+/// [`INTERRUPTED_SAVE`], unless it is the one to resume, is renamed so the
+/// new game's copy does not replace it. A set-aside game that is resumed
+/// becomes the interrupted one again. Returns the file to resume.
+pub fn set_aside_interrupted(resume: Option<&Path>) -> std::io::Result<Option<PathBuf>> {
+    set_aside_in(Path::new(""), resume)
+}
+
+fn set_aside_in(dir: &Path, resume: Option<&Path>) -> std::io::Result<Option<PathBuf>> {
+    let current = dir.join(INTERRUPTED_SAVE);
+    let name = resume.and_then(Path::file_name).and_then(|n| n.to_str());
+    if name == Some(INTERRUPTED_SAVE) {
+        return Ok(resume.map(Path::to_path_buf));
+    }
+    // One that cannot be continued is not worth a row.
+    if current.is_file() && inspect_session(&current).is_ok() {
+        let free = (1u32..)
+            .map(|n| dir.join(format!("{SET_ASIDE_PREFIX}{n}.lgsf")))
+            .find(|p| !p.exists())
+            .expect("a free number");
+        std::fs::rename(&current, &free)?;
+        log::info!("set the interrupted game aside as {}", free.display());
+    }
+    match resume {
+        Some(p) if name.is_some_and(is_set_aside) => {
+            std::fs::rename(p, &current)?;
+            Ok(Some(std::path::absolute(&current).unwrap_or(current)))
+        }
+        _ => Ok(resume.map(Path::to_path_buf)),
+    }
+}
+
+fn is_set_aside(name: &str) -> bool {
+    name.strip_prefix(SET_ASIDE_PREFIX)
+        .and_then(|n| n.strip_suffix(".lgsf"))
+        .is_some_and(|n| n.parse::<u32>().is_ok())
+}
+
+fn set_aside_files(dir: &Path) -> Vec<PathBuf> {
+    let read = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    let mut files: Vec<_> = std::fs::read_dir(read)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_str().is_some_and(is_set_aside))
+        .map(|e| dir.join(e.file_name()))
+        .collect();
+    // The last one interrupted first.
+    files.sort_by_key(|p| std::cmp::Reverse(std::fs::metadata(p).and_then(|m| m.modified()).ok()));
+    files
+}
+
+/// The set-aside games that can be continued, newest first: file, place and
+/// age ([`quick_save_summary`]).
+pub fn set_aside_games() -> Vec<(PathBuf, String, String)> {
+    set_aside_files(Path::new(""))
+        .into_iter()
+        .filter_map(|p| quick_save_summary(&p).map(|(place, age)| (p, place, age)))
+        .collect()
+}
+
+/// An ironman run's party fell: its set-aside copies go with its saves.
+pub fn erase_set_aside_run(run_id: u64) {
+    for p in set_aside_files(Path::new("")) {
+        let run = std::fs::read(&p)
+            .ok()
+            .and_then(|b| legaia_save::SaveFile::parse_with_resume(&b).ok())
+            .map(|(sf, _)| legaia_engine_menu_runtime::card_write::ironman_run_id(&sf));
+        if run == Some(run_id) {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+}
+
 /// Write `bytes` to [`INTERRUPTED_SAVE`] through a temporary file and a
 /// rename, so a crash mid-write leaves the previous copy.
 fn store_interrupted(bytes: &[u8]) -> std::io::Result<()> {
@@ -3830,6 +3912,47 @@ mod tests {
     /// Set on the copy of this test program [`portable_child`] runs as.
     #[cfg(target_os = "linux")]
     const PORTABLE_CHILD: &str = "LEGAIA_TEST_PORTABLE_CHILD";
+
+    /// Starting another game keeps the interrupted one, however many times
+    /// it happens; resuming one takes it back and leaves the others.
+    #[test]
+    fn an_interrupted_game_outlives_the_next_one() {
+        use super::*;
+        let dir = tempfile::tempdir().unwrap();
+        let current = dir.path().join(INTERRUPTED_SAVE);
+        let save = |scene: &str| {
+            let resume = legaia_save::SaveResume {
+                scene: scene.into(),
+                ..Default::default()
+            };
+            legaia_save::SaveFile::default().write_with_resume(&resume)
+        };
+        let start = |resume: Option<&Path>| set_aside_in(dir.path(), resume).unwrap();
+        // Nothing to keep; then Resume game, which leaves it in place.
+        assert_eq!(start(None), None);
+        std::fs::write(&current, save("town01")).unwrap();
+        assert_eq!(start(Some(&current)), Some(current.clone()));
+        assert!(set_aside_files(dir.path()).is_empty());
+        // The title screen, and a second game interrupted in its turn.
+        assert_eq!(start(None), None);
+        assert!(!current.exists());
+        std::fs::write(&current, save("map01")).unwrap();
+        assert_eq!(start(None), None);
+        let kept = set_aside_files(dir.path());
+        assert_eq!(kept.len(), 2);
+        // Back to the first, with a third in the way.
+        std::fs::write(&current, save("map02")).unwrap();
+        let first = dir.path().join("interrupted-1.lgsf");
+        let resumed = start(Some(&first)).unwrap();
+        assert_eq!(inspect_session(&resumed).as_deref(), Ok("town01"));
+        assert_eq!(resumed.file_name(), current.file_name());
+        let mut scenes: Vec<_> = set_aside_files(dir.path())
+            .iter()
+            .map(|p| inspect_session(p).unwrap())
+            .collect();
+        scenes.sort();
+        assert_eq!(scenes, ["map01", "map02"]);
+    }
 
     /// Every file the game keeps on its own account, written the way it
     /// writes it: only [`portable_mode_writes_nothing_outside_its_folder`]

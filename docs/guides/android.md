@@ -141,7 +141,10 @@ in the launcher and pick a folder, which can be a cloud folder.
 If you leave during a game, for example for a call or when the screen turns
 off, the game pauses and keeps a copy of where you were. If Android closes the
 app in the meantime, the next start says *Your game was interrupted*, and
-**Play** continues from that point. The copy is made only where the game
+**Resume game** continues from that point. **Title screen**, beside it, opens
+the title for a new game or another save. The interrupted game is kept: it
+moves to the **Continue** page, where you can tap it to go back to it, or hold
+it twice to delete it. The copy is made only where the game
 itself could save (the field and the world map), and it never replaces your
 memory-card saves.
 

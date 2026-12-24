@@ -140,6 +140,7 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 |---|---|---|---|
 | Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
 | Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
+| ... *Interrupted* | A game that stopped before you started another one | Continue it | Delete it (press twice) |
 | Memory cards | The last few cards, and *Mount a memory card...* | Mount it as card 2, or take it out | Forget it |
 
 To switch discs without opening the page, right-click *Choose disc...* or
