@@ -259,6 +259,12 @@ fn fill_bytes(rgb: vec3<f32>) -> vec3<f32> {
     return floor(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0 + 0.01) / 255.0;
 }
 
+// The 5 bits PCSX-Redux keeps of a stepped channel it writes undithered
+// (`(cR1 >> 19) & 0x1f`).
+fn fill_low_bits(raw: vec3<i32>) -> vec3<f32> {
+    return vec3<f32>((raw >> vec3<u32>(3u)) & vec3<i32>(31));
+}
+
 @fragment
 fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
     let front_facing = host_facing != fill_apart_second(in);
@@ -333,9 +339,14 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
         ir0 = select(cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w), 0.0, (in.blend & 0x10000u) != 0u);
     }
     let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
-    let rgb = psx_write5(
-        fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, fill_dither(color_w.rgb, in.blend, in.clip_pos.z),
-    );
+    let dither = fill_dither(color_w.rgb, in.blend, in.clip_pos.z);
+    var rgb = psx_write5(fill_bytes(cued), in.clip_pos.xy, u.psx_params.z, dither);
+    if u.psx_params.z > 2.5 && any(prim_raw_outside()) {
+        // Dithered, a colour outside a byte is taken for an overflow; not, its
+        // low bits are stored.
+        let stored = select(fill_low_bits(prim_raw), vec3<f32>(31.0), dither >= 1.5);
+        rgb = select(rgb, stored * (8.0 / 255.0), prim_raw_outside());
+    }
     return vec4<f32>(rgb, 1.0);
 }
 
@@ -347,6 +358,11 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
 // arithmetic output, which retail dithers down to 15-bit before the blend
 // math - so the dither stage applies to F here, before mode 3's 0.25
 // pre-scale (retail folds that scale into the blend itself).
+// What the last `blend_pass_color` filled with, for `renderer::pcsx_wrap`: a
+// fill has no texel (`-1`).
+var<private> wrap_texel: vec3<i32> = vec3<i32>(-1);
+var<private> wrap_dithered: bool = false;
+
 fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     let front_facing = host_facing != fill_apart_second(in);
     let color_dx = dpdx(in.color);
@@ -414,12 +430,13 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // (`getShadeTransColDither`) and a flat one at `colour >> 3`, halving or
     // quartering it for mode 0 / 3 (`getShadeTransCol`).
     let dither = fill_dither(color_w.rgb, in.blend, in.clip_pos.z);
+    wrap_dithered = dither >= 1.5;
     if u.psx_params.z > 2.5 {
         if dither >= 1.5 {
             let m8 = floor(fill_bytes(cued) * 255.0 + 0.001);
             return vec4<f32>(psx_blend_term_pcsx_dithered(m8, psx_pcsx_dither_offset(in.clip_pos.xy), mode), 1.0);
         }
-        let f5 = psx_bin5(cued);
+        let f5 = select(psx_bin5(cued), fill_low_bits(prim_raw), prim_raw_outside());
         if mode == 0u {
             return vec4<f32>(floor(f5 / 2.0) * (8.0 / 255.0), 1.0);
         }

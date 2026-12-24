@@ -1482,7 +1482,7 @@ fn split_quad_colour(
     let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, drawn);
     let words = select(quad_c.xyz, quad_c.yzw, second);
     let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
-    var out = prim;
+    var raw = vec3<i32>(0);
     for (var i = 0; i < 3; i = i + 1) {
         let shift = u32(16 - 8 * i);
         let pc = vec3<i32>((words >> vec3<u32>(shift)) & vec3<u32>(0xFFu));
@@ -1496,9 +1496,10 @@ fn split_quad_colour(
             || (own_half && abs(a[lone] - pc[lone]) > slack) {
             return prim;
         }
-        out[i] = f32(clamp(prim_interp(t, pc, frag, z), 0, 255));
+        raw[i] = prim_interp(t, pc, frag, z);
     }
-    return out;
+    prim_raw = raw;
+    return vec3<f32>(clamp(raw, vec3<i32>(0), vec3<i32>(255)));
 }
 
 // Whether the fragment's packet is a quad the instrument splits into two
@@ -1837,7 +1838,12 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     if dither >= 1.5 && flat {
         dither = 0.0;
     }
-    let rgb = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, dither);
+    var rgb = psx_write5(cued, in.clip_pos.xy, u.psx_params.z, dither);
+    // A channel stepped below zero is a negative product, which that emulator
+    // takes for an overflow and stores at its full value.
+    if u.psx_params.z > 2.5 {
+        rgb = select(rgb, vec3<f32>(248.0 / 255.0), (prim_raw < vec3<i32>(0)) & (color.rgb > vec3<f32>(0.0)));
+    }
     return vec4<f32>(rgb, color.a);
 }
 
@@ -1858,6 +1864,11 @@ fn draw_dither(frag_z: f32) -> f32 {
     }
     return u.psx_params.w;
 }
+
+// What the last `blend_pass_color` modulated, for `renderer::pcsx_wrap`: the
+// 5-bit texel, and whether the emulator blends in 8 bits ahead of its dither.
+var<private> wrap_texel: vec3<i32> = vec3<i32>(0);
+var<private> wrap_dithered: bool = false;
 
 fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // affine entry
@@ -1976,6 +1987,8 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     // does on the browser play page.
     let flat = pcsx_flat_shaded(fwidth(in.prim_color)) && (tsb & 0x4400u) != 0x4000u;
     let pcsx_dithered = draw_dither(in.clip_pos.z) >= 1.5 && !flat;
+    wrap_texel = vec3<i32>(round(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0));
+    wrap_dithered = pcsx_dithered;
     if u.psx_params.z < 0.5 {
         var fg = psx_blend_foreground(cued);
         if pcsx_dithered {

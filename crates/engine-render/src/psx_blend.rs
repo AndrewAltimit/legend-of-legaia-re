@@ -333,6 +333,9 @@ pub struct SemiPrim {
     /// (absolute position in the extended index buffer; the triangle
     /// spans `first_index..first_index + 3`).
     pub first_index: u32,
+    /// Its corners differ in colour and the PCSX-Redux instrument draws it
+    /// (`renderer::pcsx_wrap`). `false` for every player's picture.
+    pub wraps: bool,
 }
 
 impl SemiPrim {
@@ -405,6 +408,7 @@ pub fn push_linked_draw_prims(
             mode: p.mode,
             first_index: p.first_index,
             count: 3,
+            wraps: p.wraps,
         });
     }
 }
@@ -447,6 +451,8 @@ pub struct BlendListEntry {
     /// mesh's whole opaque range for a draw whose colour word forces
     /// semi-transparency on every prim ([`push_forced_draw`]).
     pub count: u32,
+    /// [`SemiPrim::wraps`]: the entry draws alone.
+    pub wraps: bool,
 }
 
 /// A depth key snapped to the GTE's depth resolution: the nearest whole
@@ -490,6 +496,7 @@ pub fn push_draw_prims(
             mode: p.mode,
             first_index: p.first_index,
             count: 3,
+            wraps: p.wraps,
         });
     }
 }
@@ -529,6 +536,7 @@ pub fn push_forced_draw(
         mode: mode & 3,
         first_index: 0,
         count: index_count,
+        wraps: false,
     });
 }
 
@@ -553,7 +561,8 @@ pub fn sort_blend_list(list: &mut [BlendListEntry]) {
 /// triangles are contiguous in the index buffer merge into a single
 /// indexed range. `emit(head, first_index, index_count)` receives the
 /// run's first entry (carrying the draw identity + mode) and the
-/// merged index range.
+/// merged index range. An entry with [`BlendListEntry::wraps`] is a run of
+/// its own.
 pub fn coalesce_sorted(list: &[BlendListEntry], mut emit: impl FnMut(&BlendListEntry, u32, u32)) {
     let mut i = 0;
     while i < list.len() {
@@ -563,7 +572,8 @@ pub fn coalesce_sorted(list: &[BlendListEntry], mut emit: impl FnMut(&BlendListE
         let mut j = i + 1;
         while j < list.len() {
             let e = &list[j];
-            if e.untextured == head.untextured
+            if !(head.wraps || e.wraps)
+                && e.untextured == head.untextured
                 && e.draw_index == head.draw_index
                 && e.mode == head.mode
                 && e.first_index == start + count
@@ -816,6 +826,7 @@ fn append_semi_tail_by(
                 ordinal: linked - 1,
                 mode,
                 first_index: slot,
+                wraps: false,
             });
         }
     }

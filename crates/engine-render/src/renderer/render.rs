@@ -381,8 +381,9 @@ impl Renderer {
                     // Reversed-Z: 0.0 is the far plane (see `reverse_z`).
                     load: wgpu::LoadOp::Clear(DEPTH_CLEAR),
                     // Kept when the ground-fog pass will sample it after the
-                    // 3D draws; discarded otherwise, as it always was.
-                    store: if scene_split {
+                    // 3D draws, or the instrument opens the pass again
+                    // (`pcsx_wrap`); discarded otherwise, as it always was.
+                    store: if scene_split || self.pcsx_wraps() {
                         wgpu::StoreOp::Store
                     } else {
                         wgpu::StoreOp::Discard
@@ -435,26 +436,30 @@ impl Renderer {
                 && ripple_target.is_none()
                 && matches!(target, RenderTarget::Scene(_));
             let viewport_fill = viewport_fill.is_some() && !persist;
-            let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("legaia frame pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: scene_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: if persist {
-                            wgpu::LoadOp::Load
-                        } else {
-                            wgpu::LoadOp::Clear(clear_rgba)
+            let mut rp = enc
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("legaia frame pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: scene_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: if persist {
+                                wgpu::LoadOp::Load
+                            } else {
+                                wgpu::LoadOp::Clear(clear_rgba)
+                            },
+                            store: wgpu::StoreOp::Store,
                         },
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: depth_attachment,
-                occlusion_query_set: None,
-                multiview_mask: None,
-                timestamp_writes: super::gpu_time::pass("legaia frame pass"),
-            });
+                    })],
+                    depth_stencil_attachment: depth_attachment,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                    timestamp_writes: super::gpu_time::pass("legaia frame pass"),
+                })
+                // The instrument ends the pass and opens it again among its draws
+                // (`pcsx_wrap`).
+                .forget_lifetime();
             // The stage rect the 3D pass and the screen-primitive overlay are
             // confined to (see `set_scene_viewport`); the text / sprite
             // overlays are in surface pixels and take the whole target.
@@ -857,6 +862,7 @@ impl Renderer {
                                 mode: 0,
                                 first_index: i as u32,
                                 count: 1,
+                                wraps: false,
                             });
                         }
                         psx_blend::sort_blend_list(&mut list);
@@ -865,6 +871,19 @@ impl Renderer {
                         // pipelines only when the (path, ABR mode) changes;
                         // contiguous tail runs merge into one draw call
                         // (`coalesce_sorted`).
+                        let entry_buffers = |e: &psx_blend::BlendListEntry| {
+                            if e.untextured {
+                                let m = scene.color_draws[e.draw_index as usize].mesh;
+                                (
+                                    &m.vertex_buf,
+                                    &m.index_buf,
+                                    (color_base + e.draw_index) * stride,
+                                )
+                            } else {
+                                let m = scene.draws[e.draw_index as usize].mesh;
+                                (&m.vertex_buf, &m.index_buf, e.draw_index * stride)
+                            }
+                        };
                         let mut bound_draw: Option<(bool, u32)> = None;
                         let mut bound_pipe: Option<(bool, bool, u8)> = None;
                         // The scene-sorted primitives the order draws back
@@ -887,7 +906,44 @@ impl Renderer {
                                 rp.set_bind_group(2, &self.scene_lights_bg, &[]);
                                 true
                             };
+                        let wrap =
+                            (!scene_split && self.pcsx_wraps() && list.iter().any(|e| e.wraps))
+                                .then(|| self.wrap_pass(scene_view))
+                                .flatten();
+                        let mut open = Some(rp);
+                        if let Some(wrap) = wrap.as_ref() {
+                            // Ends the pass.
+                            open = None;
+                            self.probe_wraps(&mut enc, wrap, &mut list, |rp, e| {
+                                let (vbuf, ibuf, off) = entry_buffers(e);
+                                set_draw_vp(rp);
+                                rp.set_vertex_buffer(0, vbuf.slice(..));
+                                rp.set_index_buffer(ibuf.slice(..), wgpu::IndexFormat::Uint32);
+                                rp.set_bind_group(0, bg, &[off]);
+                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
+                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
+                            });
+                        }
                         psx_blend::coalesce_sorted(&list, |head, start, count| {
+                            let wrap = wrap.as_ref().filter(|_| head.wraps);
+                            if let Some(wrap) = wrap {
+                                if let Some(rp) = open.as_mut() {
+                                    flush_overlays(rp, &mut overlay_stretch);
+                                }
+                                // Ends the pass.
+                                open = None;
+                                self.copy_under(&mut enc, wrap, scene_view);
+                                bound_draw = None;
+                                bound_pipe = None;
+                            }
+                            let rp = open.get_or_insert_with(|| {
+                                let mut rp = self.resume_scene_pass(&mut enc, scene_view);
+                                set_draw_vp(&mut rp);
+                                rp.set_blend_constant(self.mode0_blend_color());
+                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
+                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
+                                rp
+                            });
                             if head.draw_index == SORTED_OVERLAY_DRAW {
                                 let (start, count) = (start as usize, count as usize);
                                 // A stretch runs on only through primitives
@@ -902,7 +958,7 @@ impl Renderer {
                                             .get(r.end..start)
                                             .is_some_and(|gap| gap.iter().all(overlay_off))
                                 });
-                                if !joins && flush_overlays(&mut rp, &mut overlay_stretch) {
+                                if !joins && flush_overlays(rp, &mut overlay_stretch) {
                                     bound_draw = None;
                                     bound_pipe = None;
                                 }
@@ -912,23 +968,13 @@ impl Renderer {
                                 });
                                 return;
                             }
-                            if flush_overlays(&mut rp, &mut overlay_stretch) {
+                            if flush_overlays(rp, &mut overlay_stretch) {
                                 bound_draw = None;
                                 bound_pipe = None;
                             }
                             let draw_key = (head.untextured, head.draw_index);
                             if bound_draw != Some(draw_key) {
-                                let (vbuf, ibuf, off) = if head.untextured {
-                                    let m = scene.color_draws[head.draw_index as usize].mesh;
-                                    (
-                                        &m.vertex_buf,
-                                        &m.index_buf,
-                                        (color_base + head.draw_index) * stride,
-                                    )
-                                } else {
-                                    let m = scene.draws[head.draw_index as usize].mesh;
-                                    (&m.vertex_buf, &m.index_buf, head.draw_index * stride)
-                                };
+                                let (vbuf, ibuf, off) = entry_buffers(head);
                                 rp.set_vertex_buffer(0, vbuf.slice(..));
                                 rp.set_index_buffer(ibuf.slice(..), wgpu::IndexFormat::Uint32);
                                 rp.set_bind_group(0, bg, &[off]);
@@ -939,7 +985,7 @@ impl Renderer {
                             let pipe_key = (head.untextured, fx, head.mode);
                             if bound_pipe != Some(pipe_key) {
                                 let pipelines = if fx {
-                                    self.bind_stage_keys(&mut rp);
+                                    self.bind_stage_keys(rp);
                                     &self.stage_links.fx_blend
                                 } else if head.untextured {
                                     self.scene_color_mesh_blend_pipelines.get(look)
@@ -950,7 +996,14 @@ impl Renderer {
                                 bound_pipe = Some(pipe_key);
                             }
                             rp.draw_indexed(start..start + count, 0, 0..1);
+                            if let Some(wrap) = wrap {
+                                rp.set_pipeline(wrap.pipeline(head.untextured, head.mode));
+                                rp.set_bind_group(3, &wrap.bg, &[]);
+                                rp.draw_indexed(start..start + count, 0, 0..1);
+                                bound_pipe = None;
+                            }
                         });
+                        rp = open.expect("a wrapped draw opens the pass again");
                         flush_overlays(&mut rp, &mut overlay_stretch);
                     }
                     // Enhanced lighting's glow sprites (halos + light shafts):

@@ -311,6 +311,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
                 ordinal: 1,
                 mode: 0,
                 first_index: 12,
+                wraps: false,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(3.0),
@@ -318,6 +319,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
                 ordinal: 2,
                 mode: 2,
                 first_index: 15,
+                wraps: false,
             },
             psx_blend::SemiPrim {
                 corners: tri_corners(4.0),
@@ -325,6 +327,7 @@ fn psx_blend_append_semi_tail_buckets_per_mode() {
                 ordinal: 3,
                 mode: 3,
                 first_index: 18,
+                wraps: false,
             },
         ]
     );
@@ -450,6 +453,7 @@ fn psx_blend_list_orders_prims_back_to_front_across_draws() {
         mode: 0,
         first_index: 0,
         count: 3,
+        wraps: false,
     });
     psx_blend::sort_blend_list(&mut with_nan);
     assert_eq!(with_nan[0].draw_index, 7);
@@ -572,6 +576,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 12,
             count: 3,
+            wraps: false,
         },
         psx_blend::BlendListEntry {
             key: 8.0,
@@ -581,6 +586,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 15,
             count: 3,
+            wraps: false,
         },
         psx_blend::BlendListEntry {
             key: 7.0,
@@ -590,6 +596,7 @@ fn psx_blend_coalesce_splits_on_draw_change() {
             mode: 0,
             first_index: 18,
             count: 3,
+            wraps: false,
         },
     ];
     let mut runs = Vec::new();
@@ -682,6 +689,7 @@ fn psx_blend_snapped_keys_share_a_bucket() {
         mode,
         first_index: seq * 3,
         count: 3,
+        wraps: false,
     };
     // Face (additive) first, shadow (subtractive) second, the shadow's key
     // a hair nearer.
@@ -1289,6 +1297,7 @@ fn psx_blend_semi_key_floors_each_corner_at_zero() {
         ordinal: 0,
         mode: 1,
         first_index: 0,
+        wraps: false,
     };
     assert_eq!(prim.depth_key(&z_to_w_mvp(0.0)), 30.0);
 }
